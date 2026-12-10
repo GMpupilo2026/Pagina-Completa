@@ -277,10 +277,11 @@ async function leer(admin: Admin, url: string, frescoMs: number, leerHtml: (h: s
   }
 }
 
-// Crear el torneo o la ronda en Lichess con el token de quien organiza. Ver
+// Crear el torneo o la ronda en Lichess con el token de quien organiza, borrar
+// un torneo y editar una ronda (el retraso de la transmisión pública). Ver
 // «LICHESS» arriba. El token no se guarda ni se escribe en ningún registro:
 // los errores se anotan sin él.
-const RUTA_LICHESS = /^\/broadcast\/(new|[A-Za-z0-9]{8}\/(new|delete))$/;
+const RUTA_LICHESS = /^\/broadcast\/(new|[A-Za-z0-9]{8}\/(new|delete)|round\/[A-Za-z0-9]{8}\/edit)$/;
 async function aLichess(body: Record<string, unknown>) {
   const token = typeof body.token === "string" ? body.token.trim() : "";
   const ruta = typeof body.ruta === "string" ? body.ruta : "";
