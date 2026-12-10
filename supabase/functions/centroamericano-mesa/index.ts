@@ -260,7 +260,8 @@ Deno.serve(async (req) => {
       concentracion: a.concentracion === true && !a.concluyo_en,
       // «Todas las mesas» (el pizote): la organización lo habilita o deshabilita por enlace; la tablet esconde el botón, y la acción lo hace cumplir.
       todas_las_mesas: a.todas_las_mesas !== false,
-      mensajes: filas.filter((f) => f.de === "organizacion" && !f.leido_en).map((f) => ({ id: f.id, creado: f.creado, texto: f.texto, control_tiempos: f.control_tiempos === true })),
+      // `mesa`: la mesa del aviso (la tablet resalta esa tarjeta en rojo), solo si es de ESTE enlace: el de un enlace hermano es de otro torneo y su número no es el de estas mesas.
+      mensajes: filas.filter((f) => f.de === "organizacion" && !f.leido_en).map((f) => ({ id: f.id, creado: f.creado, texto: f.texto, control_tiempos: f.control_tiempos === true, mesa: f.asignacion_id === a.id ? f.mesa : null })),
       ayuda: reciente ? { id: reciente.id, creado: reciente.creado, mesa: reciente.mesa, texto: reciente.texto, estado: reciente.estado, atendido_en: reciente.atendido_en } : null,
       abiertas: pedidos.filter((f) => f.estado === "abierto").map((f) => f.mesa),
     };

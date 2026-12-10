@@ -388,6 +388,8 @@
         const ocupada = ocupadas.has(m.mesa);
         const msg = mensajes[m.mesa];
         const pedida = abiertas.includes(m.mesa);
+        // Un aviso del principal sin leer para ESTA mesa: la tarjeta va en rojo, con una franja que lo dice (el color nunca va solo).
+        const avisada = pendientes.some((p) => p.mesa === m.mesa);
         const sel = el("select", {
             id: "res-" + m.mesa, class: "cam-select", "data-mesa": String(m.mesa), "aria-label": "Resultado de la mesa " + m.mesa, disabled: ocupada,
             onchange: (e) => { elegido[m.mesa] = e.target.value; delete mensajes[m.mesa]; pintar(); const n = $("res-" + m.mesa); if (n) n.focus(); },
@@ -404,7 +406,7 @@
         const A = fichaA() || rapido() === "blitz";   // el Blitz siempre lleva la ficha corta
         // Ficha A: las marcas y los «Anular» de los dos jugadores van juntos en UNA franja (la misma zona reservada de los avisos, y no una por jugador).
         const marcasJuntas = A ? franjaMarcas(jugadores) : null;
-        return el("article", { id: "mesa-" + m.mesa, class: "cam-mesa", "data-ficha": A ? "a" : null, "data-modo": rapido() === "blitz" ? "blitz" : null, "data-mesa": String(m.mesa), "data-estado": est, "data-fair-play": fp ? fp.estado : null, "data-fp-alcance": alcance, tabindex: "-1", "aria-label": "Mesa " + m.mesa + (fp ? ", elegida para Fair Play" + (alcance === "blancas" || alcance === "negras" ? " (" + alcance + ")" : "") : "") },
+        return el("article", { id: "mesa-" + m.mesa, class: "cam-mesa", "data-ficha": A ? "a" : null, "data-modo": rapido() === "blitz" ? "blitz" : null, "data-mesa": String(m.mesa), "data-estado": est, "data-fair-play": fp ? fp.estado : null, "data-fp-alcance": alcance, "data-aviso": avisada ? "si" : null, tabindex: "-1", "aria-label": "Mesa " + m.mesa + (avisada ? ", con un aviso del árbitro principal" : "") + (fp ? ", elegida para Fair Play" + (alcance === "blancas" || alcance === "negras" ? " (" + alcance + ")" : "") : "") },
             el("div", { class: "cam-mesa-cabeza" }, el("span", { class: "cam-mesa-numero", texto: "Mesa " + m.mesa }),
                 el("div", { class: "cam-mesa-cabeza-acciones" },
                     el("button", { type: "button", class: "cam-btn cam-ayuda-mesa", "data-accion": "ayuda", "data-pedida": pedida ? "si" : null, disabled: pedida, "aria-label": pedida ? "Ya pediste al principal en la mesa " + m.mesa : "Pedir al árbitro principal en la mesa " + m.mesa + ": irá directo a esa mesa", onclick: () => pedirAyuda(m.mesa) },
@@ -412,6 +414,8 @@
                     el("span", { class: "cam-estado", texto: textoEstado(m, est) }))),
             // Los avisos van en una zona de altura reservada (vacía casi siempre): la tarjeta no cambia de forma al anotar. Dentro: lo de Fair Play y las ilegales.
             el("div", { class: "cam-mesa-avisos" },
+                avisada ? el("button", { type: "button", class: "cam-aviso-mesa", "data-accion": "ver-aviso", onclick: () => verAvisoDeMesa(m.mesa) },
+                    el("span", { "aria-hidden": "true", texto: "⚠️ " }), "Aviso del principal para esta mesa: léelo arriba") : null,
                 fpTexto ? el("div", { class: "cam-fp-banda", "data-tipo": fpTexto.tipo },
                     el("p", { role: fpTexto.tipo === "esperando" ? null : "status", texto: fpTexto.texto }),
                     bandaRetener(m, fp)) : null,
@@ -1893,6 +1897,16 @@
             el("button", { type: "button", class: "cam-btn", "data-accion": "entendido", onclick: () => entendido(m.id) }, "Entendido"))));
     }
 
+    // La franja roja de una tarjeta lleva al aviso de esa mesa (arriba de todo) y deja el foco en su «Entendido».
+    function verAvisoDeMesa(mesa) {
+        const msj = pendientes.find((p) => p.mesa === mesa);
+        const art = msj && document.querySelector('#mensajes [data-id="' + msj.id + '"]');
+        if (!art) return;
+        art.scrollIntoView({ block: "center", behavior: "smooth" });
+        const b = art.querySelector('[data-accion="entendido"]');
+        if (b) b.focus({ preventScroll: true });
+    }
+
     function pintarAyuda() {
         const caja = $("estado-ayuda");
         if (!ayuda) { caja.hidden = true; caja.dataset.estado = ""; return; }
@@ -1934,7 +1948,7 @@
     // Lo que de los avisos se ve en las tarjetas de las mesas: si nada de esto cambió, las tarjetas no se vuelven a
     // armar. Antes se armaban TODAS cada 8 s (cada consulta de avisos), aunque llegara lo mismo: en una tablet vieja
     // la página se trababa justo cuando el árbitro iba a tocar un botón. Ver «Las tablets viejas: el modo liviano».
-    const firmaAvisos = () => JSON.stringify([abiertas, ayuda, nombrado, estado && estado.arbitro]);
+    const firmaAvisos = () => JSON.stringify([abiertas, ayuda, nombrado, estado && estado.arbitro, pendientes.filter((p) => p.mesa != null).map((p) => p.id)]);
 
     // Lo que contesta «leer» o «avisos»: el nombre, los mensajes sin leer y el pedido de ayuda. Con `sinPintar`
     // (lo llama mostrar(), que pinta enseguida) devuelve si cambió algo de las tarjetas en vez de pintar.
@@ -1959,7 +1973,7 @@
         pintarNombre();
         const cambio = firmaAvisos() !== antes;
         if (sinPintar) return cambio;
-        if (estado && cambio) pintar();
+        if (estado && cambio) { pintar(); repintarVivo(); }
         return cambio;
     }
 
@@ -1969,12 +1983,18 @@
         catch (e) { if (e.http === 404 || e.http === 410) avisosVivo = false; /* sin red: se vuelve a intentar */ }
     }
 
+    // «Mis mesas en vivo» (si está abierta) vuelve a pintar sus mesas: el rojo de un aviso entra o sale.
+    const repintarVivo = () => { const V = window.CentroamericanoArbitroVivo; if (V && V.repintar) V.repintar(); };
+
     async function entendido(id) {
         const antes = pendientes;
         pendientes = pendientes.filter((m) => m.id !== id);
         pintarMensajes();
+        // Si el aviso era de una mesa, su tarjeta deja de ir en rojo.
+        const deMesa = antes.some((m) => m.id === id && m.mesa != null);
+        if (deMesa && estado) { pintar(); repintarVivo(); }
         try { await invocar("leido", { id }); }
-        catch (e) { pendientes = antes; pintarMensajes(); avisar(e.message, true); }
+        catch (e) { pendientes = antes; pintarMensajes(); if (deMesa && estado) { pintar(); repintarVivo(); } avisar(e.message, true); }
     }
 
     async function pedirAyuda(mesa, textoFijo) {
@@ -2615,6 +2635,8 @@
         // «Mis mesas en vivo»: solo aparece si la organización conectó la transmisión privada sin atraso.
         if (window.CentroamericanoArbitroVivo) {
             window.CentroamericanoArbitroVivo.iniciar({ token, boton: $("ver-vivo"), alAlertar: alertaDeTablas, alActualizar: alActualizarVivo,
+                // El aviso del principal de una mesa también pone en rojo esa mesa en la ventana en vivo, con su «Entendido».
+                avisosDe: (mesa) => pendientes.filter((p) => p.mesa === mesa), entendido: (id) => entendido(id),
                 // Al terminar el ensayo se quitan sus avisos (los reales se quedan).
                 alTerminarEnsayo: () => { const caja = $("alertas-vivo"); if (!caja) return; caja.querySelectorAll('[data-ensayo="si"]').forEach((x) => x.remove()); caja.hidden = !caja.children.length; } });
             const b = $("ensayar-vivo");
