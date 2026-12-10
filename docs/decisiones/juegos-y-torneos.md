@@ -12210,7 +12210,8 @@ transmisión de Lichess» con **«Buscar esta mesa en la transmisión»**; las c
 Lo pidió el dueño («arma la transmisión privada sin atraso para los árbitros»): en Lichess, cada jugada tarda 15 min en
 salir. **La transmisión pública se queda con su atraso** (juego limpio: nadie de afuera ayuda con la partida en vivo).
 Lo que se agregó es una segunda vía, solo para los árbitros, que ven SUS mesas en vivo en su tablet. El atraso de la
-pública no lo pone nuestro código: es el «Retraso» de cada ronda en Lichess, que fija quien es dueño de la transmisión.
+pública es el «Retraso» de cada ronda en Lichess; con LiveChess lo fija a mano quien es dueño de la transmisión, y con
+Pareo para DGT se elige en la página (ver «El retraso de la transmisión pública lo elige quien transmite»).
 
 - **La fuente.** Hay tableros de las dos vías («ambas opciones», dijo el dueño): con **LiveChess**, quien organiza crea
   en Lichess una transmisión con **Visibilidad: Privada**, cada ronda con **Retraso 0** y la misma fuente que la pública
@@ -21611,6 +21612,42 @@ encargado mira desde su QR, no conecta.
   función y las páginas). Roto a propósito el aviso de la trabada o el lado del
   reloj, salta (el reloj al revés hace saltar además «el reloj y el tablero no
   coinciden» en una partida normal).
+
+#### El retraso de la transmisión pública lo elige quien transmite
+
+Lo pidió el dueño el 10/12: «el retraso de la transmisión, que yo pueda elegir
+cuánto, pero en todo el sistema interno siempre sea en vivo». En
+`pareo-dgt.html`, junto a la copia privada, «Retraso de la transmisión pública
+(minutos)», de 0 (en vivo) a 60 (`PareoDGT.minutosDeRetraso`; Lichess no
+acepta más de una hora).
+
+- **El retraso lo hace Lichess, no nuestro código.** Se manda como `delay` (en
+  segundos) en el formulario de la ronda **pública** (`formRonda`). Nosotros
+  seguimos empujando cada jugada al instante: Lichess la guarda y se la
+  muestra al público esos minutos después. Así no hay que guardar jugadas
+  pendientes ni reintentar con el reloj, y si la computadora se apaga, lo
+  jugado ya está en Lichess.
+- **Lo nuestro, siempre en vivo.** La mesa del árbitro, la sala en el
+  proyector y los tableros USB en la Mesa (`centroamericano_dgt_usb`) leen la
+  página, no Lichess. Lo que sí lee Lichess (las tablets, «Mis mesas en
+  vivo») lee la copia privada: **con retraso, la copia privada va siempre**
+  (`copiaPrivada()`: la casilla queda marcada y deshabilitada, «Con retraso va
+  siempre»). Su ronda nunca lleva `delay`. El control de tiempos desde la
+  transmisión ya leía la pública y descontaba `round.delay`: sigue igual.
+- **Cambiarlo con el torneo andando.** Las rondas nuevas lo llevan, y la ronda
+  actual de cada torneo que ya está en Lichess se edita
+  (`/broadcast/round/{id}/edit`). Lichess pide todos los campos y vacía los
+  que faltan, así que van otra vez el nombre y la hora (de `r.pareo`). Esa
+  dirección, como crear, no acepta pedidos de otra página: pasa por la Edge
+  Function `pareo-dgt`, que ahora la deja en `RUTA_LICHESS` (solo
+  `round/<8 letras>/edit`). Si Lichess no la acepta, la bitácora dice dónde
+  ponerlo a mano. La copia privada de las rondas que ya estaban se crea en la
+  próxima revisión de chess-results, como cuando se marca la casilla.
+
+Lo prueba `verificar-pareo-dgt.js`: `formRonda` con y sin retraso, los límites,
+las rutas de la función, editar la ronda actual (con 15 y con 0) y una ronda
+nueva con retraso (la pública con `delay=900`, la privada sin él). Sacar el
+retraso de la ronda pública, o la copia privada obligada, hace saltar dos.
 
 #### «¿Está todo listo?» antes de la ronda, y dónde se cortó la cadena
 

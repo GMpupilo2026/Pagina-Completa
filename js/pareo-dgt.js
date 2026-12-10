@@ -46,9 +46,10 @@
                 return t;
             });
             return { torneos, sinTildes: !!e.sinTildes, ritmo: e.ritmo || "blitz",
-                     visibilidad: e.visibilidad || "public", lugar: e.lugar || "", crearRondas: e.crearRondas !== false, copiaPrivada: !!e.copiaPrivada };
+                     visibilidad: e.visibilidad || "public", lugar: e.lugar || "", crearRondas: e.crearRondas !== false, copiaPrivada: !!e.copiaPrivada,
+                     retraso: PareoDGT.minutosDeRetraso(e.retraso) };
         } catch (_) {
-            return { torneos: [], sinTildes: false, ritmo: "blitz", visibilidad: "public", lugar: "", crearRondas: true, copiaPrivada: false };
+            return { torneos: [], sinTildes: false, ritmo: "blitz", visibilidad: "public", lugar: "", crearRondas: true, copiaPrivada: false, retraso: 0 };
         }
     }
     const estado = leerEstado();
@@ -263,8 +264,48 @@
 
     // La copia privada y sin atraso para los árbitros (si está marcada): el mismo torneo, otra vez, privado. Se crea
     // aparte del público (puede que el público ya existiera) y nunca lo frena: si falla, se anota y se reintenta.
+    // Con retraso, la copia sin atraso va siempre: lo nuestro (la Mesa de
+    // árbitros, sus tablets) lee en vivo aunque el público vea con atraso.
+    const copiaPrivada = () => estado.copiaPrivada || estado.retraso > 0;
+    function pintarRetraso() {
+        const m = estado.retraso;
+        $("copia-privada").checked = copiaPrivada();
+        $("copia-privada").disabled = m > 0;
+        $("copia-privada-nota").textContent = m > 0 ? "Con retraso va siempre." : "";
+        if (!$("retraso-estado").dataset.fijo) $("retraso-estado").textContent = m ? "El público ve cada jugada " + m + " minuto" + (m === 1 ? "" : "s") + " después." : "En vivo.";
+    }
+    // Cambiar el retraso: las rondas nuevas lo llevan, y la ronda actual de
+    // cada torneo que ya está en Lichess se edita (Lichess pide todos los
+    // campos de la ronda: el nombre y la hora van otra vez).
+    async function cambiarRetraso() {
+        const m = PareoDGT.minutosDeRetraso($("retraso").value);
+        $("retraso").value = String(m);
+        if (m === estado.retraso) return;
+        estado.retraso = m;
+        guardar();
+        pintarRetraso();
+        const actuales = estado.torneos.map((t) => [t, t.ultima && t.rondas && t.rondas[String(t.ultima.ronda)]]).filter(([, r]) => r && r.lichess);
+        if (!actuales.length || !token) return;
+        const el = $("retraso-estado");
+        el.dataset.fijo = "1";
+        el.textContent = "Cambiando el retraso en Lichess…";
+        const fallas = [];
+        for (const [t, r] of actuales) {
+            try {
+                const pareo = r.pareo || {};
+                await lichess("/broadcast/round/" + r.lichess.id + "/edit", { form: PareoDGT.formRonda({ ronda: t.ultima.ronda, inicio: PareoDGT.inicioRonda(pareo.fecha, pareo.hora), retraso: m }) });
+            } catch (e) { fallas.push(t.nombre + " (" + e.message + ")"); }
+        }
+        delete el.dataset.fijo;
+        pintarRetraso();
+        const hecho = actuales.length - fallas.length;
+        anotar("Retraso de la transmisión pública: " + (m ? m + " min" : "en vivo") + (hecho ? "; cambiado en la ronda actual de " + hecho + " torneo" + (hecho === 1 ? "" : "s") : "") + "." +
+            (fallas.length ? " No se pudo cambiar en: " + fallas.join(", ") + ". Ponlo a mano en Lichess, en la ronda (Retraso)." : ""), fallas.length ? { error: true } : {});
+        // La copia privada de las rondas que ya estaban, en la próxima revisión de chess-results.
+    }
+
     async function torneoPrivado(t) {
-        if (!estado.copiaPrivada) return null;
+        if (!copiaPrivada()) return null;
         if (t.privada && t.privada.id) return t.privada.id;
         if (!token || !usuarioLichess) return null;
         const r = await lichess("/broadcast/new", { form: PareoDGT.formTorneo({
@@ -428,7 +469,7 @@
     // La ronda en Lichess, con el pareo empujado. Una sola vez por ronda.
     async function rondaLichess(t, datos, pgn) {
         const r = t.rondas[String(datos.ronda)];
-        if (estado.copiaPrivada) await rondaPrivada(t, datos, pgn);
+        if (copiaPrivada()) await rondaPrivada(t, datos, pgn);
         if (r.lichess && r.empujada) return;
         if (r.lichess) {
             // La ronda se creó pero el pareo no llegó: solo falta empujarlo.
@@ -439,7 +480,8 @@
         }
         const idTorneo = await torneoLichess(t);
         if (!idTorneo) return;
-        const nueva = await lichess("/broadcast/" + idTorneo + "/new", { form: PareoDGT.formRonda({ ronda: datos.ronda, inicio: PareoDGT.inicioRonda(datos.fecha, datos.hora) }) });
+        // Solo la pública lleva el retraso; la copia privada de los árbitros, nunca.
+        const nueva = await lichess("/broadcast/" + idTorneo + "/new", { form: PareoDGT.formRonda({ ronda: datos.ronda, inicio: PareoDGT.inicioRonda(datos.fecha, datos.hora), retraso: estado.retraso }) });
         r.lichess = { id: nueva.round.id, url: nueva.round.url };
         guardar();
         await lichess("/api/broadcast/round/" + nueva.round.id + "/push", { texto: pgn });
@@ -512,7 +554,7 @@
         // llegan solos a Lichess («Transmitir sin LiveChess» los toma de acá).
         if (yaHecha && que === "igual" && (!yaHecha.pareo || resultados(yaHecha.pareo) !== resultados(datos))) { yaHecha.pareo = pareoDe(datos); guardar(); }
         // También si falta la copia privada de los árbitros (se marcó después, o Lichess falló esa vez).
-        if (que === "igual" && (yaHecha.lichessPendiente || (estado.copiaPrivada && yaHecha.lichess && !yaHecha.privadaEmpujada)) && estado.crearRondas && token && usuarioLichess) {
+        if (que === "igual" && (yaHecha.lichessPendiente || (copiaPrivada() && yaHecha.lichess && !yaHecha.privadaEmpujada)) && estado.crearRondas && token && usuarioLichess) {
             await intentarLichess(t, datos, yaHecha.pgn);
         }
         if (que === "esperar" || que === "igual") {
@@ -818,8 +860,10 @@
         $("lugar").addEventListener("change", () => { estado.lugar = $("lugar").value.trim(); guardar(); });
         $("crear-rondas").checked = estado.crearRondas;
         $("crear-rondas").addEventListener("change", () => { estado.crearRondas = $("crear-rondas").checked; guardar(); });
-        $("copia-privada").checked = estado.copiaPrivada;
         $("copia-privada").addEventListener("change", () => { estado.copiaPrivada = $("copia-privada").checked; guardar(); });
+        $("retraso").value = String(estado.retraso);
+        $("retraso").addEventListener("change", cambiarRetraso);
+        pintarRetraso();
         pintarPrivadas();
         try { $("recordar-token").checked = !!localStorage.getItem(CLAVE_TOKEN); } catch (_) { /* nada */ }
         $("recordar-token").addEventListener("change", () => {

@@ -26,6 +26,8 @@
  *   PareoDGT.decidir(guardado, datos, mesas) → "esperar" | "nueva" | "cambio" | "igual"
  *   PareoDGT.nombreArchivo(nombre, ronda, otros) → "torneo-blitz-ronda-3.pgn" (sin lo que comparte con otros)
  *   PareoDGT.formTorneo({...}) / formRonda({...}) → [[campo, valor]] para URLSearchParams
+ *     (formRonda({ retraso: 15 }) → con delay 900: lo que ve el público, 15 minutos después)
+ *   PareoDGT.minutosDeRetraso(x) → 0 a 60, entero
  *   PareoDGT.inicioRonda("2026.09.27", "3:00pm") → la hora de la ronda (ms), en hora de Costa Rica
  *   PareoDGT.datosLiveChess(nombre, ficha)   → [{ campo, etiqueta, valor }] de la pestaña «Tournament» de LiveChess
  *   PareoDGT.textoDatos(datos)               → los mismos datos en líneas «Campo: valor» (solo los que tienen valor)
@@ -195,10 +197,16 @@
     return campos;
   }
 
-  // Una ronda alimentada a mano (push): sin syncUrl.
+  // Una ronda alimentada a mano (push): sin syncUrl. d.retraso: los minutos
+  // que Lichess atrasa lo que ve el público (`delay`, en segundos, hasta una
+  // hora); sin él, en vivo.
+  const RETRASO_MAXIMO = 60;
+  const minutosDeRetraso = (m) => Math.max(0, Math.min(RETRASO_MAXIMO, Math.floor(Number(m) || 0)));
   function formRonda(d) {
     const campos = [["name", "Ronda " + (Number(d.ronda) || 0)]];
     if (d.inicio && d.inicio > 1356998400070) campos.push(["startsAt", String(d.inicio)]);
+    const m = minutosDeRetraso(d.retraso);
+    if (m) campos.push(["delay", String(m * 60)]);
     return campos;
   }
 
@@ -250,7 +258,7 @@
     return sale;
   }
 
-  const api = { datosLiveChess, textoDatos, unirFicha, tnrDe, quitarTildes, leerMesas, partidas, pgn, firma, resultadoCR, decidir, nombreArchivo, formTorneo, formRonda, inicioRonda };
+  const api = { datosLiveChess, textoDatos, unirFicha, tnrDe, quitarTildes, leerMesas, partidas, pgn, firma, resultadoCR, decidir, nombreArchivo, formTorneo, formRonda, minutosDeRetraso, inicioRonda };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.PareoDGT = api;
 })(typeof self !== "undefined" ? self : this);

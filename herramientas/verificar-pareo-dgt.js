@@ -147,9 +147,9 @@ function pruebaFuncion() {
   // Crear el torneo y la ronda en Lichess pasa por la función (esas dos
   // direcciones no aceptan pedidos de otra página): solo esas dos, con licencia.
   const rutaLichess = new RegExp((ts.match(/const RUTA_LICHESS = \/(.+)\/;/) || [])[1] || "^$");
-  igual("a Lichess, la función solo crea torneos y rondas, y borra torneos",
-    ["/broadcast/new", "/broadcast/AbCd1234/new", "/broadcast/AbCd1234/delete", "/api/broadcast/round/x/push", "/api/account", "/broadcast/new/../../api/token", "/broadcast/AbCd1234/edit", "/team/x/kick", "/broadcast/round/AbCd1234/delete", "/broadcast/AbCd12345/delete"].map((r) => rutaLichess.test(r)),
-    [true, true, true, false, false, false, false, false, false, false]);
+  igual("a Lichess, la función solo crea torneos y rondas, borra torneos y edita rondas (el retraso)",
+    ["/broadcast/new", "/broadcast/AbCd1234/new", "/broadcast/AbCd1234/delete", "/broadcast/round/AbCd1234/edit", "/api/broadcast/round/x/push", "/api/account", "/broadcast/new/../../api/token", "/broadcast/AbCd1234/edit", "/team/x/kick", "/broadcast/round/AbCd1234/delete", "/broadcast/AbCd12345/delete", "/broadcast/round/AbCd12345/edit", "/broadcast/round/AbCd1234/edit/x"].map((r) => rutaLichess.test(r)),
+    [true, true, true, true, false, false, false, false, false, false, false, false, false]);
   cierto("al borrar no sigue la redirección de Lichess (contesta 303 también si no lo borró)", /redirect: borrar \? "manual"/.test(ts));
   cierto("y solo después de comprobar la licencia", licencia >= 0 && licencia < pos(/if \(body\.accion === "lichess"\) return await aLichess\(body\)/));
   cierto("sin escribir el token en ningún registro", !/console\.\w+\([^)]*token/.test(ts));
@@ -237,6 +237,9 @@ function pruebaModulo() {
     [["name", "Blitz de Prueba"], ["visibility", "unlisted"], ["showScores", "true"], ["info.timeZone", "America/Costa_Rica"],
       ["info.tc", "Blitz"], ["info.fideTC", "blitz"], ["info.standings", "https://chess-results.com/tnr123456.aspx?lan=2"]]);
   igual("la ronda en Lichess, con su hora", DGT.formRonda({ ronda: 3, inicio: Date.UTC(2026, 10, 7, 21) }), [["name", "Ronda 3"], ["startsAt", String(Date.UTC(2026, 10, 7, 21))]]);
+  igual("con retraso, en segundos (Lichess: delay); sin retraso, nada",
+    [DGT.formRonda({ ronda: 1, retraso: 15 }), DGT.formRonda({ ronda: 1, retraso: 0 })], [[["name", "Ronda 1"], ["delay", "900"]], [["name", "Ronda 1"]]]);
+  igual("el retraso va de 0 a 60 minutos, entero", ["15", 90, -3, "abc", 2.7].map(DGT.minutosDeRetraso), [15, 60, 0, 0, 2]);
 }
 
 // ------------------------------------------------------------ 3. la página
@@ -311,6 +314,7 @@ async function pruebaPagina(browser) {
     if (ruta === "/broadcast/new") return [200, { tour: { id: "TOUR0001", url: "https://lichess.org/broadcast/blitz/TOUR0001" }, rounds: [] }];
     if (/^\/broadcast\/TOUR0001\/new$/.test(ruta)) { estado.rondas += 1; return [200, { round: { id: "RND" + String(estado.rondas).padStart(5, "0"), url: "https://lichess.org/broadcast/blitz/ronda/RND" } }]; }
     if (/^\/api\/broadcast\/round\/[^/]+\/push$/.test(ruta)) return [200, { games: [] }];
+    if (/^\/broadcast\/round\/[A-Za-z0-9]{8}\/edit$/.test(ruta)) return [200, { round: { id: ruta.split("/")[3] } }];
     if (ruta === "/api/broadcast/by/Organiza") return [200, { currentPage: 1, nextPage: null,
       currentPageResults: MIOS.filter(([id]) => !estado.borrados.has(id)).map(([id, name]) => ({ tour: { id, name, url: "https://lichess.org/broadcast/x/" + id, createdAt: Date.UTC(2026, 10, 1, 18) } })) }];
     // Lichess contesta lo mismo aunque no lo borre (el de otra cuenta): la función lo pasa como 200.
@@ -444,6 +448,29 @@ async function pruebaPagina(browser) {
   igual("si Lichess falla, la ronda se crea en la revisión siguiente, sin volver a bajar el archivo",
     lichess.slice(n).map((l) => l.ruta).filter((r) => r !== "/api/account"), ["/broadcast/TOUR0001/new", "/api/broadcast/round/RND00002/push"]);
 
+  // El retraso de la transmisión pública: la ronda actual se edita en Lichess,
+  // y la copia privada (lo nuestro, en vivo) queda marcada sin poder quitarse.
+  const r0 = lichess.length;
+  await page.fill("#retraso", "15");
+  await page.dispatchEvent("#retraso", "change");
+  await page.waitForFunction(() => /Retraso de la transmisión pública: 15 min; cambiado en la ronda actual de 1 torneo[.]/.test(document.getElementById("bitacora").textContent));
+  const ed = lichess.slice(r0).filter((l) => l.ruta !== "/api/account");
+  const formEd = new URLSearchParams(ed[0] ? ed[0].cuerpo : "");
+  igual("con 15 minutos: se edita la ronda actual (la 4) por la función, con su nombre, su hora y delay=900",
+    [ed.map((l) => l.ruta + " " + l.desde), formEd.get("name"), formEd.get("startsAt"), formEd.get("delay")],
+    [["/broadcast/round/RND00002/edit funcion"], "Ronda 4", String(Date.UTC(2026, 10, 7, 21)), "900"]);
+  igual("la copia privada sin atraso queda marcada y no se puede quitar; se dice qué ve el público",
+    [await page.isChecked("#copia-privada"), await page.isDisabled("#copia-privada"), await page.textContent("#copia-privada-nota"), await page.textContent("#retraso-estado")],
+    [true, true, "Con retraso va siempre.", "El público ve cada jugada 15 minutos después."]);
+  const r1 = lichess.length;
+  await page.fill("#retraso", "0");
+  await page.dispatchEvent("#retraso", "change");
+  await page.waitForFunction(() => /Retraso de la transmisión pública: en vivo; cambiado/.test(document.getElementById("bitacora").textContent));
+  const ed2 = lichess.slice(r1).filter((l) => l.ruta !== "/api/account");
+  igual("con 0 vuelve a en vivo: la ronda se edita sin delay y la copia privada vuelve a ser opcional",
+    [ed2.length, new URLSearchParams(ed2[0] ? ed2[0].cuerpo : "").has("delay"), await page.isChecked("#copia-privada"), await page.isDisabled("#copia-privada"), await page.textContent("#retraso-estado")],
+    [1, false, false, false, "En vivo."]);
+
   // Cambiar las mesas de un torneo ya agregado: la ronda en curso se vuelve a armar.
   const conDos = page.waitForEvent("download");
   await page.fill("#mesas-777777", "2, 1");
@@ -515,6 +542,23 @@ async function pruebaPagina(browser) {
   cierto("y el torneo de la lista ya no está «en Lichess»: se puede volver a crear",
     !/en Lichess/.test(await page.textContent("#torneos")) && !(await page.$eval("#torneos", (u) => [...u.querySelectorAll("a")].some((a) => /TOUR0001/.test(a.href)))));
   cierto("la bitácora dice qué se borró", /«Blitz de Prueba»: borrado en Lichess/.test((await bitacora(page)).join(" ")));
+
+  // Una ronda nueva con retraso: la pública lo lleva; la copia privada de los árbitros, no.
+  await page.fill("#retraso", "15");
+  await page.dispatchEvent("#retraso", "change");
+  const r5 = lichess.length;
+  estado.leer = respuesta(5, DATOS.mesas);
+  const quinta = page.waitForEvent("download");
+  await page.click("#btn-revisar");
+  await quinta;
+  await page.waitForFunction(() => /ronda 5: creada en Lichess/.test(document.getElementById("bitacora").textContent));
+  const nuevas = lichess.slice(r5).filter((l) => /^[/]broadcast[/](new|TOUR0001[/]new)$/.test(l.ruta)).map((l) => new URLSearchParams(l.cuerpo));
+  const torneosN = nuevas.filter((f) => !f.has("startsAt") && f.has("visibility")), rondasN = nuevas.filter((f) => f.get("name") === "Ronda 5");
+  igual("con retraso se crea también la copia privada; su ronda va sin delay y la pública con delay=900",
+    [torneosN.map((f) => f.get("visibility")).sort(), rondasN.map((f) => f.get("delay"))],
+    [["private", "public"], [null, "900"]]);
+  await page.fill("#retraso", "0");
+  await page.dispatchEvent("#retraso", "change");
 
   // Vigilar.
   await page.click("#btn-vigilar");
