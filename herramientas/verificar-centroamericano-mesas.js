@@ -97,6 +97,7 @@ igual("«Árbitro N» sigue al más alto del torneo, aunque haya huecos o enlace
 const t0 = new Date("2026-11-02T15:00:00Z");
 igual("conectado: abrió el enlace hace menos de 2 minutos", [C.enLinea({ ultimo_uso: "2026-11-02T14:59:00Z" }, t0), C.enLinea({ ultimo_uso: "2026-11-02T14:57:00Z" }, t0), C.enLinea({ ultimo_uso: null }, t0)], [true, false, false]);
 igual("«hace…» de un pedido de ayuda", [C.hace("2026-11-02T14:59:50Z", t0), C.hace("2026-11-02T14:57:00Z", t0), C.hace("2026-11-02T13:30:00Z", t0)], ["hace un momento", "hace 3 min", "hace 1 h 30 min"]);
+igual("pasado un día, «hace…» va en días (no «hace 644 h 34 min»)", [C.hace("2026-11-01T14:00:00Z", t0), C.hace("2026-10-06T00:00:00Z", t0)], ["hace 1 día", "hace 27 días"]);
 const env = C.enviosAgrupados([
   { de: "organizacion", creado: "2026-11-02T14:00:00Z", texto: "A sus mesas", asignacion_id: "a", leido_en: "2026-11-02T14:01:00Z" },
   { de: "organizacion", creado: "2026-11-02T14:00:00Z", texto: "A sus mesas", asignacion_id: "b", leido_en: null },

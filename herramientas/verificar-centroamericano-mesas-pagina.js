@@ -2402,6 +2402,21 @@ const CONTRASTE = `(sel) => {
     await q.click("[data-avisos-aceptar]");
     await q.waitForFunction(() => window.__llamadas.filter((l) => l.rpc === "centroamericano_restaurar").length === 2);
     igual("también se restaura desde una copia de la lista", await q.evaluate(() => window.__llamadas.filter((l) => l.rpc === "centroamericano_restaurar").length), 2);
+    igual("durante el evento la lista de copias va abierta y dice lo de siempre", [await q.$eval("#copias-caja", (d) => d.open), await q.textContent("#copias-resumen")], [true, "Cómo funciona y las copias guardadas"]);
+    // El evento ya pasó: la última copia automática tiene más de tres días. La lista de copias viejas era ruido (el
+    // 9/12: «la última, hace 644 h 34 min» y cuarenta filas iguales): se pliega con un resumen, y abrirla sigue sirviendo.
+    await q.evaluate(() => { const viejo = Date.now() - 27 * 24 * 3600 * 1000; window.__copias.forEach((c, i) => { c.creada = new Date(viejo - i * 3600000).toISOString(); }); });
+    await q.click("#pest-registro");
+    await q.click("#pest-respaldo");
+    await q.waitForFunction(() => !document.getElementById("copias-caja").open);
+    igual("con el evento terminado la lista se pliega, el resumen dice cuántas y de cuándo, y no sale «hace 644 h»",
+        [await q.$eval("#copias tr", (tr) => tr.checkVisibility()), /^Las 2 copias guardadas del último evento \(la más reciente, del \d+ de \S+ de \d{4}\)$/.test(await q.textContent("#copias-resumen")),
+            await q.textContent("#respaldo-estado"), await q.$eval("#copias-vacio", (p) => p.checkVisibility())],
+        [false, true, "No hay ningún evento en curso: las copias se vuelven a guardar solas cuando algo cambie en la Mesa.", false]);
+    await q.click("#copias-resumen");
+    igual("abriéndola se ven las copias y se pueden restaurar", await q.$eval('#copias tr:first-child [data-accion="restaurar-copia"]', (b) => b.checkVisibility()), true);
+    await q.waitForTimeout(100);
+    igual("la recarga sola no la vuelve a cerrar si la persona la abrió", await q.evaluate(async () => { document.getElementById("pest-registro").click(); document.getElementById("pest-respaldo").click(); await new Promise((r) => setTimeout(r, 400)); return document.getElementById("copias-caja").open; }), true);
 
     console.log("\n=== La organización: lo que anotan ===");
     await q.click("#pest-registro");

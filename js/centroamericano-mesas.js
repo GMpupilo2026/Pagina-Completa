@@ -185,6 +185,9 @@
     const min = Math.round(s / 60);
     if (min < 60) return "hace " + min + " min";
     const h = Math.floor(min / 60);
+    // Pasado un día, «hace 644 h 34 min» no se lee: van los días (la Mesa de un evento que ya terminó).
+    if (h >= 48) return "hace " + Math.floor(h / 24) + " días";
+    if (h >= 24) return "hace 1 día";
     return "hace " + h + " h" + (min % 60 ? " " + (min % 60) + " min" : "");
   }
 
