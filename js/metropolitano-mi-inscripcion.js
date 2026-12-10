@@ -42,7 +42,7 @@
     $("pedir-boton").disabled = false;
     if (error || !data) { $("pedir-msg").textContent = "No se pudo pedir el enlace. Revisa la conexión e intenta de nuevo."; return; }
     $("pedir-msg").textContent = data.ok
-      ? "Listo. Si el código y el correo coinciden con una inscripción, en unos minutos te llega el enlace a ese correo (revisa también el correo no deseado)."
+      ? "Listo. Si el código y el correo coinciden con una inscripción, la organización te manda el enlace a ese correo (revisa también el correo no deseado)."
       : data.error;
   });
 

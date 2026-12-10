@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261210054227
+# al-dia-con: 20261210153212
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -185,6 +185,7 @@ tabla  interno.fca_lista  rls=true
 tabla  interno.fide_jugadores  rls=true
 tabla  interno.fide_lista  rls=true
 tabla  interno.lector_planilla_uso  rls=true
+tabla  interno.metropolitano_correo_ajuste  rls=false
 tabla  interno.metropolitano_tc_pedidos  rls=false
 tabla  interno.pareo_visitas  rls=true
 tabla  interno.pareo_visitas_sal  rls=true
@@ -1980,6 +1981,10 @@ columna  interno.fide_lista.version  text
 columna  interno.lector_planilla_uso.dia  date
 columna  interno.lector_planilla_uso.persona  uuid
 columna  interno.lector_planilla_uso.usos  integer
+columna  interno.metropolitano_correo_ajuste.automatico  boolean
+columna  interno.metropolitano_correo_ajuste.cambiado_en  timestamp with time zone
+columna  interno.metropolitano_correo_ajuste.id  boolean
+columna  interno.metropolitano_correo_ajuste.nota  text
 columna  interno.metropolitano_tc_pedidos.id  bigint
 columna  interno.metropolitano_tc_pedidos.pedido  timestamp with time zone
 columna  interno.pareo_visitas.dia  date
@@ -5909,6 +5914,7 @@ indice  interno.fide_jugadores  fide_jugadores_pkey
 indice  interno.fide_lista  fide_lista_pkey
 indice  interno.lector_planilla_uso  lector_planilla_uso_dia
 indice  interno.lector_planilla_uso  lector_planilla_uso_pkey
+indice  interno.metropolitano_correo_ajuste  metropolitano_correo_ajuste_pkey
 indice  interno.metropolitano_tc_pedidos  metropolitano_tc_pedidos_pkey
 indice  interno.pareo_visitas  pareo_visitas_pkey
 indice  interno.pareo_visitas  pareo_visitas_red_idx

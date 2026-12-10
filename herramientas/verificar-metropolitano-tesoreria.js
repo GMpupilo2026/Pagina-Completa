@@ -188,7 +188,7 @@ const FILAS = [
     await ep("g1").locator("button:has-text('Cambiar el estado')").click();
     await t.waitForFunction(() => /Pago: Rechazado/.test(document.querySelector('#envios article[data-envio="g1"]').textContent));
     igual("llama a metropolitano_tesoreria_pago con el envío, el estado y el motivo", pagoPedido, { p_id: "a1", p_pago_estado: "rechazado", p_motivo: "El monto no calza: llegaron $40" });
-    cierto("y avisa que le llega un correo a la persona", /Le llega un correo a quien mandó la inscripción/.test(await t.textContent("body")));
+    cierto("y avisa que no sale ningún correo solo", /No se mandó ningún correo/.test(await t.textContent("body")));
     cierto("tesorería no ve «Cambiar el primer comprobante» (eso es de administración), pero sí «Agregar otro comprobante»",
       (await t.locator("text=Cambiar el primer comprobante").count()) === 0 && (await t.locator('#envios article[data-envio="b1"] label:has-text("Agregar otro comprobante")').count()) === 1);
     // Corregir a mano los datos del cobro (pedido del dueño, 29/11/2026).

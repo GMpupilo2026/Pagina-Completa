@@ -2467,15 +2467,16 @@
       const ul = $("listo-codigos"); ul.textContent = "";
       if (varios) envio.personas.forEach((x) => { const li = document.createElement("li"); li.textContent = x.p.codigo + " — " + x.datos.nombre + " " + x.datos.apellidos; ul.append(li); });
       const correo = envio.personas[0].datos.correo;
-      // El correo de confirmación lo manda la base sola, en un minuto (metropolitano-correo).
+      // El correo de confirmación lo manda la organización cuando revisa la inscripción (desde el
+      // 10/12/2026 no sale solo: «✉️ Enviar correo» de la lista de inscritos).
       // Quien compra solo el parqueo no lleva gafete: el espacio queda apartado cuando se verifica el pago.
-      if (soloParqueo()) $("listo-pago").textContent = "La organización revisa el comprobante y te avisa cuando quede verificado: entonces tu espacio queda apartado esos días. En un momento te llega a "
+      if (soloParqueo()) $("listo-pago").textContent = "La organización revisa el comprobante y te avisa cuando quede verificado: entonces tu espacio queda apartado esos días. La organización te manda a "
         + correo + " el correo de confirmación con tu código. En la entrada del parqueo se busca tu placa.";
       else $("listo-pago").textContent = (Number(data.monto_usd) > 0
         ? (porSicop() ? "La organización coordina el pago por SICOP con el tesorero de la institución. "
           : "La organización revisa el comprobante de " + (enColonesAhora() && data.monto_crc != null ? R.colones(Number(data.monto_crc)) : R.dinero(Number(data.monto_usd))) + " y te avisa cuando quede verificado. ")
         : "La inscripción no tiene costo. ")
-        + "En un momento te llega a " + correo + " el correo de confirmación con " + (varios ? "el código de cada persona" : "tu código") + " (si no lo ves, revisa el correo no deseado). Lleven el gafete (impreso o en el celular) el día del torneo.";
+        + "La organización te manda a " + correo + " el correo de confirmación con " + (varios ? "el código de cada persona" : "tu código") + " (si no lo ves, revisa el correo no deseado). Lleven el gafete (impreso o en el celular) el día del torneo.";
       // El enlace para corregir: el secreto va detrás del #, que no viaja al servidor.
       if (data.enlace) {
         const url = new URL("metropolitano-mi-inscripcion.html", location.href);

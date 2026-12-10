@@ -509,7 +509,7 @@ const FILAS_FIDE = [
       && x1.origen === "fuera" && x1.documento === "" && x1.documento_tipo === "" && x1.acepta_compartir === true && x1.habitacion === "organizacion" && x1.acepta_hospedaje === true
       && JSON.stringify(x1.acompanantes_detalle) === JSON.stringify([{ nombre: "Luis Mora Rojas", documento: "PA123456", nacimiento: "1975-02-02", parentesco: "Padre" }]), e1);
     cierto("dice el código", /MET-0012/.test(await p.textContent("#listo-texto")));
-    cierto("y que le llega el correo de confirmación a su correo", /te llega a ana@ejemplo\.com el correo de confirmación con tu código/.test(await p.textContent("#listo-pago")), await p.textContent("#listo-pago"));
+    cierto("y que la organización le manda el correo de confirmación a su correo", /te manda a ana@ejemplo\.com el correo de confirmación con tu código/.test(await p.textContent("#listo-pago")), await p.textContent("#listo-pago"));
     const [descarga] = await Promise.all([p.waitForEvent("download"), p.click("#bajar-gafete")]);
     const pdf = fs.readFileSync(await descarga.path());
     cierto("el gafete se descarga en PDF de 5,5 × 9 cm vertical, con dos páginas y sin fuentes",
@@ -1775,7 +1775,7 @@ const FILAS_FIDE = [
     cierto("sin el enlace, se pide con el código y el correo", await sinEnlace.isVisible("#pedir") && !(await sinEnlace.isVisible("#ficha")));
     await sinEnlace.fill("#pedir-codigo", "MET-0030"); await sinEnlace.fill("#pedir-correo", "ana@ejemplo.com");
     await sinEnlace.click("#pedir-boton");
-    await sinEnlace.waitForFunction(() => /te llega el enlace/.test(document.getElementById("pedir-msg").textContent));
+    await sinEnlace.waitForFunction(() => /te manda el enlace/.test(document.getElementById("pedir-msg").textContent));
     igual("y la base recibe el código y el correo", pedido, { p_codigo: "MET-0030", p_correo: "ana@ejemplo.com" });
     await sinEnlace.close(); await mi.close();
     // El 30 de diciembre: el certificado de cada jugador y la encuesta.
@@ -2468,11 +2468,12 @@ const FILAS_FIDE = [
     cierto("«Mandar al Drive las que faltan» las manda y lo dice", driveEnviado && /No falta ninguna/.test(await a.textContent("#drive-estado")));
     await a.waitForSelector("#codigos-filas tr");
     await a.locator("#filas details summary").first().click();
-    cierto("cada inscripción dice cómo va su correo de confirmación", /Correo de confirmación: Por mandar/.test(await a.locator("#filas details").first().textContent()));
-    await a.locator("#filas details button", { hasText: "Reenviar el correo de confirmación" }).first().click();
-    await a.getByRole("button", { name: "Reenviar el correo", exact: true }).click();
-    await a.waitForFunction(() => /se reenvió a ana@ejemplo\.com/.test(document.body.textContent));
-    igual("«Reenviar el correo de confirmación» le pide a la función esa inscripción", reenvio, { accion: "reenviar", id: "11111111-1111-1111-1111-111111111111" });
+    cierto("cada inscripción dice cómo va su correo de confirmación", /Correo de confirmación: Sin mandar/.test(await a.locator("#filas details").first().textContent()));
+    // Desde el 10/12/2026 no sale ningún correo solo: «✉️ Enviar correo» pregunta cuál y a quién.
+    await a.locator("#filas details button", { hasText: "✉️ Enviar correo" }).first().click();
+    await a.getByRole("button", { name: "Enviar el correo", exact: true }).click();
+    await a.waitForFunction(() => /le llegó a ana@ejemplo\.com/.test(document.body.textContent));
+    igual("«✉️ Enviar correo» le pide a la función la confirmación de esa inscripción, solo a quien la mandó", reenvio, { accion: "mandar", id: "11111111-1111-1111-1111-111111111111", tipo: "confirmacion", a: "envio", otro: "" });
     await a.waitForFunction(() => document.querySelectorAll("#parq-dias li").length === 5);
     cierto("el parqueo dice su precio por día en colones y cuántos espacios hay apartados cada día", /₡1\s?500 por día \(\$3\.26\), carro o moto; 1 espacios por día/.test(await a.textContent("#parq-estado"))
       && (await a.locator("#parq-dias li").allTextContents()).map((t) => /1 de 1 · lleno/.test(t) ? "lleno" : /0 de 1 · quedan 1/.test(t) ? "libre" : t).join() === "lleno,libre,lleno,libre,libre",
@@ -2516,8 +2517,8 @@ const FILAS_FIDE = [
     await a.click("#filas button:has-text('Guardar')");
     await a.waitForFunction(() => /Pendiente: pago, foto/.test(document.querySelector("#filas").textContent));
     igual("aceptar con un pendiente llama a metropolitano_aceptar con las casillas tal cual", aceptado, { p_id: fila.id, p_aceptada: true, p_pendientes: ["foto"] });
-    await a.waitForFunction(() => /Le llegó a carlos@ejemplo\.com el aviso de lo que falta/.test(document.body.textContent));
-    igual("y le avisa a quien mandó la inscripción qué le falta (metropolitano-correo, «pendientes»)", avisoPend, { accion: "pendientes", id: fila.id });
+    await a.waitForFunction(() => /No se mandó ningún correo/.test(document.body.textContent));
+    igual("y no le manda ningún correo solo (desde el 10/12/2026: se manda con «✉️ Enviar correo»)", avisoPend, null);
     cierto("y la fila dice «Aceptada» y lo pendiente, con el pago (que no está verificado) incluido", /Aceptada/.test(await a.textContent("#filas")) && /Pendiente: pago, foto/.test(await a.textContent("#filas")));
     // El seguimiento: tres filtros nuevos.
     const filasCon = async (v) => { await a.selectOption("#f-seguimiento", v); return a.locator("#filas tr:has(td)").count(); };
