@@ -32,13 +32,13 @@
     <div id="app" class="hidden pt-8 pb-16">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <h1 class="font-serif text-3xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">🎛️</span> Sala de control de las cámaras</h1>
-            <p class="text-brand-600 dark:text-brand-300 mb-4">Todas las cámaras del Metropolitano, en vivo. Las cámaras son celulares de la organización con la tarea «Cámara» (se agregan en <a href="metropolitano-dispositivos.html" class="underline underline-offset-2 hover:no-underline">Celulares de la organización</a>). El público ve la que está al aire (o varias a la vez, en pantalla dividida) en <a href="metropolitano-en-vivo.html" class="underline underline-offset-2 hover:no-underline">la página de la transmisión</a>, con el retraso elegido. Lo que salió al aire queda grabado 3 días: se vuelve a ver en <a href="metropolitano-grabacion.html" class="underline underline-offset-2 hover:no-underline">Revisar la grabación</a>.</p>
+            <p class="text-brand-600 dark:text-brand-300 mb-4">Todas las cámaras del Metropolitano, en vivo. Las cámaras son celulares de la organización con la tarea «Cámara» (se agregan en <a href="metropolitano-dispositivos.html" class="underline underline-offset-2 hover:no-underline">Celulares de la organización</a>). El público ve las que están al aire (una, o varias a la vez en pantalla dividida, dentro del marco del Metropolitano) en <a href="metropolitano-en-vivo.html" class="underline underline-offset-2 hover:no-underline">la página de la transmisión</a>, con el retraso elegido. Lo que salió al aire queda grabado 3 días: se vuelve a ver en <a href="metropolitano-grabacion.html" class="underline underline-offset-2 hover:no-underline">Revisar la grabación</a>.</p>
 
             <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-6 space-y-3" aria-labelledby="aire-titulo">
                 <h2 id="aire-titulo" class="font-serif text-xl font-bold">Lo que ve el público</h2>
                 <p id="aire-texto"></p>
                 <p id="aire-caida" class="hidden rounded-xl bg-red-50 dark:bg-red-950 text-red-800 dark:text-red-200 p-3 text-sm font-semibold"><span aria-hidden="true">⚠</span> Una cámara al aire dejó de mandar video (se desconectó o se apagó): el público no la ve (en pantalla dividida, su cuadro dice «sin señal»). Cuando vuelva, la grabación sigue sola.</p>
-                <div id="mosaico" class="hidden"></div>
+                <div id="mosaico" class="hidden space-y-2"><p class="text-sm font-semibold">Así sale la transmisión, con el marco del torneo:</p></div>
                 <div id="grabacion" class="hidden rounded-xl bg-brand-50 dark:bg-brand-950 p-3 space-y-2">
                     <p id="grabacion-texto" class="text-sm font-semibold"></p>
                     <button type="button" id="tomar" class="hidden bg-brand-800 hover:bg-brand-700 text-white text-sm font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">⏺</span> Grabar desde esta computadora</button>
@@ -52,8 +52,8 @@
                     <div class="rounded-xl bg-brand-50 dark:bg-brand-950 p-3 space-y-2">
                         <p class="font-semibold"><span aria-hidden="true">🔲</span> Varias cámaras a la vez</p>
                         <p id="varias-texto" class="text-sm"></p>
-                        <button type="button" id="poner-varias" disabled class="bg-brand-800 hover:bg-brand-700 text-white text-sm font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60"><span aria-hidden="true">📺</span> Poner al aire las marcadas (pantalla dividida)</button>
-                        <p class="text-sm text-brand-600 dark:text-brand-300">En pantalla dividida, esta computadora arma la imagen con todas las marcadas: déjala con esta pestaña a la vista (no la minimices), además de no cerrarla.</p>
+                        <button type="button" id="poner-todas" disabled class="bg-brand-800 hover:bg-brand-700 text-white text-sm font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60"><span aria-hidden="true">📺</span> Poner todas al aire (pantalla dividida)</button>
+                        <p class="text-sm text-brand-600 dark:text-brand-300">Esta computadora arma la imagen que ve el público (las cámaras al aire dentro del marco del Metropolitano): déjala con esta pestaña a la vista (no la minimices), además de no cerrarla.</p>
                     </div>
                     <p id="retraso-ayuda" class="text-sm text-brand-600 dark:text-brand-300">Si una cámara apunta a tableros con partidas en juego, conviene un retraso (por ejemplo 15 minutos) para que nadie pueda pasarle jugadas a un jugador. Con 0, el público la ve casi en vivo (unos segundos detrás). El retraso nuevo vale también para lo que ya está al aire.</p>
                 </div>

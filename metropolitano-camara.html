@@ -32,6 +32,12 @@
                 <button type="button" id="detener" class="hidden bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Dejar de mandar video</button>
             </div>
             <p id="estado" class="text-sm font-semibold" role="status" aria-live="polite"></p>
+            <div id="aparato" class="hidden rounded-2xl bg-white dark:bg-brand-900 shadow-md p-4 space-y-2">
+                <p id="bateria" class="text-sm font-semibold"></p>
+                <p id="bloqueo" class="text-sm"></p>
+                <button type="button" id="evitar-bloqueo" class="hidden bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🔆</span> Evitar que se bloquee</button>
+                <p id="bloqueo-pasos" class="hidden text-sm text-brand-700 dark:text-brand-200">Si Chrome no lo deja, casi siempre es el <strong>ahorro de batería</strong>: apágalo en Ajustes › Batería › Ahorro de batería (o Ahorro de energía). Y sube el tiempo de pantalla al máximo: Ajustes › Pantalla › Tiempo de espera de la pantalla (o «Suspender»). Con el celular enchufado, también sirve Ajustes › Sistema › Opciones de desarrollador › «Pantalla activa» (no se apaga mientras carga).</p>
+            </div>
             <details class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4">
                 <summary class="font-semibold cursor-pointer">Cómo dejar bien puesta la cámara</summary>
                 <ul class="list-disc pl-5 mt-2 space-y-1 text-sm">
