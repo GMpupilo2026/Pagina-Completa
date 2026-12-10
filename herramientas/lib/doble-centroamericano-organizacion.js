@@ -92,6 +92,15 @@ function dobleOrganizacion(licencia) {
   const EVENTOS = [{ evento: "Centroamericano 2026", marca: "centroamericano" }];
   // Para probar «Aprobar y publicar»: el verificador vuelve de Pareo Integral un torneo y pone lo publicado.
   window.__torneos = TORNEOS;
+  // «?sinevento=1»: la Mesa después de los torneos (como el 9/12): todo archivado salvo un torneo nuevo, sin enlaces,
+  // anotaciones, avisos, planillas ni tiempos, y las copias de hace un mes. Ver «La Mesa sin evento en curso».
+  if (/[?&]sinevento=1/.test(location.search)) {
+    TORNEOS.forEach((t) => { t.archivado = true; t.evento = "Centroamericano 2026"; });
+    TORNEOS.push({ tnr: "1562207", nombre: "Prueba - Electronicos", categoria: "", rama: "", orden: 1000, sid_en_boveda: false, clave_puesta: null, acceso_tnr: null, evento: "Prueba Electronicos", fuente: "chess-results" });
+    EVENTOS.push({ evento: "Prueba Electronicos", marca: null });
+    [ASIG, PROGRESO, FINALES, LISTAS, AVISOS, PLANILLAS, PRESENCIA, INICIOS, SALIDAS, TIEMPOS, REGISTRO].forEach((x) => { x.length = 0; });
+    COPIAS.forEach((c, i) => { c.creada = new Date(Date.now() - 27 * 864e5 - i * 36e5).toISOString(); });
+  }
   window.__publicados = [];
   const TABLAS = { pareo_publicados: window.__publicados,
     // «Llamar al principal» (js/centroamericano-apoyo-org.js): quién recibe, los QR del personal de apoyo y sus llamadas.

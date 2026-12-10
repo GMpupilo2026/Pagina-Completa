@@ -122,8 +122,25 @@
     // ------------------------------------------------------------- pestañas
 
     const PANELES = ["ronda", "avisos", "arbitros", "tiempos", "planillas", "claves", "respaldo", "registro", "fairplay", "transmision", "plano"];
+    // Las pestañas de la ronda solo sirven con árbitros: sin ningún enlace en el evento (antes de crearlos, o después de
+    // archivar los torneos) eran cinco pantallas de tablas vacías. Se esconden, y vuelven solas con el primer enlace
+    // (ver «La Mesa sin evento en curso»). Mientras no se lean los torneos (null) no se esconde nada.
+    const DE_LA_RONDA = ["ronda", "avisos", "tiempos", "planillas", "registro"];
+    const sinArbitros = () => tnrsAbiertos !== null && !asignaciones.length;
+    const pestanaVisible = (p) => !(DE_LA_RONDA.includes(p) && sinArbitros());
+    function ponerPestanasDeLaRonda() {
+        const sin = sinArbitros();
+        DE_LA_RONDA.forEach((p) => { $("pest-" + p).hidden = sin; });
+        // Y en «Árbitros y mesas», lo que actúa sobre las tablets (códigos en papel, modo concentración, «¿Dónde juega?»).
+        ["codigos-arbitros", "concentracion-todas", "todas-mesas-admin"].forEach((id) => { $(id).hidden = sin; });
+        $("pestanas-nota").hidden = !sin;
+        const abierta = PANELES.find((p) => !$("panel-" + p).hidden);
+        if (abierta && !pestanaVisible(abierta)) abrirPanel("arbitros");
+    }
+
     function abrirPanel(nombre, enfocar) {
         if (!PANELES.includes(nombre)) nombre = "ronda";
+        if (!pestanaVisible(nombre)) nombre = "arbitros";
         for (const p of PANELES) {
             const sel = p === nombre;
             const b = $("pest-" + p);
@@ -141,12 +158,13 @@
         if (nombre === "transmision") window.CentroamericanoTransmision.cargar();
     }
     function teclaPestana(ev) {
-        const i = PANELES.indexOf(ev.currentTarget.dataset.panel);
+        const visibles = PANELES.filter(pestanaVisible); // las flechas saltan las pestañas escondidas
+        const i = visibles.indexOf(ev.currentTarget.dataset.panel);
         const salto = { ArrowRight: 1, ArrowLeft: -1 }[ev.key];
-        const j = salto ? (i + salto + PANELES.length) % PANELES.length : ev.key === "Home" ? 0 : ev.key === "End" ? PANELES.length - 1 : null;
+        const j = salto ? (i + salto + visibles.length) % visibles.length : ev.key === "Home" ? 0 : ev.key === "End" ? visibles.length - 1 : null;
         if (j == null) return;
         ev.preventDefault();
-        abrirPanel(PANELES[j], true);
+        abrirPanel(visibles[j], true);
     }
 
     // ------------------------------------------------------------- barra de estado (sin sonido: en un torneo no puede haber ruido)
@@ -1002,6 +1020,7 @@
         const { data, error } = await sb.from("centroamericano_asignaciones").select("*").range(0, 499);
         if (error) { avisar("No se pudieron leer los enlaces: " + error.message, true); return; }
         asignaciones = (data || []).filter((a) => dentro(a.tnr));
+        ponerPestanasDeLaRonda();
         pintarAsignaciones();
         pintarDestinos();
         firmaRonda = "";

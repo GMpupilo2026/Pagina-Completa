@@ -366,6 +366,7 @@ body:has(#control-tiempos:not([hidden])) .cam-fab { right: auto; left: 1rem; }
 .dark .cam-pestana[aria-selected="true"] { background: var(--cac-morado); color: #fff; border-color: var(--cac-morado); }
 .cam-contador { display: inline-block; min-width: 1.6rem; text-align: center; font-size: 0.85rem; font-weight: 800; background: var(--cac-rojo); color: #fff; border-radius: 9999px; padding: 0 0.45rem; }
 .cam-contador[hidden] { display: none; }
+.cam-pestana[hidden] { display: none; }
 
 .cam-pedido { border: 2px solid var(--cac-rojo); border-radius: 1rem; padding: 0.8rem 1rem; background: #fff; color: var(--cac-morado-hondo); }
 .dark .cam-pedido { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); }
@@ -697,6 +698,7 @@ body:has(#control-tiempos:not([hidden])) .cam-fab { right: auto; left: 1rem; }
 
 /* El modo concentración en la organización: la barra de arriba de la tabla y el aviso de «fuera de la pantalla» de cada fila. */
 .cam-concentracion { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.6rem; margin: 0.4rem 0 0.8rem; }
+.cam-concentracion[hidden] { display: none; }
 .cam-concentracion .cam-herramientas-nota { flex-basis: 100%; margin: 0; }
 .cam-salidas[data-fuera="si"] { font-weight: 800; }
 .cam-salidas[data-fuera="no"] { color: #7a4a00; font-weight: 700; }
