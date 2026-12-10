@@ -74,6 +74,17 @@ ok("el aviso de las piezas trabadas dice la posible ilegal", (() => {
   const a = TX.avisos(comoLaFuncion(NORMAL, { trabada: true, trabada_jugada: JP }), Object.assign({}, CAT, { tableros: [] }), AHORA).find((x) => x.tipo === "trabada");
   return !!a && a.texto.includes(" una jugada ilegal. " + JP + " Hay que dejar el tablero");
 })());
+ok("a la tablet del árbitro le llega la versión corta, que empieza por la posible ilegal y cabe entera en el aviso (480 caracteres)", (() => {
+  // El motivo más largo que puede salir: el del enroque, con nombres y categoría largos.
+  const largo = "Según las piezas, después de Cxe5, las negras jugaron el enroque O-O-O: es ilegal, porque le tocaba a las blancas, y además no se puede enrocar así (el rey o la torre ya se movieron, o el rey está en jaque o pasa por una casilla atacada).";
+  const ok1 = TX.avisos(comoLaFuncion(NORMAL, { trabada: true, trabada_jugada: JP }), Object.assign({}, CAT, { tableros: [] }), AHORA).find((x) => x.tipo === "trabada");
+  const ok2 = TX.avisos(comoLaFuncion(NORMAL, { trabada: true, trabada_jugada: largo }), Object.assign({}, CAT, { tableros: [] }), AHORA).find((x) => x.tipo === "trabada");
+  const enviado = (x) => "tablero 999 (Sub-18 Absoluto Femenino Categoría Mayor): " + x.titulo + ". " + x.textoMesa;
+  return ok1.textoMesa.startsWith(JP + " Revisa la mesa") && ok2.textoMesa.includes(largo) && enviado(ok2).length <= 480 && enviado(ok1).length <= 480;
+})());
+ok("sin la jugada probable, la versión corta igual dice qué hacer", /^Una pieza mal puesta, que se cayó, o una jugada ilegal\. Revisa la mesa/.test(
+  TX.avisos(comoLaFuncion(NORMAL, { trabada: true }), Object.assign({}, CAT, { tableros: [] }), AHORA).find((x) => x.tipo === "trabada").textoMesa));
+ok("«Avisar al árbitro» manda la versión corta si el aviso la trae", /x\.titulo \+ "\. " \+ \(x\.textoMesa \|\| x\.texto\)/.test(leer("js/centroamericano-transmision.js")));
 ok("la función pasa la jugada probable", /trabada_jugada: p\.trabada && typeof p\.trabada_jugada === "string"/.test(leer("supabase/functions/centroamericano-transmision/index.ts")));
 ok("trabada pero ya terminada: no avisa", !tipos(comoLaFuncion(NORMAL, { trabada: true, resultado: "1-0" })).includes("trabada"));
 ok("el tablero sin señal deja de transmitir: «desconectado»", tipos(comoLaFuncion(NORMAL, { sin_senal: true })).includes("desconectado"));

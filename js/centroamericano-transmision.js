@@ -171,6 +171,10 @@
             // Qué se jugó según las piezas (DgtLector.jugadaProbable, en la computadora de los tableros): la posible ilegal.
             (p.trabada_jugada ? " " + p.trabada_jugada : "") +
             " Hay que dejar el tablero como está la partida de verdad; mientras tanto no se transmite lo que se juegue.", n);
+        // A la tablet del árbitro de mesa le llega una versión corta (el aviso se guarda con 500 caracteres como mucho):
+        // primero la posible ilegal, que es lo que va a mirar en la mesa, y lo que tiene que hacer.
+        if (p.trabada && !terminada && !resArb) out[out.length - 1].textoMesa = (p.trabada_jugada ? p.trabada_jugada + " " : "Una pieza mal puesta, que se cayó, o una jugada ilegal. ") +
+            "Revisa la mesa y deja el tablero como está la partida de verdad: mientras tanto no se transmite.";
         // Una jugada que chess.js no acepta: el tablero leyó algo que no es una jugada.
         if (a.ilegal) poner("ilegal", terminada || resArb ? "revisar" : "urgente", "La transmisión trae una jugada imposible (" + a.ilegal.jugada + "): una pieza quedó mal puesta, se cayó o el tablero leyó mal. Hay que dejar el tablero como está la partida de verdad (lo hace el árbitro, con la planilla); desde ahí no se puede seguir la partida.", a.ilegal.ply);
         // Jugadas de antes de la ronda: el tablero no se reinició.
@@ -596,7 +600,8 @@
             pintar();
             return;
         }
-        const texto = "tablero " + t.tablero + " (" + c.nombre + "): " + x.titulo + ". " + x.texto;
+        // `textoMesa`: la versión corta para la tablet, si el aviso trae una (la trabada, con la posible ilegal).
+        const texto = "tablero " + t.tablero + " (" + c.nombre + "): " + x.titulo + ". " + (x.textoMesa || x.texto);
         try {
             const r = await llamar("avisar", { clave: x.clave, tnr: c.tnr, ronda: c.ronda, mesa: t.cr.mesa, texto });
             avisados.set(x.clave, { en: new Date().toISOString(), por: (datos && datos.nombre) || "", a: r.a, leido: null });

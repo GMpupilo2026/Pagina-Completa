@@ -21535,7 +21535,11 @@ encargado mira desde su QR, no conecta.
   solo con la partida trabada) en el `jsonb` que ya guardaba
   `centroamericano_dgt_publicar`, así que **no hizo falta migración**; la Edge
   Function lo pasa tal cual y la pantalla lo pinta como texto. También sale en
-  los avisos de la sala de `pareo-dgt.html`. Lo prueban
+  los avisos de la sala de `pareo-dgt.html`, y en la tablet del árbitro de
+  mesa cuando el encargado le manda el aviso: ahí va una versión corta
+  (`textoMesa`: la posible ilegal y qué hacer), porque `centroamericano_avisos`
+  guarda 500 caracteres y la Edge Function corta a 480, y el aviso entero con
+  la jugada pasa de 600: se perdía justo la jugada. Lo prueban
   `verificar-pareo-dgt-lector.js` (los casos, uno por motivo) y
   `verificar-mesa-dgt-usb.js` (la fila, la función y el aviso).
 - **Lo que no hace**: «Cambiar jugadores» de la pantalla del encargado es de
