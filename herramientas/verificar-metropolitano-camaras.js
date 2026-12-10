@@ -72,7 +72,7 @@ const funcionSql = (m, nombre) => (new RegExp("function public\\." + nombre + "\
 /* ---------------------------------------------------------------- sin navegador */
 console.log("=== La base ===");
 {
-  const pm = leer("supabase/migraciones/20261210165832_metropolitano_transmision_publico.sql");
+  const pm = leer("supabase/migraciones/20261210172403_metropolitano_transmision_publico.sql");
   const ponerPub = funcionSql(pm, "metropolitano_transmision_publico_poner");
   cierto("lo publicado lo escribe solo administración (con coalesce) y no anon", /if not coalesce\(\(select public\.soy_admin\(\)\), false\) then/.test(ponerPub) && /revoke execute on function public\.metropolitano_transmision_publico_poner\(jsonb\) from public, anon;/.test(pm));
   cierto("valida torneo, claves, Lichess, mesas (hasta 12), rondas (1 a 11), clasificación y chess-results", ["'A', 'B', 'U14', 'BLITZ'", "'lichess', 'mesas', 'rondas', 'clasificacion', 'chess'", "[A-Za-z0-9]{8}", "<= 12", "between 1 and 11", "'boolean'", "[1-9][0-9]{0,8}"].every((x) => ponerPub.includes(x)));
