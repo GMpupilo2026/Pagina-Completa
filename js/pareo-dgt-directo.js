@@ -1019,7 +1019,7 @@
 
     // La línea de tiempo de la mesa elegida: solo si está abierta (y si cambió).
     // En 24 horas («19:03:12»): en una línea de tiempo se lee y se compara mejor que «7:03:12 p. m.».
-    const horaDe = (ms) => (window.HoraCR ? HoraCR.hora(new Date(ms), { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) : new Date(ms).toLocaleTimeString());
+    const horaDe = (ms) => (window.HoraCR ? HoraCR.hora(new Date(ms), { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) : new Date(ms).toLocaleTimeString("es-CR", { timeZone: "America/Costa_Rica", hour12: false }));
     function pintarLinea(t) {
         const det = $("directo-linea"), ol = $("directo-linea-lista");
         const p = t && t.juego && t.juego.partida;
