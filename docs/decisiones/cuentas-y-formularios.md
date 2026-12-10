@@ -3199,6 +3199,18 @@ detalle línea por línea y el formulario para anotar.
   (`MetropolitanoReglas.PREMIOS`, de las bases) y el IVA de lo cobrado, que es
   de Hacienda y no de la organización. Así nadie tiene que anotar los premios
   a mano (y si los anota, se cuentan dos veces: no anotarlos).
+- **Los árbitros también se suman solos** (pedido del dueño, 10/12/2026): cada
+  inscripción activa con rol `arbitro` cuesta ₡180 000 si es nacional y $250
+  si es extranjera (`origen = 'fuera'`; si no lo dice, el país donde vive). A
+  todos se les da el almuerzo de Angie de cada día del menú, y a los
+  extranjeros además el desayuno y la cena. Los precios y los días salen de
+  `MetropolitanoAlimentacion` (una sola copia del menú; del desayuno, la
+  opción más cara, para no quedarse corto). Lo que va en colones se pasa a
+  dólares al tipo de cambio de hoy y no se guarda: la cuenta cambia con cada
+  árbitro que se inscribe. Tampoco se anotan a mano. Jean Carlo Quesada
+  (inscripción n.º 155) entra sin cobrar: está en `SIN_HONORARIO`, por el id
+  de su inscripción, y solo se le cuentan las comidas; la línea «Sin cobrar»
+  lo dice con su nombre.
 - **Los pagos por revisar no cuentan en el saldo** hasta verificarlos: se dice
   aparte cuánto quedaría si se verifican (sin su IVA).
 - **Lo demás se anota a mano** en `public.metropolitano_movimientos`

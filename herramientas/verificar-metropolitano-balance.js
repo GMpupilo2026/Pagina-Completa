@@ -6,7 +6,11 @@
  * y una por revisar), el tipo de cambio en ₡500 y la tabla
  * metropolitano_movimientos en memoria. Comprueba:
  *   - lo automático: lo cobrado y verificado entra; los premios de los cuatro
- *     torneos y el IVA salen; lo por revisar no cuenta en el saldo, solo en la
+ *     torneos y el IVA salen; los árbitros salen con sus honorarios (₡180 000
+ *     el nacional, $250 el extranjero) y las comidas de Angie (el almuerzo a
+ *     todos; desayuno y cena a los extranjeros), Jean Quesada sin honorario
+ *     pero con su almuerzo, y el que no dice de dónde
+ *     viene se juzga por el país donde vive; lo por revisar no cuenta en el saldo, solo en la
  *     línea de «si se verifican»;
  *   - el saldo en rojo con «Faltan $X» escrito, y en verde con «Cubierto»;
  *   - anotar un gasto en colones lo guarda con el tipo de cambio y lo pasa a
@@ -34,9 +38,19 @@ const INSCRIPCIONES = [
   ins({ id: "i1", numero: 1, monto_usd: 100 }),
   ins({ id: "i2", numero: 2, nombre: "Luis", torneos: ["A"], clasico: "A", monto_usd: 113, iva_usd: 13 }),
   ins({ id: "i3", numero: 3, nombre: "Eva", sexo: "f", monto_usd: 50, pago_estado: "por_revisar" }),
+  ins({ id: "i4", numero: 4, nombre: "Rita", rol: "arbitro", torneos: [], clasico: null, origen: "cr" }),
+  ins({ id: "i5", numero: 5, nombre: "Hugo", rol: "arbitro", torneos: [], clasico: null, origen: "fuera", pais_residencia: "Honduras" }),
+  ins({ id: "i6", numero: 6, nombre: "Iris", rol: "arbitro", torneos: [], clasico: null, pais_residencia: "Panamá" }),
+  // Jean Carlo Quesada entra sin cobrar: sin honorario, con el almuerzo.
+  ins({ id: "8a92d189-a688-41a8-846d-342fdf1131e4", numero: 7, nombre: "Jean Carlo", apellidos: "Quesada Arauz", rol: "arbitro", torneos: [], clasico: null, origen: "cr" }),
 ];
+// Los árbitros a ₡500 el dólar: 1 nacional que cobra (₡180 000 = $360), 1 que
+// no cobra (Jean) y 2 extranjeros ($500); 4 × 5 almuerzos × ₡3000 = $120; a los 2 extranjeros, 5 desayunos ×
+// ₡2500 y 4 cenas × ₡3000 = $98.
+const ARBITROS = 360 + 500 + 120 + 98;
 // Los premios de las bases: A 2200, B 1350, U14 610, Blitz 900.
 const PREMIOS = 2200 + 1350 + 610 + 900;
+const FIJOS = PREMIOS + ARBITROS;
 
 (async () => {
   const nav = await chromium.launch();
@@ -71,8 +85,12 @@ const PREMIOS = 2200 + 1350 + 610 + 900;
     console.log("   Lo automático");
     let t = await txt();
     cierto("ingresos: lo cobrado y verificado ($213.00), sin lo por revisar", /Ingresos\$213\.00/.test(t), t);
-    cierto("gastos: los premios y el IVA ($" + (PREMIOS + 13) + ".00)", t.includes("Gastos$" + (PREMIOS + 13) + ".00"), t);
-    const falta = PREMIOS + 13 - 213;
+    cierto("gastos: los premios, los árbitros y el IVA ($" + (FIJOS + 13) + ".00)", t.includes("Gastos$" + (FIJOS + 13) + ".00"), t);
+    cierto("los honorarios de los árbitros, cada uno en su moneda", t.includes("1 árbitro nacional × ₡180") && t.includes("$360.00") && t.includes("2 árbitros extranjeros × $250.00") && t.includes("$500.00"), t);
+    cierto("los almuerzos de Angie para todos los árbitros", t.includes("Almuerzos de Angie para 4 árbitros: 5 días × ₡3") && t.includes("$120.00"), t);
+    cierto("Jean Quesada no cobra honorario y se dice", t.includes("Sin cobrar (solo las comidas): Jean Carlo Quesada Arauz"), t);
+    cierto("desayunos y cenas solo para los extranjeros", t.includes("Desayunos y cenas de Angie para 2 árbitros extranjeros: 5 desayunos × ₡2") && t.includes("4 cenas") && t.includes("$98.00"), t);
+    const falta = FIJOS + 13 - 213;
     igual("el saldo, en rojo", await saldo().getAttribute("data-balance"), "faltan");
     cierto("y dice cuánto falta, escrito", t.includes("Faltan $" + falta + ".00 para cubrirlo todo"), t);
     cierto("lo por revisar se dice aparte", t.includes("Si se verifica el pago por revisar ($50.00 sin el IVA), el saldo quedaría en −$" + (falta - 50) + ".00"), t);
@@ -86,21 +104,21 @@ const PREMIOS = 2200 + 1350 + 610 + 900;
     await p.selectOption("#bal-moneda", "CRC");
     cierto("en colones avisa el tipo de cambio de hoy", /₡500 por dólar/.test(await txt()));
     await p.click("#balance button[type=submit]");
-    await p.waitForFunction(() => /Gastos\$5173\.00/.test(document.getElementById("balance").textContent.replace(/\s+/g, " ")), null, { timeout: 5000 }).catch(() => {});
+    await p.waitForFunction((g) => document.getElementById("balance").textContent.replace(/\s+/g, " ").includes(g), "Gastos$" + (FIJOS + 113) + ".00", { timeout: 5000 }).catch(() => {});
     igual("se guarda con la moneda y el tipo de cambio", insertados.map((f) => [f.tipo, f.monto, f.moneda, f.tipo_cambio]), [["gasto", 50000, "CRC", 500]]);
     t = await txt();
-    cierto("₡50 000 a ₡500 suman $100 a los gastos", t.includes("Gastos$" + (PREMIOS + 113) + ".00"), t);
+    cierto("₡50 000 a ₡500 suman $100 a los gastos", t.includes("Gastos$" + (FIJOS + 113) + ".00"), t);
     cierto("lo escrito va como texto", (await p.locator("#balance b").count()) === 0 && t.includes("Albergue <b>Estadio</b>"));
 
     await p.selectOption("#bal-tipo", "ingreso");
     cierto("el botón dice lo que hace", (await p.textContent("#balance button[type=submit]")).trim() === "Anotar el ingreso");
     await p.fill("#bal-concepto", "Patrocinio");
-    await p.fill("#bal-monto", "6000");
+    await p.fill("#bal-monto", "8000");
     await p.selectOption("#bal-moneda", "USD");
     await p.click("#balance button[type=submit]");
     await p.waitForFunction(() => document.querySelector("#balance [data-balance]").dataset.balance === "cubierto", null, { timeout: 5000 }).catch(() => {});
     igual("con el patrocinio, el saldo en verde", await saldo().getAttribute("data-balance"), "cubierto");
-    const sobra = 6213 - (PREMIOS + 113);
+    const sobra = 8213 - (FIJOS + 113);
     t = await txt();
     cierto("y dice «Cubierto» con lo que sobra", t.includes("✓ Cubierto: sobran $" + sobra + ".00"), t);
     igual("el ingreso en dólares va sin tipo de cambio", insertados[1].tipo_cambio, null);

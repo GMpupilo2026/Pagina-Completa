@@ -9,8 +9,15 @@
  *   - ingreso: lo cobrado y verificado de las inscripciones activas (la misma
  *     cuenta que la ficha «Cobrado y verificado»);
  *   - gasto: los premios de los cuatro torneos (MetropolitanoReglas.PREMIOS) y
- *     el IVA de lo cobrado, que es de Hacienda y no de la organización.
- * Lo demás (el albergue, la comida, los árbitros, un patrocinio) se anota a
+ *     el IVA de lo cobrado, que es de Hacienda y no de la organización;
+ *   - gasto: los árbitros inscritos (rol «arbitro»), con lo que el dueño
+ *     fijó el 10/12/2026: ₡180 000 cada nacional y $250 cada extranjero
+ *     (origen «fuera»); a todos, el almuerzo de Angie de cada día del menú, y a
+ *     los extranjeros además el desayuno y la cena. Los precios salen del menú
+ *     (MetropolitanoAlimentacion); del desayuno, la opción más cara. Lo que va
+ *     en colones se pasa a dólares al tipo de cambio de hoy, porque la cuenta
+ *     cambia con cada árbitro que se inscribe.
+ * Lo demás (el albergue, la comida del resto, un patrocinio) se anota a
  * mano en public.metropolitano_movimientos (solo administración; cada cambio
  * queda en la bitácora). Un monto en colones se pasa a dólares con el tipo de
  * cambio de venta del día en que se anota, y ese queda guardado: el balance no
@@ -58,6 +65,36 @@
     else if (movimientos) pintar();
   }
 
+  /* Los árbitros: honorarios y comidas de Angie (ver la cabecera). */
+  const HONORARIO_NACIONAL_CRC = 180000, HONORARIO_EXTRANJERO_USD = 250;
+  /* Los árbitros que entran sin cobrar (sí reciben las comidas), por el id de
+     su inscripción: Jean Carlo Quesada Arauz, n.º 155 (pedido del dueño,
+     10/12/2026). */
+  const SIN_HONORARIO = ["8a92d189-a688-41a8-846d-342fdf1131e4"];
+  const deAfuera = (x) => (x.origen ? x.origen === "fuera" : !/^costa rica$/i.test(String(x.pais_residencia || "")));
+  function arbitros() {
+    const arb = act.filter((x) => x.rol === "arbitro");
+    const gratis = arb.filter((x) => SIN_HONORARIO.includes(x.id));
+    const cobran = arb.filter((x) => !SIN_HONORARIO.includes(x.id));
+    const ext = arb.filter(deAfuera).length;
+    const extCobran = cobran.filter(deAfuera).length, nacCobran = cobran.length - extCobran;
+    const crcAUsd = (crc) => crc / R.TIPO_CAMBIO;
+    const n = (k, uno, varios) => k + " " + (k === 1 ? uno : varios);
+    const out = [];
+    if (nacCobran) out.push({ concepto: n(nacCobran, "árbitro nacional", "árbitros nacionales") + " × " + R.colones(HONORARIO_NACIONAL_CRC), usd: crcAUsd(nacCobran * HONORARIO_NACIONAL_CRC) });
+    if (extCobran) out.push({ concepto: n(extCobran, "árbitro extranjero", "árbitros extranjeros") + " × " + R.dinero(HONORARIO_EXTRANJERO_USD), usd: extCobran * HONORARIO_EXTRANJERO_USD });
+    if (gratis.length) out.push({ concepto: "Sin cobrar (solo las comidas): " + gratis.map((x) => x.nombre + " " + x.apellidos).join(", "), usd: 0 });
+    const A = window.MetropolitanoAlimentacion;
+    if (!A || !arb.length) return out;
+    const almuerzos = A.DIAS.filter((d) => d.almuerzo).length, cenas = A.DIAS.filter((d) => d.cena).length;
+    const desayunos = A.DIAS.length, precioDesayuno = Math.max(...A.DESAYUNOS.map((d) => d.precio));
+    out.push({ concepto: "Almuerzos de Angie para " + n(arb.length, "árbitro", "árbitros") + ": " + almuerzos + " días × " + R.colones(A.PRECIO_ALMUERZO),
+      usd: crcAUsd(arb.length * almuerzos * A.PRECIO_ALMUERZO) });
+    if (ext) out.push({ concepto: "Desayunos y cenas de Angie para " + n(ext, "árbitro extranjero", "árbitros extranjeros") + ": " + desayunos + " desayunos × " + R.colones(precioDesayuno) + " y " + cenas + " cenas × " + R.colones(A.PRECIO_CENA),
+      usd: crcAUsd(ext * (desayunos * precioDesayuno + cenas * A.PRECIO_CENA)) });
+    return out;
+  }
+
   /* Las líneas del balance: las automáticas primero, luego las anotadas. */
   function lineas() {
     const verificadas = act.filter((x) => x.pago_estado === "verificado");
@@ -67,6 +104,7 @@
     const out = [{ tipo: "ingreso", concepto: "Inscripciones cobradas y verificadas (" + verificadas.length + ")", usd: cobrado, auto: true }];
     premios.forEach(([t, v]) => out.push({ tipo: "gasto", concepto: "Premios del " + (R.TORNEOS[t] ? R.TORNEOS[t].nombre : t) + " (de las bases)", usd: v, auto: true }));
     if (iva > 0) out.push({ tipo: "gasto", concepto: "IVA de lo cobrado (es de Hacienda)", usd: iva, auto: true });
+    arbitros().forEach((l) => out.push(Object.assign({ tipo: "gasto", auto: true }, l)));
     (movimientos || []).forEach((m) => out.push({ tipo: m.tipo, concepto: m.concepto, usd: usdDe(m), mov: m }));
     return out;
   }
@@ -87,7 +125,7 @@
     const marco = el("div", "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4");
     marco.append(el("h2", "font-serif text-xl font-bold text-brand-800 dark:text-white mb-1", "Balance: ingresos y gastos"));
     marco.append(el("p", "text-xs text-brand-500 dark:text-brand-300 mb-3 max-w-3xl",
-      "Lo cobrado y verificado, los premios y el IVA se suman solos; lo demás se anota abajo. Los pagos por revisar no cuentan hasta verificarlos."));
+      "Lo cobrado y verificado, los premios, el IVA y los árbitros inscritos (honorarios y comidas de Angie) se suman solos; lo demás se anota abajo: no anotes a mano a los árbitros ni sus comidas. Los pagos por revisar no cuentan hasta verificarlos."));
     if (errorLectura) marco.append(el("p", "text-sm font-semibold text-red-700 dark:text-red-300 mb-2", "No se pudieron leer los gastos e ingresos anotados: " + errorLectura));
 
     // Las tres cifras.
