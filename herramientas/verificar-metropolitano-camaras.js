@@ -40,6 +40,13 @@
  *     demás, «Poner todas» las pone; lo grabado lleva el marco del torneo
  *     (las hojas arriba, la franja azul abajo), también con una sola cámara;
  *     cada tarjeta dice la batería y si el celular se puede bloquear;
+ *   - partidas, rondas y clasificación para el público: la sala de control
+ *     (solo administración) llena lo publicado, «Revisar» trae las mesas de
+ *     Lichess, «Publicar» manda los cuatro torneos con su número de
+ *     chess-results, y una forma mala no se manda; la página pública incrusta
+ *     solo las mesas elegidas (o la ronda entera), pinta las rondas
+ *     publicadas y la clasificación como texto, y sin nada publicado no
+ *     muestra la sección;
  *   - el celular cámara: con el permiso dado arranca solo, publica solo video
  *     y dice qué cámara es; la guarda de su tarea no lo saca de la página;
  *     dice la batería y, si la pantalla se puede apagar, ofrece «Evitar que
@@ -64,6 +71,18 @@ const funcionSql = (m, nombre) => (new RegExp("function public\\." + nombre + "\
 
 /* ---------------------------------------------------------------- sin navegador */
 console.log("=== La base ===");
+{
+  const pm = leer("supabase/migraciones/20261210172403_metropolitano_transmision_publico.sql");
+  const ponerPub = funcionSql(pm, "metropolitano_transmision_publico_poner");
+  cierto("lo publicado lo escribe solo administración (con coalesce) y no anon", /if not coalesce\(\(select public\.soy_admin\(\)\), false\) then/.test(ponerPub) && /revoke execute on function public\.metropolitano_transmision_publico_poner\(jsonb\) from public, anon;/.test(pm));
+  cierto("valida torneo, claves, Lichess, mesas (hasta 12), rondas (1 a 11), clasificación y chess-results", ["'A', 'B', 'U14', 'BLITZ'", "'lichess', 'mesas', 'rondas', 'clasificacion', 'chess'", "[A-Za-z0-9]{8}", "<= 12", "between 1 and 11", "'boolean'", "[1-9][0-9]{0,8}"].every((x) => ponerPub.includes(x)));
+  cierto("lo publicado lo lee cualquiera (es lo que ya está a la vista)", /grant execute on function public\.metropolitano_transmision_publico\(\) to anon, authenticated;/.test(pm));
+  cierto("y la bitácora lo anota", /interno\.auditar\('camara', 'camaras', 'retraso_s', 'publico'\)/.test(pm));
+  const fn = leer("supabase/functions/metropolitano-chess-results/index.ts");
+  cierto("la función lee lo publicado de la base, no de la página (el número sale de «chess»)", /rpc\("metropolitano_transmision_publico"\)/.test(fn) && /Number\(o && o\.chess\)/.test(fn) && !/cuerpo\.(chess|tnr\b|rondas)/.test(fn));
+  cierto("y solo pide la clasificación (art=1) y el pareo (art=2)", /art: 1 \| 2/.test(fn) && /art=\$\{art\}/.test(fn));
+  cierto("los lectores de chess-results son una sola copia (_compartido), también para sala-jugadores", /from "\.\/chess-results-tablas\.ts"/.test(fn) && /from "\.\/chess-results-tablas\.ts"/.test(leer("supabase/functions/sala-jugadores/index.ts")) && !/^function tablaCRs1/m.test(leer("supabase/functions/sala-jugadores/index.ts")) && /"metropolitano-chess-results": \["chess-results-tablas\.ts"\]/.test(leer("herramientas/funciones-armar.js")));
+}
 {
   const m = leer("supabase/migraciones/20261208223924_metropolitano_camaras.sql");
   const c = leer("supabase/migraciones/20261209015510_metropolitano_camaras_cloudflare.sql");
@@ -383,6 +402,7 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       let estado = { al_aire: false, retraso_s: 900, tramo: null, listo: false, tipo: null, pedazos: [] };
       const traidos = [];
       await p.route("**/en-vivo/metropolitano.json", (r) => json(r, estado));
+      await p.route("**/rest/v1/rpc/metropolitano_transmision_publico", (r) => json(r, {}));
       await p.route("**/en-vivo/p/**", (r) => { const i = Number(r.request().url().split("/").pop()); traidos.push(r.request().url().replace(/^.*\/en-vivo\//, "")); return r.fulfill({ contentType: "video/webm", body: Buffer.from(pedazos.datos[i], "base64") }); });
       await p.addInitScript(() => { const MS = window.MediaSource; window.__fuentes = 0; window.MediaSource = class extends MS { constructor() { super(); window.__fuentes++; } }; });
       await p.goto(BASE + "/metropolitano-en-vivo.html");
@@ -616,6 +636,110 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       await p.waitForFunction(() => /Listo/.test(document.getElementById("estado").textContent));
       const sacado = (pedidos.filter((x) => x.rpc).pop() || {}).rpc || {};
       igual("«Sacar del aire» en la segunda deja solo la primera (sin lista: una sola)", [sacado.p_camara, sacado.p_camaras], [CAM, undefined]);
+      cierto("sin errores en la página", !errores.length, errores);
+      await p.close();
+    }
+
+    /* ----- Partidas, rondas y clasificación para el público ----- */
+    const TOUR = "TourAbc1", RONDA = "RondaAb2";
+    const PGN = [1, 2, 3].map((m) => '[Event "Metropolitano A"]\n[White "Blancas ' + m + (m === 2 ? ' <b>x</b>' : "") + '"]\n[Black "Negras ' + m + '"]\n[Result "*"]\n[Board "' + m + '"]\n[GameURL "https://lichess.org/broadcast/metro-a/ronda-2/' + RONDA + '/Juego00' + m + '"]\n\n1. e4 *').join("\n\n\n");
+    const LICHESS = async (p) => {
+      const pedidos = [];
+      await p.route("https://lichess.org/**", (r) => {
+        const u = new URL(r.request().url());
+        pedidos.push(u.pathname);
+        if (u.pathname === "/api/broadcast/" + TOUR) return json(r, { tour: { id: TOUR }, defaultRoundId: RONDA, rounds: [{ id: RONDA, name: "Ronda 2", url: "https://lichess.org/broadcast/metro-a/ronda-2/" + RONDA, ongoing: true }] });
+        if (u.pathname === "/api/broadcast/-/-/" + RONDA) return json(r, { tour: { id: TOUR }, round: { id: RONDA } });
+        if (u.pathname === "/api/broadcast/round/" + RONDA + ".pgn") return r.fulfill({ contentType: "application/x-chess-pgn", body: PGN });
+        if (u.pathname.startsWith("/embed/")) return r.fulfill({ contentType: "text/html", body: "<!doctype html><title>partida</title>" });
+        return r.fulfill({ status: 404, body: "" });
+      });
+      return pedidos;
+    };
+    const PUBLICADO = { A: { chess: 1559854, lichess: TOUR, mesas: [1, 3], rondas: [1], clasificacion: true } };
+
+    console.log("\n=== Partidas, rondas y clasificación: la sala de control ===");
+    {
+      const { p, pedidos, errores } = await salaDeControl("organiza", { camara: null, retraso_s: 900, grabador: null }, UNA);
+      await p.route("**/rest/v1/rpc/metropolitano_transmision_publico", (r) => json(r, PUBLICADO));
+      await p.route("**/rest/v1/rpc/metropolitano_transmision_publico_poner", (r) => { pedidos.push({ publicar: JSON.parse(r.request().postData()) }); return json(r, { ok: true }); });
+      const lichess = await LICHESS(p);
+      await p.reload();
+      await p.locator("#publico fieldset[data-torneo='A']").waitFor({ state: "visible", timeout: 10000 });
+      igual("hay una caja por torneo (A, B, U14 y Blitz)", await p.locator("#publico fieldset").evaluateAll((f) => f.map((x) => x.dataset.torneo)), ["A", "B", "U14", "BLITZ"]);
+      const A = p.locator("#publico fieldset[data-torneo='A']");
+      await p.waitForFunction(() => document.getElementById("pub-mesas-A").value === "1, 3");
+      cierto("llena lo publicado: Lichess, «solo estas mesas» 1 y 3, la ronda 1 y la clasificación", /TourAbc1$/.test(await p.inputValue("#pub-lichess-A")) && await A.locator("input[value='estas']").isChecked() && await A.locator("input.ronda[value='1']").isChecked() && !(await A.locator("input.ronda[value='2']").isChecked()) && await A.locator("input.clasif").isChecked());
+      igual("los clásicos ofrecen 9 rondas", await A.locator("input.ronda").count(), 9);
+      await A.locator("button.revisar").click();
+      await A.locator("ul li").first().waitFor({ timeout: 10000 });
+      const filas = await A.locator("ul li").allTextContents();
+      cierto("«Revisar» trae las partidas de la ronda en curso, por mesa, como texto", filas.length === 3 && /^Mesa 2 · Blancas 2 <b>x<\/b> – Negras 2$/.test(filas[1]) && (await A.locator("ul li b").count()) === 0, filas);
+      cierto("y marca las que ya estaban elegidas", await A.locator("ul li input").evaluateAll((xs) => xs.map((x) => x.checked).join()) === "true,false,true");
+      await A.locator("ul li").nth(1).locator("input").check();
+      igual("marcar una mesa la suma a la lista", await p.inputValue("#pub-mesas-A"), "1, 2, 3");
+      await A.locator("input.ronda[value='2']").check();
+      await p.click("#publico-guardar");
+      await p.waitForFunction(() => /Listo/.test(document.getElementById("publico-estado").textContent));
+      const pub = (pedidos.find((x) => x.publicar) || {}).publicar || {};
+      igual("«Publicar» manda los cuatro torneos, cada uno con su número de chess-results", Object.keys(pub.p || {}).map((t) => t + ":" + pub.p[t].chess), ["A:1559854", "B:1559860", "U14:1559863", "BLITZ:1559867"]);
+      igual("y lo de A tal cual quedó", pub.p && pub.p.A, { chess: 1559854, lichess: TOUR, mesas: [1, 2, 3], rondas: [1, 2], clasificacion: true });
+      igual("lo que no se tocó va vacío (la base lo deja exactamente así)", pub.p && pub.p.B, { chess: 1559860, mesas: [], rondas: [], clasificacion: false });
+      cierto("las partidas se piden a la transmisión pública de Lichess", lichess.includes("/api/broadcast/" + TOUR) && lichess.includes("/api/broadcast/round/" + RONDA + ".pgn"));
+      const antes = pedidos.length;
+      await p.locator("#publico fieldset[data-torneo='B'] input[value='estas']").check();
+      await p.fill("#pub-mesas-B", "1, dos");
+      await p.click("#publico-guardar");
+      await p.waitForTimeout(800);
+      cierto("unas mesas mal escritas no se mandan, y se dice por qué", !pedidos.slice(antes).some((x) => x.publicar) && /escribe las mesas/.test(await p.textContent("body")));
+      cierto("sin errores en la página", !errores.length, errores);
+      await p.close();
+    }
+    {
+      const { p, errores } = await salaDeControl("mira", { camara: null, retraso_s: 900, grabador: null }, UNA);
+      await p.waitForTimeout(800);
+      cierto("al equipo no se le muestra lo de publicar", !(await p.locator("#publico").isVisible()));
+      cierto("sin errores en la página", !errores.length, errores);
+      await p.close();
+    }
+
+    console.log("\n=== Partidas, rondas y clasificación: la página pública ===");
+    {
+      const p = await ctx.newPage();
+      const errores = []; p.on("pageerror", (e) => errores.push(e.message));
+      let publicado = PUBLICADO;
+      const pedidosCr = [];
+      await p.route("**/en-vivo/metropolitano.json", (r) => json(r, { al_aire: false, retraso_s: 900, tramo: null, listo: false, tipo: null, pedazos: [] }));
+      await p.route("**/rest/v1/rpc/metropolitano_transmision_publico", (r) => json(r, publicado));
+      await p.route("**/functions/v1/metropolitano-chess-results", (r) => {
+        pedidosCr.push(JSON.parse(r.request().postData()));
+        return json(r, { ok: true, leido: new Date().toISOString(), torneos: { A: {
+          rondas: [{ ronda: 1, mesas: [{ mesa: 1, blancas: { no: 1, titulo: "GM", nombre: "Uno <i>Alfa</i>" }, negras: { no: 9, titulo: "", nombre: "Nueve, Beta" }, resultado: "1 - 0" }, { mesa: 2, blancas: { no: 10, titulo: "", nombre: "Diez" }, negras: null, resultado: "bye" }] }],
+          clasificacion: { ronda: 1, jugadores: [{ puesto: 1, no: 1, titulo: "GM", nombre: "Uno <i>Alfa</i>", fed: "CRC", elo: 2500, puntos: "1" }, { puesto: 2, no: 10, titulo: "", nombre: "Diez", fed: "CRC", elo: 0, puntos: "1" }] },
+        } } });
+      });
+      await LICHESS(p);
+      await p.goto(BASE + "/metropolitano-en-vivo.html");
+      await p.locator("#publico").waitFor({ state: "visible", timeout: 10000 });
+      await p.waitForFunction(() => document.querySelectorAll("#publico-panel iframe").length === 2, null, { timeout: 10000 }).catch(() => {});
+      igual("incrusta solo las mesas elegidas (1 y 3), de la transmisión pública de Lichess", await p.locator("#publico-panel iframe").evaluateAll((f) => f.map((x) => x.getAttribute("src"))), ["https://lichess.org/embed/broadcast/metro-a/ronda-2/" + RONDA + "/Juego001", "https://lichess.org/embed/broadcast/metro-a/ronda-2/" + RONDA + "/Juego003"]);
+      cierto("cada partida dice su mesa y sus jugadores", /Mesa 1 · Blancas 1 – Negras 1/.test(await p.textContent("#publico-panel")));
+      cierto("la función de chess-results se llama sin decirle qué leer", pedidosCr.length >= 1 && pedidosCr.every((x) => JSON.stringify(x) === '{"accion":"publico"}'), pedidosCr);
+      const textoPanel = await p.textContent("#publico-panel");
+      cierto("pinta la ronda publicada: mesa, jugadores con título, resultado y el bye", /Rondas/.test(textoPanel) && /GM Uno <i>Alfa<\/i>/.test(textoPanel) && /1 - 0/.test(textoPanel) && /\(bye\)/.test(textoPanel), textoPanel.slice(0, 400));
+      cierto("y la clasificación, después de la ronda 1", /Clasificación/.test(textoPanel) && /Después de la ronda 1\./.test(textoPanel) && /2500/.test(textoPanel));
+      cierto("lo que viene de afuera no se vuelve HTML", (await p.locator("#publico-panel i").count()) === 0);
+      cierto("con un solo torneo publicado no hay botones de torneo", !(await p.locator("#publico-torneos").isVisible()));
+      // La ronda entera.
+      publicado = { A: { chess: 1559854, lichess: TOUR, mesas: "todas", rondas: [], clasificacion: false } };
+      await p.reload();
+      await p.waitForFunction(() => document.querySelectorAll("#publico-panel iframe").length === 1, null, { timeout: 10000 }).catch(() => {});
+      igual("«todas las mesas» incrusta la ronda entera", await p.locator("#publico-panel iframe").evaluateAll((f) => f.map((x) => x.getAttribute("src"))), ["https://lichess.org/embed/broadcast/metro-a/ronda-2/" + RONDA]);
+      // Nada publicado.
+      publicado = { A: { chess: 1559854, mesas: [], rondas: [], clasificacion: false } };
+      await p.reload();
+      await p.waitForTimeout(1500);
+      cierto("sin nada publicado, la sección no se muestra", !(await p.locator("#publico").isVisible()));
       cierto("sin errores en la página", !errores.length, errores);
       await p.close();
     }

@@ -767,6 +767,8 @@
       $("quitar").addEventListener("click", quitarDelAire);
       $("tomar").addEventListener("click", tomarGrabacion);
       $("poner-todas").addEventListener("click", ponerTodas);
+      // Las partidas, rondas y clasificación que ve el público (js/metropolitano-camaras-publico.js).
+      if (window.MetroCamarasPublico) window.MetroCamarasPublico.iniciar();
     }
     await leerTransmision();
     leerAparatos();

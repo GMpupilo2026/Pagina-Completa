@@ -3002,6 +3002,31 @@ público.
   muestra los pasos: apagar el ahorro de batería y subir el tiempo de
   pantalla. Una página no puede impedir que alguien apriete el botón de
   encendido; la página lo advierte.
+- **Partidas, rondas y clasificación junto con las cámaras** (pedido del
+  10/12/2026: «poder elegir qué partidas se pueden ver en ese lugar, poder
+  publicar alguna ronda o todas, clasificación»). En la sala de control,
+  solo administración, una caja por torneo: el enlace de la transmisión
+  pública de Lichess que arma Pareo para DGT, qué mesas se ven (ninguna,
+  todas o hasta 12 por número de mesa, para que la elección siga valiendo en
+  la ronda siguiente; «Revisar las partidas» trae la ronda en curso para
+  marcarlas), qué rondas se publican y si la clasificación. «Publicar» manda
+  los cuatro torneos y `metropolitano_transmision_publico_poner()` (solo
+  `soy_admin()`, valida cada clave) lo deja exactamente así en
+  `metropolitano_transmision.publico`, anotado en la bitácora. Lo lee
+  cualquiera con `metropolitano_transmision_publico()`: es lo que ya está a
+  la vista. Debajo del video, `metropolitano-en-vivo.html` incrusta las
+  partidas de Lichess (la ronda entera si son todas; una por mesa si no).
+  Lichess es la transmisión **pública**, que ya lleva su retraso: las
+  partidas nunca van más adelante que eso, aunque el video tenga otro
+  retraso. chess-results no deja incrustar sus páginas (`X-Frame-Options:
+  DENY`, visto el 10/12/2026), así que las rondas y la clasificación las lee
+  `metropolitano-chess-results` con `accion: "publico"`: el número de cada
+  torneo (`chess`, que la sala pone de `MetropolitanoReglas.TORNEOS`) y qué
+  rondas salen de la base, nunca de la página, y solo pide art=2 (todas las
+  rondas pareadas en una página) y art=1. Los lectores de esas tablas son
+  los de `sala-jugadores`, en una sola copia
+  (`_compartido/chess-results-tablas.ts`). Todo lo de afuera va por
+  `textContent`. Lo comprueba `verificar-metropolitano-camaras.js`.
 - **Dónde queda la grabación**: solo lo que sale al aire, en la cubeta privada
   de R2, una carpeta por tramo (`metropolitano/<fecha>-<hora de Costa
   Rica>-<letras>/`) con pedazos de unos 4 segundos que se reproducen solos.

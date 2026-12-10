@@ -25,10 +25,24 @@
 // CACHÉ: lo leído se guarda en la memoria de la función FRESCO_MS, para que
 // varias personas con la página abierta no le pidan lo mismo a chess-results.
 //
+// LO QUE VE EL PÚBLICO JUNTO CON LAS CÁMARAS (body.accion = "publico"): la
+// página pública de la transmisión (metropolitano-en-vivo.html) pide las
+// rondas y la clasificación que administración publicó en la sala de control.
+// chess-results no deja incrustar sus páginas (X-Frame-Options: DENY, visto el
+// 10/12/2026), así que se leen acá y la página las pinta. Qué se lee lo dice
+// SOLO la base (metropolitano_transmision_publico(), que puede llamar
+// cualquiera): el número de cada torneo (chess) y qué rondas y si la
+// clasificación. La página no elige nada: no hay forma de pedir otra cosa. De
+// cada torneo, a lo más dos páginas: la de pareos (art=2, que trae todas las
+// rondas armadas) y la clasificación (art=1). Los lectores son los de
+// sala-jugadores (_compartido/chess-results-tablas.ts). Ver «Partidas, rondas
+// y clasificación junto con las cámaras» en docs/decisiones/cuentas-y-formularios.md.
+//
 // verify_jwt en true: la clave anónima del enlace sin cuenta también es un JWT.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { listaInicial, nombreDelTorneo, type Inscrito } from "./lista-inicial.ts";
+import { leerClasificacion, leerRondas, type MesaCR } from "./chess-results-tablas.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -70,14 +84,77 @@ async function leer(tnr: number): Promise<Lectura> {
   return lectura;
 }
 
+// ------------------------------------------------------------- lo público
+
+const TORNEOS_PUBLICOS = ["A", "B", "U14", "BLITZ"];
+const paginas = new Map<string, { al: number; html: string | null; error?: string }>();
+
+// Una página de chess-results (art=1 o art=2) de un torneo, con su caché.
+async function pagina(tnr: number, art: 1 | 2): Promise<{ html: string | null; error?: string }> {
+  const llave = tnr + ":" + art;
+  const g = paginas.get(llave);
+  if (g && Date.now() - g.al < FRESCO_MS) return g;
+  let r: { al: number; html: string | null; error?: string };
+  try {
+    const res = await fetch(`https://s3.chess-results.com/tnr${tnr}.aspx?lan=2&art=${art}&turdet=YES`, {
+      headers: { "User-Agent": AGENTE, "Accept-Language": "es" },
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) throw new Error("chess-results respondió " + res.status);
+    r = { al: Date.now(), html: await res.text() };
+  } catch (e) {
+    // Si falla, lo último que se leyó sirve más que nada.
+    if (g && g.html) return g;
+    r = { al: Date.now(), html: null, error: e instanceof Error ? e.message : String(e) };
+  }
+  paginas.set(llave, r);
+  return r;
+}
+
+type Publicado = { chess?: number; rondas?: number[]; clasificacion?: boolean };
+
+async function lopublico(comoQuienLlama: ReturnType<typeof createClient>) {
+  const { data, error } = await comoQuienLlama.rpc("metropolitano_transmision_publico");
+  if (error) return json({ ok: false, error: "No se pudo leer qué está publicado." }, 503);
+  const elegido = (data && typeof data === "object" ? data : {}) as Record<string, Publicado>;
+  const torneos: Record<string, unknown> = {};
+  await Promise.all(TORNEOS_PUBLICOS.map(async (t) => {
+    const o = elegido[t];
+    const tnr = Number(o && o.chess);
+    if (!o || !Number.isInteger(tnr) || tnr <= 0 || tnr >= 1e9) return;
+    const rondas = Array.isArray(o.rondas) ? o.rondas.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 11) : [];
+    const salida: { clasificacion?: unknown; rondas?: { ronda: number; mesas: MesaCR[] }[]; error?: string } = {};
+    if (o.clasificacion === true) {
+      const p = await pagina(tnr, 1);
+      if (p.html) {
+        const c = leerClasificacion(p.html);
+        salida.clasificacion = { ronda: c.ronda, jugadores: c.jugadores.map(({ puesto, no, titulo, nombre, fed, elo, puntos }) => ({ puesto, no, titulo, nombre, fed, elo, puntos })) };
+      } else salida.error = p.error;
+    }
+    if (rondas.length) {
+      const p = await pagina(tnr, 2);
+      if (p.html) salida.rondas = leerRondas(p.html).filter((r) => rondas.includes(r.ronda));
+      else salida.error = p.error;
+    }
+    torneos[t] = salida;
+  }));
+  return json({ ok: true, torneos, leido: new Date().toISOString() });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ ok: false, error: "Solo POST." }, 405);
   const autorizacion = req.headers.get("Authorization") ?? "";
   if (!/^Bearer\s+\S+/i.test(autorizacion)) return json({ ok: false, error: "Falta la sesión." }, 401);
 
-  let cuerpo: { tnrs?: unknown; token?: unknown } = {};
+  let cuerpo: { tnrs?: unknown; token?: unknown; accion?: unknown } = {};
   try { cuerpo = await req.json(); } catch { /* abajo */ }
+  if (cuerpo.accion === "publico") {
+    return lopublico(createClient(SUPABASE_URL, ANON_KEY, {
+      auth: { persistSession: false },
+      global: { headers: { Authorization: autorizacion } },
+    }));
+  }
   const tnrs = Array.isArray(cuerpo.tnrs) ? [...new Set(cuerpo.tnrs.map(Number))] : [];
   if (!tnrs.length || tnrs.length > MAX_TORNEOS || !tnrs.every((t) => Number.isInteger(t) && t > 0 && t < 1e9)) {
     return json({ ok: false, error: "Números de torneo no válidos." }, 400);

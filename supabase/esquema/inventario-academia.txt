@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261210165825
+# al-dia-con: 20261210172403
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2554,6 +2554,7 @@ columna  metropolitano_transmision.cambiado_en  timestamp with time zone
 columna  metropolitano_transmision.cambiado_por  uuid
 columna  metropolitano_transmision.grabador  text
 columna  metropolitano_transmision.id  boolean
+columna  metropolitano_transmision.publico  jsonb
 columna  metropolitano_transmision.retraso_s  integer
 columna  metropolitano_transmision_tramos.camara  uuid
 columna  metropolitano_transmision_tramos.empezo  timestamp with time zone
@@ -4367,6 +4368,8 @@ funcion  metropolitano_tipo_cambio()  definer  anon=true  auth=true
 funcion  metropolitano_transmision_grabando(p_grabador text)  definer  anon=false  auth=true
 funcion  metropolitano_transmision_poner(p_camara uuid, p_retraso_s integer, p_prefijo text, p_grabador text, p_solo_retraso boolean, p_camaras uuid[])  definer  anon=false  auth=true
 funcion  metropolitano_transmision_publica()  definer  anon=true  auth=true
+funcion  metropolitano_transmision_publico()  definer  anon=true  auth=true
+funcion  metropolitano_transmision_publico_poner(p jsonb)  definer  anon=false  auth=true
 funcion  mi_acceso()  definer  anon=false  auth=true
 funcion  mi_enlace_diagnostico()  definer  anon=false  auth=true
 funcion  mi_entreno_resumen(p_alumno uuid)  invoker  anon=false  auth=true
