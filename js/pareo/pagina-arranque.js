@@ -272,6 +272,10 @@
     $("pi-elo-nacional").addEventListener("click", buscarEloNacional);
     $("pi-listas-lista").value = listaEloInicial();
     $("pi-listas-lista").addEventListener("change", (e) => { escribir(CLAVE_LISTA_ELO, e.target.value); pintarListaElo(); });
+    $("pi-listas-respaldo").addEventListener("change", (e) => {
+      if (e.target.checked) t().eloRespaldoEstandar = true; else delete t().eloRespaldoEstandar;
+      guardar(); pintarListaElo();
+    });
     $("pi-listas-form").addEventListener("submit", (e) => { e.preventDefault(); buscarEnListaElo(); });
     $("pi-buscar-jugador").addEventListener("input", (e) => { estado.filtroJugador = e.target.value; pintarJugadores(); });
     $("pi-ver-copiar").addEventListener("click", async () => {

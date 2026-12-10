@@ -5328,6 +5328,21 @@ ninguna región:
   hace fallar. `verificar-metropolitano.js` busca con FIDE callado y lee la
   nota de la tarjeta.
 
+**El Estándar cuando falta el de Rápido o Blitz (10/12/2026).** Es lo que
+hace Swiss-Manager, y el dueño lo pidió con todo lo que faltaba frente a ese
+programa. Con la lista FIDE Rápido o Blitz aparece la casilla «Quien no tiene
+Elo de esta lista entra con su Elo FIDE Estándar»:
+- La casilla se guarda en el torneo como `t.eloRespaldoEstandar`.
+- Con la casilla marcada, quien no tiene Elo en la lista elegida entra con su
+  Estándar, y la fila lo marca «(estándar)» para que se vea de dónde salió.
+- Sin la casilla, sigue entrando sin Elo, como antes: nunca con el de otra
+  lista a escondidas.
+- El doble Elo del torneo (FIDE y nacional, `eloUso`) ya estaba: no había que
+  hacerlo.
+
+Lo prueba `verificar-pareo-listas-elo.js`. Rompí la casilla a propósito y la
+prueba saltó.
+
 ### Pareo Integral: Elo FIDE o Elo Nacional, y revisar la ronda antes de publicarla
 
 El 22/11/2026 el dueño pidió dos cosas para los pareos: «poder elegir Elo

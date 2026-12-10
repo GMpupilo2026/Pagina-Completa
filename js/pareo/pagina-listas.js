@@ -249,6 +249,12 @@
   const LISTAS_ELO = { estandar: "listaEstandar", rapido: "listaRapido", blitz: "listaBlitz", nacional: "listaNacional" };
   const fuenteDeLista = (lista) => (lista === "nacional" && lista) || "fide";
   const eloDeLista = (f, lista) => (Number(f[lista]) > 0 ? Math.round(Number(f[lista])) : 0);
+  // En Rápido o Blitz, quien no tiene Elo de esa lista entra con su Estándar
+  // si el torneo lo pide (t.eloRespaldoEstandar), como permite Swiss-Manager.
+  // Sin la casilla entra sin Elo: nunca con el de otra lista a escondidas.
+  const conRespaldo = (lista) => (lista === "rapido" || lista === "blitz") && !!(t() && t().eloRespaldoEstandar);
+  const eloParaTorneo = (f, lista) => eloDeLista(f, lista) || (conRespaldo(lista) ? eloDeLista(f, "estandar") : 0);
+  const esRespaldo = (f, lista) => !eloDeLista(f, lista) && conRespaldo(lista) && eloDeLista(f, "estandar") > 0;
 
   function listaEloInicial() {
     const g = leer(CLAVE_LISTA_ELO);
@@ -282,6 +288,8 @@
     const estadoEl = $("pi-listas-estado");
     const b = estado.listaElo;
     const lista = $("pi-listas-lista").value;
+    $("pi-listas-respaldo-caja").hidden = !(lista === "rapido" || lista === "blitz");
+    $("pi-listas-respaldo").checked = !!(t() && t().eloRespaldoEstandar);
     // Lo buscado en FIDE sirve para las tres listas de FIDE; si se cambia a
     // la nacional (o al revés), hay que volver a buscar.
     if (!b || b.fuente !== fuenteDeLista(lista)) {
@@ -312,10 +320,10 @@
         el("th", { scope: "col" }, el("span", { class: "sr-only", texto: tx("listasAgregar") })))),
       el("tbody", {}, b.filas.map((f) => {
         const esta = ya.has(String(f.fideId));
-        const elo = eloDeLista(f, lista);
+        const elo = eloParaTorneo(f, lista);
         return el("tr", {},
           el("td", { texto: f.nombre }), el("td", { texto: f.titulo || "" }), el("td", { texto: f.fed || "" }),
-          el("td", { class: "num", texto: elo || "—" }), el("td", { texto: f.fideId }),
+          el("td", { class: "num", "data-respaldo": esRespaldo(f, lista) ? "" : null, texto: elo ? elo + (esRespaldo(f, lista) ? " " + tx("listasRespaldoMarca") : "") : "—" }), el("td", { texto: f.fideId }),
           nacional ? el("td", { texto: f.club || "" }) : el("td", { class: "num", texto: f.nacimiento || "" }),
           nacional ? el("td", { texto: sexo(f.sexo) }) : null,
           el("td", {}, el("button", {
@@ -328,7 +336,7 @@
 
   function agregarDeLista(f, lista, boton) {
     if (t().jugadores.some((j) => String(j.fideId || "") === String(f.fideId))) return;
-    const elo = eloDeLista(f, lista);
+    const elo = eloParaTorneo(f, lista);
     // El año de nacimiento de FIDE NO se guarda como fecha: Pareo pide el día
     // exacto, y un 1 de enero inventado cambiaría la categoría de los JDE.
     // De la lista nacional entran los dos: el Nacional y el FIDE Estándar de

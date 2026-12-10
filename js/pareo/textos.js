@@ -803,6 +803,8 @@
     listasHayMas: ["Se muestran los primeros {n} de {total}: escribe más del nombre para acotar.", "Showing the first {n} of {total}: type more of the name to narrow it down."],
     listasPeriodo: ["Lista de {p}.", "{p} list."],
     listasError: ["No se pudo buscar en la lista. Revisa la conexión e intenta de nuevo.", "The list could not be searched. Check the connection and try again."],
+    listasRespaldo: ["Quien no tiene Elo de esta lista entra con su Elo FIDE Estándar", "Players without a rating on this list get their FIDE Standard rating"],
+    listasRespaldoMarca: ["(estándar)", "(standard)"],
     listasAgregar: ["Agregar", "Add"],
     listasAgregarA: ["Agregar a {n}", "Add {n}"],
     listasYaEsta: ["Ya está", "Already in"],

@@ -271,6 +271,7 @@
                                 <option value="nacional" data-t="listaNacional">Elo Nacional de Costa Rica</option>
                             </select></label>
                             <label class="flex-1 min-w-[12rem]"><span class="block text-sm font-semibold mb-1" data-t="listasBuscar">Apellidos o código FIDE</span><input id="pi-listas-q" type="search" maxlength="60" autocomplete="off" class="w-full rounded-lg border border-brand-200 dark:border-brand-700 bg-white dark:bg-brand-800 text-brand-800 dark:text-white px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></label>
+                            <label id="pi-listas-respaldo-caja" class="flex items-center text-sm basis-full" hidden><input id="pi-listas-respaldo" type="checkbox" class="mr-2"><span data-t="listasRespaldo">Quien no tiene Elo de esta lista entra con su Elo FIDE Estándar</span></label>
                             <button type="submit" id="pi-listas-buscar" class="bg-brand-800 hover:bg-brand-900 dark:bg-brand-700 dark:hover:bg-brand-600 text-white font-semibold px-4 py-2 rounded-lg text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-50 disabled:cursor-not-allowed" data-t="listasBoton">Buscar</button>
                         </form>
                         <p id="pi-listas-estado" class="text-sm mt-2" role="status" aria-live="polite"></p>
