@@ -4072,14 +4072,19 @@ la migración `20261209162048_metropolitano_materiales.sql`.
   A, el B y el U14 coinciden del 27 al 30; el Blitz (30/12, 16:00) se juega
   solo, cuando ya terminaron los clásicos, así que gana el mayor de los dos.
   Si cambia el horario de las bases, la cuenta lo sigue sola.
-- **Una mesa por cada dos jugadores, redondeado hacia arriba**, y cuentan
-  TODOS los jugadores, también los GM, IM y WGM (no pagan, pero ocupan una
-  mesa). Por eso los números no son los del recuadro «Inscritos» de la
-  checklist, que cuenta a los que pagan.
-- La lista arranca con mesas, sillas (2 por mesa), tableros, juegos de piezas,
-  relojes (los tres con 5 % de repuesto), manteles y numeración de las mesas.
-  El equipo cambia cuántas por mesa (0,5 manteles si uno cubre dos mesas),
-  agrega lo que quiera y quita lo que sobre.
+- **En cada mesa caben 4 jugadores: dos partidas** (dato del dueño,
+  10/12/2026; la primera versión contaba una mesa por partida y el dueño
+  tuvo que poner «Mesas: 2 por mesa» para compensar). Mesas de un torneo =
+  jugadores / 4, redondeado hacia arriba, y cada torneo en sus propias mesas:
+  10 + 10 jugadores de dos torneos son 3 + 3 mesas, no 5. Cuentan TODOS los
+  jugadores, también los GM, IM y WGM (no pagan, pero ocupan lugar). Por eso
+  los números no son los del recuadro «Inscritos» de la checklist, que cuenta
+  a los que pagan. `JUGADORES_POR_MESA` está en el módulo de la cuenta.
+- «Por mesa» es por mesa de verdad: 2 juegos, 2 relojes, 4 sillas, 1 mantel.
+  La migración sembró la lista con la regla vieja (sillas 2 por mesa,
+  tableros 1…); al cambiar la regla se corrigió en la base la fila «Mesas»
+  (de 2 a 1 por mesa), y lo demás ya lo había puesto el dueño a mano. El
+  equipo cambia cuántas por mesa, agrega lo que quiera y quita lo que sobre.
 - **La escribe cualquiera del equipo**, con políticas sobre
   `interno.metropolitano_en_equipo()` (una vez por consulta). No reparte
   acceso ni dinero: no lleva auditoría. Quién la tocó y cuándo lo pone un

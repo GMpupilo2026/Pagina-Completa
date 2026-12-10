@@ -75,12 +75,13 @@ function laCuenta() {
   const R = require(path.join(RAIZ, "js/metropolitano-reglas.js"));
   const M = require(path.join(RAIZ, "js/metropolitano-materiales-calculo.js"));
   let c = M.mesas({ A: 40, B: 61, U14: 22, BLITZ: 90 }, R);
-  ok(c.porTorneo.A === 20 && c.porTorneo.B === 31 && c.porTorneo.U14 === 11 && c.porTorneo.BLITZ === 45, "una mesa por cada dos jugadores, redondeado hacia arriba (61 → 31)", JSON.stringify(c.porTorneo));
-  ok(c.aLaVez === 62 && c.juntos.join() === "A,B,U14", "a la vez: el A, el B y el U14 juntos (62), no la suma de los cuatro (107)", JSON.stringify(c));
+  ok(c.porTorneo.A === 10 && c.porTorneo.B === 16 && c.porTorneo.U14 === 6 && c.porTorneo.BLITZ === 23, "una mesa por cada cuatro jugadores (dos partidas), redondeado hacia arriba (61 → 16)", JSON.stringify(c.porTorneo));
+  ok(c.partidas.B === 31 && c.partidas.BLITZ === 45 && M.JUGADORES_POR_MESA === 4, "y una partida por cada dos (61 → 31)", JSON.stringify(c.partidas));
+  ok(c.aLaVez === 32 && c.juntos.join() === "A,B,U14", "a la vez: el A, el B y el U14 juntos (32), no la suma de los cuatro (55)", JSON.stringify(c));
   c = M.mesas({ A: 40, B: 61, U14: 22, BLITZ: 300 }, R);
-  ok(c.aLaVez === 150 && c.juntos.join() === "BLITZ" && /^2026-12-30T16:00/.test(c.cuando), "el Blitz se juega solo: si pide más, cuenta él (150)", JSON.stringify(c));
+  ok(c.aLaVez === 75 && c.juntos.join() === "BLITZ" && /^2026-12-30T16:00/.test(c.cuando), "el Blitz se juega solo: si pide más, cuenta él (300 jugadores → 75)", JSON.stringify(c));
   c = M.mesas({ A: 10, B: 10, U14: 0, BLITZ: 0 }, R);
-  ok(c.aLaVez === 10, "el 26 solo juegan el A y el B: sin U14, 5 + 5", c.aLaVez);
+  ok(c.aLaVez === 6, "cada torneo en sus mesas: 10 + 10 jugadores son 3 + 3 mesas, no 5", c.aLaVez);
   ok(M.mesas({}, R).aLaVez === 0, "sin inscritos, ninguna mesa");
   ok(M.necesita({ calculo: "por_mesa", por_mesa: 1, repuesto: 5 }, 62) === 66 && M.necesita({ calculo: "por_mesa", por_mesa: 2, repuesto: 0 }, 62) === 124
     && M.necesita({ calculo: "por_mesa", por_mesa: 0.5, repuesto: 0 }, 61) === 31 && M.necesita({ calculo: "por_mesa", por_mesa: 1, repuesto: 5 }, 20) === 21,
@@ -99,9 +100,9 @@ function cliente(yo) {
   const coordina = (id) => admin(id) || equipo[id] === true;
   let nid = 100;
   const materiales = [
-    { id: 1, nombre: "Mesas", detalle: "Una por partida.", calculo: "por_mesa", por_mesa: 1, cantidad: 0, repuesto: 0, tenemos: 70, orden: 10 },
-    { id: 2, nombre: "Sillas", detalle: null, calculo: "por_mesa", por_mesa: 2, cantidad: 0, repuesto: 0, tenemos: 0, orden: 20 },
-    { id: 3, nombre: "Relojes", detalle: null, calculo: "por_mesa", por_mesa: 1, cantidad: 0, repuesto: 5, tenemos: 30, orden: 50 },
+    { id: 1, nombre: "Mesas", detalle: "Cuatro jugadores por mesa.", calculo: "por_mesa", por_mesa: 1, cantidad: 0, repuesto: 0, tenemos: 70, orden: 10 },
+    { id: 2, nombre: "Sillas", detalle: null, calculo: "por_mesa", por_mesa: 4, cantidad: 0, repuesto: 0, tenemos: 0, orden: 20 },
+    { id: 3, nombre: "Relojes", detalle: null, calculo: "por_mesa", por_mesa: 2, cantidad: 0, repuesto: 5, tenemos: 30, orden: 50 },
   ];
   const enlaces = [];
   window.__llamadas = [];
@@ -177,11 +178,11 @@ async function laPaginaDelEquipo(browser) {
   const barra = await page.$$eval("#metro-paginas li", (l) => l.map((e) => e.textContent.trim()));
   ok(barra.some((t) => /Materiales/.test(t)) && (await page.$eval('#metro-paginas [aria-current="page"]', (n) => n.textContent)).includes("Materiales"), "la barra del Metropolitano trae «Materiales», marcada como la página de hoy");
   const cifras = await page.textContent("#cifras");
-  ok(/20\s*mesas del Metropolitano A · 40 jugadores/.test(cifras) && /31\s*mesas del Metropolitano B/.test(cifras) && /62\s*mesas a la vez/.test(cifras), "las cifras: mesas de cada torneo y 62 a la vez", cifras);
+  ok(/10\s*mesas del Metropolitano A · 40 jugadores, 20 partidas/.test(cifras) && /16\s*mesas del Metropolitano B · 61 jugadores, 31 partidas/.test(cifras) && /32\s*mesas a la vez, de 4 jugadores cada una/.test(cifras), "las cifras: mesas y partidas de cada torneo y 32 mesas a la vez, de 4 jugadores", cifras);
   ok(/se juegan juntos el Metropolitano A, Metropolitano B y U14/.test(await page.textContent("#cuando")), "dice cuándo es el momento con más mesas");
   let t = await filas(page);
-  ok(t.length === 3 && t[0][0].startsWith("Mesas") && t[0][2] === "62" && t[0][3] === "70" && /Completo \(8 de más\)/.test(t[0][4]), "Mesas: hacen falta 62, hay 70, completo con 8 de más", JSON.stringify(t[0]));
-  ok(t[1][2] === "124" && /Faltan 124/.test(t[1][4]) && t[2][2] === "66" && /Faltan 36/.test(t[2][4]) && /1 por mesa \+ 5 % de repuesto/.test(t[2][1]), "Sillas 124 (2 por mesa) y Relojes 66 con el repuesto, y lo que falta escrito", JSON.stringify(t.slice(1)));
+  ok(t.length === 3 && t[0][0].startsWith("Mesas") && t[0][2] === "32" && t[0][3] === "70" && /Completo \(38 de más\)/.test(t[0][4]), "Mesas: hacen falta 32, hay 70, completo con 38 de más", JSON.stringify(t[0]));
+  ok(t[1][2] === "128" && /Faltan 128/.test(t[1][4]) && t[2][2] === "68" && /Faltan 38/.test(t[2][4]) && /2 por mesa \+ 5 % de repuesto/.test(t[2][1]), "Sillas 128 (4 por mesa) y Relojes 68 (2 por mesa, con el repuesto), y lo que falta escrito", JSON.stringify(t.slice(1)));
   const colores = await page.$$eval("#tabla .mo-chip", (n) => n.map((e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]));
   ok(colores.every(([c, b]) => c !== b), "los estados se ven (letra distinta del fondo)");
   ok(!(await vis(page, "#compartir")), "Karina no coordina: no ve «Compartir solo para mirar»");
@@ -208,12 +209,12 @@ async function laPaginaDelEquipo(browser) {
 
   // Cambiar cuántas sillas hay.
   await page.click('button[aria-label="Editar Sillas"]');
-  ok((await page.inputValue("#mat-por-mesa")) === "2" && /Cambiar «Sillas»/.test(await page.textContent("#form-titulo")), "«Editar» abre el formulario con lo que ya tenía");
+  ok((await page.inputValue("#mat-por-mesa")) === "4" && /Cambiar «Sillas»/.test(await page.textContent("#form-titulo")), "«Editar» abre el formulario con lo que ya tenía");
   await page.fill("#mat-tenemos", "130");
   await page.click("#mat-guardar");
   await page.waitForTimeout(200);
   t = await filas(page);
-  ok(/Completo \(6 de más\)/.test(t[1][4]), "con 130 sillas, completo con 6 de más", JSON.stringify(t[1]));
+  ok(/Completo \(2 de más\)/.test(t[1][4]), "con 130 sillas, completo con 2 de más", JSON.stringify(t[1]));
   const up = (await page.evaluate("window.__llamadas")).find((l) => l.op === "update");
   ok(up && JSON.stringify(up.filtros) === '[["id",2]]', "el cambio va solo a esa fila", JSON.stringify(up));
 
@@ -247,7 +248,7 @@ async function laPaginaDelEquipo(browser) {
 
 const DATOS = () => ({
   ok: true, para: "Estadio <b>Nacional</b>", al_dia: new Date().toISOString(), inscritos: { A: 40, B: 61, U14: 22, BLITZ: 90 },
-  materiales: [{ id: 1, nombre: "Tableros", detalle: null, calculo: "por_mesa", por_mesa: 1, cantidad: 0, repuesto: 5, tenemos: 10, orden: 30 }],
+  materiales: [{ id: 1, nombre: "Tableros", detalle: null, calculo: "por_mesa", por_mesa: 2, cantidad: 0, repuesto: 5, tenemos: 10, orden: 30 }],
 });
 
 async function abrirVista(browser, o) {
@@ -297,7 +298,7 @@ async function laVista(browser) {
   ok(p0 && p0.auth === "Bearer " + p0.apikey && !/TOKEN-DE-ALGUIEN/.test(p0.auth), "aunque quien mira tenga sesión, el pedido va con la clave pública");
   ok(/Enlace para: Estadio <b>Nacional<\/b>\./.test(await page.textContent("#para-quien")), "para quién es el enlace, como texto");
   const t = await filas(page);
-  ok(t.length === 1 && t[0][2] === "66" && /Faltan 56/.test(t[0][4]) && t[0].length === 5, "la misma cuenta que el equipo (66 tableros, faltan 56) y sin columna para cambiar", JSON.stringify(t));
+  ok(t.length === 1 && t[0][2] === "68" && /Faltan 58/.test(t[0][4]) && t[0].length === 5, "la misma cuenta que el equipo (68 tableros, faltan 58) y sin columna para cambiar", JSON.stringify(t));
   const controles = await page.$$eval("#app input, #app select, #app textarea, #app button, #app form", (n) => n.map((e) => e.outerHTML.slice(0, 80)));
   ok(!controles.length, "no hay un solo control que cambie algo", controles.join(" | "));
   x.estado.apagado = true;
