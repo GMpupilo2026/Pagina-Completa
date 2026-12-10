@@ -285,6 +285,27 @@ function pruebaDesorden() {
   for (const s of ["e4", "e5"]) { chc.move(s); corta.tablero(T.volcado(chc.fen()).slice(3)); }
   igual("las piezas otra vez en la posición inicial no borran la partida (se armó la siguiente)", [corta.tablero(T.volcado(T.INICIAL).slice(3)).atras, corta.jugadas()], [0, ["e4", "e5"]]);
 
+  // La jugada probable: qué se jugó según las piezas cuando no es ninguna jugada legal.
+  const conPiezas = (sans, cambios) => {
+    const ch = new Chess(); sans.forEach((s) => ch.move(s));
+    const fen = ch.fen();
+    for (const [sq, v] of Object.entries(cambios)) { ch.remove(sq); if (v) ch.put({ type: v.toLowerCase(), color: v === v.toUpperCase() ? "w" : "b" }, sq); }
+    return L.jugadaProbable(Chess, fen, ch.fen().split(" ")[0]);
+  };
+  const AP = ["d4", "Nf6", "Nc3", "e6", "Bf4", "Nc6", "Nf3", "Bb4"];
+  const jp = (x) => x && [x.jugada, x.legal, x.motivo, x.antes];
+  igual("probable: el caballo clavado que se movió deja al rey en jaque", jp(conPiezas(AP, { c3: null, e4: "N" })), ["Cc3-e4", false, "deja a su propio rey en jaque", null]);
+  igual("probable: las negras jugaron fuera de turno", jp(conPiezas(AP, { b4: null, e7: "b" })), ["Ab4-e7", false, "le tocaba a las blancas", null]);
+  igual("probable: el rey dos casillas para adelante no se mueve así", jp(conPiezas(["e4", "e5"], { e1: null, e3: "K" })), ["Re1-e3", false, "el rey no se mueve así", null]);
+  igual("probable: una jugada buena (Cf3) y después la ilegal", jp(conPiezas(["e4", "e5"], { g1: null, f3: "N", e5: null, e4: "p" })), ["e5xe4", false, "el peón no se mueve así", "Cf3"]);
+  igual("probable: el enroque con el rey en jaque",
+    jp(conPiezas(["e4", "e5", "Nf3", "Nc6", "Bc4", "Bb4", "c3", "Qe7", "d3", "Qxe4+"], { e1: null, h1: null, g1: "K", f1: "R" })).slice(0, 2), ["O-O", false]);
+  igual("probable: la coronación que no es legal la lee como coronación",
+    jp(L.jugadaProbable(Chess, "4k3/P7/8/8/8/8/8/4K3 b - - 0 1", "Q3k3/8/8/8/8/8/8/4K3")), ["a7-a8=D", false, "le tocaba a las negras", null]);
+  igual("probable: una pieza que falta se dice tal cual", conPiezas(AP, { d4: null }).texto, "Según las piezas, falta un peón blanco en d4: ¿se cayó o la levantaron?");
+  cierto("probable: el texto dice la jugada y por qué", /^Según las piezas, las blancas jugaron Cc3-e4 \(el caballo de c3 a e4\): es ilegal, porque deja a su propio rey en jaque\.$/.test(conPiezas(AP, { c3: null, e4: "N" }).texto), conPiezas(AP, { c3: null, e4: "N" }).texto);
+  igual("probable: sin diferencias, nada", conPiezas(AP, {}), null);
+
   const nueva = L.crearPartida(Chess);
   nueva.tablero(T.volcado("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1").slice(3));
   igual("una partida empieza solo desde la posición inicial: con otra, espera", [nueva.rotado(), nueva.jugadas()], [null, []]);
@@ -595,7 +616,7 @@ async function pruebaSala(browser) {
   await esperarAviso("Tablero 10001 .*no coincide con ninguna jugada");
   const trabada = (await avisos()).find((x) => /10001/.test(x) && /no coincide/.test(x)) || "";
   cierto("una pieza mal puesta: al rato se avisa qué tablero y qué casillas no cuadran",
-    /^Atención: Tablero 10001 \(Sub-12, mesa 1\): hace \d+ s que no coincide con ninguna jugada\. d4: en el tablero un caballo blanco, en la partida nada; b1: en el tablero nada, en la partida un caballo blanco\. ¿Una pieza mal puesta o una jugada ilegal\?$/.test(trabada), trabada);
+    /^Atención: Tablero 10001 \(Sub-12, mesa 1\): hace \d+ s que no coincide con ninguna jugada\. Según las piezas, las blancas jugaron Cb1-d4 \(el caballo de b1 a d4\): es ilegal, porque le tocaba a las negras, y además el caballo no se mueve así\. d4: en el tablero un caballo blanco, en la partida nada; b1: en el tablero nada, en la partida un caballo blanco\. ¿Una pieza mal puesta o una jugada ilegal\?$/.test(trabada), trabada);
   igual("y suena (una vez por aviso nuevo)", await p.evaluate(() => window.__sonidosDirecto), 2);
 
   // Lo que tiene encima ahora: el ratón sobre el número muestra las piezas de
@@ -654,7 +675,7 @@ async function pruebaSala(browser) {
   await p.waitForFunction(() => document.getElementById("directo-detalle-estado").textContent === "Revisar", null, { timeout: 15000 });
   const d2 = await detalle();
   igual("algo que no cuadra: el panel dice «Revisar», muestra lo que tiene encima (el caballo en d4) y explica qué casillas no cuadran",
-    [d2.estado, d2.vista, d2.d4, /^Atención: hace \d+ s que no coincide con ninguna jugada\. d4: en el tablero un caballo blanco/.test(d2.aviso)], ["Revisar", "Lo que tiene encima ahora", true, true]);
+    [d2.estado, d2.vista, d2.d4, /^Atención: hace \d+ s que no coincide con ninguna jugada\. Según las piezas, las blancas jugaron Cb1-d4 \(el caballo de b1 a d4\): es ilegal, porque le tocaba a las negras, y además el caballo no se mueve así\. d4: en el tablero un caballo blanco/.test(d2.aviso)], ["Revisar", "Lo que tiene encima ahora", true, true]);
   igual("y en la lista, con las cuentas de cada filtro", [await estados(), await cuentas()],
     [["10001:Revisar", "10002:Sin mesa", "10003:Sin mesa"], ["todos 3*", "revisar 1", "sin-senal 0", "sin-mesa 2", "en-juego 0", "terminada 0"]]);
   await p.click("[data-filtro='revisar']");

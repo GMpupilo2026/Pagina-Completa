@@ -520,8 +520,10 @@
             // El rey puesto para ver qué tablero es no es una partida trabada.
             if (desde !== null && !t.reyMostrado && Date.now() - desde >= TRABADA_MS) {
                 const d = p.diferencias() || [];
+                const jp = p.jugadaProbable ? p.jugadaProbable() : null;
                 out.push({ clave: "trabada-" + t.dir + "-" + p.jugadas().length, tipo: "aviso",
                     texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): hace " + Math.round((Date.now() - desde) / 1000) + " s que no coincide con ninguna jugada. " +
+                        (jp ? jp.texto + " " : "") +
                         d.slice(0, 6).map((x) => x.casilla + ": en el tablero " + NOMBRE_PIEZA[x.tablero] + ", en la partida " + NOMBRE_PIEZA[x.partida]).join("; ") + (d.length > 6 ? "…" : "") +
                         ". ¿Una pieza mal puesta o una jugada ilegal?" });
             }
@@ -1223,12 +1225,14 @@
                 const r = t.juego.ronda && API() ? API().ronda(a.tnr, t.juego.ronda) : null;
                 const m = r ? PareoDGT.partidas(r.pareo, { mesas: r.mesas }).find((x) => x.mesa === a.mesa) : null;
                 const desde = p.trabadaDesde();
+                const trabada = desde !== null && !t.reyMostrado && Date.now() - desde >= TRABADA_MS;
+                const jp = trabada && p.jugadaProbable ? p.jugadaProbable() : null;
                 out.push(DgtMesa.fila({
                     dir: t.dir, tnr: a.tnr, categoria: nombreDe(a.tnr), ronda: t.juego.ronda, mesa: a.mesa,
                     blancas: m ? m.blancas.nombre : "", negras: m ? m.negras.nombre : "",
                     jugadas: p.jugadas(), tiempos: p.tiempos(), resultado: resultadoDeMesa(r, a.mesa) || p.resultado(),
                     reloj: p.ultimoReloj(), blancasA: p.blancasA(), hora: Date.now(),
-                    sinSenal: t.fallas >= 3, trabada: desde !== null && !t.reyMostrado && Date.now() - desde >= TRABADA_MS,
+                    sinSenal: t.fallas >= 3, trabada, trabadaJugada: jp ? jp.texto : null,
                 }));
             }
             return out;

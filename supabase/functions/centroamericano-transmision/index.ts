@@ -98,7 +98,7 @@ function ritmoDe(texto: unknown) {
 type MesaCr = { mesa: number; blancas: string; negras: string };
 // Lo que publica la computadora de los tableros USB (centroamericano_dgt_publicar, desde js/pareo-dgt-mesa.js).
 type UsbPartida = { resultado?: string | null; reloj?: { blancas: number; negras: number; corre: string | null; hora: number | null } | null;
-  jugadas?: string[]; sin_senal?: boolean; trabada?: boolean };
+  jugadas?: string[]; sin_senal?: boolean; trabada?: boolean; trabada_jugada?: string | null };
 type Usb = { evento: string; tablero: number; tnr: string; categoria: string; ronda: number; mesa: number | null; blancas: string | null;
   negras: string | null; partida: UsbPartida; actualizado: string };
 const USB_HORAS = 12;          // lo publicado antes de esto ya no es de hoy
@@ -310,7 +310,9 @@ Deno.serve(async (req) => {
                 reloj: p.reloj && typeof p.reloj === "object" ? { blancas: Number(p.reloj.blancas), negras: Number(p.reloj.negras),
                   corre: p.reloj.corre === "blancas" || p.reloj.corre === "negras" ? p.reloj.corre : null, hora: Number(p.reloj.hora) || null } : null,
                 jugadas: (Array.isArray(p.jugadas) ? p.jugadas : []).slice(0, 700).map(String),
-                trabada: !!p.trabada, sin_senal: !!p.sin_senal } };
+                trabada: !!p.trabada, sin_senal: !!p.sin_senal,
+                // Qué se jugó según las piezas (lo deduce la computadora de los tableros): texto, se pinta con textContent.
+                trabada_jugada: p.trabada && typeof p.trabada_jugada === "string" ? p.trabada_jugada.slice(0, 400) : null } };
           }) });
       }
       return json({ ok: true, nombre: quien.replace(/ \(transmisión\)$/, ""), principal: !token, leida: Date.now(), evento, categorias,
