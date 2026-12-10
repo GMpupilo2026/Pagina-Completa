@@ -147,7 +147,7 @@
                         <li>En el paso 1, agrega cada categoría: un torneo de chess-results por categoría. En el paso 3, conecta Lichess y «Crear los torneos en Lichess».</li>
                         <li>Cierra LiveChess: un puerto COM lo puede tener abierto un solo programa.</li>
                         <li>Toca «Conectar un puerto»: uno por cada cadena de tableros o por cada tablero USB. La página encuentra todos los tableros de esa cadena y empieza a vigilar chess-results.</li>
-                        <li>Dile a cada tablero su categoría y su mesa: de a muchos con «Asignar», o en su fila. Se recuerda para todas las rondas.</li>
+                        <li>Dile a cada tablero su categoría y su mesa. Lo más fácil, con muchos tableros: «Empezar a recorrer» y camina la sala poniendo un rey en e4 en cada tablero, en orden de mesa. También se puede en su fila, o por el número de cada tablero. Se recuerda para todas las rondas.</li>
                         <li>Listo. Cuando sale una ronda, cada partida empieza sola al armar las piezas en la posición inicial, con los nombres de esa mesa, y va llegando a Lichess. Un tablero que todavía está en la ronda anterior la termina primero.</li>
                         <li>Para saber cuál tablero es cuál: «¿Cuál es este tablero?» y levanta una pieza del tablero; su fila se marca. O, sin tocar la computadora, pon un rey en e4 (o en la casilla que elijas): la pantalla muestra en grande qué tablero es, con un destello y un sonido, y ahí mismo le eliges la categoría y la mesa. Para armar la sala, recórrela poniendo el rey en cada tablero: la categoría queda elegida y la mesa sugerida es la siguiente libre. Si en la partida hay un rey en esa casilla, no avisa.</li>
                         <li>«Avisos de la sala» dice qué tablero no contesta, qué partida lleva un rato sin coincidir con ninguna jugada (una pieza mal puesta, una jugada ilegal) y en qué mesa cayó una bandera; si se marca, con un sonido.</li>
@@ -187,6 +187,35 @@
                 </div>
                 <p id="directo-sala-texto" role="status" class="text-sm text-brand-700 dark:text-brand-200 mt-1"></p>
                 <p id="directo-cual-texto" role="status" class="text-sm text-brand-700 dark:text-brand-200 mt-1"></p>
+                <section id="directo-recorrer" aria-labelledby="t-directo-recorrer" class="mt-4 rounded-xl border-2 border-accent-500 bg-brand-50 dark:bg-brand-950 p-4 text-brand-800 dark:text-brand-100">
+                    <h3 id="t-directo-recorrer" class="font-semibold text-lg text-brand-800 dark:text-white">Asignar los tableros recorriendo la sala</h3>
+                    <p class="text-sm text-brand-700 dark:text-brand-200 mt-1">Elige el torneo y la mesa donde empiezas. Después camina mesa por mesa y pon un rey en <strong data-casilla-rey>e4</strong> en cada tablero: queda en esa mesa y la pantalla te dice en grande cuál sigue. No hace falta saber el número de ningún tablero ni volver a la computadora.</p>
+                    <form id="form-directo-recorrer" novalidate class="mt-3 flex flex-wrap items-end gap-3 text-sm">
+                        <div>
+                            <label for="directo-recorrer-cat" class="block font-semibold text-brand-700 dark:text-brand-200 mb-1">Torneo</label>
+                            <select id="directo-recorrer-cat" class="max-w-[16rem] bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></select>
+                        </div>
+                        <div>
+                            <label for="directo-recorrer-mesa" class="block font-semibold text-brand-700 dark:text-brand-200 mb-1">Empiezo en la mesa</label>
+                            <input id="directo-recorrer-mesa" type="number" min="1" max="999" value="1" inputmode="numeric" class="w-24 bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                        </div>
+                        <button id="btn-directo-recorrer" type="submit" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2">Empezar a recorrer</button>
+                    </form>
+                    <p id="directo-recorrer-error" role="alert" class="text-sm text-red-700 dark:text-red-300 mt-2"></p>
+                    <p id="directo-recorrer-texto" role="status" class="text-sm font-semibold text-brand-700 dark:text-brand-200 mt-1"></p>
+                </section>
+                <div id="directo-recorrer-panel" hidden role="region" aria-labelledby="directo-recorrer-titulo" class="fixed top-4 inset-x-4 z-50 mx-auto max-w-3xl bg-accent-500 text-brand-900 rounded-2xl px-6 py-5 shadow-2xl">
+                    <p id="directo-recorrer-titulo" class="text-center text-lg font-semibold"></p>
+                    <p id="directo-recorrer-ultimo" role="status" class="text-center text-2xl sm:text-3xl font-bold mt-2 min-h-[2.5rem]"></p>
+                    <p class="text-center text-xl sm:text-2xl font-semibold mt-3">Ahora pon el rey en <span data-casilla-rey>e4</span> en la</p>
+                    <p id="directo-recorrer-siguiente" class="text-center text-6xl sm:text-8xl font-bold leading-none mt-1"></p>
+                    <p id="directo-recorrer-cuenta" class="text-center text-lg font-semibold mt-3"></p>
+                    <div class="mt-4 flex flex-wrap justify-center gap-3 text-lg">
+                        <button id="directo-recorrer-deshacer" type="button" class="bg-white text-brand-900 border-2 border-brand-900 font-semibold px-4 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-900">Deshacer el último</button>
+                        <button id="directo-recorrer-saltar" type="button" class="bg-white text-brand-900 border-2 border-brand-900 font-semibold px-4 py-2 rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-900">Saltar esta mesa</button>
+                        <button id="directo-recorrer-terminar" type="button" class="bg-brand-900 text-white border-2 border-brand-900 font-semibold px-4 py-2 rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-white">Terminar</button>
+                    </div>
+                </div>
                 <div class="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] items-start">
                     <div class="min-w-0">
                         <div role="group" aria-label="Qué tableros mostrar" class="flex flex-wrap gap-2 mb-2">
@@ -207,13 +236,16 @@
                             </table>
                             <p id="directo-tableros-vacio" class="text-sm text-brand-600 dark:text-brand-300 px-3 py-4">Todavía no hay tableros. Conecta un puerto arriba.</p>
                         </div>
-                <form id="form-directo-asignar" novalidate class="mt-3 flex flex-wrap items-end gap-3 text-sm text-brand-800 dark:text-brand-100">
+                <details id="directo-por-numero" class="mt-3 text-sm text-brand-800 dark:text-brand-100">
+                    <summary class="cursor-pointer font-semibold text-brand-700 dark:text-brand-200 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Otra forma: por el número de cada tablero</summary>
+                    <p class="text-brand-600 dark:text-brand-300 mt-2">El número es el que dice cada tablero en la columna «Tablero» de la lista (no el de la mesa). Los tableros de ese tramo quedan en mesas seguidas, de menor a mayor.</p>
+                <form id="form-directo-asignar" novalidate class="mt-2 flex flex-wrap items-end gap-3">
                     <div>
-                        <label for="directo-desde" class="block text-brand-700 dark:text-brand-200 mb-1">Del tablero</label>
+                        <label for="directo-desde" class="block text-brand-700 dark:text-brand-200 mb-1">Del tablero n.º</label>
                         <input id="directo-desde" type="number" min="1" max="16383" inputmode="numeric" class="w-28 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
                     </div>
                     <div>
-                        <label for="directo-hasta" class="block text-brand-700 dark:text-brand-200 mb-1">al tablero</label>
+                        <label for="directo-hasta" class="block text-brand-700 dark:text-brand-200 mb-1">al tablero n.º</label>
                         <input id="directo-hasta" type="number" min="1" max="16383" inputmode="numeric" class="w-28 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
                     </div>
                     <div>
@@ -227,6 +259,7 @@
                     <button id="btn-directo-asignar" type="submit" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Asignar</button>
                 </form>
                         <p id="directo-asignar-error" role="alert" class="text-sm text-red-700 dark:text-red-300 mt-2"></p>
+                </details>
                     </div>
                     <div class="space-y-4 lg:sticky lg:top-4">
                         <section id="directo-detalle" aria-labelledby="directo-detalle-titulo" class="rounded-xl border border-brand-200 dark:border-brand-700 p-4 text-brand-800 dark:text-brand-100">

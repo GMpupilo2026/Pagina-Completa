@@ -464,6 +464,14 @@ async function pruebaPagina(browser) {
   cierto("y al conectar el puerto empieza a vigilar chess-results, para que las rondas lleguen solas", /Vigilando/.test(await p.textContent("#vigilar-estado")));
 
   // La configuración inicial: del 10001 al 10002 a Sub-12 desde la mesa 1, y el 10003 al Abierto.
+  // El tramo por número va plegado: lo fácil es recorrer la sala (más abajo).
+  await p.click("#directo-por-numero summary");
+  await p.fill("#directo-desde", "1");
+  await p.fill("#directo-hasta", "2");
+  await p.click("#btn-directo-asignar");
+  igual("un tramo con números de mesa en vez de los del tablero: dice cuáles son los de verdad",
+    await p.textContent("#directo-asignar-error"),
+    "No hay tableros conectados entre el 1 y el 2. Se usa el número de cada tablero, el de la columna «Tablero»: los tuyos son 10001, 10002, 10003. Si no lo sabes, usa «Empezar a recorrer».");
   await p.fill("#directo-desde", "10001");
   await p.fill("#directo-hasta", "10002");
   await p.selectOption("#directo-categoria", "111");
@@ -807,6 +815,45 @@ async function pruebaSala(browser) {
   await p.click("#directo-rey-cerrar");
   await p.fill("#directo-casilla-rey", "e4");
   await p.press("#directo-casilla-rey", "Tab");
+
+  // Recorrer la sala: elegir el torneo y la mesa, y poner un rey en e4 en
+  // cada tablero, en orden de mesa, sin volver a la computadora.
+  const recPanel = () => p.evaluate(() => document.getElementById("directo-recorrer-panel").checkVisibility());
+  const rec = (id) => p.textContent("#directo-recorrer-" + id);
+  const fila3 = async () => [await p.inputValue("#directo-tableros tr:nth-child(3) select[aria-label^='Categoría']"), await p.inputValue("#directo-tableros tr:nth-child(3) input[aria-label^='Mesa']")];
+  igual("los textos dicen la casilla elegida", await p.$$eval("[data-casilla-rey]", (l) => l.map((x) => x.textContent)), ["e4", "e4"]);
+  await p.evaluate(() => window.__tabs[2].ponerFen("8/8/8/8/4K3/8/8/8 w - - 0 1"));
+  await p.waitForFunction(() => document.getElementById("directo-rey-panel").checkVisibility(), null, { timeout: 15000 });
+  await p.click("#directo-rey-cerrar");
+  await p.uncheck("#directo-rey");
+  await p.selectOption("#directo-recorrer-cat", "222");
+  igual("al elegir el torneo, sugiere su primera mesa libre (el Abierto no tiene ninguna)", await p.inputValue("#directo-recorrer-mesa"), "1");
+  await p.click("#btn-directo-recorrer");
+  igual("«Empezar a recorrer»: en grande, el torneo y la mesa que sigue; el foco, en «Terminar»",
+    [await recPanel(), await rec("titulo"), await rec("siguiente"), await p.evaluate(() => document.activeElement.id)],
+    [true, "Recorriendo la sala: Abierto", "Mesa 1", "directo-recorrer-terminar"]);
+  await p.waitForTimeout(1500);
+  igual("un rey que ya estaba puesto al empezar no asigna nada", await fila3(), ["111", "3"]);
+  await p.evaluate(() => window.__tabs[2].ponerFen("8/8/8/8/8/8/8/8 w - - 0 1"));
+  await p.evaluate(() => window.__tabs[2].ponerFen("8/8/8/8/4K3/8/8/8 w - - 0 1"));
+  await p.waitForFunction(() => /quedó en la mesa 1/.test(document.getElementById("directo-recorrer-ultimo").textContent), null, { timeout: 15000 });
+  igual("con la opción del rey apagada igual funciona: el tablero queda en el Abierto, mesa 1, y sigue la 2",
+    [await rec("ultimo"), await rec("siguiente"), await fila3()],
+    ["✓ Tablero 10003 quedó en la mesa 1. Antes estaba en Sub-12, mesa 3.", "Mesa 2", ["222", "1"]]);
+  cierto("y no sale el panel de un solo tablero", !(await panelVisible()));
+  await p.evaluate(() => window.__tabs[2].ponerFen("8/8/8/8/8/8/8/8 w - - 0 1"));
+  await p.evaluate(() => window.__tabs[2].ponerFen("8/8/8/8/4K3/8/8/8 w - - 0 1"));
+  await p.waitForFunction(() => /ya quedó/.test(document.getElementById("directo-recorrer-ultimo").textContent), null, { timeout: 15000 });
+  igual("el mismo tablero otra vez no gasta otra mesa: avisa", [await rec("siguiente"), await fila3()], ["Mesa 2", ["222", "1"]]);
+  await p.click("#directo-recorrer-deshacer");
+  igual("«Deshacer el último»: el tablero vuelve a Sub-12, mesa 3, y se vuelve a la mesa 1",
+    [await fila3(), await rec("siguiente"), await p.evaluate(() => document.getElementById("directo-recorrer-deshacer").disabled)],
+    [["111", "3"], "Mesa 1", true]);
+  await p.click("#directo-recorrer-saltar");
+  igual("«Saltar esta mesa» pasa a la siguiente", await rec("siguiente"), "Mesa 2");
+  await p.keyboard.press("Escape");
+  igual("Escape termina el recorrido y lo dice", [await recPanel(), await rec("texto")], [false, "Recorrido terminado sin cambios."]);
+  await p.check("#directo-rey");
   await p.evaluate(() => window.__armar(2));
   await p.waitForFunction(() => /Lista para empezar/.test(document.querySelector("#directo-tableros tr:nth-child(3) td:nth-child(5)").textContent), null, { timeout: 15000 });
   await p.evaluate(() => { for (const [san, s] of [["d3", 2], ["a6", 2], ["Kd2", 2], ["a5", 2], ["Ke3", 2], ["a4", 2], ["Ke4", 2]]) window.__jugar(2, san, s); });
