@@ -182,7 +182,7 @@ function dobleOrganizacion(licencia) {
         if (b.sid === "MALAMALAMALA1234") return Promise.resolve(err(401, "chess-results no aceptó el código o la clave. Revísalos en Swiss-Manager. No se guardó la clave."));
         const abre = b.tnr === "1529700" ? ["1529719", "1529729"] : b.tnr === "1600000" ? ["1600001", "1600002"] : [b.tnr];
         const NOMBRES = { "1600001": "Nacional Juvenil Sub-14", "1600002": "Rápido Abierto Femenino" };
-        const mios = TORNEOS.filter((t) => abre.includes(t.tnr)); if (!mios.length) return Promise.resolve(err(404, "Esa clave abre " + abre.map((t) => t + " (" + (NOMBRES[t] || "otro") + ")").join(", ") + ", y ninguno es del Centroamericano. No se guardó la clave."));
+        const mios = TORNEOS.filter((t) => abre.includes(t.tnr)); if (!mios.length) return Promise.resolve(err(404, "Esa clave abre " + abre.map((t) => t + " (" + (NOMBRES[t] || "otro") + ")").join(", ") + ", y ninguno está en tus eventos. No se guardó la clave."));
         mios.forEach((t) => { t.sid_en_boveda = true; t.acceso_tnr = b.tnr; t.clave_puesta = "2026-11-02T16:00:00Z"; });
         return Promise.resolve({ data: { ok: true, acceso: b.tnr, torneos: mios.map((t) => ({ tnr: t.tnr, nombre: t.nombre })), ronda: 1, mesas: 21, otros: [] }, error: null }); }
       if (b.action === "probar") return Promise.resolve({ data: { ok: true, torneo: "Sub-10 Absoluto", ronda: 2, mesas: 30 }, error: null });

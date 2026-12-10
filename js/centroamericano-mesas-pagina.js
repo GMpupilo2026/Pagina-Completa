@@ -845,8 +845,10 @@
             const faltan = torneos.filter((t) => !t.sid_en_boveda);
             if (faltan.length) estado.textContent += " Todavía sin clave: " + faltan.map((t) => t.nombre).join(", ") + ".";
         } catch (e) {
-            // «Esa clave abre 1234 (Abierto), … y ninguno es del Centroamericano»: un evento nuevo. Se ofrece agregarlos.
-            const nuevos = /ninguno es del Centroamericano/.test(e.message) ? torneosDeTexto(e.message.split(", y ninguno")[0]) : [];
+            // «Esa clave abre 1234 (Abierto), …, y ninguno está en tus eventos»: un evento nuevo. Se ofrece agregarlos.
+            // Se reconoce por el principio y el «, y ninguno», no por el final: el final cambió cuando los eventos
+            // tuvieron dueño («es del Centroamericano» → «está en tus eventos») y la oferta dejó de salir sin avisar.
+            const nuevos = /^Esa clave abre .+, y ninguno /.test(e.message) ? torneosDeTexto(e.message.split(", y ninguno")[0]) : [];
             if (nuevos.length) {
                 estado.textContent = "Esa clave abre " + nuevos.length + (nuevos.length === 1 ? " torneo que todavía no está" : " torneos que todavía no están") + " en la Mesa del árbitro: agrégalos abajo y se guarda la clave.";
                 estado.className = "text-sm mt-2";
