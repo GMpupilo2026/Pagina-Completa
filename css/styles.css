@@ -3898,3 +3898,20 @@ html.dark .interruptor[aria-checked="true"]::after { color: #86efac; }
   --serie-5: #e24d8b; --serie-6: #0aac23; --serie-7: #9887ef; --serie-8: #eb6263;
   --serie-hueco: rgb(var(--c-brand-900));
 }
+
+/* La pantalla completa de la transmisión del Metropolitano (metropolitano-en-vivo.html,
+   js/metropolitano-en-vivo-publico.js): el video y, al lado, las partidas de Lichess,
+   dentro del mismo cuadro. Fuera de la pantalla completa, las partidas van debajo, en su
+   sección. Texto claro sobre el azul del torneo (#f8fafc sobre #1d134d, 16,0:1; el botón,
+   #1d134d sobre #f0b429, 9,0:1). */
+.metro-escenario-partidas, .metro-escenario-salir { display: none; }
+.metro-escenario.en-pantalla { display: flex; gap: 1rem; padding: 1rem; background: #1d134d; width: 100vw; height: 100vh; box-sizing: border-box; position: relative; }
+.metro-escenario.en-pantalla .metro-escenario-video { flex: 3 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.metro-escenario.en-pantalla #video { max-height: calc(100vh - 2rem); box-shadow: none; }
+.metro-escenario.en-pantalla .metro-escenario-partidas:not(:empty) { display: flex; flex-direction: column; flex: 2 1 0; min-width: 0; overflow-y: auto; padding-top: 2.5rem; }
+.metro-escenario.en-pantalla .metro-escenario-partidas h3 { display: none; }
+.metro-escenario.en-pantalla .metro-escenario-partidas > [data-partidas] { margin-block: auto; }
+.metro-escenario.en-pantalla .metro-escenario-partidas p,
+.metro-escenario.en-pantalla .metro-escenario-partidas figcaption { color: #f8fafc; }
+.metro-escenario.en-pantalla .metro-escenario-partidas figure:only-child iframe { aspect-ratio: auto; height: calc(100vh - 7rem); }
+.metro-escenario.en-pantalla .metro-escenario-salir { display: block; position: absolute; top: .75rem; right: 1rem; z-index: 2; padding: .35rem .9rem; border-radius: .5rem; background: #f0b429; color: #1d134d; font-weight: 700; font-size: .875rem; }

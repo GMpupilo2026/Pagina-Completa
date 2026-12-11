@@ -3027,6 +3027,19 @@ público.
   los de `sala-jugadores`, en una sola copia
   (`_compartido/chess-results-tablas.ts`). Todo lo de afuera va por
   `textContent`. Lo comprueba `verificar-metropolitano-camaras.js`.
+- **La pantalla completa lleva los tableros al lado** (pedido del 10/12/2026:
+  «que los tableros se vean en la pantalla de las cámaras, junto a ellas, para
+  cuando le doy toda la pantalla se vea todo»). Las partidas de Lichess no se
+  pueden pintar dentro del lienzo que graba la sala de control (son iframes de
+  otro sitio), así que la pantalla completa de `metropolitano-en-vivo.html` no
+  es la del video sino la de `#escenario`: el video a la izquierda y las
+  partidas a la derecha, sobre el azul del torneo. El video lleva
+  `controlslist="nofullscreen"` para que su botón propio no deje los tableros
+  afuera; doble clic en el video hace lo mismo que el botón. Al entrar, las
+  partidas se mudan de su sección al escenario y al salir vuelven, con
+  `moveBefore` donde existe para que Lichess no se recargue. En el iPhone no
+  hay pantalla completa de un elemento: ahí el botón da la del video solo.
+  Lo comprueba `verificar-metropolitano-camaras.js`.
 - **Dónde queda la grabación**: solo lo que sale al aire, en la cubeta privada
   de R2, una carpeta por tramo (`metropolitano/<fecha>-<hora de Costa
   Rica>-<letras>/`) con pedazos de unos 4 segundos que se reproducen solos.

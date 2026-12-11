@@ -82,12 +82,21 @@
         <p class="text-brand-600 dark:text-brand-300 mb-1">Lo que pasa dentro de la sala del Torneo Metropolitano 2026, por las cámaras de la organización. Sin sonido: en la sala de juego se guarda silencio.</p>
         <p id="retraso" class="text-sm font-semibold text-brand-700 dark:text-brand-200 mb-4" role="status" aria-live="polite"></p>
 
-        <div id="reproductor" class="hidden">
-            <video id="video" class="w-full aspect-video rounded-2xl bg-black object-contain shadow-lg" controls muted playsinline aria-label="La transmisión en vivo del Metropolitano 2026"></video>
+        <div class="flex justify-end mb-2">
+            <button type="button" id="pantalla-completa" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-brand-800 text-white font-semibold hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2"><span aria-hidden="true">⛶</span> Pantalla completa con los tableros</button>
         </div>
-        <div id="aviso" class="rounded-2xl bg-white dark:bg-brand-900 shadow-md p-6 text-center">
-            <h2 id="aviso-titulo" class="font-serif text-2xl font-bold mb-2">Revisando la transmisión…</h2>
-            <p id="aviso-texto" class="text-brand-600 dark:text-brand-300"></p>
+        <div id="escenario" class="metro-escenario">
+            <div class="metro-escenario-video">
+                <div id="reproductor" class="hidden">
+                    <video id="video" class="w-full aspect-video rounded-2xl bg-black object-contain shadow-lg" controls controlslist="nofullscreen" disablepictureinpicture muted playsinline aria-label="La transmisión en vivo del Metropolitano 2026"></video>
+                </div>
+                <div id="aviso" class="rounded-2xl bg-white dark:bg-brand-900 shadow-md p-6 text-center">
+                    <h2 id="aviso-titulo" class="font-serif text-2xl font-bold mb-2">Revisando la transmisión…</h2>
+                    <p id="aviso-texto" class="text-brand-600 dark:text-brand-300"></p>
+                </div>
+            </div>
+            <div id="escenario-partidas" class="metro-escenario-partidas"></div>
+            <button type="button" id="salir-pantalla" class="metro-escenario-salir focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Salir de la pantalla completa</button>
         </div>
 
         <section id="publico" class="hidden mt-8 space-y-4" aria-labelledby="publico-titulo">

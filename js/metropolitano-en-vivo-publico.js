@@ -17,6 +17,11 @@
  *   Todo lo que viene de afuera va por textContent.
  * - Se vuelve a preguntar cada 2 minutos con la pestaña a la vista; las
  *   partidas incrustadas solo se rehacen si cambia cuáles son.
+ * - La pantalla completa es la de #escenario, no la del video: el video y,
+ *   al lado, las partidas. Al entrar, las partidas se mudan de su sección al
+ *   escenario y al salir vuelven (con moveBefore donde existe, para que
+ *   Lichess no se recargue). En el iPhone no hay pantalla completa de un
+ *   elemento: ahí queda la del video solo.
  *
  * Ver «Partidas, rondas y clasificación junto con las cámaras» en
  * docs/decisiones/cuentas-y-formularios.md.
@@ -189,12 +194,67 @@
     lugar.append(caja);
   }
 
+  // ------------------------------------------------------------- la pantalla completa
+
+  const escenario = $("escenario");
+  const pedirPantalla = escenario && (escenario.requestFullscreen || escenario.webkitRequestFullscreen);
+  const enPantalla = () => !!escenario && (document.fullscreenElement || document.webkitFullscreenElement) === escenario;
+
+  function mover(nodo, destino, antes) {
+    try {
+      if (destino.moveBefore) { destino.moveBefore(nodo, antes || null); return; }
+    } catch (e) { /* abajo, a la antigua */ }
+    destino.insertBefore(nodo, antes || null);
+  }
+
+  // Donde van las partidas: al lado del video en pantalla completa; si no, primero en su sección.
+  function colocarPartidas(nodo) {
+    if (enPantalla()) mover(nodo, $("escenario-partidas"), null);
+    else mover(nodo, $("publico-panel"), $("publico-panel").firstChild);
+  }
+
+  function cambioDePantalla() {
+    const dentro = enPantalla();
+    escenario.classList.toggle("en-pantalla", dentro);
+    const p = document.querySelector("[data-partidas]");
+    if (p) colocarPartidas(p);
+    if (!dentro) $("pantalla-completa").focus();
+  }
+
+  function alternarPantalla() {
+    if (enPantalla()) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      return;
+    }
+    if (pedirPantalla) {
+      const r = pedirPantalla.call(escenario);
+      if (r && r.catch) r.catch(() => { /* el navegador no la dio: queda como está */ });
+      return;
+    }
+    const v = $("video");
+    if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+  }
+
+  if (escenario) {
+    if (!pedirPantalla) $("pantalla-completa").lastChild.textContent = " Pantalla completa";
+    $("pantalla-completa").addEventListener("click", alternarPantalla);
+    $("salir-pantalla").addEventListener("click", alternarPantalla);
+    $("video").addEventListener("dblclick", alternarPantalla);
+    document.addEventListener("fullscreenchange", cambioDePantalla);
+    document.addEventListener("webkitfullscreenchange", cambioDePantalla);
+  }
+
   // ------------------------------------------------------------- todo junto
 
   function pintar() {
     const ts = conAlgo();
     $("publico").classList.toggle("hidden", !ts.length);
-    if (!ts.length) { marcos = ""; return; }
+    if (!ts.length) {
+      marcos = "";
+      const p = document.querySelector("[data-partidas]");
+      if (p) p.remove();
+      return;
+    }
     if (!ts.includes(elegido)) elegido = ts[0];
     const barra = $("publico-torneos");
     barra.textContent = "";
@@ -208,23 +268,23 @@
     }
     const panel = $("publico-panel");
     // Las partidas incrustadas se rehacen solo si cambió cuáles son (o el torneo).
+    // Pueden estar en su sección o al lado del video, en la pantalla completa.
     const firma = elegido + "|" + JSON.stringify([publico[elegido].lichess, publico[elegido].mesas]);
-    let partidas = panel.querySelector("[data-partidas]");
+    let partidas = document.querySelector("[data-partidas]");
     const nuevas = !partidas || marcos !== firma;
     const resto = el("div", "space-y-6");
     resto.dataset.tablas = "";
     pintarRondas(elegido, resto);
     pintarClasificacion(elegido, resto);
+    const viejo = panel.querySelector("[data-tablas]");
+    if (viejo) viejo.remove();
     if (nuevas) {
-      panel.textContent = "";
+      if (partidas) partidas.remove();
       partidas = el("div");
       partidas.dataset.partidas = "";
-      panel.append(partidas);
+      colocarPartidas(partidas);
       marcos = firma;
       pintarPartidas(elegido, partidas);
-    } else {
-      const viejo = panel.querySelector("[data-tablas]");
-      if (viejo) viejo.remove();
     }
     panel.append(resto);
     $("publico-leido").textContent = leido && resto.childNodes.length ? ("Rondas y clasificación de chess-results, leídas el " + window.HoraCR.fechaHora(leido) + ".").replace(/\.\.$/, ".") : "";
