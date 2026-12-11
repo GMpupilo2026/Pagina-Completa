@@ -40,7 +40,7 @@
         for (const k of CLAVES) { try { const v = localStorage.getItem(k); if (v != null) claves[k] = v; } catch (_) { /* nada */ } }
         const ahora = new Date();
         const copia = { tipo: TIPO, version: 1, hecha: ahora.toISOString(), claves };
-        const fecha = window.HoraCR && HoraCR.hoy ? HoraCR.hoy() : ahora.toISOString().slice(0, 10);
+        const fecha = window.HoraCR && HoraCR.hoy ? HoraCR.hoy() : ahora.toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
         API().bajar("transmision-dgt-copia-" + fecha + ".json", JSON.stringify(copia));
         const n = (() => { try { return Object.keys(JSON.parse(claves["pareo-dgt"] || "{}").torneos || []).length; } catch (_) { return 0; } })();
         estadoOtra("Copia bajada a las " + hora(ahora) + " (" + n + " categoría" + (n === 1 ? "" : "s") + "). Guárdala fuera de esta computadora.");
