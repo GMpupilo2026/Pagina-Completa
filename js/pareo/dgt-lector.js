@@ -47,6 +47,8 @@
  *   DgtLector.crearPartida(Chess, opc)    → la partida de un tablero (ver abajo);
  *                                           opc.guardada: lo que dio p.guardar(), para seguirla
  *   DgtLector.textoPgn(jugadas, tiempos, resultado) → «1. e4 { [%clk 0:04:58] } … 1-0»
+ *   DgtLector.reglasDeTablas(Chess, jugadas) → { repeticion, cincuenta, automatica }: la triple
+ *                                           repetición y las 50 jugadas sobre la posición de ahora
  *   DgtLector.partidasDeMemoria(Chess, eventos) → [{ jugadas, tiempos, resultado, rehechas, dudoso }]: las partidas
  *                                           que quedaron en la memoria del tablero (lo que trae 0x86)
  *   DgtLector.crearCadena(puerto, opc)    → encontrar y leer los tableros de un puerto
@@ -767,6 +769,43 @@
     return partes.join(" ");
   }
 
+  // ------------------------------------------------------------ las tablas que se reclaman
+
+  // La triple repetición y las 50 jugadas, sobre la posición de AHORA (Leyes
+  // de la FIDE, 9.2, 9.3 y 9.6): el derecho a reclamar es de esa posición; si
+  // se juega otra jugada, se pierde, y el aviso se va solo. La misma posición
+  // es la misma colocación, el mismo turno, los mismos enroques y la misma
+  // captura al paso POSIBLE: chess.js anota la casilla de paso después de
+  // cada peón que avanza dos, aunque nadie pueda capturar, y eso contaría como
+  // posiciones distintas las que son iguales.
+  //   { repeticion: { veces, plies: [0 = la inicial, i = después de la jugada i] } | null,
+  //     cincuenta: { medias, desde: la jugada (ply) de la última captura o peón } | null,
+  //     automatica: «quintuple» | «setenta-y-cinco» | null }   (9.6: son tablas sin reclamar)
+  function reglasDeTablas(Chess, jugadas) {
+    const ch = new Chess();
+    const clave = () => {
+      const f = ch.fen().split(" ");
+      const alPaso = f[3] !== "-" && ch.moves({ verbose: true }).some((m) => m.flags.indexOf("e") >= 0);
+      return f[0] + " " + f[1] + " " + f[2] + " " + (alPaso ? f[3] : "-");
+    };
+    const vistas = new Map([[clave(), [0]]]);
+    let ultima = clave(), n = 0;
+    for (const san of jugadas || []) {
+      if (!ch.move(san)) break;
+      n += 1;
+      ultima = clave();
+      vistas.set(ultima, (vistas.get(ultima) || []).concat([n]));
+    }
+    const plies = vistas.get(ultima);
+    const medias = Number(ch.fen().split(" ")[4]) || 0;
+    const mate = ch.in_checkmate();
+    return {
+      repeticion: plies.length >= 3 ? { veces: plies.length, plies } : null,
+      cincuenta: medias >= 100 ? { medias, desde: n - medias } : null,
+      automatica: mate ? null : plies.length >= 5 ? "quintuple" : medias >= 150 ? "setenta-y-cinco" : null,
+    };
+  }
+
   // ------------------------------------------------------------ la cadena
 
   // Los tableros de un puerto (una cadena en bus o un tablero USB solo).
@@ -885,7 +924,7 @@
     return { encontrar, cambios, tablero, reloj: relojDe, memoria, preguntar };
   }
 
-  const api = { CMD, MSG, INICIAL, LETRA, suma, direccion, pedido, crearFlujo, leerBus, leerReloj, leerMemoria, colocacion, jugadaProbable, crearPartida, textoPgn, partidasDeMemoria, crearCadena };
+  const api = { CMD, MSG, INICIAL, LETRA, suma, direccion, pedido, crearFlujo, leerBus, leerReloj, leerMemoria, colocacion, jugadaProbable, crearPartida, textoPgn, partidasDeMemoria, reglasDeTablas, crearCadena };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.DgtLector = api;
 })(typeof self !== "undefined" ? self : this);

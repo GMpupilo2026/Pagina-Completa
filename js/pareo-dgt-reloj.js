@@ -2,10 +2,12 @@
    y, con él, al Galaxy Watch del principal.
 
    Lo pidió el dueño el 10/12/2026: en la sala el principal camina entre las
-   mesas y no está mirando la computadora de los tableros. Van tres clases de
+   mesas y no está mirando la computadora de los tableros. Van cinco clases de
    aviso, cada una con su casilla: cayó una bandera, un tablero (o la cadena
-   entera) no contesta, y una pieza que no cuadra hace 30 s. Lo demás (batería,
-   salud, mesas sin tablero) se queda en la pantalla.
+   entera) no contesta, una pieza que no cuadra hace 30 s, un resultado de
+   chess-results que no cuadra con el tablero y una ronda que terminó entera.
+   Lo demás (batería, salud, repeticiones, mesas sin tablero) se queda en la
+   pantalla.
 
    La notificación la manda el servidor (Edge Function pareo-dgt, accion
    «reloj»), con la misma pieza que las llamadas de los árbitros: solo a quien
@@ -34,6 +36,8 @@
         if (/^bandera-/.test(clave)) return "bandera";
         if (/^(sin-respuesta|corte)-/.test(clave)) return "senal";
         if (/^trabada-/.test(clave)) return "pieza";
+        if (/^no-cuadra-/.test(clave)) return "resultado";
+        if (/^ronda-terminada-/.test(clave)) return "ronda";
         return "";
     }
 
@@ -42,8 +46,8 @@
             const e = JSON.parse(localStorage.getItem(CLAVE) || "{}");
             const mandados = {};
             for (const [k, v] of Object.entries(e.mandados && typeof e.mandados === "object" ? e.mandados : {})) if (Date.now() - Number(v) < RECORDAR_MS) mandados[k] = Number(v);
-            return { bandera: e.bandera !== false, senal: e.senal !== false, pieza: e.pieza !== false, mandados };
-        } catch (_) { return { bandera: true, senal: true, pieza: true, mandados: {} }; }
+            return { bandera: e.bandera !== false, senal: e.senal !== false, pieza: e.pieza !== false, resultado: e.resultado !== false, ronda: e.ronda !== false, mandados };
+        } catch (_) { return { bandera: true, senal: true, pieza: true, resultado: true, ronda: true, mandados: {} }; }
     }
     const estado = leer();
     function guardar() {
@@ -61,6 +65,8 @@
         if (/^corte-todo-/.test(a.clave)) return "Ningún tablero de la cadena contesta";
         if (/^corte-/.test(a.clave)) return "Se cortó la cadena de tableros";
         if (/^trabada-/.test(a.clave)) return "Una pieza no cuadra" + donde;
+        if (/^no-cuadra-/.test(a.clave)) return "Un resultado no cuadra" + donde;
+        if (/^ronda-terminada-/.test(a.clave)) return "Terminó la ronda" + donde;
         return "Aviso de los tableros" + donde;
     }
 

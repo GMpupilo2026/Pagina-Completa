@@ -96,9 +96,10 @@ ok(/"pareo-dgt": \["webpush\.ts", "llamar-principal\.ts"\]/.test(armar), "funcio
 ok(/comoQuienLlama\.from\("centroamericano_eventos"\)\.select\("evento"\)\.eq\("evento", evento\)/.test(dgt) && /if \(!ev\) return json\([^)]*403\)/.test(dgt),
   "pareo-dgt comprueba el evento CON EL TOKEN de quien llama (la RLS solo deja ver los suyos) antes de mandar nada");
 ok(dgt.indexOf("tengo_herramienta") < dgt.indexOf("body.accion === \"reloj\""), "y solo con la licencia de Pareo para DGT (se pregunta antes de mirar la acción)");
+ok(/async function traerDeLaMesa[\s\S]*?await eventoMio\(comoQuienLlama, body\)[\s\S]*?from\("centroamericano_dgt_usb"\)[\s\S]*?\.eq\("evento", mio\.evento\)/.test(dgt), "«traer» (otra computadora) lee la Mesa solo del evento comprobado con el token de quien llama");
 const reloj = leer("js/pareo-dgt-reloj.js");
-ok(/return "bandera"/.test(reloj) && /return "senal"/.test(reloj) && /return "pieza"/.test(reloj) && !/bateria|salud/.test(reloj.replace(/\/\*[\s\S]*?\*\//g, "")),
-  "al reloj van solo la bandera, el tablero o la cadena sin señal y la pieza que no cuadra");
+ok(/return "bandera"/.test(reloj) && /return "senal"/.test(reloj) && /return "pieza"/.test(reloj) && /return "resultado"/.test(reloj) && /return "ronda"/.test(reloj) && !/bateria|salud/.test(reloj.replace(/\/\*[\s\S]*?\*\//g, "")),
+  "al reloj van la bandera, la señal, la pieza, el resultado que no cuadra y la ronda terminada; la batería y la salud, no");
 ok(/REPETIR_MS/.test(reloj) && /JUNTAR_MS/.test(reloj), "lo que llega junto va en una sola, y un cable flojo no lo hace vibrar a cada rato");
 
 console.log("El service worker");

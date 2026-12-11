@@ -321,7 +321,7 @@ async function pruebaPagina(browser) {
     const borrar = /^\/broadcast\/([A-Za-z0-9]{8})\/delete$/.exec(ruta);
     if (borrar) { if (borrar[1] !== "AJENO001") estado.borrados.add(borrar[1]); return [200, { redirigido: true }]; }
     const uno = /^\/api\/broadcast\/([A-Za-z0-9]{8})$/.exec(ruta);
-    if (uno) return estado.borrados.has(uno[1]) || !MIOS.some(([id]) => id === uno[1]) ? [404, { error: "Not found" }] : [200, { tour: { id: uno[1] } }];
+    if (uno) return estado.borrados.has(uno[1]) || !MIOS.some(([id]) => id === uno[1]) ? [404, { error: "Not found" }] : [200, { tour: { id: uno[1] }, rounds: estado.rondasYa || [] }];
     return [404, { error: "no" }];
   }
   await ctx.route("https://falso.supabase.co/functions/v1/pareo-dgt", (r) => {
@@ -388,8 +388,8 @@ async function pruebaPagina(browser) {
   igual("con solo la mesa elegida (la 1)", contenido, DGT.pgn(respuesta(3, DATOS.mesas), { mesas: "1" }));
   await page.waitForFunction(() => /creada en Lichess con su pareo/.test(document.getElementById("bitacora").textContent));
   const rutas = lichess.map((l) => l.metodo + " " + l.ruta).filter((r) => !/api\/account/.test(r));
-  igual("en Lichess: el torneo, la ronda y el pareo empujado, en ese orden", rutas,
-    ["POST /broadcast/new", "POST /broadcast/TOUR0001/new", "POST /api/broadcast/round/RND00001/push"]);
+  igual("en Lichess: el torneo, si la ronda ya estaba (la pudo crear otra computadora), la ronda y el pareo empujado, en ese orden", rutas,
+    ["POST /broadcast/new", "GET /api/broadcast/TOUR0001", "POST /broadcast/TOUR0001/new", "POST /api/broadcast/round/RND00001/push"]);
   const formTorneo = new URLSearchParams(lichess.find((l) => l.ruta === "/broadcast/new").cuerpo);
   igual("el torneo lleva el nombre de chess-results, el ritmo y la zona", [formTorneo.get("name"), formTorneo.get("info.fideTC"), formTorneo.get("info.timeZone")],
     ["Blitz de Prueba", "blitz", "America/Costa_Rica"]);
@@ -397,8 +397,8 @@ async function pruebaPagina(browser) {
   igual("la ronda, con su nombre y la hora de chess-results", [formRonda.get("name"), formRonda.get("startsAt")], ["Ronda 3", String(Date.UTC(2026, 10, 7, 21))]);
   igual("lo empujado es el mismo PGN del archivo", lichess.find((l) => /push$/.test(l.ruta)).cuerpo, contenido);
   cierto("con el token en la cabecera", lichess.filter((l) => l.ruta !== "/api/account").every((l) => l.auth === "Bearer lip_bueno"));
-  igual("crear el torneo y la ronda va por la función (Lichess no acepta esos pedidos desde otra página); empujar el pareo, directo",
-    [lichess.filter((l) => l.ruta !== "/api/account").map((l) => l.desde), bloqueados], [["funcion", "funcion", "navegador"], []]);
+  igual("crear el torneo y la ronda va por la función (Lichess no acepta esos pedidos desde otra página); preguntar si la ronda ya está y empujar el pareo, directo",
+    [lichess.filter((l) => l.ruta !== "/api/account").map((l) => l.desde), bloqueados], [["funcion", "navegador", "funcion", "navegador"], []]);
 
   // Volver a leer la misma ronda, y recargar la página: nada se repite.
   const antes = lichess.length;
@@ -446,7 +446,7 @@ async function pruebaPagina(browser) {
   await page.click("#btn-revisar");
   await page.waitForFunction(() => /ronda 4: creada en Lichess/.test(document.getElementById("bitacora").textContent));
   igual("si Lichess falla, la ronda se crea en la revisión siguiente, sin volver a bajar el archivo",
-    lichess.slice(n).map((l) => l.ruta).filter((r) => r !== "/api/account"), ["/broadcast/TOUR0001/new", "/api/broadcast/round/RND00002/push"]);
+    lichess.slice(n).map((l) => l.ruta).filter((r) => r !== "/api/account"), ["/api/broadcast/TOUR0001", "/broadcast/TOUR0001/new", "/api/broadcast/round/RND00002/push"]);
 
   // El retraso de la transmisión pública: la ronda actual se edita en Lichess,
   // y la copia privada (lo nuestro, en vivo) queda marcada sin poder quitarse.
@@ -559,6 +559,20 @@ async function pruebaPagina(browser) {
     [["private", "public"], [null, "900"]]);
   await page.fill("#retraso", "0");
   await page.dispatchEvent("#retraso", "change");
+
+  // Otra computadora ya creó la ronda 6 en Lichess («Pasar la transmisión a
+  // otra computadora» con una copia de antes): se sigue en ella, sin crear otra.
+  estado.borrados.delete("TOUR0001");
+  estado.rondasYa = [{ id: "YAESTA01", name: "Ronda 6", url: "https://lichess.org/broadcast/blitz/ronda-6/YAESTA01" }];
+  const r6 = lichess.length;
+  estado.leer = respuesta(6, DATOS.mesas);
+  const sexta = page.waitForEvent("download");
+  await page.click("#btn-revisar");
+  await sexta;
+  await page.waitForFunction(() => /ronda 6: ya estaba en Lichess/.test(document.getElementById("bitacora").textContent));
+  const rutas6 = lichess.slice(r6).map((l) => l.ruta).filter((x) => x !== "/api/account");
+  cierto("la ronda que ya estaba en Lichess (la creó otra computadora) no se crea otra vez: se le empuja el pareo",
+    !rutas6.includes("/broadcast/TOUR0001/new") && rutas6.includes("/api/broadcast/round/YAESTA01/push"), rutas6.join(" | "));
 
   // Vigilar.
   await page.click("#btn-vigilar");

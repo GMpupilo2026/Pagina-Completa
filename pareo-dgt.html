@@ -159,10 +159,12 @@
                         <li>Listo. Cuando sale una ronda, cada partida empieza sola al armar las piezas en la posición inicial, con los nombres de esa mesa, y va llegando a Lichess. Un tablero que todavía está en la ronda anterior la termina primero.</li>
                         <li>Para saber cuál tablero es cuál: «¿Cuál es este tablero?» y levanta una pieza del tablero; su fila se marca. O, sin tocar la computadora, pon un rey en e4 (o en la casilla que elijas): la pantalla muestra en grande qué tablero es, con un destello y un sonido, y ahí mismo le eliges la categoría y la mesa. Para armar la sala, recórrela poniendo el rey en cada tablero: la categoría queda elegida y la mesa sugerida es la siguiente libre. Si en la partida hay un rey en esa casilla, no avisa.</li>
                         <li>Antes de cada ronda, «¿Está todo listo?» revisa cada mesa: que conteste, que las piezas estén en la posición inicial, que el reloj se lea, no corra y tenga el mismo tiempo que las demás mesas de su categoría (y de los dos lados), y la batería.</li>
-                        <li>«Avisos de la sala» dice qué tablero no contesta, qué partida lleva un rato sin coincidir con ninguna jugada (una pieza mal puesta, una jugada ilegal) y en qué mesa cayó una bandera; si se marca, con un sonido.</li>
-                        <li>«Proyectar la sala» abre una ventana con los tableros —nombres, reloj y última jugada—: llévala a la pantalla del proyector o del televisor y ponla en pantalla completa (F11). Puede ser de todas las categorías o de una sola (una ventana por pantalla), y «Con el retraso de Lichess» muestra cada partida como estaba esos minutos atrás, para el público de la sala. Funciona sin internet.</li>
-                        <li>El resultado llega solo: el que anota el árbitro en chess-results (para emparejar la ronda siguiente) pasa a Lichess. También se puede marcar a mano en la fila del tablero.</li>
+                        <li>«Avisos de la sala» dice qué tablero no contesta, qué partida lleva un rato sin coincidir con ninguna jugada (una pieza mal puesta, una jugada ilegal) y en qué mesa cayó una bandera; si se marca, con un sonido. También avisa cuando en una partida se repitió tres veces la misma posición o van 50 jugadas sin captura ni movimiento de peón, con las jugadas: si un jugador reclama, ya sabes la respuesta.</li>
+                        <li>«Proyectar la sala» abre una ventana con los tableros —nombres, reloj y última jugada—: llévala a la pantalla del proyector o del televisor y ponla en pantalla completa (F11). Puede ser de todas las categorías o de una sola (una ventana por pantalla), y «Con el retraso de Lichess» muestra cada partida como estaba esos minutos atrás, para el público de la sala. En «Mesas» puedes poner solo algunas («1-4» o «1, 3, 5»). «Para video (OBS)» le pone un fondo magenta: en OBS, captura esa ventana y agrégale el filtro «Clave de croma» con el color «Magenta», y quedan los tableros encima de la cámara. Funciona sin internet.</li>
+                        <li>El resultado llega solo: el que anota el árbitro en chess-results (para emparejar la ronda siguiente) pasa a Lichess. También se puede marcar a mano en la fila del tablero. Si el de chess-results no es el que vio el tablero (un jaque mate, la bandera que cayó) o el que se marcó aquí, sale un aviso: revísalo antes de emparejar la ronda siguiente. «Resultados de la ronda» muestra cada mesa con lo que dice cada uno.</li>
+                        <li>Cuando terminan todas las partidas de una ronda, se avisa (también al reloj del principal) y se baja solo el PGN de la ronda. «PGN de todo el torneo» junta todas las rondas, con el reloj de cada jugada.</li>
                         <li>Si se recarga la página o se reinicia la computadora, los puertos USB que ya tenían permiso se vuelven a conectar solos; lo de cada tablero no se pierde. «Desconectar» le quita el permiso a ese puerto.</li>
+                        <li>Si esta computadora se daña, otra puede seguir: mira «Pasar la transmisión a otra computadora», abajo.</li>
                     </ol>
                 </details>
                 <details id="ensayo" class="mb-3 text-sm text-brand-700 dark:text-brand-200">
@@ -184,6 +186,8 @@
                         <label for="directo-sala-cat" class="sr-only">Qué categoría proyectar</label>
                         <select id="directo-sala-cat" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 max-w-[14rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="">Todas las categorías</option></select>
                         <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200 cursor-pointer"><input id="directo-sala-retraso" type="checkbox" class="w-4 h-4 accent-brand-700"> <span id="directo-sala-retraso-texto">Con el retraso de Lichess</span></label>
+                        <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200">Mesas <input id="directo-sala-mesas" type="text" inputmode="numeric" maxlength="40" placeholder="todas" autocomplete="off" class="w-24 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></label>
+                        <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200 cursor-pointer"><input id="directo-sala-video" type="checkbox" class="w-4 h-4 accent-brand-700"> Para video (OBS)</label>
                     </span>
                     <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200 cursor-pointer"><input id="directo-sonido" type="checkbox" class="w-4 h-4 accent-brand-700"> Avisar con un sonido</label>
                     <span class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200"><label class="inline-flex items-center gap-2 cursor-pointer"><input id="directo-rey" type="checkbox" class="w-4 h-4 accent-brand-700"> Al poner un rey en</label> <input id="directo-casilla-rey" type="text" maxlength="2" autocomplete="off" aria-label="Casilla del rey que muestra qué tablero es" class="w-12 text-center bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"> mostrar qué tablero es</span>
@@ -370,6 +374,12 @@
                             <p id="directo-listo-resumen" class="text-sm text-brand-700 dark:text-brand-200"></p>
                             <ul id="directo-listo-lista" class="mt-1 space-y-1 text-sm"></ul>
                         </section>
+                        <section id="directo-resultados" aria-labelledby="t-directo-resultados" hidden>
+                            <h3 id="t-directo-resultados" tabindex="-1" class="font-semibold text-brand-800 dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Resultados</h3>
+                            <p id="directo-resultados-resumen" class="text-sm text-brand-700 dark:text-brand-200"></p>
+                            <ul id="directo-resultados-lista" class="mt-1 space-y-1 text-sm"></ul>
+                            <p class="mt-1 text-xs text-brand-600 dark:text-brand-300">«NO CUADRA»: el resultado de chess-results no es el que vio el tablero (un jaque mate, un ahogado o la bandera que cayó) o el que se anotó en esta pantalla. Una bandera puede estar bien si ya habían abandonado y el reloj siguió corriendo.</p>
+                        </section>
                         <section aria-labelledby="t-directo-avisos">
                             <h3 id="t-directo-avisos" class="font-semibold text-brand-800 dark:text-white">Avisos de la sala</h3>
                             <ul id="directo-alertas" aria-live="polite" class="mt-1 space-y-1 text-sm"></ul>
@@ -384,10 +394,28 @@
                                 <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" data-reloj="bandera" class="w-4 h-4 accent-brand-700"> Cayó una bandera</label>
                                 <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" data-reloj="senal" class="w-4 h-4 accent-brand-700"> Un tablero o la cadena no contesta</label>
                                 <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" data-reloj="pieza" class="w-4 h-4 accent-brand-700"> Una pieza no cuadra (30 s)</label>
+                                <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" data-reloj="resultado" class="w-4 h-4 accent-brand-700"> Un resultado no cuadra con el tablero</label>
+                                <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" data-reloj="ronda" class="w-4 h-4 accent-brand-700"> Terminó una ronda</label>
                             </fieldset>
                             <button id="directo-reloj-probar" type="button" hidden class="mt-2 bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Probar el reloj</button>
                             <p id="directo-reloj-estado" role="status" class="mt-1"></p>
                         </section>
+                        <details id="directo-otra" class="text-sm text-brand-800 dark:text-brand-100">
+                            <summary class="cursor-pointer font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Pasar la transmisión a otra computadora</summary>
+                            <p class="mt-1 text-brand-600 dark:text-brand-300">Si esta computadora se daña o se queda sin batería, otra sigue la transmisión con las mismas categorías, mesas y partidas.</p>
+                            <ol class="list-decimal ml-5 mt-1 space-y-1 text-brand-700 dark:text-brand-200">
+                                <li>Antes de cada jornada, aquí: «Bajar la copia para otra computadora» y guarda el archivo (en una memoria USB o en el correo).</li>
+                                <li>En la otra computadora, abre esta sección desde la Mesa del árbitro con tu cuenta, «Cargar una copia» con ese archivo y conecta Lichess (paso 3: la clave de Lichess no va en la copia).</li>
+                                <li>Si hay internet, «Traer las partidas de la Mesa»: trae lo último que la computadora dañada alcanzó a publicar (cada pocos segundos). Después conecta los puertos.</li>
+                            </ol>
+                            <p class="mt-1 text-brand-600 dark:text-brand-300">Las rondas que ya están en Lichess no se crean otra vez: la otra computadora sigue en las mismas.</p>
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <button id="directo-copia-bajar" type="button" class="bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Bajar la copia para otra computadora</button>
+                                <label class="bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg cursor-pointer focus-within:ring-2 focus-within:ring-accent-400">Cargar una copia<input id="directo-copia-cargar" type="file" accept=".json,application/json" class="sr-only"></label>
+                                <button id="directo-traer" type="button" hidden class="bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Traer las partidas de la Mesa</button>
+                            </div>
+                            <p id="directo-otra-estado" role="status" class="mt-1"></p>
+                        </details>
                         <details id="directo-salud" class="text-sm text-brand-800 dark:text-brand-100">
                             <summary class="cursor-pointer font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Salud de los tableros</summary>
                             <p class="mt-1 text-brand-600 dark:text-brand-300">Cuántas veces se leyó cada tablero, cuántas no contestó, cuántas se cayó (3 lecturas seguidas sin respuesta) y cuánto tarda en contestar, en promedio y lo más lento. Un tablero que falla seguido o tarda suele ser un cable flojo o un conector sucio: cámbialo entre rondas. Arriba, los que hay que revisar.</p>
@@ -457,6 +485,7 @@
     <script src="js/pareo-dgt-directo.js"></script>
     <script src="js/pareo-dgt-ensayo.js"></script>
     <script src="js/pareo-dgt-reloj.js"></script>
+    <script src="js/pareo-dgt-otra.js"></script>
     <script src="js/pareo-dgt-mesa.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
 </html>

@@ -21927,6 +21927,77 @@ sigue la partida), el aviso sin red, el PGN de respaldo con la jugada hecha
 sin red, y que al volver Lichess la recibe. Si no se mueve la partida
 guardada, o si se quita la detección de la falta de red, la prueba falla.
 
+#### La cuarta tanda: tablas, resultados, ronda terminada, PGN del torneo, otra computadora y video
+
+El dueño la pidió el 10/12/2026 («haz todas»), después de los avisos al
+reloj. Seis piezas:
+
+- **La triple repetición y las 50 jugadas** (`DgtLector.reglasDeTablas`).
+  Sobre la posición de AHORA, porque el derecho a reclamar es de esa posición
+  (Leyes de la FIDE, 9.2 y 9.3): con otra jugada se pierde y el aviso se va
+  solo. Dice qué posición, cuándo se repitió y qué pasa si reclaman, y avisa
+  de las tablas sin reclamar (cinco veces o 75 jugadas, 9.6). La misma
+  posición incluye la captura al paso POSIBLE: chess.js anota la casilla de
+  paso tras cada peón que avanza dos, y sin limpiarla dos posiciones iguales
+  contaban como distintas. Se calcula una vez por jugada (rehacer la partida
+  en cada vuelta, con 60 tableros, era caro). No pone el tablero en
+  «Revisar» ni sale en la sala: no hay nada que arreglar. No va al reloj: el
+  reclamo ya trae al árbitro a la mesa.
+- **Cuadrar los resultados.** El oficial es el de chess-results, que tapaba
+  en silencio lo que había visto el tablero. Ahora el juego guarda aparte
+  `propio` (el jaque mate o el ahogado que vio el tablero), `bandera` (de qué
+  color cayó), `puesto` (el elegido a mano en la lista) y `oficial`. Si el de
+  chess-results no es el propio o el puesto, aviso rojo; si contradice la
+  bandera (gana quien se quedó sin tiempo), aviso amarillo, que dice que
+  puede estar bien si ya habían abandonado y el reloj siguió. Unas tablas
+  contra una bandera no avisan: pueden ser por material insuficiente. Se
+  compara con chess-results, no con la Mesa, porque es lo que empareja la
+  ronda siguiente; el aviso sale apenas el resultado llega (cada 30 s). Va al
+  reloj del principal, con su casilla.
+- **«Ronda terminada».** Cuando todas las mesas de la ronda actual de un
+  torneo tienen resultado en chess-results o terminaron en el tablero (mate,
+  reloj detenido con «Terminó en…», bandera), una sola vez por ronda
+  (`terminadas` en el estado): se baja el PGN, se anota en la bitácora, va al
+  reloj y queda un aviso hasta «Entendido», con «Ver los resultados». Las
+  mesas sin tablero cuentan solo con su resultado en chess-results.
+  «Resultados de la ronda» (en la lista de categorías) muestra cada mesa con
+  lo que dice cada uno, la que no cuadra marcada y escrita.
+- **PGN de todo el torneo.** El PGN de cada ronda ya llevaba el reloj de cada
+  jugada (`%clk`); faltaba juntarlas. De cada categoría se guardan las 3
+  últimas rondas con sus partidas (lo que cabe en el navegador): la que sale
+  queda como PGN en `pareo-dgt-directo-archivo`, y «PGN de todo el torneo»
+  junta el archivo y las guardadas, en orden. Si el archivo no cabe, se avisa
+  en la bitácora para bajar la ronda a mano.
+- **Pasar la transmisión a otra computadora** (`js/pareo-dgt-otra.js`). Una
+  copia `.json` de lo que la página guarda en el navegador (categorías y sus
+  rondas en Lichess, tableros con su mesa, partidas, archivo, avisos al
+  reloj), sin la clave de Lichess. Cargarla reemplaza lo de la otra
+  computadora (se pregunta antes) y recarga. «Traer las partidas de la Mesa»
+  pide a la Edge Function `pareo-dgt` (accion `traer`, con la misma
+  comprobación del evento que el reloj) lo último que publicó la computadora
+  dañada en `centroamericano_dgt_usb`; cada partida entra si trae más
+  jugadas que la de aquí, comprobadas con chess.js. Sin migración: la tabla
+  no tiene política y la lee la función con la clave de servicio. Y como la
+  copia puede ser de antes de una ronda, **antes de crear una ronda en
+  Lichess se busca si ya existe con ese nombre** en el torneo
+  (`/api/broadcast/{id}`): si otra computadora la creó, se sigue en ella. Si
+  Lichess no contesta esa pregunta, se crea como siempre.
+- **La sala para video (OBS).** «Para video» pone el fondo magenta puro y
+  deja el encabezado y cada mesa con su fondo oscuro: en OBS se captura la
+  ventana y el filtro «Clave de croma» en «Magenta» deja los tableros encima
+  de la cámara. Magenta y no verde: hay temas de casillas verdes, y el verde
+  se iría con el fondo. «Mesas» elige cuáles («1-4», «1, 3»), también para el
+  televisor. Una ventana por combinación, como con el retraso.
+- `verificar-pareo-dgt-lector.js`: `pruebaTablas` (sin navegador: la triple,
+  la casilla de paso, que se pierde, las 50 y las cinco) y `pruebaSeis`
+  (la triple en la sala sin «Revisar», el mate contra un 1-0 de
+  chess-results, la ronda terminada con su PGN, los resultados, «PGN de todo
+  el torneo» con una ronda del archivo, la sala magenta con una mesa, la
+  copia sin la clave de Lichess, cargarla en otra computadora y traer de la
+  Mesa). `verificar-pareo-dgt.js`: la ronda que ya está en Lichess no se
+  crea otra vez. Si la casilla de paso no se limpia, o si el resultado propio
+  no se guarda antes del oficial, la prueba falla.
+
 #### Los avisos al reloj del principal
 
 Lo pidió el dueño el 10/12/2026, después de la tercera tanda: en la sala el
@@ -21937,7 +22008,8 @@ en la sección 5):
 
 - **Solo tres clases**, cada una con su casilla (encendidas de entrada, se
   guardan en `pareo-dgt-reloj`): cayó una bandera, un tablero o la cadena no
-  contesta, y una pieza que no cuadra hace 30 s. La batería baja, la salud,
+  contesta, y una pieza que no cuadra hace 30 s. Con la cuarta tanda, dos
+  más: un resultado que no cuadra con el tablero y una ronda terminada. La batería baja, la salud,
   las mesas sin tablero y el reloj detenido se quedan en la pantalla: no
   piden correr hacia una mesa. Esto da vuelta lo que el dueño había dicho el
   8/12 («las alertas de los tableros no van al reloj»).
