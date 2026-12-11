@@ -545,8 +545,8 @@ function pruebaDesorden() {
 function clienteFalso() {
   return `window.SUPABASE_URL="https://falso.supabase.co";window.SUPABASE_ANON_KEY="x";
 window.sb={auth:{getSession:()=>Promise.resolve({data:{session:{user:{id:"a"},access_token:"t"}}}),getUser:()=>Promise.resolve({data:{user:{id:"a"}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
-from:(t)=>{let fila=null;const q={upsert(x){fila=x;return q},select(){return q},eq(){return q},maybeSingle(){return q},single(){return q},then(r){if(t!=="pareo_dgt_respaldo")return Promise.resolve({data:null,error:null}).then(r);if(fila){if(window.__nubeFalla)return Promise.resolve({data:null,error:{message:"sin internet"}}).then(r);const g=Object.assign({},fila,{actualizado:new Date().toISOString()});localStorage.setItem("prueba-nube",JSON.stringify(g));window.__subidasNube=(window.__subidasNube||0)+1;return Promise.resolve({data:g,error:null}).then(r)}const g=localStorage.getItem("prueba-nube");return Promise.resolve({data:g?JSON.parse(g):null,error:null}).then(r)}};return q},
-rpc:(n)=>({then(r){return Promise.resolve({data:n==="tengo_herramienta"?true:null,error:null}).then(r)}}),
+from:(t)=>{let fila=null,nueva=null;const q={upsert(x){fila=x;return q},insert(x){nueva=x;return q},select(){return q},eq(){return q},lte(){return q},gte(){return q},maybeSingle(){return q},single(){return q},then(r){if(t==="centroamericano_asignaciones")return Promise.resolve({data:window.__asignaciones||[],error:null}).then(r);if(t==="centroamericano_avisos"){(window.__avisos=window.__avisos||[]).push(nueva);return Promise.resolve({data:null,error:null}).then(r)}if(t!=="pareo_dgt_respaldo")return Promise.resolve({data:null,error:null}).then(r);if(fila){if(window.__nubeFalla)return Promise.resolve({data:null,error:{message:"sin internet"}}).then(r);const g=Object.assign({},fila,{actualizado:new Date().toISOString()});localStorage.setItem("prueba-nube",JSON.stringify(g));window.__subidasNube=(window.__subidasNube||0)+1;return Promise.resolve({data:g,error:null}).then(r)}const g=localStorage.getItem("prueba-nube");return Promise.resolve({data:g?JSON.parse(g):null,error:null}).then(r)}};return q},
+rpc:(n)=>({then(r){if(n!=="tengo_herramienta")(window.__rpcs=window.__rpcs||[]).push(n);return Promise.resolve({data:n==="tengo_herramienta"?true:null,error:null}).then(r)}}),
 channel:()=>({on(){return this},subscribe(){return this},track(){return Promise.resolve()},presenceState:()=>({})}),removeChannel(){}};`;
 }
 
@@ -2030,6 +2030,195 @@ async function pruebaNube(browser) {
   await ctx.close();
 }
 
+function pruebaEntradaYLlamar() {
+  console.log("\n=== La cuenta regresiva, la pantalla de la entrada y a quién se llama (lógica) ===");
+  const E = require("../js/pareo-dgt-entrada.js");
+  const K = require("../js/pareo-dgt-llamar.js");
+  const P = require("../js/pareo/dgt.js");
+  const t0 = Date.UTC(2026, 11, 27, 15, 0);
+  igual("la cuenta: minutos y segundos, con horas si falta más de una, y nada si falta mucho o ya empezó hace rato",
+    [E.cuenta(3, t0 + 272000, t0), E.cuenta(3, t0 + 3700000, t0), E.cuenta(3, t0 + 7 * 3600000, t0), E.cuenta(3, t0 - 30000, t0), E.cuenta(3, t0 - 61000, t0), E.cuenta(3, null, t0)],
+    ["La ronda 3 empieza en 4:32", "La ronda 3 empieza en 1:01:40", "", "La ronda 3 está empezando", "", ""]);
+  const j = (n) => ({ nombre: "J" + n, elo: 1500 + n });
+  const mesas = Array.from({ length: 20 }, (_, i) => ({ mesa: i + 1, blancas: j(i * 2 + 1), negras: j(i * 2 + 2), resultado: "" }));
+  mesas.push({ mesa: 21, blancas: j(99), negras: null, sinRival: "bye", resultado: "+" });
+  const ant = { mesas: [{ mesa: 1, blancas: j(1), negras: j(2), resultado: "½ - ½" }, { mesa: 2, blancas: j(3), negras: j(4), resultado: "0 - 1" }, { mesa: 3, blancas: j(5), negras: j(6), resultado: "" }] };
+  const ps = E.paginas([{ tnr: "1", nombre: "Sub-12", actual: { ronda: 3, pareo: { mesas } }, anterior: { ronda: 2, pareo: ant } }], P.resultadoCR, 16);
+  igual("el pareo de la ronda, por partes si no cabe; después los resultados de la anterior (sin las que no tienen)",
+    ps.map((x) => [x.titulo, x.tipo, x.parte + "/" + x.partes, x.filas.length]),
+    [["Sub-12 · Ronda 3: pareo", "pareo", "1/2", 16], ["Sub-12 · Ronda 3: pareo", "pareo", "2/2", 5], ["Sub-12 · Ronda 2: resultados", "resultados", "1/1", 2]]);
+  igual("cada fila con sus nombres y Elo; quien descansa, dicho; los resultados escritos", [ps[1].filas[4], ps[2].filas.map((f) => f.resultado)],
+    [{ mesa: 21, blancas: "J99 (1599)", negras: "bye", resultado: "+" }, ["½ – ½", "0 – 1"]]);
+  const vence = new Date(t0 + 86400000).toISOString(), vencio = new Date(t0 - 1000).toISOString();
+  const as = [{ id: "a", tnr: "1", mesa_desde: 1, mesa_hasta: 10, vence, revocada: false, creada: "2026-12-01" },
+    { id: "b", tnr: "1", mesa_desde: 5, mesa_hasta: 8, vence, revocada: false, creada: "2026-12-02" },
+    { id: "c", tnr: "1", mesa_desde: 11, mesa_hasta: 20, vence, revocada: true }, { id: "d", tnr: "1", mesa_desde: 11, mesa_hasta: 20, vence: vencio },
+    { id: "e", tnr: "2", mesa_desde: 11, mesa_hasta: 20, vence }];
+  igual("el árbitro de la mesa: el enlace vigente que la cubre en ese torneo (el más nuevo); apagado, vencido u otro torneo no",
+    [K.arbitroDe(as, "1", 3, t0).id, K.arbitroDe(as, "1", 6, t0).id, K.arbitroDe(as, "1", 12, t0)], ["a", "b", null]);
+  igual("el aviso dice la mesa, para qué y quiénes juegan", K.texto({ mesa: 4, blancas: "Ana", negras: "Luis" }, "ilegal"),
+    "Mesa 4 · Parece que hubo una jugada ilegal (Ana – Luis). Lo vio la transmisión de los tableros.");
+}
+
+async function pruebaNueve(browser) {
+  console.log("\n=== pareo-dgt.html: cuenta regresiva, pantalla de la entrada, llamar al árbitro y resumen para redes ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  const relojes = [];
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => {
+    let b = {};
+    try { b = JSON.parse(r.request().postData() || "{}"); } catch (_) { /* nada */ }
+    if (b.accion === "reloj") { relojes.push(b); return r.fulfill({ contentType: "application/json", body: JSON.stringify({ mandados: 1 }) }); }
+    return r.fulfill({ contentType: "application/json", body: "{}" });
+  });
+  await ctx.route("https://lichess.org/**", (r) => r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" }));
+  await p.addInitScript(() => { window.PAREO_DGT_ENTRADA_ROTAR_S = 1; });
+  await p.addInitScript(preparar);
+  // La ronda de Sub-12 empieza en unos 5 minutos (hora de Costa Rica); Abierto ya tiene su resultado.
+  await p.addInitScript(() => {
+    const e = JSON.parse(localStorage.getItem("pareo-dgt"));
+    if (e.listoNueve) return;
+    const d = new Date(Date.now() + 5 * 60000 + 30000 - 6 * 3600000), dos = (x) => String(x).padStart(2, "0");
+    const r1 = e.torneos[0].rondas[1].pareo, r2 = e.torneos[1].rondas[1].pareo;
+    r1.fecha = d.getUTCFullYear() + "." + dos(d.getUTCMonth() + 1) + "." + dos(d.getUTCDate());
+    r1.hora = (d.getUTCHours() % 12 || 12) + ":" + dos(d.getUTCMinutes()) + (d.getUTCHours() >= 12 ? "pm" : "am");
+    for (const r of [r1, r2]) for (const m of r.mesas) { m.blancas.puntos = 0; m.negras.puntos = 0; }
+    r2.mesas[0].resultado = "1 - 0";
+    e.listoNueve = true;
+    localStorage.setItem("pareo-dgt", JSON.stringify(e));
+  });
+  await p.goto(BASE + "/pareo-dgt.html?evento=metro", { waitUntil: "networkidle" });
+
+  // 1. La cuenta regresiva, junto a «¿Está todo listo?» y en la sala.
+  await p.waitForFunction(() => /empieza en/.test(document.getElementById("directo-cuenta").textContent), null, { timeout: 5000 });
+  const c1 = await p.textContent("#directo-cuenta");
+  cierto("junto a «¿Está todo listo?»: la categoría que empieza primero y cuánto falta", /^Sub-12: la ronda 1 empieza en [45]:\d\d$/.test(c1), c1);
+  await p.waitForTimeout(1200);
+  cierto("y corre sola, segundo a segundo", (await p.textContent("#directo-cuenta")) !== c1);
+  await p.selectOption("#directo-sala-cat", "111");
+  const [sala] = await Promise.all([p.waitForEvent("popup"), p.click("#btn-directo-sala")]);
+  await sala.waitForFunction(() => /empieza en/.test((document.getElementById("sala-cuenta") || {}).textContent || ""), null, { timeout: 5000 });
+  cierto("en la sala de la categoría, «La ronda 1 empieza en …»", /^La ronda 1 empieza en [45]:\d\d$/.test(await sala.textContent("#sala-cuenta")), await sala.textContent("#sala-cuenta"));
+  await sala.close();
+
+  // 2. La pantalla de la entrada: pasa sola por las categorías.
+  const [ent] = await Promise.all([p.waitForEvent("popup"), p.click("#btn-directo-entrada")]);
+  const vistas = new Map();
+  for (let i = 0; i < 30 && vistas.size < 2; i++) {
+    const v = await ent.evaluate(() => [document.getElementById("e-h1").textContent, [...document.querySelectorAll("#e-filas tr")].map((tr) => [...tr.children].map((td) => td.textContent).join(" | ")), document.getElementById("e-cuenta").textContent]);
+    if (v[0]) vistas.set(v[0], v);
+    await ent.waitForTimeout(300);
+  }
+  const sub = vistas.get("Sub-12 · Ronda 1: pareo"), abi = vistas.get("Abierto · Ronda 1: resultados");
+  igual("el pareo de Sub-12 (mesa, blancas y negras con su Elo) con su cuenta regresiva",
+    sub && [sub[1], /^La ronda 1 empieza en/.test(sub[2])], [["1 | Sub-12 R1 blancas 1 (1801) | Sub-12 R1 negras 1 (1802) | ", "2 | Sub-12 R1 blancas 2 (1803) | Sub-12 R1 negras 2 (1804) | "], true]);
+  igual("y, sola, la de Abierto: con todo jugado, son sus resultados", abi && abi[1], ["1 | Abierto R1 blancas 1 (1801) | Abierto R1 negras 1 (1802) | 1 – 0"]);
+  await ent.close();
+
+  // 3. Llamar al árbitro de la mesa.
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  for (const [dir, tnr, mesa] of [[10002, "111", 2], [10001, "111", 1]]) {
+    const fila = "#directo-tableros tr:has(th:has-text('" + dir + "')) ";
+    await p.selectOption(fila + "select[aria-label^='Categoría']", tnr);
+    await p.fill(fila + "input[aria-label^='Mesa']", String(mesa));
+    await p.dispatchEvent(fila + "input[aria-label^='Mesa']", "change");
+  }
+  await p.fill("#directo-ir-mesa", "Sub-12 1");
+  await p.press("#directo-ir-mesa", "Enter");
+  await p.evaluate((v) => { window.__asignaciones = [{ id: "as1", tnr: "111", arbitro: "Karla", mesa_desde: 1, mesa_hasta: 10, vence: v, revocada: false }]; }, new Date(Date.now() + 86400000).toISOString());
+  await p.selectOption("#directo-llamar-motivo", "ilegal");
+  await p.click("#directo-llamar-boton");
+  await p.waitForFunction(() => /^Listo/.test(document.getElementById("directo-llamar-msg").textContent), null, { timeout: 5000 });
+  igual("con árbitro en esa mesa: el aviso le llega a su tablet, con la mesa, el motivo y quiénes juegan",
+    await p.evaluate(() => window.__avisos), [{ de: "organizacion", asignacion_id: "as1", mesa: 1, texto: "Mesa 1 · Parece que hubo una jugada ilegal (Sub-12 R1 blancas 1 – Sub-12 R1 negras 1). Lo vio la transmisión de los tableros." }]);
+  cierto("y dice a quién le llegó", /^Listo: le llegó a Karla \(mesas 1 a 10 de Sub-12\)\./.test(await p.textContent("#directo-llamar-msg")), await p.textContent("#directo-llamar-msg"));
+  igual("sin llamar al principal", relojes.length, 0);
+  await p.evaluate(() => { window.__asignaciones[0].revocada = true; });
+  await p.click("#directo-llamar-boton");
+  await p.waitForFunction(() => /no tiene un árbitro/.test(document.getElementById("directo-llamar-msg").textContent), null, { timeout: 5000 });
+  igual("sin árbitro con enlace vigente: va al reloj del principal, y lo dice",
+    [relojes.map((x) => [x.evento, x.titulo]), await p.evaluate(() => window.__avisos.length), await p.textContent("#directo-llamar-msg")],
+    [[["metro", "Mesa 1 de Sub-12: sin árbitro"]], 1, "La mesa 1 de Sub-12 no tiene un árbitro con enlace vigente en la Mesa del árbitro: se le avisó al reloj del principal."]);
+
+  // 4. El resumen para redes: la mesa 2 termina con mate; la 1 sigue.
+  // La mesa 1 lleva más jugadas pero sigue: no es «la más larga» (sería adelantarle al público una partida en juego).
+  for (const san of ["e4", "e5", "Nf3", "Nc6", "Bb5"]) { await p.evaluate((x) => window.__jugar(0, x, 3), san); await p.waitForTimeout(300); }
+  for (const san of ["f3", "e5", "g4", "Qh4#"]) { await p.evaluate((s) => window.__jugar(1, s, 2), san); await p.waitForTimeout(500); }
+  await p.waitForFunction(() => [...document.querySelectorAll("#directo-tableros tr")].some((tr) => /10002/.test(tr.querySelector("th").textContent) && tr.querySelector("[data-estado]").dataset.estado === "terminada"), null, { timeout: 15000 });
+  await p.click("#btn-directo-redes");
+  const txt = (await p.inputValue("#directo-redes-texto")).split("\n");
+  igual("quién va primero en cada categoría y la partida más larga de las terminadas", txt.slice(1), [
+    "Sub-12, en la ronda 1 (1 partida en juego): lidera Sub-12 R1 negras 2 con 1 punto.",
+    "Abierto, después de la ronda 1: lidera Abierto R1 blancas 1 con 1 punto.",
+    "La partida más larga del día: 2 jugadas, en la mesa 2 de Sub-12, ronda 1: Sub-12 R1 blancas 2 – Sub-12 R1 negras 2 (0–1).",
+  ]);
+  cierto("empieza con el día, en hora de Costa Rica", /^Así va el torneo hoy, .+:$/.test(txt[0]), txt[0]);
+  cierto("con el foco en el título del resumen", await p.evaluate(() => document.activeElement.id === "t-directo-redes"));
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
+// El ensayo de la sala: tableros simulados que juegan solos, sin que salga nada, y al final todo vuelve.
+async function pruebaSimulador(browser) {
+  console.log("\n=== pareo-dgt.html: ensayar la sala sin tableros ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  const errores = [], salidas = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  // Leer chess-results (cuerpo { tnr }) no es «salir»: lo demás sí (el reloj del principal, por ejemplo).
+  await p.route("https://falso.supabase.co/**", (r) => { if (!/^\{"tnr":"\d+"\}$/.test(r.request().postData() || "")) salidas.push("supabase " + r.request().postData()); return r.fulfill({ contentType: "application/json", body: "{}" }); });
+  await ctx.route("https://lichess.org/**", (r) => {
+    if (/push/.test(r.request().url())) salidas.push("lichess " + r.request().url());
+    return r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: /api[/]account$/.test(r.request().url()) ? JSON.stringify({ id: "oscar", username: "Oscar" }) : "{}" });
+  });
+  await p.addInitScript(() => { window.PAREO_DGT_NUBE_MS = 400; });
+  await p.addInitScript(preparar);
+  await p.goto(BASE + "/pareo-dgt.html?evento=metro", { waitUntil: "networkidle" });
+  const antes = await p.evaluate(() => ["pareo-dgt", "pareo-dgt-directo", "pareo-dgt-directo-archivo", "pareo-dgt-reloj"].map((k) => localStorage.getItem(k)));
+  await p.click("#directo-ensayo-sala summary");
+  await p.selectOption("#sim-cat", "111");
+  await p.fill("#sim-mesas", "2");
+  await p.selectOption("#sim-ritmo", "1500");
+  await p.selectOption("#sim-partidas", "maestros");
+  await p.click("#sim-empezar");
+  await p.getByRole("button", { name: "Empezar el ensayo", exact: true }).last().click();
+  // Lo de antes de empezar (la Mesa avisa que está conectada, sin tableros) no cuenta.
+  salidas.length = 0;
+  await p.evaluate(() => { window.__rpcs = []; });
+  await p.waitForFunction(() => /^Ensayo en marcha: 2 tableros en Sub-12, ronda 1, con partidas de maestros/.test(document.getElementById("sim-estado").textContent), null, { timeout: 60000 });
+  cierto("los tableros simulados se encuentran y van a sus mesas", await p.evaluate(() => PareoDGTDirecto.filas().map((f) => f.mesa).sort().join(",")) === "1,2");
+  await p.waitForFunction(() => PareoDGTDirecto.filas().every((f) => f.partida.jugadas.length >= 4), null, { timeout: 30000 });
+  const filas = await p.evaluate(() => PareoDGTDirecto.filas());
+  cierto("juegan solos, con su reloj (la mesa 1 con poco tiempo, para ver el apuro)", !!filas.find((f) => f.mesa === 1).partida.reloj && filas.every((f) => f.partida.jugadas.length >= 4), JSON.stringify(filas.map((f) => f.partida.reloj)));
+  const [sala] = await Promise.all([p.waitForEvent("popup"), p.click("#btn-directo-sala")]);
+  await sala.waitForFunction(() => document.querySelectorAll("article").length >= 2, null, { timeout: 10000 });
+  cierto("la sala los muestra como a tableros de verdad", (await sala.$$eval("article h2", (l) => l.map((x) => x.textContent))).length >= 2);
+  await sala.close();
+  await p.waitForTimeout(1500);   // el respaldo (400 ms), la Mesa y Lichess tuvieron tiempo de salir
+  igual("mientras dura, no sale nada: ni a Lichess, ni a la Mesa, ni a la nube", [salidas, await p.evaluate(() => [window.__subidasNube || 0, window.__rpcs])], [[], [0, []]]);
+  cierto("el botón para terminar se ve y el de empezar no", await p.evaluate(() => document.getElementById("sim-terminar").checkVisibility() && !document.getElementById("sim-empezar").checkVisibility()));
+  await p.click("#sim-terminar");
+  await Promise.all([p.waitForNavigation({ waitUntil: "networkidle" }), p.getByRole("button", { name: "Terminar el ensayo", exact: true }).last().click()]);
+  const despues = await p.evaluate(() => ["pareo-dgt", "pareo-dgt-directo", "pareo-dgt-directo-archivo", "pareo-dgt-reloj"].map((k) => localStorage.getItem(k)));
+  igual("al terminar, todo vuelve a como estaba antes", despues, antes);
+  igual("y lo dice", await p.textContent("#sim-estado"), "Ensayo terminado: todo volvió a como estaba antes.");
+
+  // Un ensayo que quedó a medias (se cerró la página): al abrirla, vuelve solo.
+  await p.evaluate(() => { localStorage.setItem("pareo-dgt-ensayo-sala", JSON.stringify({ hecha: Date.now(), claves: { "pareo-dgt": localStorage.getItem("pareo-dgt") } })); localStorage.setItem("pareo-dgt-directo", "{\"de\":\"ensayo\"}"); });
+  await p.reload({ waitUntil: "networkidle" });
+  await p.waitForFunction(() => !localStorage.getItem("pareo-dgt-ensayo-sala") && document.getElementById("sim-estado").textContent.length > 0, null, { timeout: 10000 });
+  igual("un ensayo a medias vuelve solo al abrir la página (sin lo del ensayo)", await p.evaluate(() => localStorage.getItem("pareo-dgt-directo")), null);
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   pruebaPiezas();
   await pruebaCadena();
@@ -2037,13 +2226,14 @@ async function pruebaNube(browser) {
   await pruebaMemoria();
   pruebaTablas();
   pruebaArmado();
+  pruebaEntradaYLlamar();
   pruebaDesorden();
   if (process.argv.includes("--sin-navegador")) return terminar();
   const browser = await chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined });
   try {
     // --solo=pruebaSeis corre solo esa (para ir más rápido al arreglar una).
     const solo = (process.argv.find((x) => x.startsWith("--solo=")) || "").slice(7);
-    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube]) {
+    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador]) {
       if (!solo || prueba.name === solo) await prueba(browser);
     }
   } finally {

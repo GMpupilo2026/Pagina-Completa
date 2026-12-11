@@ -124,6 +124,7 @@
     const cuandoTexto = (ms) => (window.HoraCR ? HoraCR.fecha(new Date(ms), { day: "numeric", month: "long" }) + " a las " : "") + hora(ms);
     async function respaldar() {
         if (subiendo || !window.sb || !window.PareoDGTDirecto || !PareoDGTDirecto.puertos()) return;   // solo la computadora de los tableros
+        if (window.PareoDGTSimulador && window.PareoDGTSimulador.activo()) return;   // el ensayo de la sala no se respalda
         const copia = copiaActual();
         const firma = JSON.stringify(copia.claves);
         if (firma === ultimaFirma) return;

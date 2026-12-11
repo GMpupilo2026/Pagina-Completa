@@ -37,6 +37,7 @@
     async function publicar() {
         const D = window.PareoDGTDirecto;
         if (ocupado || !D || !window.sb) return;
+        if (window.PareoDGTSimulador && window.PareoDGTSimulador.activo()) return;   // el ensayo de la sala no llega a la Mesa del árbitro
         const filas = D.puertos() ? D.filas() : [];
         const firma = DgtMesa.firma(filas);
         // Sin puertos y ya avisado que no hay nada: no se insiste.

@@ -527,7 +527,7 @@
         }
         try { if (serial.setSignals) await serial.setSignals({ dataTerminalReady: true, requestToSend: true }); } catch (_) { /* no todos */ }
         const info = serial.getInfo ? serial.getInfo() : {};
-        const p = { serial, dirs: [], activo: true, ocupado: Promise.resolve(), nombre: "Puerto " + (puertos.length + 1) + (info.usbProductId ? " (USB)" : "") };
+        const p = { serial, dirs: [], activo: true, ocupado: Promise.resolve(), nombre: serial.simulado ? "Tableros simulados (ensayo)" : "Puerto " + (puertos.length + 1) + (info.usbProductId ? " (USB)" : "") };
         p.io = puertoDe(serial);
         p.cadena = DgtLector.crearCadena(p.io, { espera: ESPERA_MS });
         puertos.push(p);
@@ -573,7 +573,10 @@
         return PareoDGT.pgn(r.pareo, Object.assign({ mesas: r.mesas, jugadas }, API().opcionesPgn()));
     }
 
+    // Mientras dura el ensayo de la sala (tableros simulados) nada va a Lichess.
+    const ensayando = () => !!(window.PareoDGTSimulador && window.PareoDGTSimulador.activo());
     async function empujar() {
+        if (ensayando()) return;
         if (!API() || !API().lichessListo()) { pintarEstado(); return; }
         for (const k of [...sucias]) {
             const [tnr, n] = k.split("|");
@@ -1212,7 +1215,7 @@
     let salaPendiente = false;
     const haySala = () => salas.size > 0;
     const ESTILO_SALA = ":root{--esc-ultima:rgba(250,204,21,.45)}body{margin:0;background:#0b1a2b;color:#fff;font-family:system-ui,sans-serif}" +
-        "header{display:flex;justify-content:space-between;align-items:baseline;padding:12px 20px;font-size:1.6rem;font-weight:700}" +
+        "header{display:flex;justify-content:space-between;align-items:baseline;padding:12px 20px;font-size:1.6rem;font-weight:700}.cuenta{color:#facc15}" +
         "main{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:14px;padding:0 20px 20px}" +
         "article{background:#12263f;border-radius:12px;padding:10px}" +
         "h2{margin:0 0 6px;font-size:1.05rem;color:#cbd5e1}" +
@@ -1304,7 +1307,7 @@
         const raiz = getComputedStyle(document.documentElement);
         st.textContent = reglasDelTablero() + ESTILO_SALA + (video ? ESTILO_VIDEO : "") + ":root{" + ["--sq-light", "--sq-dark", "--esc-ultima"].map((v) => raiz.getPropertyValue(v).trim() ? v + ":" + raiz.getPropertyValue(v).trim() : "").filter(Boolean).join(";") + "}";
         d.head.append(st);
-        d.body.innerHTML = "<header><span id='sala-titulo'></span><span><span id='sala-retraso' class='retraso'></span> <span id='sala-hora'></span></span></header><div id='sala-cuerpo'><main id='sala-mesas'></main><aside id='sala-clas' hidden></aside></div>";
+        d.body.innerHTML = "<header><span id='sala-titulo'></span><span id='sala-cuenta' class='cuenta'></span><span><span id='sala-retraso' class='retraso'></span> <span id='sala-hora'></span></span></header><div id='sala-cuerpo'><main id='sala-mesas'></main><aside id='sala-clas' hidden></aside></div>";
         $("directo-sala-texto").textContent = textoSalas();
         pintarSala();
     }
@@ -1416,6 +1419,13 @@
         if (cerro) $("directo-sala-texto").textContent = textoSalas();
     }
 
+    // «La ronda 3 empieza en 4:32» (js/pareo-dgt-entrada.js), cada segundo aunque no se mueva nada.
+    function pintarCuentaSala(x) {
+        const el = x.win.closed ? null : x.win.document.getElementById("sala-cuenta");
+        if (el) el.textContent = window.PareoDGTEntrada ? PareoDGTEntrada.cuentaDe(x.tnr) : "";
+    }
+    setInterval(() => { for (const x of salas.values()) pintarCuentaSala(x); }, 1000);
+
     function pintarUnaSala(x) {
         const d = x.win.document, main = d.getElementById("sala-mesas");
         if (!main) return;
@@ -1423,6 +1433,7 @@
         d.getElementById("sala-titulo").textContent = x.tnr ? nombreDe(x.tnr) : (API() ? API().torneos() : []).map((c) => c.nombre).join(" · ") || "La sala";
         d.getElementById("sala-retraso").textContent = min ? "Con " + min + " min de retraso ·" : "";
         d.getElementById("sala-hora").textContent = window.HoraCR ? HoraCR.hora(new Date()) : "";
+        pintarCuentaSala(x);
         const mesas = x.ver === "clas" ? [] : mesasDeLaSala(x.tnr, min * 60000).filter((m) => !x.mesas || x.mesas.has(m.mesa));
         // La evaluación: solo si el retraso sigue en 15 min o más (se puede bajar con la sala abierta).
         const evalSi = x.conEval && min >= EVAL_MIN && window.PareoDGTEvaluacion;
@@ -1701,6 +1712,61 @@
         for (const x of fallan) lineas.push("Tablero " + x.t.dir + " (" + dondeEsta(x.t) + "): " + Math.round(x.pct * 100) + " % de lecturas sin respuesta" + (x.s.caidas ? ", " + x.s.caidas + " vez" + (x.s.caidas === 1 ? "" : "es") + " sin señal" : "") + ".");
         return { hoy, lineas, partidas, completas };
     }
+    // «Resumen para redes» (séptima tanda, 10/12/2026): quién va primero en
+    // cada categoría (la clasificación en vivo, con el retraso de Lichess: es
+    // para el público) y la partida más larga de hoy, de las que ya
+    // terminaron (una que sigue no se cuenta: sería adelantarle al público
+    // una partida en juego).
+    function resumenRedes() {
+        const ret = minutosRetraso() * 60000, hoy = diaCR(Date.now());
+        const pts = (x) => x.toLocaleString("es-CR") + (x === 1 ? " punto" : " puntos");
+        const lista = (xs) => xs.length === 1 ? xs[0] : xs.slice(0, -1).join(", ") + " y " + xs[xs.length - 1];
+        const lineas = ["Así va el torneo hoy, " + HoraCR.fecha(new Date(), { weekday: "long", day: "numeric", month: "long" }) + ":"];
+        for (const c of API() ? API().torneos() : []) {
+            const cl = clasificacionEnVivo(c.tnr, ret);
+            if (!cl || cl.sinPuntos || !cl.filas.length) continue;
+            const primeros = cl.filas.filter((f) => f.pos === 1);
+            const cuando = cl.enJuego ? "en la ronda " + cl.ronda + " (" + cl.enJuego + " partida" + (cl.enJuego === 1 ? "" : "s") + " en juego)" : "después de la ronda " + cl.ronda;
+            const quien = primeros.length === 1 ? "lidera " + primeros[0].nombre + " con " + pts(primeros[0].puntos) :
+                primeros.length <= 4 ? "comparten el primer lugar " + lista(primeros.map((f) => f.nombre)) + ", con " + pts(primeros[0].puntos) :
+                primeros.length + " jugadores comparten el primer lugar con " + pts(primeros[0].puntos);
+            const r = API().ronda(c.tnr);
+            const url = r && r.lichess && /^https:\/\//.test(r.lichess.url || "") ? " Las partidas, en Lichess: " + r.lichess.url : "";
+            lineas.push(c.nombre + ", " + cuando + ": " + quien + "." + url);
+        }
+        let larga = null;
+        for (const [k, juegos] of Object.entries(estado.juegos)) {
+            const [tnr, n] = k.split("|");
+            const oficiales = new Map(mesasDeRonda(tnr, Number(n)).map((x) => [x.mesa, x.oficial]));
+            for (const g of Object.values(juegos || {})) {
+                const hs = (g.horas || []).filter((h) => h != null);
+                if (!hs.length || diaCR(hs[hs.length - 1]) !== hoy) continue;
+                const res = oficiales.get(g.mesa) || (g.resultado && g.resultado !== "*" ? g.resultado : null);
+                if (!res || hs[hs.length - 1] > Date.now() - ret) continue;
+                if (!larga || g.jugadas.length > larga.g.jugadas.length) larga = { g, tnr, n: Number(n), res };
+            }
+        }
+        if (larga) {
+            const r = API().ronda(larga.tnr, larga.n);
+            const m = r ? (r.pareo.mesas || []).find((x) => x.mesa === larga.g.mesa) : null;
+            const res = { "1-0": "1–0", "0-1": "0–1", "1/2-1/2": "½–½" }[larga.res] || larga.res;
+            lineas.push("La partida más larga del día: " + Math.ceil(larga.g.jugadas.length / 2) + (larga.g.jugadas.length <= 2 ? " jugada" : " jugadas") + ", en la mesa " + larga.g.mesa + " de " + nombreDe(larga.tnr) + ", ronda " + larga.n +
+                (m && m.negras ? ": " + m.blancas.nombre + " – " + m.negras.nombre : "") + " (" + res + ").");
+        }
+        if (lineas.length === 1) lineas.push("Todavía no hay puntos ni partidas terminadas para contar.");
+        return lineas.join("\n");
+    }
+    function verRedes() {
+        $("directo-redes").hidden = false;
+        $("directo-redes-texto").value = resumenRedes();
+        $("directo-redes-msg").textContent = "";
+        $("t-directo-redes").focus();
+    }
+    async function copiarRedes() {
+        try { await navigator.clipboard.writeText($("directo-redes-texto").value); $("directo-redes-msg").textContent = "Copiado: pégalo en la publicación."; }
+        catch (_) { $("directo-redes-texto").select(); $("directo-redes-msg").textContent = "No se pudo copiar solo: el texto quedó marcado, cópialo con Ctrl+C."; }
+    }
+
     function verInforme() {
         const r = informeDelDia();
         $("directo-informe").hidden = false;
@@ -2735,6 +2801,21 @@
     // con categoría y mesa, con su partida de la ronda que está jugando.
     window.PareoDGTDirecto = {
         puertos: () => puertos.length,
+        // Para «Ensayar la sala sin tableros» (js/pareo-dgt-simulador.js).
+        partidasDe: (tnr) => Object.entries(estado.juegos).filter(([k]) => k.startsWith(tnr + "|")).flatMap(([, js]) => Object.values(js)).filter((g) => g && Array.isArray(g.jugadas)).map((g) => ({ jugadas: g.jugadas.slice() })),
+        conocidos: () => estado.conocidos.concat([...tableros.keys()]),
+        dirs: () => [...tableros.keys()],
+        // La mesa que está en el panel, para «Llamar al árbitro de esta mesa» (js/pareo-dgt-llamar.js).
+        elegida() {
+            const t = elegido !== null ? tableros.get(elegido) : null;
+            const a = t ? asignacion(t.dir) : null;
+            if (!a) return null;
+            const r = API() ? API().ronda(a.tnr) : null;
+            const m = r ? PareoDGT.partidas(r.pareo, { mesas: r.mesas }).find((x) => x.mesa === a.mesa) : null;
+            return { tnr: a.tnr, mesa: a.mesa, categoria: nombreDe(a.tnr), ronda: r ? r.ronda : null, blancas: m ? m.blancas.nombre : "", negras: m ? m.negras.nombre : "" };
+        },
+        abrirPuerto: (serial) => abrir(serial),
+        asignarVarios(lista) { for (const [dir, tnr, mesa] of lista) asignar(dir, tnr, mesa); despuesDeAsignar(); },
         filas() {
             const out = [];
             for (const t of [...tableros.values()].sort((a, b) => a.dir - b.dir)) {
@@ -2826,6 +2907,8 @@
         $("btn-directo-sala").addEventListener("click", abrirSala);
         if (window.PareoDGTEvaluacion) PareoDGTEvaluacion.alCambiar(pintarSalaPronto);
         $("btn-directo-informe").addEventListener("click", verInforme);
+        $("btn-directo-redes").addEventListener("click", verRedes);
+        $("directo-redes-copiar").addEventListener("click", copiarRedes);
         $("directo-informe-bajar").addEventListener("click", bajarInforme);
         $("directo-ir").addEventListener("submit", irAMesa);
         document.addEventListener("keydown", atajo);

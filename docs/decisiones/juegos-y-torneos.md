@@ -21927,6 +21927,78 @@ sigue la partida), el aviso sin red, el PGN de respaldo con la jugada hecha
 sin red, y que al volver Lichess la recibe. Si no se mueve la partida
 guardada, o si se quita la detección de la falta de red, la prueba falla.
 
+#### La séptima tanda: ensayo de la sala, llamar al árbitro, pantalla de la entrada, cuenta regresiva y resumen para redes
+
+El dueño la pidió el 10/12/2026 («haz todas»), después de la sexta. Cinco
+piezas, sin tablas nuevas.
+
+- **Ensayar la sala sin tableros** (`js/pareo-dgt-simulador.js`): para
+  probar la sala, OBS, los avisos y la pantalla de la entrada sin armar 60
+  tableros. Un puerto de mentira con tableros DGT simulados (los de
+  `js/pareo/dgt-tablero.js`, que contestan por el bus como uno de verdad) se
+  conecta por el mismo camino que un puerto real (`PareoDGTDirecto.abrirPuerto`),
+  cada tablero va a una mesa de la ronda de la categoría elegida y juega solo
+  una partida que ya existe: las guardadas de esa categoría o partidas de
+  maestros (`js/estilo-modelos.js`). Ninguna posición se inventa. La mesa 1
+  empieza con 1:15 en cada reloj, para ver el apuro.
+  - Lo que no puede pasar es que el ensayo se mezcle con el torneo. Antes de
+    empezar se guardan las mismas claves que la copia para otra computadora
+    (`PareoDGTOtra.CLAVES`) y al terminar vuelven tal cual, con la página
+    recargada. Si la página se cierra a media prueba, al abrirla vuelve sola
+    (la copia queda en `pareo-dgt-ensayo-sala` mientras dura).
+  - Mientras dura no sale nada: Lichess (`empujar`), la Mesa del árbitro
+    (`pareo-dgt-mesa.js`), el reloj del principal (`pareo-dgt-reloj.js`), el
+    respaldo en la nube (`pareo-dgt-otra.js`) y la llamada al árbitro
+    preguntan `PareoDGTSimulador.activo()`. Solo con los puertos de verdad
+    desconectados. La prueba quita cada una de esas guardas y ve salir lo
+    que no debía.
+- **Llamar al árbitro de esta mesa** (`js/pareo-dgt-llamar.js`, en el panel
+  de la mesa): antes solo se podía llamar al principal. El árbitro de la mesa
+  es el del enlace (QR) de la Mesa del árbitro que la cubre en ese torneo y
+  está vigente (`centroamericano_asignaciones`: mesa_desde..mesa_hasta, ni
+  vencido ni apagado; el más nuevo si hay dos). Se le manda el mismo aviso de
+  la organización que ya le sale en su tablet, pegado y con vibración, hasta
+  que toca «Entendido» (`centroamericano_avisos`, de = 'organizacion'; lo deja
+  escribir la RLS de esa tabla, solo a quien organiza). No es un push al
+  reloj: los árbitros entran con un enlace, sin cuenta, y su aparato es la
+  tablet. Si la mesa no tiene árbitro con enlace vigente, el aviso va al reloj
+  del principal y se dice. El motivo se elige de una lista corta (mirar la
+  mesa, jugada ilegal, reloj, tablero que no transmite, resultado), para no
+  escribir con la sala llena. Solo desde la Mesa del árbitro (`?evento=`).
+- **La pantalla de la entrada** (`js/pareo-dgt-entrada.js`, «Pantalla de la
+  entrada» junto a «Proyectar la sala»): otra ventana para el televisor de la
+  entrada, con el pareo de la ronda de cada categoría (mesa, blancas y negras
+  con su Elo, quien descansa dicho) y los resultados de la anterior. Pasa sola
+  de una categoría a otra cada 15 s y, si no cabe, por partes de 16 mesas.
+  Cuando la ronda de una categoría ya tiene todos los resultados, se titula
+  «resultados» en vez de «pareo». Todo sale de chess-results (lo oficial), no
+  de los tableros: no hay jugadas, así que no lleva el retraso de Lichess.
+- **La cuenta regresiva**: con la hora de la ronda de chess-results
+  (`PareoDGT.inicioRonda`, hora de Costa Rica), «La ronda 3 empieza en 4:32»
+  en la cabecera de la sala, en la pantalla de la entrada y junto a «¿Está
+  todo listo?» (ahí, con varias categorías, la que empieza primero:
+  «Sub-12: la ronda 3 empieza en 4:32»). Solo en las 6 horas antes; al
+  llegar la hora, «está empezando» un minuto, y después nada. Corre cada
+  segundo aunque ningún tablero se mueva. Junto al botón no es una región
+  `role="status"`: un lector de pantalla la leería cada segundo.
+- **Resumen para redes** (`resumenRedes`): un texto para pegar en la
+  publicación, con quién va primero en cada categoría (la clasificación en
+  vivo, con el retraso de Lichess, como la ve el público; empates dichos con
+  todos los nombres hasta cuatro) y el enlace a Lichess, más la partida más
+  larga del día. Esa, solo de las terminadas y que ya se ven con el retraso:
+  una que sigue sería adelantarle al público una partida en juego (la prueba
+  le da más jugadas a una que sigue y comprueba que no la elige). Las
+  imágenes siguen en «Imágenes para redes» de cada categoría.
+
+Lo prueba `verificar-pareo-dgt-lector.js`: la lógica de la cuenta, de las
+páginas de la entrada y de a quién se llama (sin navegador), y en la página
+`pruebaNueve` (cuenta en la página y en la sala, la entrada que pasa sola de
+Sub-12 a los resultados de Abierto, el aviso al árbitro con enlace y al
+principal sin él, el resumen) y `pruebaSimulador` (los tableros simulados se
+encuentran, juegan con reloj, la sala los muestra, no sale nada, todo vuelve
+al terminar y un ensayo a medias vuelve solo). El doble de Supabase anota
+lo que se escribe en `centroamericano_avisos` y las funciones que se llaman.
+
 #### La sexta tanda: mesas para mirar, tiempo por jugada, comentarios, jugada ilegal con su regla e imágenes para redes
 
 El dueño la pidió el 10/12/2026 («haz todas»), después de la quinta. Seis
