@@ -21,7 +21,8 @@
  *
  *   MetroEscenasMotor.dibujar(x, escena, datos)  datos: {
  *       video(numero) → <video> o null, imagen(id) → imagen o null,
- *       partida(torneo, mesa) → { fen, blancas, negras, resultado } o null,
+ *       partida(torneo, mesa) → { fen, blancas, negras, resultado,
+ *         relojes: { blancas, negras } (segundos) o null, turno } o null,
  *       tabla(torneo, que, ronda) → { titulo, columnas, filas } o null }
  *   MetroEscenasMotor.dibujarMarco(x, textoDerecha)
  *   MetroEscenasMotor.plantillas(numeros) → [{ nombre, fuentes }]
@@ -269,17 +270,48 @@ window.MetroEscenasMotor = (function () {
     }
     x.textBaseline = "alphabetic";
     if (conNombres) {
-      const arriba = f.girar ? p.blancas : p.negras, abajo = f.girar ? p.negras : p.blancas;
-      x.font = "600 " + Math.round(franja * 0.7) + "px system-ui, sans-serif";
-      x.textAlign = "left";
-      x.fillStyle = "rgba(0,0,0,0.7)";
-      x.fillRect(bx, by - franja, lado, franja);
-      x.fillRect(bx, by + lado, lado, franja);
-      x.fillStyle = "#fff";
       const res = p.resultado && p.resultado !== "*" ? "  " + p.resultado.replace("1/2-1/2", "½-½") : "";
-      x.fillText((f.girar ? "♔ " : "♚ ") + (arriba || "") , bx + 6, by - franja * 0.28, lado - 12);
-      x.fillText((f.girar ? "♚ " : "♔ ") + (abajo || "") + res, bx + 6, by + lado + franja * 0.72, lado - 12);
+      const arriba = f.girar ? "blancas" : "negras", abajo = f.girar ? "negras" : "blancas";
+      franjaJugador(x, p, arriba, bx, by - franja, lado, franja, "");
+      franjaJugador(x, p, abajo, bx, by + lado, lado, franja, res);
     }
+  }
+
+  // «1:29:50» o «4:05» (sin horas si no hacen falta).
+  function relojTexto(seg) {
+    const s = Math.max(0, Math.floor(seg));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    const dos = (n) => String(n).padStart(2, "0");
+    return h ? h + ":" + dos(m) + ":" + dos(r) : m + ":" + dos(r);
+  }
+
+  // La franja de un jugador: su color, su nombre y, a la derecha, su reloj. El
+  // reloj del que está pensando va en amarillo (#f0b429, con #1d134d encima:
+  // 8,9:1) y corre; el otro, en blanco sobre negro.
+  function franjaJugador(x, p, color, bx, y, lado, franja, despues) {
+    x.fillStyle = "rgba(0,0,0,0.7)";
+    x.fillRect(bx, y, lado, franja);
+    const tam = Math.round(franja * 0.7);
+    const base = y + franja * 0.72;
+    let finNombre = bx + lado - 6;
+    const seg = p.relojes ? p.relojes[color] : null;
+    if (seg != null) {
+      x.font = "700 " + tam + 'px ui-monospace, "Cascadia Mono", Consolas, monospace';
+      const texto = relojTexto(seg);
+      const ancho = x.measureText(texto).width + 12;
+      const juega = p.turno === color;
+      const cx = bx + lado - ancho - 2;
+      x.fillStyle = juega ? "#f0b429" : "rgba(255,255,255,0.12)";
+      x.fillRect(cx, y + 2, ancho, franja - 4);
+      x.fillStyle = juega ? MARCO.azul : "#ffffff";
+      x.textAlign = "left";
+      x.fillText(texto, cx + 6, base);
+      finNombre = cx - 8;
+    }
+    x.font = "600 " + tam + "px system-ui, sans-serif";
+    x.textAlign = "left";
+    x.fillStyle = "#fff";
+    x.fillText((color === "blancas" ? "♔ " : "♚ ") + (p[color] || "") + despues, bx + 6, base, Math.max(10, finNombre - bx - 6));
   }
 
   function tabla(x, f, d) {
