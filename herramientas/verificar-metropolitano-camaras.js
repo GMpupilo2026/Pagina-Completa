@@ -102,6 +102,8 @@ console.log("=== La base ===");
   const motor = leer("js/metropolitano-escenas-motor.js");
   cierto("el marco tiene una sola copia: el motor (la sala de control ya no lo dibuja por su cuenta)", /function dibujarMarco/.test(motor) && !/function dibujarMarco|hojas-arriba\.jpg/.test(leer("js/metropolitano-camaras.js")));
   cierto("las piezas, con el selector de texto (no como emoji)", /\\uFE0E/.test(motor));
+  cierto("la evaluación del motor en las escenas, solo con 15 min o más de retraso del video", /MetroEscenasDatos\.evaluar\(Number\(transmision\.retraso_s\) >= EVAL_MIN_S\)/.test(leer("js/metropolitano-camaras.js")) && /const EVAL_MIN_S = 15 \* 60;/.test(leer("js/metropolitano-camaras.js")));
+  cierto("y es la de los tableros DGT (una sola copia)", /js\/pareo-dgt-evaluacion\.js/.test(leer("metropolitano-camaras.html")) && !/new Worker/.test(motor + leer("js/metropolitano-escenas-datos.js")));
 }
 {
   const m = leer("supabase/migraciones/20261208223924_metropolitano_camaras.sql");
@@ -753,23 +755,42 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       // El tablero, dibujado con la partida de Lichess (1. e4): a8 clara y a5 oscura y vacía.
       await p.waitForFunction(() => {
         const x = document.getElementById("escenas-previa").getContext("2d");
-        const px = Array.from(x.getImageData(847, 308, 1, 1).data.slice(0, 3));
+        const px = Array.from(x.getImageData(866, 295, 1, 1).data.slice(0, 3));
         return px.join() === "181,136,99";
       }, null, { timeout: 15000 }).catch(() => {});
       const casillas = await p.evaluate(() => {
         const x = document.getElementById("escenas-previa").getContext("2d");
         const px = (a, b) => Array.from(x.getImageData(a, b, 1, 1).data.slice(0, 3));
-        return { a8: px(823, 119), a5: px(847, 308), franja: px(640, 717) };
+        return { a8: px(842, 114), a5: px(866, 295), g1: px(1160, 485), franja: px(640, 717) };
       });
       igual("la vista previa dibuja el tablero de la partida de Lichess, con sus casillas", [casillas.a8, casillas.a5], [[240, 217, 181], [181, 136, 99]]);
       igual("y el marco del torneo", casillas.franja, [29, 19, 77]);
       // Los relojes, de los [%clk] de Lichess: le toca a negras (tras 2. Nf3).
       const reloj = await p.evaluate(() => window.MetroEscenasDatos.partida("A", 1));
       cierto("los relojes salen del PGN: a blancas le quedaban 1:29:00, y a negras 1:29:40 (corriendo)", reloj.relojes.blancas === 5340 && reloj.relojes.negras <= 5380 && reloj.relojes.negras > 5300 && reloj.turno === "negras", reloj);
-      const chip = await p.evaluate(() => Array.from(document.getElementById("escenas-previa").getContext("2d").getImageData(1255, 86, 1, 1).data.slice(0, 3)));
+      const chip = await p.evaluate(() => Array.from(document.getElementById("escenas-previa").getContext("2d").getImageData(1255, 94, 1, 1).data.slice(0, 3)));
       igual("el reloj del que piensa (negras, arriba) va resaltado en amarillo", chip, [240, 180, 41]);
-      const otro = await p.evaluate(() => Array.from(document.getElementById("escenas-previa").getContext("2d").getImageData(1255, 116 + 440 + 4, 1, 1).data.slice(0, 3)));
+      const otro = await p.evaluate(() => Array.from(document.getElementById("escenas-previa").getContext("2d").getImageData(1255, 549, 1, 1).data.slice(0, 3)));
       cierto("y el de blancas, no", otro.join() !== "240,180,41", otro);
+      igual("la última jugada, en notación española y con su número", reloj.ultima, { desde: "g1", hasta: "f3", numero: 2, texto: "2. Cf3" });
+      cierto("y sus casillas marcadas en el tablero (g1 ya no es la casilla oscura de siempre)", casillas.g1.join() !== "181,136,99" && casillas.g1.join() !== "240,217,181", casillas.g1);
+      // La evaluación del motor: con 15 min de retraso del video, sí (Stockfish
+      // de verdad, el de js/vendor/stockfish).
+      await p.waitForFunction(() => { const q = window.MetroEscenasDatos.partida("A", 1); return q && q.evaluacion; }, null, { timeout: 60000 }).catch(() => {});
+      const ev = await p.evaluate(() => window.MetroEscenasDatos.partida("A", 1));
+      cierto("con 15 min de retraso, Stockfish evalúa la posición del tablero", ev.conEval === true && ev.evaluacion && (typeof ev.evaluacion.cp === "number" || typeof ev.evaluacion.mate === "number"), ev.evaluacion);
+      await p.waitForTimeout(300);
+      const barra = await p.evaluate(() => { const x = document.getElementById("escenas-previa").getContext("2d"); const px = (a, b) => Array.from(x.getImageData(a, b, 1, 1).data.slice(0, 3)).join(); return { arriba: px(827, 116), abajo: px(827, 527) }; });
+      igual("y la barra va al costado: negro arriba, blanco abajo (las blancas abajo)", barra, { arriba: "49,46,43", abajo: "255,255,255" });
+      await p.evaluate(() => window.MetroEscenasDatos.evaluar(false));
+      await p.waitForTimeout(300);
+      const sinEval = await p.evaluate(() => ({ q: window.MetroEscenasDatos.partida("A", 1), px: Array.from(document.getElementById("escenas-previa").getContext("2d").getImageData(827, 527, 1, 1).data.slice(0, 3)).join() }));
+      cierto("con menos retraso, ni evaluación ni barra", sinEval.q.conEval === false && sinEval.q.evaluacion === null && sinEval.px !== "255,255,255", sinEval);
+      await p.evaluate(() => window.MetroEscenasDatos.evaluar(true));
+      // La plantilla de los dos jugadores: cámara, tablero, cámara y el marco.
+      const dos = await p.evaluate(() => window.MetroEscenasMotor.plantillas([3, 5]).find((e) => e.nombre === "Dos jugadores y su tablero"));
+      igual("la plantilla «Dos jugadores y su tablero»: una cámara a cada lado y la partida en medio", dos && dos.fuentes.map((f) => f.tipo + (f.numero ? f.numero : "") + "@" + f.x), ["camara3@0", "tablero@408", "camara5@880", "marco@0"]);
+      cierto("y sale en la lista de plantillas", (await p.locator("#escenas-plantilla option").allTextContents()).includes("Dos jugadores y su tablero"));
       cierto("sin nada al aire, el programa lo dice", /Nada al aire/.test(await p.textContent("#escenas-programa-texto")));
 
       // Una escena nueva desde la plantilla «Pausa».

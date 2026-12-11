@@ -3094,6 +3094,28 @@ público.
     se corrige solo con la jugada siguiente. El del que piensa va en
     amarillo (`#f0b429` con `#1d134d` encima, 9:1); terminada la partida no
     corre. Sin `[%clk]` en el PGN, no se dibuja reloj.
+  - **La última jugada** (pedido del 10/12/2026): sus dos casillas van
+    marcadas con el verde de Lichess (`rgba(155,199,0,0.41)`) y, debajo del
+    nombre de abajo, una franja azul dice «Jugada 8 · última: 7… d6» (el
+    número es el de la jugada que se está jugando; la última, en notación
+    española: R, D, T, A, C). Las da chess.js (`history({ verbose: true })`)
+    al jugar el PGN, y el número sale de la FEN. Va con los nombres: un
+    tablero sin nombres no lleva la franja, pero sí las casillas marcadas.
+  - **La evaluación del motor** (pedido del 10/12/2026): una barra al
+    costado de cada tablero (lo blanco es de las blancas) y el número
+    escrito en la franja de la jugada («Motor: +0,4»; la barra sola no dice
+    cuánto). Es la de los tableros DGT, `js/pareo-dgt-evaluacion.js`
+    (Stockfish en la computadora que dibuja, una posición a la vez y
+    guardada por FEN), sin otra copia, y **con su misma regla: solo con 15
+    minutos o más de retraso del video**. En vivo, alguien con el celular en
+    la sala podría ver la transmisión y soplársela a un jugador. La sala la
+    enciende o la apaga al leer `retraso_s` (`MetroEscenasDatos.evaluar`); sin
+    permiso no se analiza nada. La evaluación no sale del PGN de Lichess
+    porque DGT no la trae.
+  - **Plantilla «Dos jugadores y su tablero»** (pedido del 10/12/2026): una
+    cámara a cada lado (las dos primeras, recortadas con «cubrir» para que
+    se vea al jugador) y la partida en medio. Qué cámara es de quién lo
+    decide quien la arma: la plantilla no lo sabe.
   - **Tablas**: `metropolitano-chess-results` con `accion: "escenas"` y el
     número de chess-results de cada torneo (de `MetropolitanoReglas`), para
     administración y el equipo (`metropolitano_pareo_enlace_estado()` con el

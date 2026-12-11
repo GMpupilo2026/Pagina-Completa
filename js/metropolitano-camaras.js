@@ -55,6 +55,7 @@
   ];
 
   let rol = null;
+  const EVAL_MIN_S = 15 * 60;
   let transmision = { camara: null, camaras: null, retraso_s: 900, grabador: null, escena: null, escenas_en: null };
   const MAX = 9;                    // las que caben a la vez (lo mismo valida la base)
   // Las cámaras al aire, en orden: la lista, o la de antes (una sola).
@@ -379,6 +380,9 @@
   async function leerTransmision() {
     const { data, error } = await window.sb.from("metropolitano_transmision").select("camara, camaras, retraso_s, grabador, cambiado_en, escena, escenas_en").maybeSingle();
     if (!error && data) transmision = data;
+    // La evaluación del motor en los tableros, solo con 15 min o más de
+    // retraso del video (la misma regla de la sala de los tableros DGT).
+    if (window.MetroEscenasDatos) window.MetroEscenasDatos.evaluar(Number(transmision.retraso_s) >= EVAL_MIN_S);
     cambiarPrograma(transmision.escena);
     pintarTodo();
     revisarGrabacion();

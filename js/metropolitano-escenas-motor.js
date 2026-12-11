@@ -22,7 +22,8 @@
  *   MetroEscenasMotor.dibujar(x, escena, datos)  datos: {
  *       video(numero) → <video> o null, imagen(id) → imagen o null,
  *       partida(torneo, mesa) → { fen, blancas, negras, resultado,
- *         relojes: { blancas, negras } (segundos) o null, turno } o null,
+ *         relojes: { blancas, negras } (segundos) o null, turno,
+ *         ultima: { desde, hasta, numero, texto } o null } o null,
  *       tabla(torneo, que, ronda) → { titulo, columnas, filas } o null }
  *   MetroEscenasMotor.dibujarMarco(x, textoDerecha)
  *   MetroEscenasMotor.plantillas(numeros) → [{ nombre, fuentes }]
@@ -222,6 +223,7 @@ window.MetroEscenasMotor = (function () {
   // Las piezas, con el selector de texto (U+FE0E) para que no salgan como emoji.
   const PIEZA = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
   const CLARA = "#f0d9b5", OSCURA = "#b58863";
+  const ULTIMA = "rgba(155,199,0,0.41)";   // el verde de la última jugada en Lichess
 
   function filasDeFen(fen) {
     const tablero = String(fen || "").split(" ")[0].split("/");
@@ -240,13 +242,20 @@ window.MetroEscenasMotor = (function () {
     const p = d.partida && d.partida(f.torneo, f.mesa);
     const conNombres = f.nombres !== false;
     const franja = conNombres ? Math.max(18, Math.min(34, f.h * 0.07)) : 0;
-    const lado = Math.max(8, Math.min(f.w, f.h - 2 * franja));
-    const bx = f.x + (f.w - lado) / 2, by = f.y + (f.h - lado) / 2;
+    // Debajo de los nombres, la franja de la jugada («Jugada 7 · última: 7… d6»).
+    const franjaJ = conNombres ? Math.round(franja * 0.85) : 0;
+    // A la izquierda, la barra de la evaluación (solo si se permite: ver
+    // js/metropolitano-escenas-datos.js, con 15 min o más de retraso).
+    const barra = p && p.conEval ? Math.max(8, Math.round(Math.min(f.w, f.h) * 0.035)) : 0;
+    const hueco = barra ? 4 : 0;
+    const lado = Math.max(8, Math.min(f.w - barra - hueco, f.h - 2 * franja - franjaJ));
+    const bx = f.x + (f.w - lado - barra - hueco) / 2 + barra + hueco, by = f.y + (f.h - lado - 2 * franja - franjaJ) / 2 + franja;
     const filas = p && filasDeFen(p.fen);
     if (!filas) {
       aviso(x, { x: bx, y: by, w: lado, h: lado }, "Mesa " + f.mesa + " · " + f.torneo + ": sin partida");
       return;
     }
+    if (barra) barraEvaluacion(x, p.evaluacion, bx - hueco - barra, by, barra, lado, f.girar);
     const c = lado / 8;
     x.textAlign = "center";
     x.textBaseline = "middle";
@@ -255,6 +264,12 @@ window.MetroEscenasMotor = (function () {
         const rf = f.girar ? 7 - fi : fi, rc = f.girar ? 7 - co : co;
         x.fillStyle = (fi + co) % 2 ? OSCURA : CLARA;
         x.fillRect(bx + co * c, by + fi * c, c + 0.5, c + 0.5);
+        // La última jugada: sus dos casillas, como en Lichess.
+        const casilla = "abcdefgh"[rc] + (8 - rf);
+        if (p.ultima && (casilla === p.ultima.desde || casilla === p.ultima.hasta)) {
+          x.fillStyle = ULTIMA;
+          x.fillRect(bx + co * c, by + fi * c, c + 0.5, c + 0.5);
+        }
         const pieza = filas[rf][rc];
         if (!pieza) continue;
         const blanca = pieza === pieza.toUpperCase();
@@ -274,7 +289,40 @@ window.MetroEscenasMotor = (function () {
       const arriba = f.girar ? "blancas" : "negras", abajo = f.girar ? "negras" : "blancas";
       franjaJugador(x, p, arriba, bx, by - franja, lado, franja, "");
       franjaJugador(x, p, abajo, bx, by + lado, lado, franja, res);
+      // La jugada: blanco sobre el azul del torneo (16,8:1).
+      const yj = by + lado + franja;
+      x.fillStyle = MARCO.azul;
+      x.fillRect(bx, yj, lado, franjaJ);
+      x.fillStyle = "#ffffff";
+      x.font = "600 " + Math.round(franjaJ * 0.66) + "px system-ui, sans-serif";
+      x.textAlign = "center";
+      const u = p.ultima;
+      const jugada = !u ? "Sin jugadas todavía"
+        : (p.turno ? "Jugada " + (p.turno === "blancas" ? u.numero + 1 : u.numero) + " · " : "") + "última: " + u.texto;
+      // La evaluación va también escrita: la barra sola no dice cuánto.
+      const ev = !p.conEval ? "" : " · Motor: " + (p.evaluacion ? textoEvaluacion(p.evaluacion) : "calculando…");
+      x.fillText(jugada + ev, bx + lado / 2, yj + franjaJ * 0.7, lado - 12);
+      x.textAlign = "left";
     }
+  }
+
+  // La evaluación, como en js/pareo-dgt-evaluacion.js (su única copia, si está).
+  const EV = () => window.PareoDGTEvaluacion;
+  const textoEvaluacion = (v) => (EV() ? EV().texto(v) : "");
+
+  // La barra: lo blanco es de las blancas (abajo, salvo con el tablero
+  // girado); sin evaluación todavía, mitad y mitad.
+  function barraEvaluacion(x, v, bxb, by, ancho, alto, girar) {
+    const parte = v && EV() ? EV().blancas(v) / 100 : 0.5;
+    const hb = Math.round(alto * parte);
+    x.fillStyle = "#312e2b";
+    x.fillRect(bxb, by, ancho, alto);
+    x.fillStyle = "#ffffff";
+    if (girar) x.fillRect(bxb, by, ancho, hb);
+    else x.fillRect(bxb, by + alto - hb, ancho, hb);
+    x.strokeStyle = "rgba(0,0,0,0.6)";
+    x.lineWidth = 1;
+    x.strokeRect(bxb + 0.5, by + 0.5, ancho - 1, alto - 1);
   }
 
   // «1:29:50» o «4:05» (sin horas si no hacen falta).
@@ -419,6 +467,13 @@ window.MetroEscenasMotor = (function () {
     return [
       { nombre: "Una cámara con el marco", fuentes: [cam(n1, AREA), marco()] },
       { nombre: "Cámara y tablero", fuentes: [cam(n1, { x: 0, y: AREA.y, w: 800, h: AREA.h }), fuenteNueva("tablero", { x: 820, y: AREA.y + 8, w: 440, h: AREA.h - 16 }), marco()] },
+      // Los dos jugadores, cada uno con su cámara, y su partida en medio.
+      { nombre: "Dos jugadores y su tablero", fuentes: [
+        cam(n1, { x: 0, y: AREA.y + 40, w: 400, h: AREA.h - 80 }, { ajuste: "cubrir" }),
+        fuenteNueva("tablero", { x: 408, y: AREA.y + 8, w: 464, h: AREA.h - 16 }),
+        cam(ns[1] || n1, { x: 880, y: AREA.y + 40, w: 400, h: AREA.h - 80 }, { ajuste: "cubrir" }),
+        marco(),
+      ] },
       { nombre: "Cámara y clasificación", fuentes: [cam(n1, { x: 0, y: AREA.y, w: 760, h: AREA.h }), fuenteNueva("tabla", { x: 770, y: AREA.y + 8, w: 500, h: AREA.h - 16 }), marco()] },
       { nombre: "Cuatro tableros", fuentes: [1, 2, 3, 4].map((m, i) => fuenteNueva("tablero", { mesa: m, x: (i % 2) * 640 + 120, y: AREA.y + Math.floor(i / 2) * (AREA.h / 2), w: 400, h: AREA.h / 2 })).concat(marco()) },
       { nombre: "Pantalla dividida", fuentes: ns.map((n, i) => cam(n, { x: (i % cols) * cw, y: AREA.y + Math.floor(i / cols) * ch, w: cw, h: ch }, { rotulo: ns.length > 1 })).concat(marco()) },
