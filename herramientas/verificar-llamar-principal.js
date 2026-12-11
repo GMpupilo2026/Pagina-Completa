@@ -90,6 +90,17 @@ const armar = leer("herramientas/funciones-armar.js");
 ok(/"centroamericano-apoyo": \["webpush\.ts", "llamar-principal\.ts"\]/.test(armar) && /"centroamericano-mesa": \[[^\]]*"llamar-principal\.ts"\]/.test(armar), "funciones-armar.js copia llamar-principal.ts a las dos funciones");
 ok(/^centroamericano-apoyo\s+false\s/m.test(leer("supabase/esquema/funciones-desplegadas.txt")), "centroamericano-apoyo está en funciones-desplegadas.txt con verify_jwt en false");
 
+console.log("Los avisos de los tableros DGT (pareo-dgt)");
+const dgt = leer("supabase/functions/pareo-dgt/index.ts");
+ok(/"pareo-dgt": \["webpush\.ts", "llamar-principal\.ts"\]/.test(armar), "funciones-armar.js copia llamar-principal.ts a pareo-dgt");
+ok(/comoQuienLlama\.from\("centroamericano_eventos"\)\.select\("evento"\)\.eq\("evento", evento\)/.test(dgt) && /if \(!ev\) return json\([^)]*403\)/.test(dgt),
+  "pareo-dgt comprueba el evento CON EL TOKEN de quien llama (la RLS solo deja ver los suyos) antes de mandar nada");
+ok(dgt.indexOf("tengo_herramienta") < dgt.indexOf("body.accion === \"reloj\""), "y solo con la licencia de Pareo para DGT (se pregunta antes de mirar la acción)");
+const reloj = leer("js/pareo-dgt-reloj.js");
+ok(/return "bandera"/.test(reloj) && /return "senal"/.test(reloj) && /return "pieza"/.test(reloj) && !/bateria|salud/.test(reloj.replace(/\/\*[\s\S]*?\*\//g, "")),
+  "al reloj van solo la bandera, el tablero o la cadena sin señal y la pieza que no cuadra");
+ok(/REPETIR_MS/.test(reloj) && /JUNTAR_MS/.test(reloj), "lo que llega junto va en una sola, y un cable flojo no lo hace vibrar a cada rato");
+
 console.log("El service worker");
 const sw = leer("sw.js");
 ok(/vibrate: Array\.isArray\(aviso\.vibrar\)/.test(sw) && /x <= 2000/.test(sw) && /\.slice\(0, 9\)/.test(sw), "vibra con el patrón del aviso, sin aceptar uno enorme");

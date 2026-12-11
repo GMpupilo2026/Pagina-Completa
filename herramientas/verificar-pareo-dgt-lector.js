@@ -1304,26 +1304,26 @@ async function pruebaEnsayoYSala(browser) {
   // El ensayo: quince pasos, cada uno se marca y se anota; queda al recargar.
   await p.click("#ensayo summary");
   const pasos = await p.$$eval("#ensayo-pasos > li", (l) => l.length);
-  igual("el ensayo trae los quince pasos, sin probar", [pasos, await p.textContent("#ensayo-resumen")], [15, "Ningún paso probado todavía."]);
+  igual("el ensayo trae los dieciséis pasos, sin probar", [pasos, await p.textContent("#ensayo-resumen")], [16, "Ningún paso probado todavía."]);
   await p.click("#ensayo-pasos li[data-paso='cadenas'] button[data-resultado='bien']");
   await p.fill("#ensayo-nota-retraso", "Lichess tardó 3 min, no 2");
   await p.dispatchEvent("#ensayo-nota-retraso", "change");
   await p.click("#ensayo-pasos li[data-paso='retraso'] button[data-resultado='fallo']");
   const resumen = await p.textContent("#ensayo-resumen");
   cierto("cada paso queda marcado, con la hora, y el resumen cuenta",
-    /^2 de 15 probados: 1 salió bien y 1 falló; faltan 13[.] Ensayo empezado a las [0-9]{2}:[0-9]{2}[.]$/.test(resumen) &&
+    /^2 de 16 probados: 1 salió bien y 1 falló; faltan 14[.] Ensayo empezado a las [0-9]{2}:[0-9]{2}[.]$/.test(resumen) &&
       (await p.getAttribute("#ensayo-pasos li[data-paso='cadenas'] button[data-resultado='bien']", "aria-pressed")) === "true" &&
       /^Probado a las [0-9]{2}:[0-9]{2}: falló[.]$/.test(await p.textContent("#ensayo-pasos li[data-paso='retraso'] [data-estado]")), resumen);
   cierto("lo que falla queda en la bitácora", /Ensayo, «El retraso del público»: falló [(]Lichess tardó 3 min, no 2[)]/.test(await p.textContent("#bitacora")), "");
   await p.reload({ waitUntil: "networkidle" });
   await p.click("#ensayo summary");
   igual("al recargar la página, el ensayo sigue ahí", [await p.textContent("#ensayo-resumen").then((x) => x.slice(0, 40)), await p.inputValue("#ensayo-nota-retraso")],
-    ["2 de 15 probados: 1 salió bien y 1 falló", "Lichess tardó 3 min, no 2"]);
+    ["2 de 16 probados: 1 salió bien y 1 falló", "Lichess tardó 3 min, no 2"]);
   const [inf] = await Promise.all([p.waitForEvent("download"), p.click("#ensayo-bajar")]);
   const textoInf = fs.readFileSync(await inf.path(), "utf8");
   cierto("«Bajar el informe del ensayo»: cada paso con su resultado, su hora y su nota",
     /^ensayo-transmision-[0-9-]+[.]txt$/.test(inf.suggestedFilename()) && /^1[.] Cada cadena en su puerto: SALIÓ BIEN a las [0-9:]+[.]$/m.test(textoInf) &&
-      /^6[.] El retraso del público: FALLÓ a las [0-9:]+[.] Lichess tardó 3 min, no 2[.]$/m.test(textoInf) && /^15[.] El PGN contra las planillas: sin probar[.]$/m.test(textoInf), textoInf);
+      /^6[.] El retraso del público: FALLÓ a las [0-9:]+[.] Lichess tardó 3 min, no 2[.]$/m.test(textoInf) && /^16[.] El PGN contra las planillas: sin probar[.]$/m.test(textoInf), textoInf);
   await p.click("#ensayo-otro");
   await p.click("dialog[open] button:has-text('Borrar y empezar otro')");
   await p.waitForFunction(() => document.getElementById("ensayo-resumen").textContent === "Ningún paso probado todavía.", null, { timeout: 5000 });
@@ -1401,6 +1401,106 @@ async function pruebaEnsayoYSala(browser) {
   cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
   await ctx.close();
 }
+// Los avisos graves, al reloj del principal (push por la Edge Function pareo-dgt).
+async function pruebaReloj(browser) {
+  console.log("\n=== pareo-dgt.html: los avisos al reloj del principal ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  const relojes = [];
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => {
+    let b = {};
+    try { b = JSON.parse(r.request().postData() || "{}"); } catch (_) { /* nada */ }
+    if (b.accion === "reloj") { relojes.push(b); return r.fulfill({ contentType: "application/json", body: JSON.stringify({ mandados: 1 }) }); }
+    return r.fulfill({ contentType: "application/json", body: "{}" });
+  });
+  await p.route("https://lichess.org/**", (r) => /[/]api[/]account$/.test(r.request().url())
+    ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "oscar", username: "Oscar" }) })
+    : r.fulfill({ contentType: "application/json", body: "{}" }));
+  await p.addInitScript(() => { window.PAREO_DGT_RELOJ_JUNTAR_MS = 600; window.PAREO_DGT_RELOJ_REPETIR_MS = 1000; });
+  await p.addInitScript(preparar);
+
+  // Sin evento (la herramienta suelta) no hay a quién mandarle: lo dice y no muestra los controles.
+  await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+  igual("sin la Mesa del árbitro: dice que solo funciona desde ahí, sin casillas ni botón",
+    await p.evaluate(() => ["directo-reloj-fuera", "directo-reloj-tipos", "directo-reloj-probar"].map((id) => document.getElementById(id).checkVisibility())), [true, false, false]);
+
+  await p.goto(BASE + "/pareo-dgt.html?evento=Metro%202026", { waitUntil: "networkidle" });
+  await p.waitForFunction(() => /Conectado a Lichess/.test(document.getElementById("lichess-estado").textContent));
+  igual("desde la Mesa: las tres clases de aviso encendidas y el botón de prueba",
+    await p.evaluate(() => [document.getElementById("directo-reloj-fuera").checkVisibility(), ...[...document.querySelectorAll("input[data-reloj]")].map((c) => c.dataset.reloj + ":" + c.checked), document.getElementById("directo-reloj-probar").checkVisibility()]),
+    [false, "bandera:true", "senal:true", "pieza:true", true]);
+
+  const hasta = async (n, ms) => { const t0 = Date.now(); while (relojes.length < n && Date.now() - t0 < (ms || 30000)) await p.waitForTimeout(200); return relojes.length >= n; };
+
+  await p.click("#directo-reloj-probar");
+  await hasta(1);
+  await p.waitForFunction(() => /Llegó a/.test(document.getElementById("directo-reloj-estado").textContent), null, { timeout: 10000 }).catch(() => null);
+  igual("«Probar el reloj» manda una prueba del evento, y dice a cuántos aparatos llegó",
+    [relojes[0] && relojes[0].evento, relojes[0] && relojes[0].titulo, relojes[0] && relojes[0].etiqueta, /^Último aviso al reloj, a las [0-9]{2}:[0-9]{2}: «Prueba de los tableros DGT»[.] Llegó a 1 aparato[.]$/.test(await p.textContent("#directo-reloj-estado"))],
+    ["Metro 2026", "Prueba de los tableros DGT", "prueba", true]);
+
+  // Dos avisos casi a la vez van juntos en una sola notificación (diez vibraciones seguidas no se leen).
+  await p.evaluate(() => document.dispatchEvent(new CustomEvent("pareo-dgt:avisos", { detail: [
+    { clave: "bandera-90001-1", tipo: "aviso", texto: "x", donde: "Sub-12, mesa 7" },
+    { clave: "trabada-90002-12", tipo: "aviso", texto: "y", donde: "Abierto, mesa 1" },
+    { clave: "bateria-90003", tipo: "aviso", texto: "z", donde: "Abierto, mesa 2" },
+  ] })));
+  await hasta(2);
+  await p.waitForTimeout(800);
+  igual("varios a la vez: uno solo, con qué pasó y dónde; la batería baja no va al reloj",
+    relojes.slice(1).map((r) => [r.titulo, r.cuerpo]),
+    [["2 avisos de los tableros", "Cayó una bandera · Sub-12, mesa 7. Una pieza no cuadra · Abierto, mesa 1."]]);
+
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  for (const i of [3, 2, 1]) {
+    const fila = "#directo-tableros tr:has(th:has-text('1000" + i + "')) ";
+    await p.selectOption(fila + "select[aria-label^='Categoría']", "111");
+    await p.fill(fila + "input[aria-label^='Mesa']", String(i));
+    await p.dispatchEvent(fila + "input[aria-label^='Mesa']", "change");
+  }
+  await p.waitForTimeout(1500);
+  const n0 = relojes.length;
+  await p.evaluate(() => { window.__mudos = [10002]; });
+  await hasta(n0 + 1);
+  const r1 = relojes[n0] || {};
+  cierto("un tablero que no contesta: al reloj, con la mesa en el título y el aviso entero abajo",
+    r1.titulo === "Tablero sin señal · Sub-12, mesa 2" && /^Tablero 10002 \(Sub-12, mesa 2\): no contesta/.test(r1.cuerpo || "") && r1.etiqueta === "sin-respuesta-10002", JSON.stringify(r1));
+
+  // Vuelve a contestar y se cae otra vez: se avisa de nuevo (pasado REPETIR_MS).
+  await p.evaluate(() => { window.__mudos = []; });
+  await p.waitForFunction(() => ![...document.querySelectorAll("#directo-alertas li")].some((x) => /10002 .*no contesta/.test(x.textContent)), null, { timeout: 30000 });
+  await p.waitForTimeout(1200);
+  await p.evaluate(() => { window.__mudos = [10002]; });
+  await hasta(n0 + 2);
+  igual("volvió y se cayó otra vez: otro aviso al reloj", relojes.slice(n0).map((r) => r.titulo), ["Tablero sin señal · Sub-12, mesa 2", "Tablero sin señal · Sub-12, mesa 2"]);
+
+  // Con la casilla apagada, ese tipo de aviso se queda en la pantalla.
+  await p.evaluate(() => { window.__mudos = []; });
+  await p.waitForFunction(() => ![...document.querySelectorAll("#directo-alertas li")].some((x) => /no contesta/.test(x.textContent)), null, { timeout: 30000 });
+  await p.uncheck("input[data-reloj='senal']");
+  const n1 = relojes.length;
+  await p.evaluate(() => { window.__mudos = [10003]; });
+  await p.waitForFunction(() => [...document.querySelectorAll("#directo-alertas li")].some((x) => /10003 .*no contesta/.test(x.textContent)), null, { timeout: 30000 });
+  await p.waitForTimeout(1500);
+  igual("con «Un tablero o la cadena no contesta» apagada no va al reloj (y queda apagada al recargar)",
+    [relojes.length - n1, await p.evaluate(() => JSON.parse(localStorage.getItem("pareo-dgt-reloj")).senal)], [0, false]);
+
+  // Si nadie encendió «Recibir las llamadas», lo dice.
+  await p.unroute("https://falso.supabase.co/**");
+  await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ mandados: 0 }) }));
+  await p.click("#directo-reloj-probar");
+  await p.waitForFunction(() => /no le llegó a ningún celular/.test(document.getElementById("directo-reloj-estado").textContent), null, { timeout: 10000 }).catch(() => null);
+  cierto("sin ningún celular suscrito: dice qué encender y dónde",
+    /^«Prueba de los tableros DGT» no le llegó a ningún celular: nadie que organice el evento encendió «Recibir las llamadas en este celular» en la Mesa del árbitro/.test(await p.textContent("#directo-reloj-estado")), await p.textContent("#directo-reloj-estado"));
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   pruebaPiezas();
   await pruebaCadena();
@@ -1415,6 +1515,7 @@ async function pruebaEnsayoYSala(browser) {
     await pruebaListoYCorte(browser);
     await pruebaCambioYRed(browser);
     await pruebaEnsayoYSala(browser);
+    await pruebaReloj(browser);
   } finally {
     await browser.close();
   }

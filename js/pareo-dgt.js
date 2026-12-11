@@ -101,16 +101,17 @@
 
     // ------------------------------------------------------------ chess-results
 
-    async function leerPareo(tnr, rd) {
+    async function funcion(cuerpo) {
         const res = await fetch(FUNCION, {
             method: "POST",
             headers: { "Content-Type": "application/json", "Authorization": "Bearer " + await window.tokenDeSesion(), "apikey": window.SUPABASE_ANON_KEY },
-            body: JSON.stringify(rd ? { tnr, rd } : { tnr }),
+            body: JSON.stringify(cuerpo),
         });
         const r = await res.json().catch(() => ({}));
         if (!res.ok || r.error) throw new Error(window.errorDeFuncion(res, r));
         return r;
     }
+    const leerPareo = (tnr, rd) => funcion(rd ? { tnr, rd } : { tnr });
 
     // ------------------------------------------------------------ los archivos
 
@@ -922,6 +923,7 @@
         opcionesPgn: () => ({ sinTildes: estado.sinTildes, sitio: estado.lugar || undefined }),
         bajar,
         anotar,
+        funcion,   // la Edge Function pareo-dgt (el aviso al reloj del principal: js/pareo-dgt-reloj.js)
     };
 
     // Con licencia, como las demás herramientas de arbitraje: la página

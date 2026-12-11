@@ -21927,6 +21927,54 @@ sigue la partida), el aviso sin red, el PGN de respaldo con la jugada hecha
 sin red, y que al volver Lichess la recibe. Si no se mueve la partida
 guardada, o si se quita la detección de la falta de red, la prueba falla.
 
+#### Los avisos al reloj del principal
+
+Lo pidió el dueño el 10/12/2026, después de la tercera tanda: en la sala el
+principal camina entre las mesas y no mira la computadora de los tableros.
+Dentro de la Mesa del árbitro, tres avisos de la sala le llegan al celular y,
+con él, al Galaxy Watch (`js/pareo-dgt-reloj.js`, «Al reloj del principal»
+en la sección 5):
+
+- **Solo tres clases**, cada una con su casilla (encendidas de entrada, se
+  guardan en `pareo-dgt-reloj`): cayó una bandera, un tablero o la cadena no
+  contesta, y una pieza que no cuadra hace 30 s. La batería baja, la salud,
+  las mesas sin tablero y el reloj detenido se quedan en la pantalla: no
+  piden correr hacia una mesa. Esto da vuelta lo que el dueño había dicho el
+  8/12 («las alertas de los tableros no van al reloj»).
+- **Sale del servidor, como las llamadas de los árbitros.** La página no
+  manda notificaciones: pide a la Edge Function `pareo-dgt` (accion `reloj`)
+  y esta usa `_compartido/llamar-principal.ts`, con urgencia alta. Le llega a
+  quien organiza el evento y encendió «Recibir las llamadas en este celular».
+  Por eso funciona solo con `?evento=` (abierta desde la Mesa): suelta, la
+  sección dice dónde abrirla y no muestra los controles.
+- **La función comprueba el evento con el token de quien llama**:
+  `centroamericano_eventos` solo deja ver los propios
+  (`interno.ca_mis_eventos()`), así que no hizo falta migración. Antes, la
+  licencia de Pareo para DGT, como toda la función.
+- **Lo que llega junto va en una sola notificación** (4 s de espera): una
+  cadena que se corta ya es un solo aviso, pero una bandera y una pieza a la
+  vez serían dos vibraciones seguidas que no se leen. El título es lo que
+  se ve en el reloj: qué pasó y dónde («Tablero sin señal · Sub-12, mesa
+  2»); el aviso entero va abajo. Lo que se arregla solo antes de mandarse
+  (el tablero volvió a contestar) ya no va.
+- **No se repite, salvo que se fue y volvió.** Lo mandado se recuerda 6 h
+  en el navegador (al recargar la página no vuelve a vibrar por la misma
+  bandera). Un tablero que contestó y se volvió a caer se avisa otra vez,
+  pero no antes de 5 min: un cable flojo que va y viene no hace vibrar el
+  reloj a cada rato (para eso está «Salud de los tableros»).
+- **Dice si llegó.** La función devuelve a cuántos aparatos lo mandó; con
+  cero, la página dice que nadie encendió «Recibir las llamadas» (lo primero
+  que se revisa si no vibra; después, el ajuste de Galaxy Wearable de
+  «Llamar al principal»). «Probar el reloj» manda una prueba, y es un paso
+  del ensayo.
+- `verificar-pareo-dgt-lector.js` (`pruebaReloj`) prueba la sección suelta y
+  en la Mesa, la prueba, dos avisos juntos en uno (y que la batería no va),
+  el tablero sin señal con su mesa, que se avisa otra vez al volver a caerse,
+  la casilla apagada y el aviso de cero aparatos. Si la batería baja también
+  fuera al reloj, la prueba falla. `verificar-llamar-principal.js` revisa que
+  la función compruebe el evento con el token y que solo vayan las tres
+  clases.
+
 #### La tercera tanda: el ensayo, volver rápido, la pieza caída, la sala con retraso y la salud
 
 El dueño la pidió el 10/12, después de la prueba de carga. Son las mejoras 2 a
@@ -21941,7 +21989,7 @@ tableros reales», plegado en la sección 5).
 - Casi todo se probó con tableros simulados. Lo que falta es verlo con los
   tableros, los cables y la red de la sala, y un ensayo sin lista depende de
   acordarse de todo.
-- Son quince pasos en orden, de conectar las cadenas a comparar el PGN con
+- Son quince pasos en orden (dieciséis desde que hay avisos al reloj), de conectar las cadenas a comparar el PGN con
   las planillas. Cada paso dice qué hacer y cómo se ve que salió bien, y se
   marca «Salió bien» o «Falló», con la hora y una nota. Tocar otra vez el
   mismo botón lo desmarca: un paso marcado por error no se queda así.
@@ -22947,7 +22995,9 @@ Lo pidió el dueño el 8/12/2026: que los pedidos de la mesa del árbitro («Pri
 lleguen a su reloj Galaxy Watch, y que el **personal de apoyo** del evento (guardas de dispositivos, acreditación,
 parqueos) también tenga un botón para llamarlo. Eligió: que le llegue **solo a él**, que el personal entre con **un QR
 sin cuenta por persona, con su puesto**, y empezar por el Metropolitano 2026. Las alertas de los tableros (bandera,
-ilegal, fin) NO van al reloj: dijo que esas no.
+ilegal, fin) NO van al reloj: dijo que esas no. **Eso cambió el 10/12/2026**: pidió que tres avisos de los tableros
+DGT sí le lleguen (bandera, tablero o cadena sin señal, pieza que no cuadra), cada uno con su casilla para apagarlo. Ver
+«Los avisos al reloj del principal».
 
 - **El reloj no habla con páginas**: repite las notificaciones del celular. Así que la llamada sale como **notificación
   push** y la manda el **servidor** al guardar el pedido, no la página: llega con el celular bloqueado y la página

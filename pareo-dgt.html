@@ -375,6 +375,19 @@
                             <ul id="directo-alertas" aria-live="polite" class="mt-1 space-y-1 text-sm"></ul>
                             <p id="directo-alertas-vacio" class="text-sm text-brand-600 dark:text-brand-300">Nada que mirar.</p>
                         </section>
+                        <section id="directo-reloj" aria-labelledby="t-directo-reloj" class="text-sm text-brand-800 dark:text-brand-100">
+                            <h3 id="t-directo-reloj" class="font-semibold text-brand-800 dark:text-white">Al reloj del principal</h3>
+                            <p class="text-brand-600 dark:text-brand-300">Los avisos graves llegan al celular del principal y, con él, a su reloj (Galaxy Watch), aunque esté lejos de esta computadora. Le llegan a quien organiza el evento y encendió «Recibir las llamadas en este celular» en la Mesa del árbitro. Si llegan varios a la vez, van juntos en uno.</p>
+                            <p id="directo-reloj-fuera" class="mt-1 text-brand-700 dark:text-brand-200">Solo funciona con esta sección abierta desde la Mesa del árbitro (pestaña Transmisión → «Tableros DGT por USB»), que dice de qué evento son los tableros.</p>
+                            <fieldset id="directo-reloj-tipos" class="mt-1 flex flex-wrap gap-x-4 gap-y-1" hidden>
+                                <legend class="sr-only">Qué avisos van al reloj</legend>
+                                <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" data-reloj="bandera" class="w-4 h-4 accent-brand-700"> Cayó una bandera</label>
+                                <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" data-reloj="senal" class="w-4 h-4 accent-brand-700"> Un tablero o la cadena no contesta</label>
+                                <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" data-reloj="pieza" class="w-4 h-4 accent-brand-700"> Una pieza no cuadra (30 s)</label>
+                            </fieldset>
+                            <button id="directo-reloj-probar" type="button" hidden class="mt-2 bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Probar el reloj</button>
+                            <p id="directo-reloj-estado" role="status" class="mt-1"></p>
+                        </section>
                         <details id="directo-salud" class="text-sm text-brand-800 dark:text-brand-100">
                             <summary class="cursor-pointer font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Salud de los tableros</summary>
                             <p class="mt-1 text-brand-600 dark:text-brand-300">Cuántas veces se leyó cada tablero, cuántas no contestó, cuántas se cayó (3 lecturas seguidas sin respuesta) y cuánto tarda en contestar, en promedio y lo más lento. Un tablero que falla seguido o tarda suele ser un cable flojo o un conector sucio: cámbialo entre rondas. Arriba, los que hay que revisar.</p>
@@ -443,6 +456,7 @@
     <script src="js/pareo/dgt-mesa.js"></script>
     <script src="js/pareo-dgt-directo.js"></script>
     <script src="js/pareo-dgt-ensayo.js"></script>
+    <script src="js/pareo-dgt-reloj.js"></script>
     <script src="js/pareo-dgt-mesa.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
 </html>
