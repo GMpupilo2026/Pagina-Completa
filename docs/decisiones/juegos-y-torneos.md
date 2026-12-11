@@ -21927,6 +21927,82 @@ sigue la partida), el aviso sin red, el PGN de respaldo con la jugada hecha
 sin red, y que al volver Lichess la recibe. Si no se mueve la partida
 guardada, o si se quita la detección de la falta de red, la prueba falla.
 
+#### La octava tanda: cámara automática, paquete del día, estadísticas, «Sigue a tu jugador», la partida que no arrancó y la entrada en otra computadora
+
+El dueño la pidió el 10/12/2026 («haz todas»), después de la séptima. Seis
+piezas y una tabla nueva (`public.pareo_dgt_publico`).
+
+- **Cámara automática para OBS** (`js/pareo/dgt-camara.js`, lógica pura). Con
+  la casilla «Cámara automática», la sala muestra UNA mesa grande a la vez y
+  pasa sola a otra: con 60 tableros andando, nadie puede estar eligiendo mesa.
+  Se queda en una mesa al menos 20 s (cambiar a cada rato marea); solo un mate
+  a la vista en otra mesa la saca antes, y no antes de 6 s. Después va a la
+  mesa para mirar más urgente (las mismas de la franja de la sala: mate,
+  vuelco, apuro) y, si no hay, a la siguiente en orden, para que todas salgan
+  alguna vez. Las terminadas no se eligen mientras haya alguna en juego. Con
+  la cámara, la sala calcula las mesas para mirar aunque su franja esté
+  apagada (las necesita para elegir), y se repinta cada segundo.
+- **La partida que no arrancó.** «Reloj detenido» ya avisaba de una partida
+  parada después de jugar; faltaba la que nunca empezó. Pasados 5 minutos de
+  la hora de la ronda (la de chess-results, `PareoDGT.inicioRonda`), un
+  tablero asignado sin jugadas, sin resultado oficial y con el reloj sin
+  correr da el aviso, con «Llamar al árbitro de la mesa» (el mismo camino que
+  el botón del panel: `PareoDGTLlamar.llamarA`, con el motivo «arranque») y
+  «Entendido». Con la primera jugada o el reloj andando se va solo. Con la
+  incomparecencia ya anotada en chess-results no se dice. Sin la hora de la
+  ronda no se puede saber, y no se avisa.
+- **Estadísticas del torneo** (`js/pareo-dgt-paquete.js`), en texto para
+  copiar y en imagen de 1080×1350 con la marca de agua:
+  - cuánto ganan las blancas, las tablas y las negras, con TODOS los
+    resultados oficiales de chess-results (también los de mesas sin tablero);
+  - la primera jugada más jugada, la respuesta a 1. e4 y a 1. d4, las
+    aperturas con nombre, la victoria más rápida y la partida más larga, solo
+    con las partidas transmitidas que terminaron y que el público ya vio (con
+    el retraso de Lichess): las estadísticas no pueden adelantar una partida.
+  - El nombre de la apertura sale del banco de «Aperturas y celadas»
+    (`AperturasLineas.LINEAS`, una sola copia) cuando la partida sigue una de
+    sus líneas 6 medias jugadas o más. Si no sigue ninguna, no se le inventa
+    nombre.
+  - «La jugada más pensada» quedó fuera: el tiempo por jugada de un reloj que
+    se apagó o se pausó da números falsos, y una estadística pública mala es
+    peor que ninguna.
+- **El paquete del día**: un .zip (`TablaExcel.zip`, sin librería) con el
+  informe del día, el resumen para redes, las estadísticas (texto e imagen),
+  el PGN de todo el torneo de cada categoría transmitida y la imagen de cada
+  partida terminada de las rondas de hoy (`PareoDGTImagenes.mesa`, con la
+  marca de agua). Para mandarle todo a prensa de una vez.
+- **«Sigue a tu jugador»** (`transmision-dgt.html`, `js/transmision-dgt.js`)
+  y **la pantalla de la entrada en otra computadora** (la misma página con
+  `&pantalla=entrada`). Las dos leen `public.pareo_dgt_publico`, que sube la
+  computadora de los tableros con «Publicar los pareos y resultados»
+  (`js/pareo-dgt-publicar.js`, cada 30 s y solo si algo cambió).
+  - Qué se publica: lo que YA es público en chess-results y en Lichess (las
+    categorías, cada ronda con su hora, sus mesas con nombre, Elo, puntos y
+    resultado oficial, y el enlace a la ronda de Lichess, solo si es de
+    lichess.org). Ni jugadas ni nada de la Academia: las jugadas van a
+    Lichess con su retraso, y un atajo sin retraso sería trampa servida.
+  - La tabla la lee cualquiera, también sin cuenta (es para las familias); la
+    escribe y la borra solo su dueño. No reparte permisos ni dinero: sin
+    auditoría. Una fila por torneo: no crece. Sin Realtime: la página
+    pregunta cada 30 s.
+  - El enlace lleva un nombre al azar de 12 letras y números, que queda en la
+    computadora (`pareo-dgt-publico`): el QR impreso sirve todo el torneo, y
+    «Dejar de publicar» y volver a publicar no lo cambia. En el ensayo de la
+    sala no se sube nada.
+  - La familia busca sin tildes ni mayúsculas y ve la mesa de esta ronda, el
+    color, el rival, la cuenta regresiva, sus partidas con el resultado
+    escrito desde su lado («Ganó (1 – 0)», nunca solo un color) y sus puntos.
+    Todo lo que viene de la base va por `textContent`. La página es `noindex`.
+  - La pantalla de la entrada usa las mismas páginas y cuenta regresiva que la
+    de la computadora de los tableros (`PareoDGTEntrada.paginas`, una sola
+    copia), con el QR de «Sigue a tu jugador» en una esquina: así el
+    televisor de la entrada no necesita un cable largo hasta la mesa técnica.
+
+Lo prueban `pruebaOctavaLogica`, `pruebaDiez` y `pruebaFamilias` de
+`verificar-pareo-dgt-lector.js`. Se rompió a propósito: la cámara mostrando
+todas las mesas, el aviso sin mirar jugadas ni reloj, y el resultado de la
+ficha al revés; cada una hizo saltar su prueba.
+
 #### La séptima tanda: ensayo de la sala, llamar al árbitro, pantalla de la entrada, cuenta regresiva y resumen para redes
 
 El dueño la pidió el 10/12/2026 («haz todas»), después de la sexta. Cinco

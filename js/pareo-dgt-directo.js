@@ -39,6 +39,8 @@
     // si terminó (una pausa corta del árbitro no es un final). Con jugadas
     // después de detenerlo, se pregunta enseguida: suelen ser de análisis.
     const PARADO_MS = window.PAREO_DGT_PARADO_MS || 15000;
+    // La partida que no arrancó: tanto después de la hora de la ronda sin jugadas ni reloj corriendo (octava tanda).
+    const SIN_ARRANCAR_MS = window.PAREO_DGT_SIN_ARRANCAR_MS || 5 * 60000;
     // Sin coincidir tanto tiempo, se buscan jugadas que el tablero no vio (un
     // corte de luz o de señal): una vez por cada cosa distinta que tenga encima.
     const REHACER_MS = window.PAREO_DGT_REHACER_MS || 5000;
@@ -1025,6 +1027,14 @@
                         (r.dudoso ? " Hay otro orden posible que llega a la misma posición: revísalo con la planilla y, si hace falta, corrígelo a mano." : ""),
                     acciones: [{ accion: "visto", texto: "Entendido" }] });
             }
+            // La partida que no arrancó: pasó la hora de la ronda (chess-results) y
+            // el tablero sigue sin jugadas y el reloj sin correr. Suele ser un
+            // jugador que no llegó o un reloj que nadie puso a andar. Con el
+            // resultado ya puesto (una incomparecencia anotada), no se dice.
+            const sa = sinArrancar(t);
+            if (sa && t.arranqueVisto !== sa.clave) out.push({ clave: sa.clave, tipo: "aviso", dir: t.dir,
+                texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): la ronda " + t.juego.ronda + " empezó a las " + sa.hora + " (hace " + sa.min + " min) y la partida no arrancó: sin jugadas y el reloj sin correr. ¿Falta un jugador o nadie puso a andar el reloj?",
+                acciones: [{ accion: "llamar-arranque", texto: "Llamar al árbitro de la mesa" }, { accion: "visto-arranque", texto: "Entendido" }] });
             // El reloj detenido: ¿terminó ahí? Lo que se movió después suele ser análisis.
             const pa = p.parado();
             if (pa && pa.jugadas && (pa.despues > 0 || (p.resultado() === "*" && Date.now() - pa.desde >= PARADO_MS))) {
@@ -1143,6 +1153,27 @@
         return div;
     }
 
+    function sinArrancar(t) {
+        const a = asignacion(t.dir), j = t.juego;
+        if (!a || !j || !j.ronda || j.tnr !== a.tnr || !API()) return null;
+        const p = j.partida;
+        if (p.jugadas().length || p.resultado() !== "*") return null;
+        const r = API().ronda(a.tnr, j.ronda);
+        if (!r || resultadoDeMesa(r, a.mesa)) return null;
+        const inicio = PareoDGT.inicioRonda(r.pareo.fecha, r.pareo.hora);
+        const rl = p.ultimoReloj();
+        if (!inicio || Date.now() - inicio < SIN_ARRANCAR_MS || (rl && rl.corriendo)) return null;
+        return { clave: "sin-arrancar-" + t.dir + "-" + a.tnr + "-" + j.ronda, min: Math.floor((Date.now() - inicio) / 60000), hora: horaCorta(inicio) };
+    }
+    // La mesa de un tablero, para llamar a su árbitro (js/pareo-dgt-llamar.js).
+    function mesaDe(t) {
+        const a = t ? asignacion(t.dir) : null;
+        if (!a) return null;
+        const r = API() ? API().ronda(a.tnr) : null;
+        const m = r ? PareoDGT.partidas(r.pareo, { mesas: r.mesas }).find((x) => x.mesa === a.mesa) : null;
+        return { tnr: a.tnr, mesa: a.mesa, categoria: nombreDe(a.tnr), ronda: r ? r.ronda : null, blancas: m ? m.blancas.nombre : "", negras: m ? m.negras.nombre : "" };
+    }
+
     // «Terminó en …», «Siguen jugando» y «Volver a abrir la partida»: desde
     // la lista de avisos o desde el panel de la mesa.
     function accionDeAviso(ev) {
@@ -1157,6 +1188,18 @@
         }
         const t = tableros.get(Number(b.dataset.dir));
         if (!t || !t.juego) return;
+        if (b.dataset.accion === "visto-arranque" || b.dataset.accion === "llamar-arranque") {
+            const sa = sinArrancar(t);
+            if (b.dataset.accion === "llamar-arranque" && window.PareoDGTLlamar) {
+                b.disabled = true;
+                PareoDGTLlamar.llamarA(mesaDe(t), "arranque").then((txt) => { $("directo-alertas-msg").textContent = txt; b.disabled = false; });
+                return;
+            }
+            if (sa) t.arranqueVisto = sa.clave;
+            pintarAlertas();
+            if (t.boton) t.boton.focus();
+            return;
+        }
         const p = t.juego.partida;
         if (b.dataset.accion === "terminar") {
             const pa = p.parado();
@@ -1234,6 +1277,9 @@
         // Para mirar: borde y franja amarillos, y siempre el porqué escrito. Apuro: el reloj en rojo claro y «apuro» escrito.
         "article.destacada{outline:4px solid #fcd34d;outline-offset:-2px}.destacar{background:#fcd34d;color:#0b1a2b;font-weight:700;border-radius:6px;padding:2px 6px;margin:4px 0;font-size:.95rem}" +
         "#sala-destacadas{margin:0 20px 12px;background:#fcd34d;color:#0b1a2b;font-weight:700;font-size:1.15rem;border-radius:10px;padding:8px 14px}" +
+        // La cámara automática: una sola mesa, grande, centrada.
+        "body.camara main{grid-template-columns:1fr;justify-items:center}body.camara article{width:min(94vw,calc(100vh - 230px));padding:16px}" +
+        "body.camara h2{font-size:2rem}body.camara .jug{font-size:2rem}body.camara .ult,body.camara .pensar,body.camara .coment{font-size:1.5rem}body.camara .destacar{font-size:1.5rem}" +
         ".jug .apuro{color:#fca5a5}.pensar{font-size:.9rem;color:#cbd5e1;margin-top:2px;font-variant-numeric:tabular-nums}.coment{font-size:.95rem;color:#e2e8f0;font-style:italic;margin-top:4px}";
     // «Para video (OBS)»: fondo magenta puro, que OBS quita con el filtro Clave
     // de croma en «Magenta» (ningún tablero ni texto lleva ese color; el verde
@@ -1271,10 +1317,10 @@
     function textoSalas() {
         const abiertas = [...salas.values()];
         if (!abiertas.length) return "";
-        if (abiertas.length === 1 && !abiertas[0].tnr && !abiertas[0].conRetraso && !abiertas[0].video && !abiertas[0].mesas && !abiertas[0].conEval && abiertas[0].destacar !== false && (abiertas[0].ver || "mesas") === "mesas") return "La sala está abierta en otra ventana: llévala al proyector y pon pantalla completa (F11).";
+        if (abiertas.length === 1 && !abiertas[0].tnr && !abiertas[0].conRetraso && !abiertas[0].video && !abiertas[0].mesas && !abiertas[0].conEval && abiertas[0].destacar !== false && !abiertas[0].camara && (abiertas[0].ver || "mesas") === "mesas") return "La sala está abierta en otra ventana: llévala al proyector y pon pantalla completa (F11).";
         return (abiertas.length === 1 ? "Abierta en otra ventana: " : "Abiertas en otras ventanas: ") +
             abiertas.map((x) => (x.tnr ? nombreDe(x.tnr) : "todas las categorías") + (x.mesas ? ", " + textoMesas(x.mesas) : "") + (x.conRetraso ? " (con " + minutosRetraso() + " min de retraso)" : "") + (x.video ? " (para video: fondo magenta)" : "") +
-                (x.conEval ? " (con la evaluación del motor)" : "") + (x.destacar === false ? " (sin marcar las mesas para mirar)" : "") + (x.ver === "clas" ? " (solo la clasificación en vivo)" : x.ver === "mesas-clas" ? " (con la clasificación en vivo)" : "")).join("; ") +
+                (x.conEval ? " (con la evaluación del motor)" : "") + (x.destacar === false ? " (sin marcar las mesas para mirar)" : "") + (x.camara ? " (cámara automática)" : "") + (x.ver === "clas" ? " (solo la clasificación en vivo)" : x.ver === "mesas-clas" ? " (con la clasificación en vivo)" : "")).join("; ") +
             ". Lleva cada una a su pantalla y pon pantalla completa (F11).";
     }
 
@@ -1288,17 +1334,18 @@
         // retraso: en vivo, alguien en la sala podría soplársela a un jugador.
         const conEval = !!($("directo-sala-eval") && $("directo-sala-eval").checked);
         const destacar = !($("directo-sala-destacar") && !$("directo-sala-destacar").checked);
+        const camara = !!($("directo-sala-camara") && $("directo-sala-camara").checked) && ver !== "clas";
         if (conEval && !(conRetraso && minutosRetraso() >= EVAL_MIN)) {
             $("directo-sala-texto").textContent = "La evaluación del motor va solo con «Con el retraso de Lichess» y " + EVAL_MIN + " minutos o más de retraso (ahora " +
                 (conRetraso ? minutosRetraso() + " min" : "sin retraso") + "): con la partida en vivo, alguien en la sala podría soplársela a un jugador. Sube el retraso en el paso 3 o quita la evaluación.";
             return;
         }
-        const k = (tnr || "todas") + (conRetraso ? "-r" : "") + (video ? "-v" : "") + (conEval ? "-e" : "") + (destacar ? "" : "-sd") + (ver !== "mesas" ? "-" + ver : "") + (mesas ? "-m" + [...mesas].sort((a, b) => a - b).join(".") : "");
+        const k = (tnr || "todas") + (conRetraso ? "-r" : "") + (video ? "-v" : "") + (conEval ? "-e" : "") + (destacar ? "" : "-sd") + (camara ? "-c" : "") + (ver !== "mesas" ? "-" + ver : "") + (mesas ? "-m" + [...mesas].sort((a, b) => a - b).join(".") : "");
         const ya = salas.get(k);
         if (ya && !ya.win.closed) { ya.win.focus(); return; }
         const w = window.open("", "pareo-dgt-sala-" + k, "width=1280,height=800");
         if (!w) { $("directo-sala-texto").textContent = "El navegador no dejó abrir la ventana: permite las ventanas emergentes de esta página y vuelve a tocar «Proyectar la sala»."; return; }
-        salas.set(k, { win: w, tnr, conRetraso, video, mesas, ver, conEval, destacar });
+        salas.set(k, { win: w, tnr, conRetraso, video, mesas, ver, conEval, destacar, camara, camDir: null, camDesde: 0 });
         const d = w.document;
         d.title = (tnr ? nombreDe(tnr) + " · " : "") + "La sala · Pareo para DGT";
         d.documentElement.lang = "es";
@@ -1424,7 +1471,9 @@
         const el = x.win.closed ? null : x.win.document.getElementById("sala-cuenta");
         if (el) el.textContent = window.PareoDGTEntrada ? PareoDGTEntrada.cuentaDe(x.tnr) : "";
     }
-    setInterval(() => { for (const x of salas.values()) pintarCuentaSala(x); }, 1000);
+    // Cada segundo: la cuenta, y la cámara automática (cambia de mesa aunque nada se mueva).
+    setInterval(() => { for (const x of salas.values()) { pintarCuentaSala(x); if (x.camara && !x.win.closed) pintarUnaSala(x); } }, 1000);
+    const CAMARA_MS = window.PAREO_DGT_CAMARA_MS || 20000;
 
     function pintarUnaSala(x) {
         const d = x.win.document, main = d.getElementById("sala-mesas");
@@ -1453,12 +1502,20 @@
             }
             PareoDGTEvaluacion.pedir(pedir);
         }
-        for (const m of mesas) momentosDe(m, x.destacar !== false);
+        for (const m of mesas) momentosDe(m, x.destacar !== false || !!x.camara);
         pintarDestacadas(d, mesas, x.destacar !== false && x.ver !== "clas");
+        // La cámara automática (js/pareo/dgt-camara.js): una mesa grande a la vez, que cambia sola.
+        d.body.classList.toggle("camara", !!x.camara);
+        let vista = mesas;
+        if (x.camara && window.DgtCamara) {
+            const e = DgtCamara.elegir({ mesas, actual: x.camDir, desde: x.camDesde, ahora: Date.now(), cadaMs: CAMARA_MS, minimoMs: Math.min(CAMARA_MS, DgtCamara.MINIMO_MS) });
+            x.camDir = e.dir; x.camDesde = e.desde;
+            vista = mesas.filter((m) => m.dir === e.dir);
+        }
         pintarClasificacion(x, d, min);
         // Cada tarjeta se vuelve a dibujar solo si cambió lo suyo.
         const vistas = new Set();
-        for (const m of mesas) {
+        for (const m of vista) {
             const id = "sala-" + m.dir;
             vistas.add(id);
             let art = d.getElementById(id);
@@ -1717,6 +1774,25 @@
     // para el público) y la partida más larga de hoy, de las que ya
     // terminaron (una que sigue no se cuenta: sería adelantarle al público
     // una partida en juego).
+    // Las partidas terminadas que ya ve el público (con el retraso), de las rondas que siguen en esta computadora.
+    function partidasTerminadas(ret) {
+        const out = [];
+        for (const [k, juegos] of Object.entries(estado.juegos)) {
+            const [tnr, n] = k.split("|");
+            const r = API() ? API().ronda(tnr, Number(n)) : null;
+            const oficiales = new Map(mesasDeRonda(tnr, Number(n)).map((x) => [x.mesa, x.oficial]));
+            for (const g of Object.values(juegos || {})) {
+                const hs = (g.horas || []).filter((h) => h != null);
+                if (!hs.length || !g.jugadas || !g.jugadas.length) continue;
+                const res = oficiales.get(g.mesa) || (g.resultado && g.resultado !== "*" ? g.resultado : null);
+                if (!res || hs[hs.length - 1] > Date.now() - ret) continue;
+                const m = r ? (r.pareo.mesas || []).find((x) => x.mesa === g.mesa) : null;
+                out.push({ tnr, n: Number(n), categoria: nombreDe(tnr), mesa: g.mesa, jugadas: g.jugadas.slice(), horas: g.horas || [], res, fin: hs[hs.length - 1],
+                    blancas: m && m.blancas ? m.blancas.nombre : "", negras: m && m.negras ? m.negras.nombre : "" });
+            }
+        }
+        return out;
+    }
     function resumenRedes() {
         const ret = minutosRetraso() * 60000, hoy = diaCR(Date.now());
         const pts = (x) => x.toLocaleString("es-CR") + (x === 1 ? " punto" : " puntos");
@@ -1735,23 +1811,11 @@
             lineas.push(c.nombre + ", " + cuando + ": " + quien + "." + url);
         }
         let larga = null;
-        for (const [k, juegos] of Object.entries(estado.juegos)) {
-            const [tnr, n] = k.split("|");
-            const oficiales = new Map(mesasDeRonda(tnr, Number(n)).map((x) => [x.mesa, x.oficial]));
-            for (const g of Object.values(juegos || {})) {
-                const hs = (g.horas || []).filter((h) => h != null);
-                if (!hs.length || diaCR(hs[hs.length - 1]) !== hoy) continue;
-                const res = oficiales.get(g.mesa) || (g.resultado && g.resultado !== "*" ? g.resultado : null);
-                if (!res || hs[hs.length - 1] > Date.now() - ret) continue;
-                if (!larga || g.jugadas.length > larga.g.jugadas.length) larga = { g, tnr, n: Number(n), res };
-            }
-        }
+        for (const g of partidasTerminadas(ret)) if (diaCR(g.fin) === hoy && (!larga || g.jugadas.length > larga.jugadas.length)) larga = g;
         if (larga) {
-            const r = API().ronda(larga.tnr, larga.n);
-            const m = r ? (r.pareo.mesas || []).find((x) => x.mesa === larga.g.mesa) : null;
             const res = { "1-0": "1–0", "0-1": "0–1", "1/2-1/2": "½–½" }[larga.res] || larga.res;
-            lineas.push("La partida más larga del día: " + Math.ceil(larga.g.jugadas.length / 2) + (larga.g.jugadas.length <= 2 ? " jugada" : " jugadas") + ", en la mesa " + larga.g.mesa + " de " + nombreDe(larga.tnr) + ", ronda " + larga.n +
-                (m && m.negras ? ": " + m.blancas.nombre + " – " + m.negras.nombre : "") + " (" + res + ").");
+            lineas.push("La partida más larga del día: " + Math.ceil(larga.jugadas.length / 2) + (larga.jugadas.length <= 2 ? " jugada" : " jugadas") + ", en la mesa " + larga.mesa + " de " + larga.categoria + ", ronda " + larga.n +
+                (larga.negras ? ": " + larga.blancas + " – " + larga.negras : "") + " (" + res + ").");
         }
         if (lineas.length === 1) lineas.push("Todavía no hay puntos ni partidas terminadas para contar.");
         return lineas.join("\n");
@@ -2806,13 +2870,31 @@
         conocidos: () => estado.conocidos.concat([...tableros.keys()]),
         dirs: () => [...tableros.keys()],
         // La mesa que está en el panel, para «Llamar al árbitro de esta mesa» (js/pareo-dgt-llamar.js).
-        elegida() {
-            const t = elegido !== null ? tableros.get(elegido) : null;
-            const a = t ? asignacion(t.dir) : null;
-            if (!a) return null;
-            const r = API() ? API().ronda(a.tnr) : null;
-            const m = r ? PareoDGT.partidas(r.pareo, { mesas: r.mesas }).find((x) => x.mesa === a.mesa) : null;
-            return { tnr: a.tnr, mesa: a.mesa, categoria: nombreDe(a.tnr), ronda: r ? r.ronda : null, blancas: m ? m.blancas.nombre : "", negras: m ? m.negras.nombre : "" };
+        elegida: () => mesaDe(elegido !== null ? tableros.get(elegido) : null),
+        // Para las estadísticas y el paquete del día (js/pareo-dgt-paquete.js).
+        terminadas: () => partidasTerminadas(minutosRetraso() * 60000),
+        oficiales() {
+            const out = [];
+            for (const c of API() ? API().torneos() : []) {
+                const ult = API().ronda(c.tnr);
+                for (let n = 1; ult && n <= ult.ronda; n++) {
+                    const r = API().ronda(c.tnr, n);
+                    for (const m of r ? r.pareo.mesas || [] : []) { const x = m.negras ? PareoDGT.resultadoCR(m.resultado) : null; if (x) out.push(x); }
+                }
+            }
+            return out;
+        },
+        pgnTorneo: (tnr) => pgnTorneo(tnr),
+        informeTexto() { const r = informeDelDia(); return { hoy: r.hoy, texto: "Informe de la transmisión · " + r.hoy + "\nAjedrez Integral · Pareo para DGT\n\n" + r.lineas.join("\n") + "\n" }; },
+        resumenRedes: () => resumenRedes(),
+        datosImagenes: (tnr, n) => datosImagenes(tnr, n),
+        rondasDeHoy() {
+            const hoy = diaCR(Date.now()), out = [];
+            for (const [k, js] of Object.entries(estado.juegos)) {
+                const [tnr, n] = k.split("|");
+                if (Object.values(js || {}).some((g) => (g.horas || []).some((h) => h != null && diaCR(h) === hoy))) out.push({ tnr, n: Number(n), categoria: nombreDe(tnr) });
+            }
+            return out.sort((a, b) => a.categoria.localeCompare(b.categoria, "es") || a.n - b.n);
         },
         abrirPuerto: (serial) => abrir(serial),
         asignarVarios(lista) { for (const [dir, tnr, mesa] of lista) asignar(dir, tnr, mesa); despuesDeAsignar(); },

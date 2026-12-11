@@ -13,7 +13,7 @@
     <script src="js/adaptive-mode.js"></script>
 
 
-<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin --><!-- fuentes: inicio --><link rel="stylesheet" href="css/fuentes.css"><!-- fuentes: fin --><!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
+<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin --><!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --><!-- fuentes: inicio --><link rel="stylesheet" href="css/fuentes.css"><!-- fuentes: fin --></head>
 <body class="font-sans bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-100 transition-colors duration-300">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-accent-500 focus:text-brand-900 focus:font-semibold focus:px-4 focus:py-2 focus:rounded-lg">Saltar al contenido principal</a>
     <header id="header" class="sticky top-0 z-50 bg-brand-800 shadow-lg transition-all duration-300"><nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Academia"><div class="flex items-center justify-between min-h-[4rem] md:min-h-[5rem] py-2"><a id="marca-enlace" href="clases.html" class="flex items-center gap-2 text-white min-w-0"><img src="/img/logo-marca.png" alt="" width="78" height="48" class="h-10 md:h-12 w-auto shrink-0"><span class="font-serif text-xl md:text-2xl font-bold tracking-tight">Ajedrez <span class="text-accent-400">Integral</span></span><span class="sr-only"> — panel de la Academia</span></a><div class="flex items-center gap-2"><button id="theme-toggle" class="text-white text-lg w-9 h-9 flex items-center justify-center rounded-lg hover:bg-brand-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-800" aria-label="Cambiar a modo oscuro" title="Cambiar entre modo claro y oscuro"><span id="theme-icon" aria-hidden="true">☀️</span></button></div></div></nav></header><!-- migas: inicio --><div class="bg-brand-900"><nav id="migas" aria-label="Estás en" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 text-sm"><ol class="flex flex-wrap items-center gap-x-2 gap-y-1"><li class="flex items-center gap-2"><a href="clases.html" class="text-brand-200 underline underline-offset-2 hover:text-accent-400 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🏛️ </span>Academia</a></li><li class="flex items-center gap-2"><span aria-hidden="true" class="text-brand-400">›</span><span aria-current="page" class="font-semibold text-white">Pareo para DGT</span></li></ol></nav></div><!-- migas: fin -->
@@ -198,6 +198,8 @@
                     <span id="directo-cuenta" class="font-semibold text-brand-800 dark:text-white tabular-nums"></span>
                     <button id="btn-directo-informe" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Informe del día</button>
                     <button id="btn-directo-redes" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Resumen para redes</button>
+                    <button id="btn-directo-estadisticas" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Estadísticas del torneo</button>
+                    <button id="directo-paquete" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Bajar el paquete del día</button>
                     <span class="inline-flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 dark:border-brand-700 px-2 py-1">
                         <button id="btn-directo-sala" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Proyectar la sala</button>
                         <button id="btn-directo-entrada" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Pantalla de la entrada</button>
@@ -209,6 +211,7 @@
                         <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200">Mostrar <select id="directo-sala-ver" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="mesas">las mesas</option><option value="mesas-clas">las mesas y la clasificación en vivo</option><option value="clas">solo la clasificación en vivo</option></select></label>
                         <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200 cursor-pointer"><input id="directo-sala-eval" type="checkbox" class="w-4 h-4 accent-brand-700"> Con la evaluación del motor (15 min o más de retraso)</label>
                         <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200 cursor-pointer"><input id="directo-sala-destacar" type="checkbox" checked class="w-4 h-4 accent-brand-700"> Marcar las mesas para mirar (apuro de tiempo; con la evaluación, mate a la vista o un vuelco)</label>
+                        <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200 cursor-pointer"><input id="directo-sala-camara" type="checkbox" class="w-4 h-4 accent-brand-700"> Cámara automática (una mesa grande a la vez; cada 20 s pasa a la más interesante o a la siguiente)</label>
                     </span>
                     <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200 cursor-pointer"><input id="directo-sonido" type="checkbox" class="w-4 h-4 accent-brand-700"> Avisar con un sonido</label>
                     <span class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200"><label class="inline-flex items-center gap-2 cursor-pointer"><input id="directo-rey" type="checkbox" class="w-4 h-4 accent-brand-700"> Al poner un rey en</label> <input id="directo-casilla-rey" type="text" maxlength="2" autocomplete="off" aria-label="Casilla del rey que muestra qué tablero es" class="w-12 text-center bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"> mostrar qué tablero es</span>
@@ -258,6 +261,7 @@
                     <p id="directo-rey-listo" role="status" class="text-center text-lg font-semibold mt-3"></p>
                 </div>
                 <p id="directo-sala-texto" role="status" class="text-sm text-brand-700 dark:text-brand-200 mt-1"></p>
+                <p id="directo-paquete-msg" role="status" class="text-sm text-brand-700 dark:text-brand-200 mt-1"></p>
                 <p id="directo-cual-texto" role="status" class="text-sm text-brand-700 dark:text-brand-200 mt-1"></p>
                 <section id="directo-recorrer" aria-labelledby="t-directo-recorrer" class="mt-4 rounded-xl border-2 border-accent-500 bg-brand-50 dark:bg-brand-950 p-4 text-brand-800 dark:text-brand-100">
                     <h3 id="t-directo-recorrer" class="font-semibold text-lg text-brand-800 dark:text-white">Asignar los tableros recorriendo la sala</h3>
@@ -450,6 +454,16 @@
                             <button id="directo-redes-copiar" type="button" class="mt-2 bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Copiar el texto</button>
                             <p id="directo-redes-msg" role="status" class="mt-1 text-sm text-brand-700 dark:text-brand-200"></p>
                         </section>
+                        <section id="directo-estadisticas" aria-labelledby="t-directo-estadisticas" hidden>
+                            <h3 id="t-directo-estadisticas" tabindex="-1" class="font-semibold text-brand-800 dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Estadísticas del torneo</h3>
+                            <p class="text-sm text-brand-700 dark:text-brand-200">Los porcentajes, con todos los resultados de chess-results. Lo demás, con las partidas transmitidas que ya terminaron y que el público ya vio (con el retraso de Lichess).</p>
+                            <ul id="directo-estadisticas-lista" class="mt-1 space-y-1 text-sm text-brand-800 dark:text-brand-100"></ul>
+                            <div class="flex flex-wrap gap-2">
+                                <button id="directo-estadisticas-copiar" type="button" class="mt-2 bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Copiar el texto</button>
+                                <button id="directo-estadisticas-imagen" type="button" class="mt-2 bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Bajar la imagen</button>
+                            </div>
+                            <p id="directo-estadisticas-msg" role="status" class="mt-1 text-sm text-brand-700 dark:text-brand-200"></p>
+                        </section>
                         <section id="directo-resultados" aria-labelledby="t-directo-resultados" hidden>
                             <h3 id="t-directo-resultados" tabindex="-1" class="font-semibold text-brand-800 dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Resultados</h3>
                             <p id="directo-resultados-resumen" class="text-sm text-brand-700 dark:text-brand-200"></p>
@@ -459,6 +473,7 @@
                         <section aria-labelledby="t-directo-avisos">
                             <h3 id="t-directo-avisos" class="font-semibold text-brand-800 dark:text-white">Avisos de la sala</h3>
                             <ul id="directo-alertas" aria-live="polite" class="mt-1 space-y-1 text-sm"></ul>
+                            <p id="directo-alertas-msg" role="status" class="mt-1 text-sm text-brand-700 dark:text-brand-200"></p>
                             <p id="directo-alertas-vacio" class="text-sm text-brand-600 dark:text-brand-300">Nada que mirar.</p>
                         </section>
                         <section id="directo-reloj" aria-labelledby="t-directo-reloj" class="text-sm text-brand-800 dark:text-brand-100">
@@ -494,6 +509,21 @@
                             </div>
                             <p id="directo-nube-estado" role="status" class="mt-1"></p>
                             <p id="directo-otra-estado" role="status" class="mt-1"></p>
+                        </details>
+                        <details id="directo-publico" class="text-sm text-brand-800 dark:text-brand-100">
+                            <summary class="cursor-pointer font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Para las familias y la pantalla de la entrada (en internet)</summary>
+                            <p class="mt-1 text-brand-600 dark:text-brand-300">Publica en internet los pareos y los resultados oficiales de chess-results, con la hora de cada ronda y el enlace a Lichess: lo mismo que ya es público, sin jugadas. Con eso, las familias buscan a su jugador desde el celular (con el QR o el enlace) y el televisor de la entrada puede ir en otra computadora, sin cable desde esta. Se pone al día sola mientras esta página esté abierta.</p>
+                            <div class="mt-2 flex flex-wrap items-end gap-3">
+                                <label class="text-brand-800 dark:text-brand-100">Nombre del torneo<input id="publico-titulo" type="text" maxlength="120" placeholder="Metropolitano 2026" autocomplete="off" class="mt-1 block w-64 rounded-lg border border-brand-300 dark:border-brand-600 bg-white dark:bg-brand-950 text-brand-900 dark:text-white px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></label>
+                                <label class="inline-flex items-center gap-2 cursor-pointer"><input id="publico-si" type="checkbox" class="w-4 h-4 accent-brand-700"> Publicar los pareos y resultados</label>
+                            </div>
+                            <div id="publico-enlaces" hidden class="mt-2">
+                                <p>Para las familias («Sigue a tu jugador»): <a id="publico-familias" target="_blank" rel="noopener" class="underline break-all text-brand-800 dark:text-white"></a></p>
+                                <p class="mt-1">Para el televisor de la entrada (ábrelo en esa computadora y pon pantalla completa): <a id="publico-entrada" target="_blank" rel="noopener" class="underline break-all text-brand-800 dark:text-white"></a></p>
+                                <div id="publico-qr" class="mt-2 w-40 h-40 bg-white"></div>
+                                <button id="publico-copiar" type="button" class="mt-2 bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Copiar el enlace para las familias</button>
+                            </div>
+                            <p id="publico-estado" role="status" class="mt-1"></p>
                         </details>
                         <details id="directo-salud" class="text-sm text-brand-800 dark:text-brand-100">
                             <summary class="cursor-pointer font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Salud de los tableros</summary>
@@ -562,6 +592,7 @@
     <script src="js/pareo/dgt-lector.js"></script>
     <script src="js/tablero-fen.js"></script>
     <script src="js/pareo/dgt-mesa.js"></script>
+    <script src="js/pareo/dgt-camara.js"></script>
     <script src="js/pareo-dgt-directo.js"></script>
     <script src="js/pareo-dgt-ensayo.js"></script>
     <script src="js/pareo-dgt-reloj.js"></script>
@@ -573,6 +604,11 @@
     <script src="js/pareo-dgt-mesa.js"></script>
     <script src="js/pareo-dgt-llamar.js"></script>
     <script src="js/pareo-dgt-entrada.js"></script>
+    <script src="js/aperturas-lineas.js"></script>
+    <script src="js/tabla-excel.js"></script>
+    <script src="js/pareo-dgt-paquete.js"></script>
+    <script src="js/qr-svg.js"></script>
+    <script src="js/pareo-dgt-publicar.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
 </html>
 
