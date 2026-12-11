@@ -3040,6 +3040,63 @@ público.
   `moveBefore` donde existe para que Lichess no se recargue. En el iPhone no
   hay pantalla completa de un elemento: ahí el botón da la del video solo.
   Lo comprueba `verificar-metropolitano-camaras.js`.
+- **La sala de control como un OBS: escenas** (pedido del 10/12/2026: «un
+  control tipo OBS en la web donde podamos elegir diferentes escenas y
+  opciones, y acomodar todo a gusto»). Solo administración, en
+  `metropolitano-camaras.html`. Una escena junta fuentes: cámaras (por
+  número), el marco del torneo, textos, imágenes, tableros (torneo y mesa) y
+  la clasificación o el pareo de una ronda. Se acomodan arrastrando y
+  estirando su caja sobre la **vista previa** (con el teclado: Tab llega a
+  cada caja, las flechas la mueven de a 8 px y Mayúscula + flechas la
+  estiran; la posición también va escrita en el panel). «Pasar al aire»
+  (corte o fundido de 700 ms) la manda al **programa**. Decisiones:
+  - **Todo en la fila única** de `metropolitano_transmision`: `escenas` (la
+    biblioteca), `imagenes` (`{id: data URL}`, achicadas en el navegador a
+    1280 × 720 y pasadas a WebP; hasta 16, 1 MB cada una, 8 MB juntas),
+    `escena` (la del aire; null = el mosaico automático de siempre) y
+    `escenas_en`. La forma la valida la base
+    (`interno.metropolitano_escena_error`: claves permitidas por tipo,
+    rangos, colores, torneos), porque lo que se guarda lo dibuja la
+    computadora que graba y lo ve todo el mundo. Escriben solo
+    `metropolitano_transmision_escenas_guardar()` y
+    `metropolitano_transmision_escena_poner()`, con `soy_admin()`. La
+    bitácora anota `escena` y `escenas`, no las imágenes (serían megas).
+  - **Cambiar de escena no crea un tramo**: el lienzo es el mismo y solo
+    cambia lo que se dibuja, así que el público no ve el salto que da cambiar
+    de cámara. Si no había nada al aire, «Pasar al aire» pone primero la
+    escena y después la transmisión (con las cámaras de la escena, o una
+    conectada si no lleva), para que la grabación empiece ya con ella. Los
+    botones de las tarjetas («Poner al aire sola», «Quitar del aire») vuelven
+    al mosaico automático. Administración lee la transmisión cada 4 s (antes
+    15) para que una escena puesta desde otra computadora llegue pronto a la
+    que graba.
+  - **Se puede poner al aire una escena sin guardarla**: `escena_poner`
+    recibe la escena entera, no un id. La lista avisa «Hay cambios sin
+    guardar»; si otra computadora guarda, esta vuelve a leer solo si no tiene
+    nada sin guardar.
+  - **Un solo motor** (`js/metropolitano-escenas-motor.js`) dibuja la vista
+    previa, el programa y lo que se graba; ahí vive también el marco, que
+    salió de `metropolitano-camaras.js`. Los datos (tableros y tablas) los
+    trae `js/metropolitano-escenas-datos.js`, solo para las escenas que se
+    miran.
+  - **Tableros**: de la transmisión pública de Lichess del torneo (la de
+    «Partidas, rondas y clasificación», `publico[t].lichess`), la ronda que
+    Lichess muestra, cada 10 s; la posición la saca chess.js del PGN (nada se
+    inventa). Las piezas son las letras de ajedrez de Unicode con el
+    selector de texto `U+FE0E`, para que no salgan como emoji. **Al aire van
+    con dos retrasos**: el de Lichess y, encima, el del video.
+  - **Tablas**: `metropolitano-chess-results` con `accion: "escenas"` y el
+    número de chess-results de cada torneo (de `MetropolitanoReglas`), para
+    administración y el equipo (`metropolitano_pareo_enlace_estado()` con el
+    token de quien llama); trae la clasificación y todas las rondas con la
+    misma caché de un minuto. Pueden ir en una escena aunque no estén
+    publicadas debajo del video.
+  - **El marco ocupa toda la pantalla**, así que su caja deja pasar el ratón
+    a lo de abajo (`pointer-events-none`): sin eso no se podía agarrar nada
+    debajo del marco. Se elige en la lista o con Tab.
+  Lo comprueba `verificar-metropolitano-camaras.js` (la base, la función, el
+  dibujo del tablero por sus casillas, arrastrar y el teclado, guardar,
+  pasar al aire sin tramo nuevo).
 - **Dónde queda la grabación**: solo lo que sale al aire, en la cubeta privada
   de R2, una carpeta por tramo (`metropolitano/<fecha>-<hora de Costa
   Rica>-<letras>/`) con pedazos de unos 4 segundos que se reproducen solos.

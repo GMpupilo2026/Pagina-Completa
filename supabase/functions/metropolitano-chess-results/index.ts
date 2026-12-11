@@ -38,6 +38,17 @@
 // sala-jugadores (_compartido/chess-results-tablas.ts). Ver «Partidas, rondas
 // y clasificación junto con las cámaras» en docs/decisiones/cuentas-y-formularios.md.
 //
+// LO QUE DIBUJAN LAS ESCENAS DE LA SALA DE CONTROL (body.accion = "escenas"):
+// las escenas pueden llevar la clasificación o el pareo de una ronda dentro
+// del video, aunque no estén publicados debajo de la transmisión. Lo pide la
+// sala de control (administración o el equipo organizador: lo dice
+// metropolitano_pareo_enlace_estado() con el token de quien llama), con el
+// número de chess-results de cada torneo que necesita (de
+// MetropolitanoReglas.TORNEOS, como la lista inicial). Devuelve, por torneo,
+// la clasificación (art=1) y todas las rondas armadas (art=2): las mismas dos
+// páginas y la misma caché que lo público. Ver «La sala de control como un
+// OBS: escenas» en docs/decisiones/cuentas-y-formularios.md.
+//
 // verify_jwt en true: la clave anónima del enlace sin cuenta también es un JWT.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -113,6 +124,24 @@ async function pagina(tnr: number, art: 1 | 2): Promise<{ html: string | null; e
 
 type Publicado = { chess?: number; rondas?: number[]; clasificacion?: boolean };
 
+function clasificacionDe(html: string) {
+  const c = leerClasificacion(html);
+  return { ronda: c.ronda, jugadores: c.jugadores.map(({ puesto, no, titulo, nombre, fed, elo, puntos }) => ({ puesto, no, titulo, nombre, fed, elo, puntos })) };
+}
+
+async function paraEscenas(tnrs: Record<string, number>) {
+  const torneos: Record<string, unknown> = {};
+  await Promise.all(Object.entries(tnrs).map(async ([t, tnr]) => {
+    const [c, r] = await Promise.all([pagina(tnr, 1), pagina(tnr, 2)]);
+    torneos[t] = {
+      clasificacion: c.html ? clasificacionDe(c.html) : null,
+      rondas: r.html ? leerRondas(r.html) : [],
+      error: c.error || r.error || undefined,
+    };
+  }));
+  return json({ ok: true, torneos, leido: new Date().toISOString() });
+}
+
 async function lopublico(comoQuienLlama: ReturnType<typeof createClient>) {
   const { data, error } = await comoQuienLlama.rpc("metropolitano_transmision_publico");
   if (error) return json({ ok: false, error: "No se pudo leer qué está publicado." }, 503);
@@ -127,8 +156,7 @@ async function lopublico(comoQuienLlama: ReturnType<typeof createClient>) {
     if (o.clasificacion === true) {
       const p = await pagina(tnr, 1);
       if (p.html) {
-        const c = leerClasificacion(p.html);
-        salida.clasificacion = { ronda: c.ronda, jugadores: c.jugadores.map(({ puesto, no, titulo, nombre, fed, elo, puntos }) => ({ puesto, no, titulo, nombre, fed, elo, puntos })) };
+        salida.clasificacion = clasificacionDe(p.html);
       } else salida.error = p.error;
     }
     if (rondas.length) {
@@ -147,13 +175,32 @@ Deno.serve(async (req) => {
   const autorizacion = req.headers.get("Authorization") ?? "";
   if (!/^Bearer\s+\S+/i.test(autorizacion)) return json({ ok: false, error: "Falta la sesión." }, 401);
 
-  let cuerpo: { tnrs?: unknown; token?: unknown; accion?: unknown } = {};
+  let cuerpo: { tnrs?: unknown; token?: unknown; accion?: unknown; torneos?: unknown } = {};
   try { cuerpo = await req.json(); } catch { /* abajo */ }
   if (cuerpo.accion === "publico") {
     return lopublico(createClient(SUPABASE_URL, ANON_KEY, {
       auth: { persistSession: false },
       global: { headers: { Authorization: autorizacion } },
     }));
+  }
+  if (cuerpo.accion === "escenas") {
+    const pedidos = cuerpo.torneos && typeof cuerpo.torneos === "object" ? cuerpo.torneos as Record<string, unknown> : {};
+    const tnrs: Record<string, number> = {};
+    for (const [t, n] of Object.entries(pedidos)) {
+      const tnr = Number(n);
+      if (!TORNEOS_PUBLICOS.includes(t) || !Number.isInteger(tnr) || tnr <= 0 || tnr >= 1e9) {
+        return json({ ok: false, error: "Torneos no válidos." }, 400);
+      }
+      tnrs[t] = tnr;
+    }
+    if (!Object.keys(tnrs).length) return json({ ok: false, error: "Torneos no válidos." }, 400);
+    const comoQuien = createClient(SUPABASE_URL, ANON_KEY, {
+      auth: { persistSession: false },
+      global: { headers: { Authorization: autorizacion } },
+    });
+    const { error } = await comoQuien.rpc("metropolitano_pareo_enlace_estado");
+    if (error) return json({ ok: false, error: "Solo administración y el equipo organizador del Metropolitano." }, 403);
+    return paraEscenas(tnrs);
   }
   const tnrs = Array.isArray(cuerpo.tnrs) ? [...new Set(cuerpo.tnrs.map(Number))] : [];
   if (!tnrs.length || tnrs.length > MAX_TORNEOS || !tnrs.every((t) => Number.isInteger(t) && t > 0 && t < 1e9)) {

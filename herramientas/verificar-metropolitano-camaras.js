@@ -84,6 +84,26 @@ console.log("=== La base ===");
   cierto("los lectores de chess-results son una sola copia (_compartido), también para sala-jugadores", /from "\.\/chess-results-tablas\.ts"/.test(fn) && /from "\.\/chess-results-tablas\.ts"/.test(leer("supabase/functions/sala-jugadores/index.ts")) && !/^function tablaCRs1/m.test(leer("supabase/functions/sala-jugadores/index.ts")) && /"metropolitano-chess-results": \["chess-results-tablas\.ts"\]/.test(leer("herramientas/funciones-armar.js")));
 }
 {
+  // Las escenas (la sala de control como un OBS).
+  const em = leer("supabase/migraciones/20261211030628_metropolitano_transmision_escenas.sql");
+  const fnDe = (nombre) => (new RegExp("function " + nombre.replace(/\./g, "\\.") + "\\([\\s\\S]*?\\n\\$\\$;").exec(em) || [""])[0];
+  const guardar = fnDe("public.metropolitano_transmision_escenas_guardar");
+  const ponerE = fnDe("public.metropolitano_transmision_escena_poner");
+  const valida = fnDe("interno.metropolitano_escena_error");
+  cierto("escenas: guardar y poner al aire, solo administración (con coalesce) y no anon", [guardar, ponerE].every((f) => /if not coalesce\(\(select public\.soy_admin\(\)\), false\) then/.test(f) && /security definer/.test(f) && /set search_path = ''/.test(f))
+    && /revoke execute on function public\.metropolitano_transmision_escenas_guardar\(jsonb, jsonb\) from public, anon;/.test(em) && /revoke execute on function public\.metropolitano_transmision_escena_poner\(jsonb\) from public, anon;/.test(em));
+  cierto("la forma de cada escena la valida la base, al guardar y al poner al aire", /interno\.metropolitano_escena_error\(v_e, false\)/.test(guardar) && /interno\.metropolitano_escena_error\(p_escena, true\)/.test(ponerE));
+  cierto("el validador: claves por tipo, rangos, colores, torneos y transición", ["when 'camara' then array['numero', 'ajuste', 'rotulo']", "when 'tabla' then array['torneo', 'que', 'ronda', 'filas', 'desde']", "^#[0-9a-f]{6}$", "'A', 'B', 'U14', 'BLITZ'", "'corte'", "'fundido'", "between 8 and 2560"].every((x) => valida.includes(x)) && /revoke execute on function interno\.metropolitano_escena_error\(jsonb, boolean\) from public, anon;/.test(em));
+  cierto("las imágenes: hasta 16, solo PNG, JPG o WebP en data URL, 8 MB juntas", /> 16/.test(guardar) && guardar.includes("^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$") && /> 8000000/.test(guardar));
+  cierto("la bitácora anota la escena al aire y la biblioteca, no las imágenes", /interno\.auditar\('camara', 'camaras', 'retraso_s', 'publico', 'escena', 'escenas'\)/.test(em));
+  const fn = leer("supabase/functions/metropolitano-chess-results/index.ts");
+  const ae = (/if \(cuerpo\.accion === "escenas"\) \{[\s\S]*?\n {2}\}/.exec(fn) || [""])[0];
+  cierto("la función: las tablas de las escenas, solo para administración y el equipo (con el token de quien llama)", /rpc\("metropolitano_pareo_enlace_estado"\)/.test(ae) && /Authorization: autorizacion/.test(ae) && /TORNEOS_PUBLICOS\.includes\(t\)/.test(ae) && !/SERVICE_ROLE/.test(fn), ae.slice(0, 200));
+  const motor = leer("js/metropolitano-escenas-motor.js");
+  cierto("el marco tiene una sola copia: el motor (la sala de control ya no lo dibuja por su cuenta)", /function dibujarMarco/.test(motor) && !/function dibujarMarco|hojas-arriba\.jpg/.test(leer("js/metropolitano-camaras.js")));
+  cierto("las piezas, con el selector de texto (no como emoji)", /\\uFE0E/.test(motor));
+}
+{
   const m = leer("supabase/migraciones/20261208223924_metropolitano_camaras.sql");
   const c = leer("supabase/migraciones/20261209015510_metropolitano_camaras_cloudflare.sql");
   cierto("«camara» entra en la lista de la tabla", /check \(funcion in \('guarda', 'acreditacion', 'porton', 'camara'\)\)/.test(m));
@@ -700,6 +720,122 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       await p.waitForTimeout(800);
       cierto("al equipo no se le muestra lo de publicar", !(await p.locator("#publico").isVisible()));
       cierto("sin errores en la página", !errores.length, errores);
+      await p.close();
+    }
+
+    console.log("\n=== Escenas: la sala de control como un OBS ===");
+    {
+      // Una escena guardada: la cámara 3 a la izquierda, el tablero de la mesa 1
+      // de A a la derecha y el marco encima.
+      const GUARDADA = { id: "escena0001", nombre: "Cámara y tablero", fuentes: [
+        { id: "c1", tipo: "camara", x: 0, y: 56, w: 800, h: 560, oculto: false, numero: 3, ajuste: "contener", rotulo: false },
+        { id: "t1", tipo: "tablero", x: 820, y: 64, w: 440, h: 544, oculto: false, torneo: "A", mesa: 1, nombres: true, girar: false },
+        { id: "m1", tipo: "marco", x: 0, y: 0, w: 1280, h: 720, oculto: false },
+      ] };
+      const T = { camara: null, camaras: null, retraso_s: 900, grabador: null, escena: null, escenas: [GUARDADA], imagenes: {}, escenas_en: "2026-12-10T20:00:00+00:00" };
+      const { p, pedidos, subidos, errores } = await salaDeControl("organiza", T, UNA);
+      const orden = [];
+      await p.route("**/rest/v1/rpc/metropolitano_transmision_publico", (r) => json(r, PUBLICADO));
+      await p.route("**/rest/v1/rpc/metropolitano_transmision_escenas_guardar", (r) => { const q = JSON.parse(r.request().postData()); pedidos.push({ guardar: q }); T.escenas = q.p_escenas; T.escenas_en = "2026-12-10T21:00:00+00:00"; return json(r, { ok: true }); });
+      await p.route("**/rest/v1/rpc/metropolitano_transmision_escena_poner", (r) => { const q = JSON.parse(r.request().postData()); pedidos.push({ escena: q }); orden.push("escena"); T.escena = q.p_escena; return json(r, { ok: true }); });
+      await p.route("**/rest/v1/rpc/metropolitano_transmision_poner", (r) => { const q = JSON.parse(r.request().postData()); pedidos.push({ rpc: q }); orden.push("poner"); T.camara = q.p_camara; T.camaras = q.p_camaras || null; T.grabador = q.p_grabador || null; return json(r, { ok: true }); });
+      const crs = [];
+      await p.route("**/functions/v1/metropolitano-chess-results", (r) => {
+        const q = JSON.parse(r.request().postData()); crs.push(q);
+        return json(r, { ok: true, torneos: { A: { clasificacion: { ronda: 2, jugadores: [{ puesto: 1, no: 4, titulo: "FM", nombre: "Pérez <b>Ana</b>", fed: "CRC", elo: 2210, puntos: "2" }] }, rondas: [{ ronda: 2, mesas: [{ mesa: 1, blancas: { no: 1, titulo: "", nombre: "Uno" }, negras: { no: 2, titulo: "", nombre: "Dos" }, resultado: "" }] }] } } });
+      });
+      await LICHESS(p);
+      await p.reload();
+      await p.locator("#escenas").waitFor({ state: "visible", timeout: 10000 });
+      await p.waitForFunction(() => document.querySelectorAll("#escenas-lista li").length === 1);
+      cierto("la escena guardada aparece en la lista, elegida", /Cámara y tablero/.test(await p.textContent("#escenas-lista")) && await p.locator("#escenas-lista button").getAttribute("aria-pressed") === "true");
+      igual("sus fuentes, con la de encima arriba (como en OBS)", await p.locator("#escenas-fuentes li button[aria-pressed]").allTextContents(), ["Marco del torneo", "Tablero A · mesa 1", "Cámara 3"]);
+      // El tablero, dibujado con la partida de Lichess (1. e4): a8 clara y a5 oscura y vacía.
+      await p.waitForFunction(() => {
+        const x = document.getElementById("escenas-previa").getContext("2d");
+        const px = Array.from(x.getImageData(847, 308, 1, 1).data.slice(0, 3));
+        return px.join() === "181,136,99";
+      }, null, { timeout: 15000 }).catch(() => {});
+      const casillas = await p.evaluate(() => {
+        const x = document.getElementById("escenas-previa").getContext("2d");
+        const px = (a, b) => Array.from(x.getImageData(a, b, 1, 1).data.slice(0, 3));
+        return { a8: px(823, 119), a5: px(847, 308), franja: px(640, 717) };
+      });
+      igual("la vista previa dibuja el tablero de la partida de Lichess, con sus casillas", [casillas.a8, casillas.a5], [[240, 217, 181], [181, 136, 99]]);
+      igual("y el marco del torneo", casillas.franja, [29, 19, 77]);
+      cierto("sin nada al aire, el programa lo dice", /Nada al aire/.test(await p.textContent("#escenas-programa-texto")));
+
+      // Una escena nueva desde la plantilla «Pausa».
+      await p.selectOption("#escenas-plantilla", { label: "Pausa" });
+      await p.click("#escenas-nueva");
+      await p.waitForFunction(() => document.querySelectorAll("#escenas-lista li").length === 2);
+      cierto("crear una escena la elige y avisa que hay cambios sin guardar", /Pausa/.test(await p.locator("#escenas-lista button[aria-pressed='true']").textContent()) && await p.locator("#escenas-sucio").isVisible() && !(await p.locator("#escenas-guardar").isDisabled()));
+      const caja = p.locator("#escenas-cajas [data-fuente]").first();
+      await caja.click();
+      const xAntes = Number(await p.inputValue("#escenas-propiedades input >> nth=0"));
+      const b = await caja.boundingBox();
+      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(b.x + b.width / 2 + 60, b.y + b.height / 2 + 30, { steps: 5 });
+      await p.mouse.up();
+      const xDespues = Number(await p.inputValue("#escenas-propiedades input >> nth=0"));
+      cierto("arrastrar la caja la mueve (y la posición queda escrita, en pasos de 8 px)", xDespues > xAntes && xDespues % 8 === 0, { xAntes, xDespues });
+      await p.locator("#escenas-cajas [data-fuente]").first().focus();
+      await p.keyboard.press("ArrowRight");
+      igual("con el teclado: la flecha la corre 8 px", Number(await p.inputValue("#escenas-propiedades input >> nth=0")), xDespues + 8);
+      const anchoAntes = Number(await p.inputValue("#escenas-propiedades input >> nth=2"));
+      await p.locator("#escenas-cajas [data-fuente]").first().focus();
+      await p.keyboard.press("Shift+ArrowRight");
+      igual("y con Mayúscula la estira", Number(await p.inputValue("#escenas-propiedades input >> nth=2")), anchoAntes + 8);
+
+      await p.click("#escenas-guardar");
+      await p.waitForFunction(() => /Escenas guardadas/.test(document.getElementById("escenas-estado").textContent));
+      const g = (pedidos.find((x) => x.guardar) || {}).guardar || {};
+      igual("«Guardar» manda las dos escenas y ninguna imagen", [(g.p_escenas || []).map((e) => e.nombre), g.p_imagenes], [["Cámara y tablero", "Pausa"], {}]);
+
+      // Pasar al aire sin nada al aire: primero la escena, después la transmisión.
+      await p.selectOption("#escenas-transicion", "fundido");
+      await p.click("#escenas-aire");
+      await p.waitForFunction(() => /está al aire|empezó/.test(document.getElementById("escenas-estado").textContent + document.getElementById("estado").textContent), null, { timeout: 10000 });
+      const ep = (pedidos.find((x) => x.escena) || {}).escena || {};
+      cierto("«Pasar al aire» manda la escena con su transición", ep.p_escena && ep.p_escena.nombre === "Pausa" && ep.p_escena.transicion === "fundido", ep);
+      const pu = (pedidos.find((x) => x.rpc) || {}).rpc || {};
+      cierto("sin transmisión, la empieza con una cámara conectada y esta grabadora, DESPUÉS de poner la escena", orden.join() === "escena,poner" && pu.p_camara === CAM && pu.p_grabador === MIO, { orden, pu });
+      await p.waitForFunction(() => /Al aire: «Pausa»/.test(document.getElementById("escenas-programa-texto").textContent), null, { timeout: 10000 });
+      cierto("el programa dice qué escena está al aire, y la lista la marca", /entró con fundido/.test(await p.textContent("#escenas-programa-texto")) && /al aire/.test(await p.locator("#escenas-lista li").nth(1).textContent()));
+      cierto("«Lo que ve el público» nombra la escena", /la escena «Pausa»/.test(await p.textContent("#aire-texto")), await p.textContent("#aire-texto"));
+      const t0 = Date.now();
+      while (subidos.length < 1 && Date.now() - t0 < 20000) await p.waitForTimeout(300);
+      cierto("la grabadora graba la escena (aunque no lleve cámaras)", subidos.length >= 1);
+      await p.waitForTimeout(900);
+      const lienzo = await p.evaluate(() => {
+        const x = document.querySelector("#mosaico canvas").getContext("2d");
+        const px = (a, b) => Array.from(x.getImageData(a, b, 1, 1).data.slice(0, 3));
+        return { fondo: px(60, 300), franja: px(640, 717) };
+      });
+      igual("y lo que graba es la escena: el fondo del torneo y el marco", [lienzo.fondo, lienzo.franja], [[16, 10, 46], [29, 19, 77]]);
+
+      // Con la transmisión ya en marcha, cambiar de escena NO crea un tramo nuevo.
+      const ponerAntes = pedidos.filter((x) => x.rpc).length;
+      await p.locator("#escenas-lista button").first().click();
+      await p.selectOption("#escenas-transicion", "corte");
+      await p.click("#escenas-aire");
+      await p.waitForFunction(() => /Al aire: «Cámara y tablero»/.test(document.getElementById("escenas-programa-texto").textContent), null, { timeout: 10000 });
+      cierto("con la transmisión en marcha, cambiar de escena no la vuelve a poner (no hay salto)", pedidos.filter((x) => x.rpc).length === ponerAntes);
+      cierto("la tarjeta de la cámara de la escena dice AL AIRE", (await p.locator("#camaras li span", { hasText: "AL AIRE" }).filter({ visible: true }).count()) === 1);
+      await p.click("#escenas-auto");
+      await p.waitForFunction(() => /mosaico automático/.test(document.getElementById("escenas-programa-texto").textContent), null, { timeout: 10000 });
+      igual("«Volver al mosaico automático» quita la escena", (pedidos.filter((x) => x.escena).pop() || {}).escena, { p_escena: null });
+
+      // Una tabla de chess-results: la pide con el número de chess-results del torneo.
+      await p.selectOption("#escenas-tipo", "tabla");
+      await p.click("#escenas-agregar");
+      await p.waitForFunction(() => /Clasificación de A/.test(document.getElementById("escenas-fuentes").textContent));
+      const t1 = Date.now();
+      while (!crs.length && Date.now() - t1 < 5000) await p.waitForTimeout(200);
+      igual("una tabla en la escena pide a chess-results lo del torneo, por la Edge Function", crs[0], { accion: "escenas", torneos: { A: 1559854 } });
+      cierto("sin errores en la página", !errores.length, errores);
+      if (process.env.FOTO_ESCENAS) { await p.waitForTimeout(1200); await p.locator("#escenas").screenshot({ path: process.env.FOTO_ESCENAS }).catch(() => {}); }
       await p.close();
     }
 

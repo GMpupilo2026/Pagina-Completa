@@ -14,7 +14,9 @@
  *   await MetroLichess.tourDe(texto) → el número de la transmisión (tour)
  *   await MetroLichess.rondaActual(tour) → { id, nombre, url } o null
  *   await MetroLichess.partidas(rondaId) → [{ mesa, blancas, negras,
- *                                     resultado, url }], por mesa
+ *                                     resultado, url, pgn }], por mesa (el
+ *                                     pgn, para que las escenas de la sala
+ *                                     de control dibujen el tablero)
  *   MetroLichess.incrustar(url)     → la dirección para un <iframe>, o null
  *
  * La mesa sale de la etiqueta [Board] del PGN (Pareo para DGT la pone, ver
@@ -82,6 +84,7 @@ window.MetroLichess = (function () {
       negras: etiqueta(pgn, "Black"),
       resultado: etiqueta(pgn, "Result"),
       url: etiqueta(pgn, "GameURL") || etiqueta(pgn, "ChapterURL"),
+      pgn,
     })).filter((p) => incrustar(p.url)).sort((a, b) => a.mesa - b.mesa);
   }
 

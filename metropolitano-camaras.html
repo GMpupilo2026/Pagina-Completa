@@ -60,6 +60,69 @@
                 <p id="estado" class="text-sm font-semibold" role="status" aria-live="polite"></p>
             </section>
 
+            <section id="escenas" class="hidden bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-6 space-y-4" aria-labelledby="escenas-titulo">
+                <h2 id="escenas-titulo" class="font-serif text-xl font-bold"><span aria-hidden="true">🎬</span> Escenas: arma lo que sale al aire</h2>
+                <p class="text-sm text-brand-700 dark:text-brand-200">Como en OBS: cada escena junta cámaras, el marco del torneo, textos, imágenes, tableros con las partidas de Lichess y la clasificación o el pareo de chess-results. Acomoda cada cosa arrastrando su caja en la vista previa (la esquina amarilla la estira; con Mayúscula, sin deformarla) y toca «Pasar al aire». Cambiar de escena no corta la grabación: el público no ve ningún salto, con el mismo retraso.</p>
+                <div class="grid lg:grid-cols-[15rem_1fr] gap-4">
+                    <div class="space-y-3">
+                        <div>
+                            <label for="escenas-plantilla" class="block text-sm font-semibold mb-1">Escena nueva desde</label>
+                            <div class="flex gap-2"><select id="escenas-plantilla" class="flex-1 min-w-0 bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></select>
+                            <button type="button" id="escenas-nueva" class="bg-brand-800 hover:bg-brand-700 text-white text-sm font-semibold px-3 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Crear</button></div>
+                        </div>
+                        <ul id="escenas-lista" class="space-y-1" aria-label="Las escenas"></ul>
+                        <p id="escenas-vacia" class="text-sm text-brand-600 dark:text-brand-300">Todavía no hay escenas: crea la primera desde una plantilla.</p>
+                        <div>
+                            <label for="escenas-nombre" class="block text-sm font-semibold mb-1">Nombre de la escena</label>
+                            <input id="escenas-nombre" type="text" maxlength="60" autocomplete="off" class="w-full bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="escenas-subir" class="bg-white dark:bg-brand-900 border border-brand-800 dark:border-brand-300 text-sm font-semibold px-2 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60" aria-label="Subir la escena en la lista">▲</button>
+                            <button type="button" id="escenas-bajar" class="bg-white dark:bg-brand-900 border border-brand-800 dark:border-brand-300 text-sm font-semibold px-2 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60" aria-label="Bajar la escena en la lista">▼</button>
+                            <button type="button" id="escenas-duplicar" class="bg-white dark:bg-brand-900 border border-brand-800 dark:border-brand-300 text-sm font-semibold px-3 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60">Duplicar</button>
+                            <button type="button" id="escenas-borrar" class="bg-white dark:bg-brand-900 border border-red-700 text-red-800 dark:text-red-300 text-sm font-semibold px-3 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60">Borrar</button>
+                        </div>
+                        <button type="button" id="escenas-guardar" disabled class="w-full bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60"><span aria-hidden="true">💾</span> Guardar las escenas</button>
+                        <p id="escenas-sucio" class="hidden text-sm font-semibold text-amber-800 dark:text-amber-300">Hay cambios sin guardar.</p>
+                    </div>
+                    <div class="space-y-4 min-w-0">
+                        <div class="grid xl:grid-cols-2 gap-4">
+                            <div class="space-y-1">
+                                <p class="text-sm font-semibold">Vista previa (aquí se acomoda)</p>
+                                <div class="relative select-none touch-none">
+                                    <canvas id="escenas-previa" width="1280" height="720" class="block w-full aspect-video rounded-xl bg-black" role="img" aria-label="Vista previa de la escena elegida"></canvas>
+                                    <div id="escenas-cajas" class="absolute inset-0 overflow-hidden rounded-xl"></div>
+                                </div>
+                            </div>
+                            <div class="space-y-1">
+                                <p class="text-sm font-semibold"><span aria-hidden="true">🔴</span> Programa (lo que sale al aire)</p>
+                                <canvas id="escenas-programa" width="1280" height="720" class="block w-full aspect-video rounded-xl bg-black ring-4 ring-red-700" role="img" aria-label="Lo que está al aire"></canvas>
+                                <p id="escenas-programa-texto" class="text-sm" role="status" aria-live="polite"></p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-end gap-3">
+                            <div><label for="escenas-transicion" class="block text-sm font-semibold mb-1">Transición</label>
+                            <select id="escenas-transicion" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="fundido">Fundido (suave)</option><option value="corte">Corte (al instante)</option></select></div>
+                            <button type="button" id="escenas-aire" class="bg-red-700 hover:bg-red-800 text-white font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60"><span aria-hidden="true">▶</span> Pasar al aire</button>
+                            <button type="button" id="escenas-auto" class="bg-white dark:bg-brand-900 border border-brand-800 dark:border-brand-300 font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60">Volver al mosaico automático</button>
+                        </div>
+                        <div class="grid xl:grid-cols-2 gap-4">
+                            <div class="space-y-2">
+                                <p class="text-sm font-semibold">Fuentes de la escena <span class="font-normal text-brand-600 dark:text-brand-300">(arriba en la lista = encima en la pantalla)</span></p>
+                                <ul id="escenas-fuentes" class="space-y-1" aria-label="Las fuentes de la escena"></ul>
+                                <div class="flex gap-2 items-end">
+                                    <div class="flex-1"><label for="escenas-tipo" class="block text-xs font-semibold mb-0.5">Agregar</label>
+                                    <select id="escenas-tipo" class="w-full bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></select></div>
+                                    <button type="button" id="escenas-agregar" class="bg-brand-800 hover:bg-brand-700 text-white text-sm font-semibold px-3 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60">Agregar</button>
+                                </div>
+                            </div>
+                            <div id="escenas-propiedades" class="space-y-2 rounded-xl bg-brand-50 dark:bg-brand-950 p-3" aria-label="Propiedades de la fuente elegida" role="group"></div>
+                        </div>
+                        <p id="escenas-estado" class="text-sm font-semibold" role="status" aria-live="polite"></p>
+                    </div>
+                </div>
+            </section>
+
             <h2 class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-2">Las cámaras <span id="cuantas" class="text-base font-sans font-normal text-brand-600 dark:text-brand-300"></span></h2>
             <p id="vacio" class="text-brand-600 dark:text-brand-300">Todavía no hay ninguna cámara conectada. En cada celular cámara, abre su página y toca «Empezar a mandar video».</p>
             <ul id="camaras" class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4" aria-label="Las cámaras conectadas"></ul>
@@ -88,6 +151,10 @@
     <script src="js/metropolitano-reglas.js"></script>
     <script src="js/metropolitano-lichess.js"></script>
     <script src="js/metropolitano-camaras-publico.js"></script>
+    <script src="js/vendor/chess.js"></script>
+    <script src="js/metropolitano-escenas-motor.js"></script>
+    <script src="js/metropolitano-escenas-datos.js"></script>
+    <script src="js/metropolitano-escenas.js"></script>
     <script src="js/metropolitano-camaras.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
 </html>
