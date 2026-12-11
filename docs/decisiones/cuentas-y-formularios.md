@@ -3116,6 +3116,23 @@ público.
     cámara a cada lado (las dos primeras, recortadas con «cubrir» para que
     se vea al jugador) y la partida en medio. Qué cámara es de quién lo
     decide quien la arma: la plantilla no lo sabe.
+  - **El nombre de cada jugador debajo de su cámara** (pedido del
+    10/12/2026): en cualquier texto, `{blancas A 1}` o `{negras A 1}` se
+    cambia al dibujar por el nombre de ese jugador (torneo y mesa) de la
+    partida de Lichess, así cambia solo con cada ronda; sin partida, una
+    raya. La plantilla de dos jugadores trae los dos textos (izquierda
+    blancas, derecha negras: si las cámaras están al revés, se cambia el
+    texto). No hizo falta migración: es una fuente de texto como cualquier
+    otra, y un texto con nombres también hace que se pida esa partida.
+  - **La bandera de cada jugador** (pedido del 10/12/2026): en la franja del
+    tablero, después de ♔/♚, y delante del nombre cuando un texto es solo
+    `{blancas A 1}`. La federación sale de `[WhiteFed]`/`[BlackFed]` del PGN
+    si Lichess la trae y, si no, de la clasificación de chess-results,
+    buscando al jugador por su nombre sin tildes, comas ni orden («Pérez,
+    Ana» es «Ana Perez»); por eso un tablero también pide la clasificación de
+    su torneo. FIDE («CRC») → ISO («cr») y el dibujo son los de los gafetes
+    (`js/gafetes-banderas.js`, `img/banderas/`), sin otra copia. Sin dato,
+    sin bandera: no se adivina el país.
   - **Tablas**: `metropolitano-chess-results` con `accion: "escenas"` y el
     número de chess-results de cada torneo (de `MetropolitanoReglas`), para
     administración y el equipo (`metropolitano_pareo_enlace_estado()` con el
