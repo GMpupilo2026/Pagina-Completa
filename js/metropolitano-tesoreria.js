@@ -452,7 +452,7 @@
         f && f.exoneracion ? f.exoneracion.porcentaje + " % · " + f.exoneracion.numero : "", x.nota_organizacion || "",
         x.tesoreria_revisado_en ? "Sí, " + window.HoraCR.fechaHora(x.tesoreria_revisado_en) : "No", x.tesoreria_nota || "", window.HoraCR.fechaHora(x.creado)]);
     }));
-    window.TablaExcel.bajar("Metropolitano 2026 - pagos para tesorería.xlsx", [{ nombre: "Pagos", filas: [cab, ...cuerpo] }]);
+    window.TablaExcel.bajar("Metropolitano 2026 - pagos para tesoreria.xlsx", [{ nombre: "Pagos", filas: [cab, ...cuerpo] }]);
   });
   /* El texto de los días de parqueo pagados, uno por persona con parqueo
      (pedido del dueño, 29/11/2026: «que en el .zip también salgan los días de
