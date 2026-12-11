@@ -181,6 +181,7 @@
                     <button id="btn-directo-puerto" type="button" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2">Conectar un puerto</button>
                     <button id="btn-directo-cual" type="button" aria-pressed="false" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">¿Cuál es este tablero?</button>
                     <button id="btn-directo-listo" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">¿Está todo listo?</button>
+                    <button id="btn-directo-informe" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Informe del día</button>
                     <span class="inline-flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 dark:border-brand-700 px-2 py-1">
                         <button id="btn-directo-sala" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Proyectar la sala</button>
                         <label for="directo-sala-cat" class="sr-only">Qué categoría proyectar</label>
@@ -188,6 +189,8 @@
                         <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200 cursor-pointer"><input id="directo-sala-retraso" type="checkbox" class="w-4 h-4 accent-brand-700"> <span id="directo-sala-retraso-texto">Con el retraso de Lichess</span></label>
                         <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200">Mesas <input id="directo-sala-mesas" type="text" inputmode="numeric" maxlength="40" placeholder="todas" autocomplete="off" class="w-24 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></label>
                         <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200 cursor-pointer"><input id="directo-sala-video" type="checkbox" class="w-4 h-4 accent-brand-700"> Para video (OBS)</label>
+                        <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200">Mostrar <select id="directo-sala-ver" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="mesas">las mesas</option><option value="mesas-clas">las mesas y la clasificación en vivo</option><option value="clas">solo la clasificación en vivo</option></select></label>
+                        <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200 cursor-pointer"><input id="directo-sala-eval" type="checkbox" class="w-4 h-4 accent-brand-700"> Con la evaluación del motor (15 min o más de retraso)</label>
                     </span>
                     <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200 cursor-pointer"><input id="directo-sonido" type="checkbox" class="w-4 h-4 accent-brand-700"> Avisar con un sonido</label>
                     <span class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200"><label class="inline-flex items-center gap-2 cursor-pointer"><input id="directo-rey" type="checkbox" class="w-4 h-4 accent-brand-700"> Al poner un rey en</label> <input id="directo-casilla-rey" type="text" maxlength="2" autocomplete="off" aria-label="Casilla del rey que muestra qué tablero es" class="w-12 text-center bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"> mostrar qué tablero es</span>
@@ -201,6 +204,23 @@
                 <p id="directo-estado" role="status" class="text-sm font-semibold text-brand-700 dark:text-brand-200 mt-1">Ningún puerto conectado.</p>
                 <p id="directo-mesa" role="status" class="text-sm text-brand-700 dark:text-brand-200 mt-1" hidden></p>
                 <ul id="directo-categorias" class="mt-1 space-y-1 text-sm text-brand-700 dark:text-brand-200"></ul>
+                <form id="directo-ir" novalidate class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    <label for="directo-ir-mesa" class="font-semibold text-brand-700 dark:text-brand-200">Ir a la mesa <span class="font-normal">(tecla M)</span></label>
+                    <input id="directo-ir-mesa" type="text" maxlength="40" autocomplete="off" placeholder="7 o Sub-12 7" class="w-36 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                    <button type="submit" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Ir</button>
+                    <span id="directo-ir-msg" role="status" class="text-brand-700 dark:text-brand-200"></span>
+                </form>
+                <details id="directo-atajos" class="mt-1 text-sm text-brand-700 dark:text-brand-200">
+                    <summary class="cursor-pointer font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Atajos de teclado (tecla ?)</summary>
+                    <ul class="list-disc ml-5 mt-1 space-y-1">
+                        <li><kbd>A</kbd>: el aviso siguiente (con Tab, sus botones).</li>
+                        <li><kbd>M</kbd>: ir a una mesa: su número («7»), con la categoría si hay varias («Sub-12 7»), o el número del tablero.</li>
+                        <li><kbd>R</kbd>: el resultado de la mesa elegida (con las flechas se elige y queda puesto).</li>
+                        <li><kbd>Esc</kbd>: en el panel de la mesa, soltarla.</li>
+                        <li><kbd>?</kbd>: esta lista.</li>
+                    </ul>
+                    <p class="mt-1">Funcionan con el foco fuera de los campos de texto, y sin Ctrl ni Alt: así no chocan con escribir ni con el lector de pantalla. Para salir de un campo, Tab.</p>
+                </details>
                 <ul id="directo-puertos" class="mt-2 space-y-2 text-sm text-brand-700 dark:text-brand-200"></ul>
                 <div id="directo-rey-panel" hidden role="dialog" aria-labelledby="directo-rey-titulo" class="fixed top-4 inset-x-4 z-50 mx-auto max-w-3xl bg-accent-500 text-brand-900 rounded-2xl px-6 py-5 shadow-2xl">
                     <p id="directo-rey-titulo" class="text-center text-4xl sm:text-6xl font-bold"></p>
@@ -298,7 +318,7 @@
                     <div class="space-y-4 lg:sticky lg:top-4">
                         <section id="directo-detalle" aria-labelledby="directo-detalle-titulo" class="rounded-xl border border-brand-200 dark:border-brand-700 p-4 text-brand-800 dark:text-brand-100">
                             <div class="flex flex-wrap items-center gap-2">
-                                <h3 id="directo-detalle-titulo" class="font-semibold text-brand-800 dark:text-white">Ninguna mesa elegida</h3>
+                                <h3 id="directo-detalle-titulo" tabindex="-1" class="font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Ninguna mesa elegida</h3>
                                 <span id="directo-detalle-estado"></span>
                             </div>
                             <p id="directo-detalle-ronda" class="text-sm text-brand-600 dark:text-brand-300"></p>
@@ -373,6 +393,13 @@
                             <h3 id="t-directo-listo" tabindex="-1" class="font-semibold text-brand-800 dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">¿Está todo listo?</h3>
                             <p id="directo-listo-resumen" class="text-sm text-brand-700 dark:text-brand-200"></p>
                             <ul id="directo-listo-lista" class="mt-1 space-y-1 text-sm"></ul>
+                        </section>
+                        <section id="directo-informe" aria-labelledby="t-directo-informe" hidden>
+                            <h3 id="t-directo-informe" tabindex="-1" class="font-semibold text-brand-800 dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Informe del día</h3>
+                            <p id="directo-informe-resumen" class="text-sm text-brand-700 dark:text-brand-200"></p>
+                            <ul id="directo-informe-lista" class="mt-1 space-y-1 text-sm text-brand-800 dark:text-brand-100"></ul>
+                            <button id="directo-informe-bajar" type="button" class="mt-2 bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Bajar el informe</button>
+                            <p class="mt-1 text-xs text-brand-600 dark:text-brand-300">Las fallas de lectura son de esta sesión (desde que se abrió la página); las partidas y los avisos, de todo el día.</p>
                         </section>
                         <section id="directo-resultados" aria-labelledby="t-directo-resultados" hidden>
                             <h3 id="t-directo-resultados" tabindex="-1" class="font-semibold text-brand-800 dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Resultados</h3>
@@ -485,6 +512,8 @@
     <script src="js/pareo-dgt-directo.js"></script>
     <script src="js/pareo-dgt-ensayo.js"></script>
     <script src="js/pareo-dgt-reloj.js"></script>
+    <script src="js/pareo-dgt-evaluacion.js"></script>
+    <script src="js/pareo-dgt-qr.js"></script>
     <script src="js/pareo-dgt-otra.js"></script>
     <script src="js/pareo-dgt-mesa.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>

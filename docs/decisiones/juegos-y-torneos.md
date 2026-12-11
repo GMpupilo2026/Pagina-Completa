@@ -21927,6 +21927,77 @@ sigue la partida), el aviso sin red, el PGN de respaldo con la jugada hecha
 sin red, y que al volver Lichess la recibe. Si no se mueve la partida
 guardada, o si se quita la detección de la falta de red, la prueba falla.
 
+#### La quinta tanda: armado, evaluación, clasificación en vivo, códigos QR, informe del día y atajos
+
+El dueño la pidió el 10/12/2026 («haz todas»), después de la cuarta. Seis
+piezas:
+
+- **El armado antes de la ronda** (`DgtLector.armadoInicial` y
+  `textoArmado`). Lo que tiene encima cada tablero contra la posición
+  inicial, de las cuatro maneras en que se puede haber puesto: derecho, dado
+  vuelta (está bien: se lee al revés) o de costado (no se puede leer). Dice
+  qué arreglar con la pieza y sus casillas: «un caballo blanco está en f3 y
+  va en g1», «la dama y el rey blancos están cambiados (d1 y e1)», «falta una
+  torre blanca en h1». Antes decía «las piezas no están en la posición
+  inicial (revisa e2)», y con el tablero sin armar ni eso: el lector espera
+  la posición inicial para saber de qué lado están las blancas. Lo usa
+  «¿Está todo listo?» y un aviso que sale solo, por categoría, mientras
+  ninguna mesa de la ronda empezó (sin jugadas y sin reloj corriendo): se
+  pone al día mientras arman y se va cuando todo está bien. Es de tipo
+  `info`: no suena, no va al reloj ni marca «Revisar».
+- **La evaluación del motor en la sala** (`js/pareo-dgt-evaluacion.js`).
+  Stockfish 16 en un Worker de esta computadora, una posición a la vez, cada
+  una una sola vez, y la cola queda solo en lo que se muestra. **Solo con «Con
+  el retraso de Lichess» y 15 minutos o más**: en vivo, alguien en la sala
+  podría ver la evaluación y soplársela a un jugador; sin eso, la sala no se
+  abre y la página dice por qué. Si el retraso baja con la sala abierta, la
+  evaluación se apaga. Lleva la barra y el número escrito («+1,3», «Mate en
+  3 (blancas)»): la barra sola sería información solo por color.
+- **La clasificación en vivo** («Mostrar»: las mesas, las mesas y la
+  clasificación, o solo la clasificación, para el televisor o para OBS). La
+  Edge Function `pareo-dgt` ahora lee de chess-results los puntos de cada
+  uno ANTES de la ronda (la columna «Pts.» del pareo, `puntos` en blancas y
+  negras; `null` si no está, no 0). A eso se suma lo que se va jugando:
+  chess-results, si no lo que vio el tablero (mate, tablas, bandera) o lo
+  anotado aquí. Con retraso, una partida cuenta recién cuando su última
+  jugada tiene más que el retraso: la clasificación no adelanta un resultado
+  que el público todavía no vio. Es provisional y sin desempates (el orden
+  dentro de los mismos puntos es por Elo): esos los da chess-results al
+  cerrar la ronda. El que queda libre sale con sus puntos y «libre», sin
+  sumarle (no se sabe si su bye vale 1 o ½). Con un pareo guardado antes de
+  este cambio, dice que los puntos llegan en la próxima lectura.
+- **Los códigos QR de la ronda** (`js/pareo-dgt-qr.js`, «Códigos QR de la
+  ronda N» en la lista de categorías): una hoja para imprimir con un código
+  por mesa, con la marca de agua. Lleva a la transmisión **pública** de
+  Lichess, la del retraso que se eligió, nunca a la copia privada. Cada
+  partida se busca en `GET /api/broadcast/-/-/{id de la ronda}` (los nombres
+  de la dirección son solo para leerla) por el nombre de las blancas, o por
+  su orden si son tantas como las mesas. La que Lichess todavía no tiene
+  lleva a la ronda entera, y la hoja lo dice.
+- **El informe del día** («Informe del día»): partidas transmitidas hoy
+  (las que tienen jugadas de hoy), cuántas salieron completas (con resultado
+  y sin jugadas anotadas a mano ni rehechas), por categoría, los arreglos,
+  los avisos que salieron (cortes de cadena, tableros sin respuesta,
+  banderas, piezas trabadas, resultados que no cuadraron, cortes de
+  internet: se anotan en `incidentes` del estado al salir, hasta 400) y los
+  tableros con más fallas de lectura de la sesión. Se baja como `.txt`, como
+  el informe del ensayo.
+- **Los atajos de teclado**: A (el aviso siguiente), M (ir a una mesa: «7»,
+  «Sub-12 7» o el número del tablero), R (el resultado de la mesa elegida),
+  Esc en el panel de la mesa (soltarla) y ? (la lista). Solo con tableros
+  conectados, con el foco fuera de un campo y sin Ctrl, Alt ni Cmd: así no
+  chocan con escribir, con el navegador ni con el lector de pantalla. Esc
+  solo dentro del panel de la mesa: suelto, cerraba también el panel de
+  «¿Cuál es este tablero?» y soltaba la mesa recién encontrada.
+- `verificar-pareo-dgt-lector.js`: `pruebaArmado` (sin navegador: derecho,
+  dado vuelta, cambiadas, corrida, falta, sobra, otro color, de costado) y
+  `pruebaSiete` (el aviso de armado que sale solo y se va, los atajos, la
+  clasificación con y sin retraso, la evaluación que no abre sin retraso y
+  sí con 15 min, la hoja de códigos y el informe). `verificar-pareo-dgt.js`:
+  los puntos con ½ y con coma. `--solo=<prueba>` corre una sola. Si la
+  clasificación no espera al retraso, o la evaluación se abre sin él, la
+  prueba falla.
+
 #### La cuarta tanda: tablas, resultados, ronda terminada, PGN del torneo, otra computadora y video
 
 El dueño la pidió el 10/12/2026 («haz todas»), después de los avisos al

@@ -1184,7 +1184,7 @@ async function pruebaListoYCorte(browser) {
     ["Listas 0 de 3. Sub-12: 0 de 3 listas, relojes en 5:00.", [
       "Mesa 1 de Sub-12 (tablero 10001): el reloj ya está corriendo; el reloj avisa batería baja.",
       "Mesa 2 de Sub-12 (tablero 10002): el reloj tiene 15:00 y las demás mesas, 5:00.",
-      "Mesa 3 de Sub-12 (tablero 10003): las piezas no están en la posición inicial (revisa e2).",
+      "Mesa 3 de Sub-12 (tablero 10003): falta un peón blanco en e2.",
     ]]);
 
   // El corte: los tableros de las mesas 2 y 3 dejan de contestar a la vez.
@@ -1664,19 +1664,189 @@ async function pruebaSeis(browser) {
   await ctx2.close();
 }
 
+// El armado antes de la ronda, sin navegador: lo que tiene encima el tablero
+// contra la posición inicial, derecho, dado vuelta o de costado.
+function pruebaArmado() {
+  console.log("\n=== El armado antes de la ronda ===");
+  const codigos = (fen) => { const o = []; for (const ch of fen) { if (ch === "/") continue; if (/[1-8]/.test(ch)) for (let i = 0; i < +ch; i++) o.push(0); else o.push(L.LETRA.indexOf(ch)); } return o; };
+  const ver = (fen) => { const r = L.armadoInicial(codigos(fen)); return [r.orientacion, L.textoArmado(r)]; };
+  const INI = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+  igual("armado bien: nada que decir", ver(INI), [0, []]);
+  igual("dado vuelta (las blancas del lado del conector) también está bien: se lee al revés", ver(INI.split("").reverse().join("")), [180, []]);
+  igual("el rey y la dama cambiados, con sus casillas", ver("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBKQBNR"), [0, ["la dama y el rey blancos están cambiados (d1 y e1)"]]);
+  igual("una pieza en otra casilla: dónde está y dónde va", ver("rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R"), [0, ["un caballo blanco está en f3 y va en g1"]]);
+  igual("una que falta y una que sobra", [ver("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBN1")[1], ver("rnbqkbnr/pppppppp/8/8/4Q3/8/PPPPPPPP/RNBQKBNR")[1]],
+    [["falta una torre blanca en h1"], ["sobra la dama blanca en e4"]]);
+  igual("una pieza del otro color: qué hay y qué va", ver("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNr")[1], ["en h1 hay una torre negra y va una torre blanca"]);
+  // De costado: la posición inicial girada un cuarto de vuelta (las piezas en las columnas a, b, g y h).
+  const g = INI.split("/").map((x) => x.replace(/[1-8]/g, (n) => ".".repeat(+n)));
+  const costado = [];
+  for (let f = 0; f < 8; f++) { let fila = ""; for (let c = 0; c < 8; c++) fila += g[7 - c][f]; costado.push(fila); }
+  const fenCostado = costado.join("/").replace(/\.+/g, (m) => String(m.length));
+  igual("de costado: no se puede leer, hay que girarlo", ver(fenCostado), [90, ["el tablero está de costado: las piezas quedaron en las columnas y no en las filas; gíralo un cuarto de vuelta o vuelve a armarlas"]]);
+}
+
+// El armado en la página, los atajos, la clasificación en vivo, la evaluación
+// del motor, los códigos QR y el informe del día.
+async function pruebaSiete(browser) {
+  console.log("\n=== pareo-dgt.html: armado, atajos, clasificación en vivo, evaluación, códigos QR e informe del día ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  const pedidosLichess = [];
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+  await ctx.route("https://lichess.org/**", (r) => {
+    const ruta = new URL(r.request().url()).pathname;
+    pedidosLichess.push(ruta);
+    if (ruta === "/api/account") return r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify({ id: "oscar", username: "Oscar" }) });
+    // La ronda de Sub-12 en Lichess: solo tiene la partida de la mesa 1 (la de la mesa 2 todavía no llegó).
+    if (ruta === "/api/broadcast/-/-/rondaA01") return r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify({ round: { id: "rondaA01" }, games: [{ id: "PartA001", name: "Sub-12 R1 blancas 1 - Sub-12 R1 negras 1", players: [{ name: "Sub-12 R1 blancas 1" }, { name: "Sub-12 R1 negras 1" }] }] }) });
+    return r.fulfill({ contentType: "application/json", body: "{}" });
+  });
+  await p.addInitScript(() => { window.PAREO_DGT_EVAL_PROF = 6; });
+  await p.addInitScript(preparar);
+  // Los puntos de antes de la ronda (los trae chess-results), la ronda con su dirección en Lichess y 15 min de retraso.
+  await p.addInitScript(() => {
+    const e = JSON.parse(localStorage.getItem("pareo-dgt"));
+    if (e.listoSiete) return;
+    const r = e.torneos[0].rondas[1];
+    const pts = [[2, 1.5], [1, 3]];
+    r.pareo.mesas.forEach((m, i) => { m.blancas.puntos = pts[i][0]; m.negras.puntos = pts[i][1]; });
+    r.lichess.url = "https://lichess.org/broadcast/sub-12/ronda-1/rondaA01";
+    e.retraso = 15;
+    e.listoSiete = true;
+    localStorage.setItem("pareo-dgt", JSON.stringify(e));
+  });
+  await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+  await p.waitForFunction(() => /Conectado a Lichess/.test(document.getElementById("lichess-estado").textContent));
+  // El caballo de g1 quedó en f3 al armar la mesa 1.
+  await p.evaluate(() => window.__tabs[0].ponerFen("rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 1"));
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  for (const [dir, tnr, mesa] of [[10003, "222", 1], [10002, "111", 2], [10001, "111", 1]]) {
+    const fila = "#directo-tableros tr:has(th:has-text('" + dir + "')) ";
+    await p.selectOption(fila + "select[aria-label^='Categoría']", tnr);
+    await p.fill(fila + "input[aria-label^='Mesa']", String(mesa));
+    await p.dispatchEvent(fila + "input[aria-label^='Mesa']", "change");
+  }
+  const avisos = () => p.$$eval("#directo-alertas li", (l) => l.map((x) => x.textContent));
+  const esperarAviso = (re, sin) => p.waitForFunction(([re, sin]) => [...document.querySelectorAll("#directo-alertas li")].some((x) => new RegExp(re).test(x.textContent)) !== !!sin, [re, sin], { timeout: 30000 });
+
+  // 1. El armado, sin tocar nada.
+  await esperarAviso("Armado de la ronda 1 de Sub-12: 1 de 2");
+  igual("el armado de la ronda que va a empezar sale solo: qué mesa y qué arreglar, con la pieza y sus casillas",
+    (await avisos()).find((x) => /Armado/.test(x)), "Armado de la ronda 1 de Sub-12: 1 de 2 mesas por arreglar. Mesa 1: un caballo blanco está en f3 y va en g1.");
+  await p.click("#btn-directo-listo");
+  cierto("«¿Está todo listo?» dice lo mismo, con la pieza", (await p.textContent("#directo-listo-lista")).includes("un caballo blanco está en f3 y va en g1"), await p.textContent("#directo-listo-lista"));
+  await p.evaluate(() => window.__armar(0));
+  await esperarAviso("Armado de la ronda", true);
+  cierto("al arreglarlo, el aviso se va solo", true);
+
+  // 2. Los atajos.
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());
+  await p.keyboard.press("m");
+  igual("M lleva al campo «Ir a la mesa»", await p.evaluate(() => document.activeElement.id), "directo-ir-mesa");
+  await p.keyboard.type("1");
+  await p.keyboard.press("Enter");
+  igual("una mesa que está en dos categorías: pide la categoría, con un ejemplo", await p.textContent("#directo-ir-msg"),
+    "La mesa 1 está en Sub-12 y Abierto: escribe también la categoría (por ejemplo «Sub-12 1»).");
+  await p.fill("#directo-ir-mesa", "sub-12 2");
+  await p.keyboard.press("Enter");
+  igual("con la categoría (sin importar mayúsculas), abre esa mesa y el foco va a su título",
+    [await p.evaluate(() => document.activeElement.id), /10002/.test(await p.textContent("#directo-detalle-titulo"))], ["directo-detalle-titulo", true]);
+  await p.keyboard.press("r");
+  igual("R lleva al resultado de la mesa elegida", await p.evaluate(() => document.activeElement.getAttribute("aria-label")), "Resultado del tablero 10002");
+  await p.focus("#directo-detalle-titulo");
+  await p.keyboard.press("Escape");
+  igual("Esc suelta la mesa", await p.textContent("#directo-detalle-titulo"), "Ninguna mesa elegida");
+  await p.keyboard.press("?");
+  igual("? abre la lista de atajos", [await p.evaluate(() => document.getElementById("directo-atajos").open), await p.evaluate(() => document.activeElement.tagName)], [true, "SUMMARY"]);
+  await p.focus("#directo-ir-mesa");
+  await p.keyboard.press("a");
+  igual("escribiendo en un campo, las letras son letras", await p.inputValue("#directo-ir-mesa"), "sub-12 2a");
+
+  // 3. Mate en la mesa 1 (gana negras 1); en la mesa 2 se juega.
+  for (const san of ["f3", "e5", "g4", "Qh4#"]) { await p.evaluate((s) => window.__jugar(0, s, 2), san); await p.waitForTimeout(600); }
+  await p.evaluate(() => window.__jugar(1, "e4", 2));
+  await p.waitForFunction(() => [...document.querySelectorAll("#directo-tableros tr")].some((tr) => /10001/.test(tr.querySelector("th").textContent) && tr.querySelector("[data-estado]").dataset.estado === "terminada"), null, { timeout: 15000 });
+
+  // 4. La clasificación en vivo, sin retraso.
+  await p.selectOption("#directo-sala-cat", "111");
+  await p.selectOption("#directo-sala-ver", "mesas-clas");
+  const [sala] = await Promise.all([p.waitForEvent("popup"), p.click("#btn-directo-sala")]);
+  await sala.waitForFunction(() => document.querySelectorAll("#sala-clas tbody tr").length === 4, null, { timeout: 15000 });
+  const clas = (w) => w.evaluate(() => [document.querySelector("#sala-clas h2").textContent, document.querySelector("#sala-clas .nota").textContent,
+    [...document.querySelectorAll("#sala-clas tbody tr")].map((tr) => [...tr.children].map((c) => c.textContent).join(" | "))]);
+  igual("la clasificación en vivo: los puntos de antes más el mate; las que se juegan, marcadas; provisional",
+    await clas(sala), ["Clasificación en vivo · Sub-12", "Ronda 1: 1 partida en juego. Provisional, sin desempates.",
+      ["1 | Sub-12 R1 negras 2 · en juego | 3", "2 | Sub-12 R1 negras 1 | 2½", "3 | Sub-12 R1 blancas 1 | 2", "4 | Sub-12 R1 blancas 2 · en juego | 1"]]);
+  cierto("junto a las mesas", await sala.evaluate(() => document.querySelectorAll("#sala-mesas article").length === 2 && document.getElementById("sala-clas").checkVisibility()));
+  await sala.close();
+
+  // 5. La evaluación: sin retraso no; con 15 min, sí, y la clasificación espera a que el público vea el final.
+  await p.check("#directo-sala-eval");
+  await p.click("#btn-directo-sala");
+  cierto("la evaluación sin retraso no abre la sala: dice por qué", /^La evaluación del motor va solo con «Con el retraso de Lichess» y 15 minutos o más/.test(await p.textContent("#directo-sala-texto")), await p.textContent("#directo-sala-texto"));
+  await p.check("#directo-sala-retraso");
+  const [sala2] = await Promise.all([p.waitForEvent("popup"), p.click("#btn-directo-sala")]);
+  await sala2.waitForFunction(() => [...document.querySelectorAll("#sala-mesas .eval-texto")].length === 2 && [...document.querySelectorAll("#sala-mesas .eval-texto")].every((x) => x.textContent && x.textContent !== "…"), null, { timeout: 90000 });
+  const ev = await sala2.evaluate(() => [...document.querySelectorAll("#sala-mesas article")].map((a) => [a.querySelector(".eval").checkVisibility(), a.querySelector(".eval-texto").textContent, a.querySelector(".eval").getAttribute("aria-label"), a.querySelector(".eval-blancas").style.width]));
+  cierto("con 15 min de retraso: cada mesa con su barra y el número escrito (la posición de hace 15 min: la inicial)",
+    ev.every(([vis, t, aria, w]) => vis && /^([+−]\d+,\d|0,0)$/.test(t) && aria === "Evaluación del motor: " + t && /^\d+%$/.test(w)), JSON.stringify(ev));
+  igual("y la clasificación con retraso no adelanta el mate que el público todavía no vio",
+    (await clas(sala2))[1], "Ronda 1: 2 partidas en juego. Provisional, sin desempates.");
+  await sala2.close();
+
+  // 6. Los códigos QR de la ronda.
+  const [qr] = await Promise.all([p.waitForEvent("popup"), p.click("#directo-categorias button:has-text('Códigos QR de la ronda 1')")]);
+  await qr.waitForFunction(() => /código/.test((document.getElementById("estado") || {}).textContent || ""), null, { timeout: 15000 });
+  igual("una hoja con un código por mesa: a su partida en Lichess si ya está, si no a la ronda; con el retraso escrito y la marca de agua",
+    await qr.evaluate(() => [document.querySelector("h1").textContent, document.querySelector("header p").textContent, document.getElementById("estado").textContent,
+      [...document.querySelectorAll("article")].map((a) => [a.querySelector("h2").textContent, a.querySelector("a").getAttribute("href"), !!a.querySelector("svg.qr path"), /marca-agua-ajedrez-integral/.test(a.querySelector("img.marca").src)])]),
+    ["Sigue la partida · Sub-12 · Ronda 1", "Escanea el código de tu mesa con la cámara del celular: abre la partida en Lichess. Las jugadas se ven con 15 minutos de retraso.",
+      "2 códigos; 1 lleva a la ronda entera (Lichess todavía no tenía esa partida).",
+      [["Mesa 1", "https://lichess.org/broadcast/sub-12/ronda-1/rondaA01/PartA001", true, true], ["Mesa 2", "https://lichess.org/broadcast/sub-12/ronda-1/rondaA01", true, true]]]);
+  cierto("va a la ronda PÚBLICA (la de la copia privada nunca)", pedidosLichess.includes("/api/broadcast/-/-/rondaA01"), pedidosLichess.join(" "));
+  await qr.close();
+
+  // 7. El informe del día, con un tablero que dejó de contestar.
+  await p.evaluate(() => { window.__mudos = [10003]; });
+  await esperarAviso("Tablero 10003 .*no contesta");
+  await p.evaluate(() => { window.__mudos = []; document.activeElement.blur(); });
+  await p.keyboard.press("a");
+  igual("A va al aviso siguiente", await p.evaluate(() => document.activeElement.closest("#directo-alertas") ? document.activeElement.textContent.slice(0, 30) : null), "Problema: Tablero 10003 (Abier");
+  await p.click("#btn-directo-informe");
+  const lineas = await p.$$eval("#directo-informe-lista li", (l) => l.map((x) => x.textContent));
+  igual("el informe: partidas de hoy (las que tienen jugadas), completas, por categoría y los avisos que salieron",
+    lineas.slice(0, 2).concat([lineas.find((l) => /^Avisos/.test(l))]),
+    ["Partidas transmitidas hoy: 2 (5 jugadas). Completas: 1 (con resultado y sin jugadas anotadas a mano ni rehechas); con resultado: 1.",
+      "Sub-12: ronda 1; 2 partidas, 1 completa.", "Avisos: 1 tablero sin respuesta."]);
+  igual("el foco va al título del informe", await p.evaluate(() => document.activeElement.id), "t-directo-informe");
+  const [bajada] = await Promise.all([p.waitForEvent("download"), p.click("#directo-informe-bajar")]);
+  const texto = fs.readFileSync(await bajada.path(), "utf8");
+  cierto("se baja con la fecha de Costa Rica y lo mismo que se ve", /^informe-transmision-\d{4}-\d{2}-\d{2}[.]txt$/.test(bajada.suggestedFilename()) && texto.includes("Ajedrez Integral") && texto.includes(lineas[0]), bajada.suggestedFilename() + " | " + texto.slice(0, 200));
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   pruebaPiezas();
   await pruebaCadena();
   await pruebaPartidas();
   await pruebaMemoria();
   pruebaTablas();
+  pruebaArmado();
   pruebaDesorden();
   if (process.argv.includes("--sin-navegador")) return terminar();
   const browser = await chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined });
   try {
     // --solo=pruebaSeis corre solo esa (para ir más rápido al arreglar una).
     const solo = (process.argv.find((x) => x.startsWith("--solo=")) || "").slice(7);
-    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis]) {
+    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete]) {
       if (!solo || prueba.name === solo) await prueba(browser);
     }
   } finally {
