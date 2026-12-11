@@ -662,7 +662,7 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
 
     /* ----- Partidas, rondas y clasificación para el público ----- */
     const TOUR = "TourAbc1", RONDA = "RondaAb2";
-    const PGN = [1, 2, 3].map((m) => '[Event "Metropolitano A"]\n[White "Blancas ' + m + (m === 2 ? ' <b>x</b>' : "") + '"]\n[Black "Negras ' + m + '"]\n[Result "*"]\n[Board "' + m + '"]\n[GameURL "https://lichess.org/broadcast/metro-a/ronda-2/' + RONDA + '/Juego00' + m + '"]\n\n1. e4 *').join("\n\n\n");
+    const PGN = [1, 2, 3].map((m) => '[Event "Metropolitano A"]\n[White "Blancas ' + m + (m === 2 ? ' <b>x</b>' : "") + '"]\n[Black "Negras ' + m + '"]\n[Result "*"]\n[Board "' + m + '"]\n[GameURL "https://lichess.org/broadcast/metro-a/ronda-2/' + RONDA + '/Juego00' + m + '"]\n\n1. e4 { [%clk 1:29:50] } 1... e5 { [%clk 1:29:40] } 2. Nf3 { [%clk 1:29:00] } *').join("\n\n\n");
     const LICHESS = async (p) => {
       const pedidos = [];
       await p.route("https://lichess.org/**", (r) => {
@@ -763,6 +763,13 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       });
       igual("la vista previa dibuja el tablero de la partida de Lichess, con sus casillas", [casillas.a8, casillas.a5], [[240, 217, 181], [181, 136, 99]]);
       igual("y el marco del torneo", casillas.franja, [29, 19, 77]);
+      // Los relojes, de los [%clk] de Lichess: le toca a negras (tras 2. Nf3).
+      const reloj = await p.evaluate(() => window.MetroEscenasDatos.partida("A", 1));
+      cierto("los relojes salen del PGN: a blancas le quedaban 1:29:00, y a negras 1:29:40 (corriendo)", reloj.relojes.blancas === 5340 && reloj.relojes.negras <= 5380 && reloj.relojes.negras > 5300 && reloj.turno === "negras", reloj);
+      const chip = await p.evaluate(() => Array.from(document.getElementById("escenas-previa").getContext("2d").getImageData(1255, 86, 1, 1).data.slice(0, 3)));
+      igual("el reloj del que piensa (negras, arriba) va resaltado en amarillo", chip, [240, 180, 41]);
+      const otro = await p.evaluate(() => Array.from(document.getElementById("escenas-previa").getContext("2d").getImageData(1255, 116 + 440 + 4, 1, 1).data.slice(0, 3)));
+      cierto("y el de blancas, no", otro.join() !== "240,180,41", otro);
       cierto("sin nada al aire, el programa lo dice", /Nada al aire/.test(await p.textContent("#escenas-programa-texto")));
 
       // Una escena nueva desde la plantilla «Pausa».

@@ -3085,6 +3085,15 @@ público.
     inventa). Las piezas son las letras de ajedrez de Unicode con el
     selector de texto `U+FE0E`, para que no salgan como emoji. **Al aire van
     con dos retrasos**: el de Lichess y, encima, el del video.
+  - **El reloj de cada jugador** (pedido del 10/12/2026) va a la derecha de
+    su nombre, en la franja del tablero. Sale de los `[%clk h:mm:ss]` que
+    Lichess pone en cada jugada (DGT los manda desde el reloj): el último de
+    cada color es lo que le quedaba al jugar. Al que le toca se le descuenta
+    el tiempo desde que la sala vio esa posición, así que corre como un reloj
+    aunque no sea exacto (Lichess ya va con retraso y se pregunta cada 10 s);
+    se corrige solo con la jugada siguiente. El del que piensa va en
+    amarillo (`#f0b429` con `#1d134d` encima, 9:1); terminada la partida no
+    corre. Sin `[%clk]` en el PGN, no se dibuja reloj.
   - **Tablas**: `metropolitano-chess-results` con `accion: "escenas"` y el
     número de chess-results de cada torneo (de `MetropolitanoReglas`), para
     administración y el equipo (`metropolitano_pareo_enlace_estado()` con el

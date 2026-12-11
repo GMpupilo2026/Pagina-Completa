@@ -17,7 +17,17 @@
  * chess-results cada minuto (la función guarda lo leído un minuto).
  *
  *   MetroEscenasDatos.usar(escenas)
- *   MetroEscenasDatos.partida(torneo, mesa) → { fen, blancas, negras, resultado } o null
+ *   MetroEscenasDatos.partida(torneo, mesa) → { fen, blancas, negras, resultado,
+ *                                     relojes } o null; relojes: { blancas,
+ *                                     negras } en segundos (null si no se sabe),
+ *                                     el que juega ya descontado
+ *
+ * LOS RELOJES salen de los comentarios [%clk h:mm:ss] que Lichess pone en
+ * cada jugada (DGT los manda desde el reloj): el último de cada color es lo
+ * que le quedaba al jugar. Al que le toca se le descuenta el tiempo desde que
+ * ESTA página vio la posición por primera vez: no es exacto (Lichess ya va con
+ * retraso y se pregunta cada 10 s), pero corre como un reloj y se corrige
+ * solo en la jugada siguiente. Terminada la partida, no corre.
  *   MetroEscenasDatos.tabla(torneo, que, ronda) → { titulo, columnas, filas } o null
  *   MetroEscenasDatos.rondas(torneo) → los números de las rondas armadas
  *
@@ -83,9 +93,17 @@ window.MetroEscenasDatos = (function () {
         const lista = await window.MetroLichess.partidas(r.id).catch(() => null);
         if (!lista) return;
         const porMesa = {};
+        const antes = partidas[t] || {};
         for (const p of lista) {
           const fen = fenDe(p.pgn);
-          if (fen) porMesa[p.mesa] = { fen, blancas: p.blancas, negras: p.negras, resultado: p.resultado };
+          if (!fen) continue;
+          const viejo = antes[p.mesa];
+          porMesa[p.mesa] = {
+            fen, blancas: p.blancas, negras: p.negras, resultado: p.resultado,
+            relojes: relojesDe(p.pgn),
+            // Desde cuándo está ESTA posición (para descontarle al que piensa).
+            desde: viejo && viejo.fen === fen ? viejo.desde : Date.now(),
+          };
         }
         partidas[t] = porMesa;
       }));
@@ -100,6 +118,17 @@ window.MetroEscenasDatos = (function () {
     const c = new window.Chess();
     const limpio = String(pgn).replace(/\{[^}]*\}/g, " ");
     return c.load_pgn(limpio, { sloppy: true }) ? c.fen() : null;
+  }
+
+  // Lo que le quedaba a cada uno en su última jugada, de los [%clk h:mm:ss]
+  // (alternan: blancas, negras, blancas…, desde la primera jugada).
+  function relojesDe(pgn) {
+    const cuerpo = String(pgn || "").replace(/^\[[^\]]*\]\s*$/gm, "");
+    const tiempos = [...cuerpo.matchAll(/\[%clk\s+(\d+):(\d{1,2}):(\d{1,2}(?:\.\d+)?)\]/g)]
+      .map((m) => Number(m[1]) * 3600 + Number(m[2]) * 60 + Math.floor(Number(m[3])));
+    if (!tiempos.length) return null;
+    const ultimo = (par) => { for (let i = tiempos.length - 1; i >= 0; i--) if (i % 2 === par) return tiempos[i]; return null; };
+    return { blancas: ultimo(0), negras: ultimo(1) };
   }
 
   // ------------------------------------------------------------- chess-results
@@ -125,7 +154,16 @@ window.MetroEscenasDatos = (function () {
   // ------------------------------------------------------------- lo que dibuja el motor
 
   function partida(t, mesa) {
-    return (partidas[t] && partidas[t][mesa]) || null;
+    const p = partidas[t] && partidas[t][mesa];
+    if (!p) return null;
+    const turno = p.fen.split(" ")[1] === "b" ? "negras" : "blancas";
+    const enJuego = !p.resultado || p.resultado === "*";
+    let relojes = null;
+    if (p.relojes) {
+      relojes = { blancas: p.relojes.blancas, negras: p.relojes.negras };
+      if (enJuego && relojes[turno] != null) relojes[turno] = Math.max(0, relojes[turno] - (Date.now() - p.desde) / 1000);
+    }
+    return { fen: p.fen, blancas: p.blancas, negras: p.negras, resultado: p.resultado, relojes, turno: enJuego ? turno : null };
   }
 
   const nombreCR = (j) => (j ? (j.titulo ? j.titulo + " " : "") + j.nombre : "");
@@ -157,7 +195,7 @@ window.MetroEscenasDatos = (function () {
     };
   }
 
-  return { usar, partida, tabla, rondas, fenDe };
+  return { usar, partida, tabla, rondas, fenDe, relojesDe };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
