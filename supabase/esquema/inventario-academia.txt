@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261210172403
+# al-dia-con: 20261211030628
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2552,8 +2552,12 @@ columna  metropolitano_transmision.camara  uuid
 columna  metropolitano_transmision.camaras  uuid[]
 columna  metropolitano_transmision.cambiado_en  timestamp with time zone
 columna  metropolitano_transmision.cambiado_por  uuid
+columna  metropolitano_transmision.escena  jsonb
+columna  metropolitano_transmision.escenas  jsonb
+columna  metropolitano_transmision.escenas_en  timestamp with time zone
 columna  metropolitano_transmision.grabador  text
 columna  metropolitano_transmision.id  boolean
+columna  metropolitano_transmision.imagenes  jsonb
 columna  metropolitano_transmision.publico  jsonb
 columna  metropolitano_transmision.retraso_s  integer
 columna  metropolitano_transmision_tramos.camara  uuid
@@ -4105,6 +4109,7 @@ funcion  interno.metropolitano_dia(d date)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_dispositivo_puede(p_funcion text)  definer  anon=false  auth=true
 funcion  interno.metropolitano_drive_tocar()  definer  anon=false  auth=false
 funcion  interno.metropolitano_en_equipo()  definer  anon=false  auth=true
+funcion  interno.metropolitano_escena_error(e jsonb, al_aire boolean)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_factura(f jsonb)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_juega_por_cr(p_rol text, p_fed text, p_origen text)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_licencia_crc(p_rol text, p_titulo text, p_fed text, p_origen text, p_fide text, p_nacimiento text)  definer  anon=false  auth=false
@@ -4365,6 +4370,8 @@ funcion  metropolitano_tesoreria_quitar(p_persona uuid)  definer  anon=false  au
 funcion  metropolitano_tesoreria_revisar(p_id uuid, p_revisado boolean, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_ver()  definer  anon=false  auth=true
 funcion  metropolitano_tipo_cambio()  definer  anon=true  auth=true
+funcion  metropolitano_transmision_escena_poner(p_escena jsonb)  definer  anon=false  auth=true
+funcion  metropolitano_transmision_escenas_guardar(p_escenas jsonb, p_imagenes jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_transmision_grabando(p_grabador text)  definer  anon=false  auth=true
 funcion  metropolitano_transmision_poner(p_camara uuid, p_retraso_s integer, p_prefijo text, p_grabador text, p_solo_retraso boolean, p_camaras uuid[])  definer  anon=false  auth=true
 funcion  metropolitano_transmision_publica()  definer  anon=true  auth=true

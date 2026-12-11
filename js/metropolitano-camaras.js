@@ -31,6 +31,14 @@
  * Worker (js/metropolitano-mosaico-reloj.js), que no se frena con la pestaña
  * detrás de otra.
  *
+ * LAS ESCENAS (como en OBS): si metropolitano_transmision.escena tiene una
+ * escena, el lienzo dibuja esa escena (js/metropolitano-escenas-motor.js, donde
+ * vive también el marco) en vez del mosaico, y al cambiar de escena la nueva
+ * entra con corte o con fundido. El lienzo es el mismo: la grabación sigue sin
+ * tramo nuevo y el público no ve ningún salto. El editor de escenas es
+ * js/metropolitano-escenas.js; esta página le da su «api» (las cámaras, sus
+ * videos, la transmisión, cómo dibujar el programa y cómo poner una escena).
+ *
  * Ver «Las cámaras del torneo» en docs/decisiones/cuentas-y-formularios.md.
  */
 (function () {
@@ -47,12 +55,19 @@
   ];
 
   let rol = null;
-  let transmision = { camara: null, camaras: null, retraso_s: 900, grabador: null };
+  let transmision = { camara: null, camaras: null, retraso_s: 900, grabador: null, escena: null, escenas_en: null };
   const MAX = 9;                    // las que caben a la vez (lo mismo valida la base)
   // Las cámaras al aire, en orden: la lista, o la de antes (una sola).
   const alAire = () => (Array.isArray(transmision.camaras) && transmision.camaras.length
     ? transmision.camaras : (transmision.camara ? [transmision.camara] : []));
   let camaras = [];                 // las que tienen señal: { id, numero, nombre, sesion }
+  // Las que el público ve ahora: las de la escena al aire (por número) o, sin
+  // escena, las del mosaico automático.
+  const enPantalla = () => {
+    if (!transmision.escena || !alAire().length) return alAire();
+    const nums = window.MetroEscenasMotor.numerosDe(transmision.escena);
+    return camaras.filter((c) => nums.includes(c.numero)).map((c) => c.id);
+  };
   const tarjetas = new Map();       // id → { li, video, nombre, aire, nota }
   const pistas = new Map();         // id → MediaStreamTrack
   const pedidas = new Map();        // id → la sesión de la cámara cuyo video ya se pidió
@@ -145,19 +160,21 @@
       pintarAparato(c.id, t);
       const ids = alAire();
       const esta = ids.includes(c.id);
-      t.aire.classList.toggle("hidden", !esta);
-      t.li.classList.toggle("ring-4", esta);
-      t.li.classList.toggle("ring-red-700", esta);
+      const seVe = enPantalla().includes(c.id);
+      t.aire.classList.toggle("hidden", !seVe);
+      t.li.classList.toggle("ring-4", seVe);
+      t.li.classList.toggle("ring-red-700", seVe);
       const b = t.li.querySelector("button.poner");
       if (b) {
-        const sola = esta && ids.length === 1;
+        const sola = esta && ids.length === 1 && !transmision.escena;
         b.textContent = sola ? "Está al aire" : esta ? "📺 Dejar solo esta" : "📺 Poner al aire sola";
         b.disabled = sola;
       }
       // «Sumar» solo tiene sentido si ya hay otra al aire; «Sacar», si no es la única.
       const s = t.li.querySelector("button.sumar");
       if (s) {
-        const ver = esta ? ids.length > 1 : ids.length > 0;
+        // Con una escena al aire, lo que se ve lo arma la escena: sumar no aplica.
+        const ver = !transmision.escena && (esta ? ids.length > 1 : ids.length > 0);
         s.classList.toggle("hidden", !ver);
         s.textContent = esta ? "➖ Sacar del aire" : "➕ Sumar al aire";
         s.disabled = !esta && ids.length >= MAX;
@@ -338,12 +355,14 @@
     const texto = $("aire-texto");
     if (!id) {
       texto.textContent = "Ahora no hay ninguna cámara al aire: el público ve el aviso de que no hay transmisión.";
+    } else if (transmision.escena) {
+      texto.textContent = "Al aire: la escena «" + transmision.escena.nombre + "» (ver «Escenas»), con " + minutos(transmision.retraso_s) + ".";
     } else if (ids.length === 1) {
       texto.textContent = "Al aire: " + nombres[0] + ", con " + minutos(transmision.retraso_s) + ".";
     } else {
       texto.textContent = "Al aire, en pantalla dividida (" + ids.length + " cámaras): " + nombres.join(", ") + "; con " + minutos(transmision.retraso_s) + ".";
     }
-    $("aire-caida").classList.toggle("hidden", !ids.some((x) => !camaras.some((c) => c.id === x)));
+    $("aire-caida").classList.toggle("hidden", !!transmision.escena || !ids.some((x) => !camaras.some((c) => c.id === x)));
     const g = $("grabacion");
     if (g) {
       const otra = id && rol === "organiza" && !soyGrabadora();
@@ -358,10 +377,12 @@
   }
 
   async function leerTransmision() {
-    const { data, error } = await window.sb.from("metropolitano_transmision").select("camara, camaras, retraso_s, grabador, cambiado_en").maybeSingle();
+    const { data, error } = await window.sb.from("metropolitano_transmision").select("camara, camaras, retraso_s, grabador, cambiado_en, escena, escenas_en").maybeSingle();
     if (!error && data) transmision = data;
+    cambiarPrograma(transmision.escena);
     pintarTodo();
     revisarGrabacion();
+    if (window.MetroEscenas && rol === "organiza") window.MetroEscenas.transmision(transmision);
   }
 
   function retrasoElegido() {
@@ -407,11 +428,45 @@
     estado("Poniendo la cámara al aire…");
     try {
       await poner(lista, retraso);
+      if (transmision.escena) await escenaPoner(null);
       estado("Listo. Esta computadora la graba, y el público la empieza a ver dentro de " + (retraso ? minutos(retraso).replace(" de retraso", "") : "unos segundos") + ".");
     } catch (e) {
       estado(e.message, true);
       window.Avisos.avisar(e.message, { tipo: "error" });
     }
+    await leerTransmision();
+  }
+
+  async function escenaPoner(escena) {
+    const { data, error } = await window.sb.rpc("metropolitano_transmision_escena_poner", { p_escena: escena });
+    if (error) throw new Error(error.message);
+    if (data && data.ok === false) throw new Error(data.error || "No se pudo.");
+  }
+
+  // Pone una escena al aire (o, con null, vuelve al mosaico automático). Si no
+  // había transmisión, la empieza: con las cámaras de la escena (o, si la
+  // escena no lleva cámaras, con una conectada), grabando desde esta computadora.
+  async function ponerEscena(escena) {
+    if (!escena || alAire().length) {
+      await escenaPoner(escena);
+      await leerTransmision();
+      return;
+    }
+    const retraso = retrasoElegido();
+    if (retraso === null) { $("retraso").focus(); throw new Error("El retraso va de 0 a 60 minutos."); }
+    if (!formato()) throw new Error("Este navegador no puede grabar video. Abre la sala de control en Chrome o Edge de una computadora.");
+    const nums = window.MetroEscenasMotor.numerosDe(escena);
+    const deEscena = camaras.filter((c) => nums.includes(c.numero)).map((c) => c.id);
+    const lista = (deEscena.length ? deEscena : camaras.map((c) => c.id)).slice(0, MAX);
+    if (!lista.length) throw new Error("Para salir al aire hace falta al menos una cámara conectada.");
+    if (retraso === 0) {
+      const sigue = await window.Avisos.confirmar("Sin retraso, quien mire la transmisión ve los tableros casi en vivo y podría pasarle jugadas a un jugador. ¿Salir así?", { titulo: "¿Sin retraso?", aceptar: "Salir al aire sin retraso", peligro: true });
+      if (!sigue) return;
+    }
+    // Primero la escena, así la grabación empieza ya con ella.
+    await escenaPoner(escena);
+    await poner(lista, retraso);
+    estado("La transmisión empezó con la escena «" + escena.nombre + "». Esta computadora la graba, y el público la empieza a ver dentro de " + (retraso ? minutos(retraso).replace(" de retraso", "") : "unos segundos") + ".");
     await leerTransmision();
   }
 
@@ -435,6 +490,7 @@
     $("quitar").disabled = true;
     try {
       await poner(null, transmision.retraso_s);
+      if (transmision.escena) await escenaPoner(null);
       estado("Ya no hay ninguna cámara al aire.");
     } catch (e) {
       estado(e.message, true);
@@ -509,7 +565,7 @@
       const m = mosaico(ids);
       id = "mosaico";
       track = m.track;
-      viva = ids.some((x) => { const p = pistas.get(x); return p && p.readyState === "live"; });
+      viva = !!transmision.escena || ids.some((x) => { const p = pistas.get(x); return p && p.readyState === "live"; });
     } else {
       pararMosaico();
     }
@@ -525,46 +581,11 @@
 
   // ------------------------------------------------------------- el lienzo y su marco
 
-  const LIENZO = { w: 1280, h: 720, cuadros: 24 };
-  // El marco: las hojas del Metropolitano arriba y la franja del torneo abajo.
-  // Los colores son los de la imagen del torneo (img/metropolitano-2026/compartir.jpg):
-  // blanco sobre #1d134d da 16,8:1 y #d6e2f5 sobre #1d134d, 12,8:1 (WCAG AA).
-  const MARCO = {
-    arriba: 56, abajo: 104,
-    azul: "#1d134d", fondo: "#100a2e", claro: "#d6e2f5",
-    titulo: "XLVII Torneo Internacional 2026",
-    lugar: "26 al 30 de diciembre · Estadio Nacional, La Sabana, Costa Rica",
-    letra: '"League Spartan", "Arial Narrow", system-ui, sans-serif',
-  };
-  const imagenes = {};
-  function cargarImagen(nombre, src, listo) {
-    const img = new Image();
-    img.onload = () => { imagenes[nombre] = listo ? listo(img) : img; };
-    img.src = src;
-  }
-  // La marca de agua es gris: se pasa a blanco para que se lea sobre el azul.
-  function enBlanco(img) {
-    const c = document.createElement("canvas");
-    c.width = img.naturalWidth; c.height = img.naturalHeight;
-    const x = c.getContext("2d");
-    x.drawImage(img, 0, 0);
-    x.globalCompositeOperation = "source-in";
-    x.fillStyle = "#fff";
-    x.fillRect(0, 0, c.width, c.height);
-    return c;
-  }
-  function prepararMarco() {
-    if (imagenes.pedidas) return;
-    imagenes.pedidas = true;
-    cargarImagen("hojas", "img/metropolitano-2026/hojas-arriba.jpg");
-    cargarImagen("logo", "img/metropolitano-2026/logo-blanco.png");
-    cargarImagen("marca", "img/marca-agua-ajedrez-integral.png", enBlanco);
-    if (window.FontFace && document.fonts) {
-      new FontFace("League Spartan", "url(fonts/gafetes/league-spartan-700.ttf)", { weight: "700" })
-        .load().then((f) => document.fonts.add(f)).catch(() => { /* queda la letra del sistema */ });
-    }
-  }
-  const hoyCR = () => new Intl.DateTimeFormat("es-CR", { timeZone: "America/Costa_Rica", weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  // El lienzo y el marco del torneo viven en js/metropolitano-escenas-motor.js
+  // (una sola copia para el mosaico automático y las escenas).
+  const MOTOR = window.MetroEscenasMotor;
+  const LIENZO = MOTOR.LIENZO;
+  const MARCO = MOTOR.MARCO;
   // «Cámara 3» o «Cámaras 1, 3 y 5».
   function numerosDe(ids) {
     const n = ids.map((id) => { const c = camaras.find((y) => y.id === id); return c ? String(c.numero) : "?"; });
@@ -573,17 +594,10 @@
   }
   let lienzo = null;   // { canvas, x, track, ids, reloj }
 
-  // Cuántas columnas y filas para n cámaras.
-  function reparto(n) {
-    if (n <= 1) return [1, 1];
-    if (n === 2) return [2, 1];
-    if (n <= 4) return [2, 2];
-    if (n <= 6) return [3, 2];
-    return [3, 3];
-  }
+  const reparto = MOTOR.reparto;
 
   function mosaico(ids) {
-    prepararMarco();
+    MOTOR.prepararMarco();
     if (!lienzo) {
       const canvas = document.createElement("canvas");
       canvas.width = LIENZO.w;
@@ -624,9 +638,64 @@
     $("mosaico").classList.add("hidden");
   }
 
+  // ------------------------------------------------------------- el programa: escena o mosaico
+
+  // La escena al aire (metropolitano_transmision.escena) o, sin escena, el
+  // mosaico automático. Al cambiar, con «fundido» la nueva aparece encima de
+  // la anterior en FUNDIDO_MS; con «corte», de una vez. El lienzo es el mismo,
+  // así que la grabación sigue sin saltos.
+  const FUNDIDO_MS = 700;
+  let programa = { llave: "null", escena: null, antes: null, desde: 0, dur: 0 };
+  let capa = null;   // un lienzo aparte para el fundido
+
+  function cambiarPrograma(escena) {
+    const llave = JSON.stringify(escena || null);
+    if (llave === programa.llave) return;
+    const fundido = escena && escena.transicion === "fundido";
+    programa = { llave, escena: escena || null, antes: programa.escena, desde: performance.now(), dur: fundido ? FUNDIDO_MS : 0 };
+    if (window.MetroEscenasDatos && escena) window.MetroEscenasDatos.usar([escena]);
+  }
+
+  const videoDe = (numero) => {
+    const c = camaras.find((y) => y.numero === numero);
+    const t = c && tarjetas.get(c.id);
+    return t ? t.video : null;
+  };
+  const datosEscena = () => ({
+    video: videoDe,
+    imagen: (id) => (window.MetroEscenas ? window.MetroEscenas.imagen(id) : null),
+    partida: (t, m) => (window.MetroEscenasDatos ? window.MetroEscenasDatos.partida(t, m) : null),
+    tabla: (t, q, r) => (window.MetroEscenasDatos ? window.MetroEscenasDatos.tabla(t, q, r) : null),
+  });
+
+  function dibujarUna(x, escena) {
+    if (escena) MOTOR.dibujar(x, escena, datosEscena());
+    else dibujarMosaico(x, alAire());
+  }
+
+  // Lo que sale al aire, en cualquier lienzo de 1280 × 720 (el de la grabación
+  // o el «Programa» del editor de escenas).
+  function dibujarPrograma(x) {
+    const p = programa;
+    const t = performance.now() - p.desde;
+    if (p.dur && t < p.dur) {
+      dibujarUna(x, p.antes);
+      if (!capa) { capa = document.createElement("canvas"); capa.width = LIENZO.w; capa.height = LIENZO.h; }
+      dibujarUna(capa.getContext("2d"), p.escena);
+      x.globalAlpha = Math.max(0, Math.min(1, t / p.dur));
+      x.drawImage(capa, 0, 0);
+      x.globalAlpha = 1;
+    } else {
+      dibujarUna(x, p.escena);
+    }
+  }
+
   function dibujar() {
     if (!lienzo) return;
-    const { x, ids } = lienzo;
+    dibujarPrograma(lienzo.x);
+  }
+
+  function dibujarMosaico(x, ids) {
     const W_ = LIENZO.w, H_ = LIENZO.h;
     // El área de las cámaras, entre las hojas y la franja.
     const ay = MARCO.arriba, ah = H_ - MARCO.arriba - MARCO.abajo;
@@ -666,58 +735,7 @@
     x.fillStyle = "#000";
     for (let k = 1; k < cols; k++) x.fillRect(k * cw - 2, ay, 4, ah);
     for (let k = 1; k < filas; k++) x.fillRect(0, ay + k * ch - 2, W_, 4);
-    dibujarMarco(x, ids);
-  }
-
-  function dibujarMarco(x, ids) {
-    const W_ = LIENZO.w, H_ = LIENZO.h;
-    // Arriba: la franja de hojas del torneo (la parte de arriba de la imagen, la más tupida).
-    const h = imagenes.hojas;
-    if (h) x.drawImage(h, 0, 0, h.naturalWidth, h.naturalWidth * MARCO.arriba / W_, 0, 0, W_, MARCO.arriba);
-    else { x.fillStyle = MARCO.azul; x.fillRect(0, 0, W_, MARCO.arriba); }
-    // Abajo: la franja azul con el logo, el torneo, el día, las cámaras y la marca de agua.
-    const y0 = H_ - MARCO.abajo;
-    x.fillStyle = MARCO.azul;
-    x.fillRect(0, y0, W_, MARCO.abajo);
-    let izq = 28;
-    const logo = imagenes.logo;
-    if (logo) {
-      const lh = 76, lw = logo.naturalWidth * lh / logo.naturalHeight;
-      x.drawImage(logo, izq, y0 + (MARCO.abajo - lh) / 2, lw, lh);
-      izq += lw + 26;
-    }
-    let der = W_ - 28;
-    const marca = imagenes.marca;
-    if (marca) {
-      const mh = 70, mw = marca.width * mh / marca.height;
-      x.globalAlpha = 0.9;
-      x.drawImage(marca, der - mw, y0 + (MARCO.abajo - mh) / 2, mw, mh);
-      x.globalAlpha = 1;
-      der -= mw + 24;
-    }
-    // A la derecha: el día y qué cámaras se ven.
-    const dia = hoyCR().replace(/^./, (l) => l.toUpperCase());
-    const cuales = numerosDe(ids);
-    x.textAlign = "right";
-    x.fillStyle = MARCO.claro;
-    x.font = "600 20px system-ui, sans-serif";
-    x.fillText(cuales, der, y0 + 76);
-    let anchoDer = x.measureText(cuales).width;
-    x.fillStyle = "#fff";
-    x.font = "700 24px " + MARCO.letra;
-    x.fillText(dia, der, y0 + 44);
-    anchoDer = Math.max(anchoDer, x.measureText(dia).width);
-    // Al centro: el torneo (se achica si no cabe).
-    x.textAlign = "left";
-    const cabe = der - anchoDer - 24 - izq;
-    x.fillStyle = "#fff";
-    let t = 34;
-    do { x.font = "700 " + t + "px " + MARCO.letra; t -= 2; } while (t > 18 && x.measureText(MARCO.titulo).width > cabe);
-    x.fillText(MARCO.titulo, izq, y0 + 48, cabe);
-    x.fillStyle = MARCO.claro;
-    t = 20;
-    do { x.font = "600 " + t + "px system-ui, sans-serif"; t -= 1; } while (t > 13 && x.measureText(MARCO.lugar).width > cabe);
-    x.fillText(MARCO.lugar, izq, y0 + 80, cabe);
+    MOTOR.dibujarMarco(x, ids.length ? numerosDe(ids) : "");
   }
 
   async function ponerTodas() {
@@ -770,11 +788,24 @@
       // Las partidas, rondas y clasificación que ve el público (js/metropolitano-camaras-publico.js).
       if (window.MetroCamarasPublico) window.MetroCamarasPublico.iniciar();
     }
+    cambiarPrograma(null);
     await leerTransmision();
+    // Las escenas (js/metropolitano-escenas.js): solo administración las arma.
+    if (rol === "organiza" && window.MetroEscenas) {
+      window.MetroEscenas.iniciar({
+        camaras: () => camaras.slice(),
+        video: videoDe,
+        transmision: () => transmision,
+        dibujarPrograma,
+        ponerEscena,
+      });
+    }
     leerAparatos();
     enCola(revisarCamaras);
     setInterval(() => { if (!cerrando) enCola(revisarCamaras); }, 6000);
-    setInterval(() => { if (!cerrando) leerTransmision(); }, 15000);
+    // Cada 4 s para administración: una escena que se pone al aire desde otra
+    // computadora tiene que llegar pronto a la que graba.
+    setInterval(() => { if (!cerrando) leerTransmision(); }, rol === "organiza" ? 4000 : 15000);
     setInterval(() => { if (!cerrando) leerAparatos(); }, 15000);
     window.addEventListener("pagehide", () => { cerrando = true; pararGrabacion(); pararMosaico(); reiniciar(); });
   }
