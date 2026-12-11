@@ -3138,6 +3138,17 @@ público.
     cámara. Sale como la bandera: `[WhiteElo]`/`[BlackElo]` del PGN y, si no
     viene o es 0, el de la clasificación de chess-results buscando por el
     nombre. Sin Elo, no se escribe nada (ni «0» ni «sin Elo»).
+  - **Fluidez: nada pesado en el hilo que dibuja** (11/12/2026, «¿qué
+    podemos mejorar para mayor velocidad y fluidez?»). Se midió: una escena
+    con dos cámaras, tablero, nombres y marco se dibuja en ~1,8 ms (de 41 ms
+    que tiene cada cuadro a 24 por segundo); lo caro era otra cosa. Cada
+    10 s llega la ronda entera de Lichess y se volvía a jugar cada partida
+    con chess.js (~3,5 ms cada una): con 60 tableros, ~200 ms sin dibujar,
+    unos cinco cuadros perdidos en la grabación, un tirón cada 10 s. Ahora
+    una partida con el mismo PGN que la vez anterior se queda como estaba, y
+    solo se juega la que trae algo nuevo. Además, el «Programa» del editor
+    copia el lienzo que se graba (`lienzoAlAire`) en vez de dibujar la
+    escena otra vez; solo la dibuja si esta computadora no es la que graba.
   - **Tablas**: `metropolitano-chess-results` con `accion: "escenas"` y el
     número de chess-results de cada torneo (de `MetropolitanoReglas`), para
     administración y el equipo (`metropolitano_pareo_enlace_estado()` con el

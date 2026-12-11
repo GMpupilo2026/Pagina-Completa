@@ -801,6 +801,9 @@
         video: videoDe,
         transmision: () => transmision,
         dibujarPrograma,
+        // El lienzo que se graba, si esta computadora graba: el «Programa» del
+        // editor lo copia en vez de dibujar la escena otra vez.
+        lienzoAlAire: () => (lienzo ? lienzo.canvas : null),
         ponerEscena,
       });
     }
