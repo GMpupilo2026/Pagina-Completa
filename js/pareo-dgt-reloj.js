@@ -81,6 +81,7 @@
 
     async function mandar(titulo, cuerpo, etiqueta, claves) {
         if (!API() || !API().funcion) return;
+        if (window.PareoDGTSimulador && window.PareoDGTSimulador.activo()) return;   // el ensayo de la sala no llama al reloj del principal
         try {
             const r = await API().funcion({ accion: "reloj", evento: EVENTO, titulo, cuerpo, etiqueta });
             const n = Number(r && r.mandados) || 0;
