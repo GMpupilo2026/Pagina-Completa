@@ -1749,7 +1749,8 @@ async function pruebaSiete(browser) {
   const esperarAviso = (re, sin) => p.waitForFunction(([re, sin]) => [...document.querySelectorAll("#directo-alertas li")].some((x) => new RegExp(re).test(x.textContent)) !== !!sin, [re, sin], { timeout: 30000 });
 
   // 1. El armado, sin tocar nada.
-  await esperarAviso("Armado de la ronda 1 de Sub-12: 1 de 2");
+  // Hasta que lee también el reloj (en una máquina lenta, el primer aviso sale antes y dice «no se lee el reloj»).
+  await esperarAviso("Armado de la ronda 1 de Sub-12: 1 de 2 mesas por arreglar\\. Mesa 1: un caballo blanco está en f3 y va en g1\\.$");
   igual("el armado de la ronda que va a empezar sale solo: qué mesa y qué arreglar, con la pieza y sus casillas",
     (await avisos()).find((x) => /Armado/.test(x)), "Armado de la ronda 1 de Sub-12: 1 de 2 mesas por arreglar. Mesa 1: un caballo blanco está en f3 y va en g1.");
   await p.click("#btn-directo-listo");
