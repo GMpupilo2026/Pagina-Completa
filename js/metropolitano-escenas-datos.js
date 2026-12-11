@@ -127,11 +127,16 @@ window.MetroEscenasDatos = (function () {
         const porMesa = {};
         const antes = partidas[t] || {};
         for (const p of lista) {
+          const viejo = antes[p.mesa];
+          // La misma partida que hace 10 s: se queda como estaba. Jugarla otra
+          // vez con chess.js cuesta unos 3,5 ms, y las 60 de una ronda frenaban
+          // el lienzo ~200 ms (cinco cuadros de la grabación, un tirón).
+          if (viejo && viejo.pgn === p.pgn) { porMesa[p.mesa] = viejo; continue; }
           const jugado = jugar(p.pgn);
           if (!jugado) continue;
           const fen = jugado.fen;
-          const viejo = antes[p.mesa];
           porMesa[p.mesa] = {
+            pgn: p.pgn,
             fen, blancas: p.blancas, negras: p.negras, resultado: p.resultado,
             relojes: relojesDe(p.pgn),
             ultima: jugado.ultima,

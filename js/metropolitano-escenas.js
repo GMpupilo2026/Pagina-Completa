@@ -624,7 +624,12 @@ window.MetroEscenas = (function () {
     const p = $("escenas-previa").getContext("2d");
     if (e) M().dibujar(p, e, datos());
     else { p.fillStyle = M().MARCO.fondo; p.fillRect(0, 0, M().LIENZO.w, M().LIENZO.h); }
-    api.dibujarPrograma($("escenas-programa").getContext("2d"));
+    // Lo que sale al aire ya se dibuja 24 veces por segundo en el lienzo que
+    // se graba: se copia (una sola imagen) en vez de dibujarlo de nuevo.
+    const prog = $("escenas-programa").getContext("2d");
+    const aire = api.lienzoAlAire && api.lienzoAlAire();
+    if (aire) prog.drawImage(aire, 0, 0, M().LIENZO.w, M().LIENZO.h);
+    else api.dibujarPrograma(prog);
   }
 
   async function pasar() {

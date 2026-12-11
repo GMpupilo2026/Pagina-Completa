@@ -665,6 +665,8 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
     /* ----- Partidas, rondas y clasificación para el público ----- */
     const TOUR = "TourAbc1", RONDA = "RondaAb2";
     const PGN = [1, 2, 3].map((m) => '[Event "Metropolitano A"]\n[White "Blancas ' + m + (m === 2 ? ' <b>x</b>' : "") + '"]\n[Black "Negras ' + m + '"]' + (m === 1 ? '\n[WhiteFed "PAN"]\n[WhiteElo "2105"]' : "") + '\n[Result "*"]\n[Board "' + m + '"]\n[GameURL "https://lichess.org/broadcast/metro-a/ronda-2/' + RONDA + '/Juego00' + m + '"]\n\n1. e4 { [%clk 1:29:50] } 1... e5 { [%clk 1:29:40] } 2. Nf3 { [%clk 1:29:00] } *').join("\n\n\n");
+    // Lo que contesta Lichess (se cambia para probar que solo se vuelve a jugar la partida que cambió).
+    let PGN_AHORA = PGN;
     const LICHESS = async (p) => {
       const pedidos = [];
       await p.route("https://lichess.org/**", (r) => {
@@ -672,7 +674,7 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
         pedidos.push(u.pathname);
         if (u.pathname === "/api/broadcast/" + TOUR) return json(r, { tour: { id: TOUR }, defaultRoundId: RONDA, rounds: [{ id: RONDA, name: "Ronda 2", url: "https://lichess.org/broadcast/metro-a/ronda-2/" + RONDA, ongoing: true }] });
         if (u.pathname === "/api/broadcast/-/-/" + RONDA) return json(r, { tour: { id: TOUR }, round: { id: RONDA } });
-        if (u.pathname === "/api/broadcast/round/" + RONDA + ".pgn") return r.fulfill({ contentType: "application/x-chess-pgn", body: PGN });
+        if (u.pathname === "/api/broadcast/round/" + RONDA + ".pgn") return r.fulfill({ contentType: "application/x-chess-pgn", body: PGN_AHORA });
         if (u.pathname.startsWith("/embed/")) return r.fulfill({ contentType: "text/html", body: "<!doctype html><title>partida</title>" });
         return r.fulfill({ status: 404, body: "" });
       });
@@ -746,7 +748,7 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
         const q = JSON.parse(r.request().postData()); crs.push(q);
         return json(r, { ok: true, torneos: { A: { clasificacion: { ronda: 2, jugadores: [{ puesto: 1, no: 4, titulo: "FM", nombre: "Pérez <b>Ana</b>", fed: "CRC", elo: 2210, puntos: "2" }, { puesto: 2, no: 7, titulo: "", nombre: "1, Negras", fed: "GUA", elo: 1900, puntos: "1" }] }, rondas: [{ ronda: 2, mesas: [{ mesa: 1, blancas: { no: 1, titulo: "", nombre: "Uno" }, negras: { no: 2, titulo: "", nombre: "Dos" }, resultado: "" }] }] } } });
       });
-      await LICHESS(p);
+      const lichess = await LICHESS(p);
       await p.reload();
       await p.locator("#escenas").waitFor({ state: "visible", timeout: 10000 });
       await p.waitForFunction(() => document.querySelectorAll("#escenas-lista li").length === 1);
@@ -799,6 +801,18 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       igual("la bandera de cada jugador: del PGN si viene, si no de chess-results por su nombre («1, Negras» es «Negras 1»)", (await p.evaluate(() => window.MetroEscenasDatos.partida("A", 1))).banderas, { blancas: "pa", negras: "gt" });
       igual("el Elo de cada uno: del PGN si viene, si no de chess-results por su nombre", (await p.evaluate(() => window.MetroEscenasDatos.partida("A", 1))).elos, { blancas: 2105, negras: 1900 });
       igual("y sin Elo en ninguno de los dos, no se escribe", (await p.evaluate(() => window.MetroEscenasDatos.partida("A", 3))).elos, { blancas: null, negras: null });
+      // Fluidez: cada 10 s llega la ronda entera, pero solo se vuelve a jugar
+      // con chess.js la partida que cambió (jugarlas todas frenaba el lienzo).
+      await p.evaluate(() => { const C0 = window.Chess; window.__jugadas = 0; window.Chess = function (...a) { window.__jugadas++; return new C0(...a); }; });
+      const pgnAntes = lichess.filter((x) => x.endsWith(".pgn")).length;
+      { const t1 = Date.now(); while (lichess.filter((x) => x.endsWith(".pgn")).length <= pgnAntes && Date.now() - t1 < 15000) await p.waitForTimeout(200); }
+      await p.waitForTimeout(500);
+      igual("la misma ronda otra vez: no se vuelve a jugar ninguna partida", await p.evaluate(() => window.__jugadas), 0);
+      PGN_AHORA = PGN.replace("2. Nf3 { [%clk 1:29:00] } *", "2. Nf3 { [%clk 1:29:00] } 2... Nc6 { [%clk 1:28:55] } *");
+      await p.waitForFunction(() => { const q = window.MetroEscenasDatos.partida("A", 1); return q && q.ultima && /Cc6/.test(q.ultima.texto); }, null, { timeout: 15000 }).catch(() => {});
+      const cambio = await p.evaluate(() => ({ jugadas: window.__jugadas, ultima: window.MetroEscenasDatos.partida("A", 1).ultima.texto, otra: window.MetroEscenasDatos.partida("A", 2).ultima.texto }));
+      igual("con una jugada nueva en la mesa 1, solo esa se vuelve a jugar (las otras, como estaban)", cambio, { jugadas: 1, ultima: "2… Cc6", otra: "2. Cf3" });
+      PGN_AHORA = PGN;
       await p.waitForTimeout(500);
       const azul = await p.evaluate(() => { const d = document.getElementById("escenas-previa").getContext("2d").getImageData(845, 82, 80, 24).data; for (let i = 0; i < d.length; i += 4) if (d[i] < 120 && d[i + 2] > 150) return true; return false; });
       cierto("y se dibuja en la franja, junto al nombre (el celeste de Guatemala)", azul);
@@ -853,6 +867,19 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
         return { fondo: px(60, 300), franja: px(640, 717) };
       });
       igual("y lo que graba es la escena: el fondo del torneo y el marco", [lienzo.fondo, lienzo.franja], [[16, 10, 46], [29, 19, 77]]);
+      // Fluidez: el «Programa» del editor copia el lienzo que se graba, no
+      // vuelve a dibujar la escena.
+      const copias = await p.evaluate(async () => {
+        const ctx = document.getElementById("escenas-programa").getContext("2d");
+        const aire = document.querySelector("#mosaico canvas");
+        const orig = ctx.drawImage;
+        let n = 0;
+        ctx.drawImage = function (img, ...r) { if (img === aire) n++; return orig.call(this, img, ...r); };
+        await new Promise((ok) => setTimeout(ok, 600));
+        ctx.drawImage = orig;
+        return n;
+      });
+      cierto("el «Programa» del editor copia el lienzo que se graba (no dibuja la escena dos veces)", copias >= 3, copias);
 
       // Con la transmisión ya en marcha, cambiar de escena NO crea un tramo nuevo.
       const ponerAntes = pedidos.filter((x) => x.rpc).length;
