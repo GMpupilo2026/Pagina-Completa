@@ -2476,7 +2476,7 @@
         ? (porSicop() ? "La organización coordina el pago por SICOP con el tesorero de la institución. "
           : "La organización revisa el comprobante de " + (enColonesAhora() && data.monto_crc != null ? R.colones(Number(data.monto_crc)) : R.dinero(Number(data.monto_usd))) + " y te avisa cuando quede verificado. ")
         : "La inscripción no tiene costo. ")
-        + "La organización te manda a " + correo + " el correo de confirmación con " + (varios ? "el código de cada persona" : "tu código") + " (si no lo ves, revisa el correo no deseado). Lleven el gafete (impreso o en el celular) el día del torneo.";
+        + "La organización te manda a " + correo + " el correo de confirmación con " + (varios ? "el código de cada persona" : "tu código") + " (si no lo ves, revisa el correo no deseado). El gafete ya está listo: revísalo aquí en digital y no tienes que imprimirlo.";
       // El enlace para corregir: el secreto va detrás del #, que no viaja al servidor.
       if (data.enlace) {
         const url = new URL("metropolitano-mi-inscripcion.html", location.href);
