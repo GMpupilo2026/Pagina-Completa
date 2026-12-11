@@ -27,8 +27,16 @@
  *                                     { cp } | { mate } para las blancas, o
  *                                     null (todavía no, o no se permite);
  *                                     conEval: si se dibuja la barra
+ *                                     banderas: { blancas, negras }: el código
+ *                                     ISO de su bandera (img/banderas/) o null
  *   MetroEscenasDatos.evaluar(si)     permite la evaluación del motor (la
  *                                     sala la llama con el retraso del video)
+ *
+ * LAS BANDERAS: la federación sale de [WhiteFed]/[BlackFed] del PGN si
+ * Lichess la trae y, si no, de la clasificación de chess-results, buscando
+ * al jugador por su nombre (sin tildes, comas ni orden: «Pérez, Ana» es
+ * «Ana Perez»). La federación FIDE («CRC») se pasa a la bandera ISO («cr»)
+ * con js/gafetes-banderas.js, la tabla de los gafetes. Sin dato, sin bandera.
  *
  * LA EVALUACIÓN DEL MOTOR es la de los tableros DGT (js/pareo-dgt-evaluacion.js,
  * Stockfish en esta computadora, una posición a la vez y guardada por FEN), y
@@ -71,9 +79,10 @@ window.MetroEscenasDatos = (function () {
     for (const e of escenas || []) {
       for (const f of (e && e.fuentes) || []) {
         if (f.oculto) continue;
-        if (f.tipo === "tablero") { tb.add(f.torneo); mv.add(f.torneo + "|" + f.mesa); }
+        // El tablero pide también la clasificación: de ahí sale el país.
+        if (f.tipo === "tablero") { tb.add(f.torneo); ta.add(f.torneo); mv.add(f.torneo + "|" + f.mesa); }
         // Un texto con «{blancas A 1}» también necesita esa partida (el nombre).
-        if (f.tipo === "texto") for (const m of String(f.texto || "").matchAll(/\{(?:blancas|negras)\s+([A-Za-z0-9]+)\s+\d+\}/g)) tb.add(m[1]);
+        if (f.tipo === "texto") for (const m of String(f.texto || "").matchAll(/\{(?:blancas|negras)\s+([A-Za-z0-9]+)\s+\d+\}/g)) { tb.add(m[1]); ta.add(m[1]); }
         if (f.tipo === "tabla") ta.add(f.torneo);
       }
     }
@@ -122,6 +131,7 @@ window.MetroEscenasDatos = (function () {
             fen, blancas: p.blancas, negras: p.negras, resultado: p.resultado,
             relojes: relojesDe(p.pgn),
             ultima: jugado.ultima,
+            feds: { blancas: etiqueta(p.pgn, "WhiteFed"), negras: etiqueta(p.pgn, "BlackFed") },
             // Desde cuándo está ESTA posición (para descontarle al que piensa).
             desde: viejo && viejo.fen === fen ? viejo.desde : Date.now(),
           };
@@ -166,6 +176,25 @@ window.MetroEscenasDatos = (function () {
     if (!tiempos.length) return null;
     const ultimo = (par) => { for (let i = tiempos.length - 1; i >= 0; i--) if (i % 2 === par) return tiempos[i]; return null; };
     return { blancas: ultimo(0), negras: ultimo(1) };
+  }
+
+  const etiqueta = (pgn, k) => { const m = new RegExp("^\\[" + k + ' "([^"]*)"\\]', "m").exec(pgn || ""); return m ? m[1].trim() : ""; };
+
+  // El nombre sin tildes, comas ni orden de palabras.
+  const clave = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9ñ ]+/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
+
+  function banderaDe(t, nombre, fed) {
+    const B = window.GafetesBanderas;
+    if (!B) return null;
+    let f = fed;
+    if (!f) {
+      const c = leidas[t] && leidas[t].clasificacion;
+      const k = clave(nombre);
+      const j = k && c && (c.jugadores || []).find((x) => clave(x.nombre) === k);
+      f = j ? j.fed : "";
+    }
+    return (f && B.iso(f)) || null;
   }
 
   // Al motor, solo las posiciones de los tableros que se miran, y con permiso.
@@ -222,6 +251,7 @@ window.MetroEscenasDatos = (function () {
     return {
       fen: p.fen, blancas: p.blancas, negras: p.negras, resultado: p.resultado, relojes, turno: enJuego ? turno : null, ultima: p.ultima || null,
       conEval, evaluacion: conEval ? EV().de(p.fen) : null,
+      banderas: { blancas: banderaDe(t, p.blancas, p.feds && p.feds.blancas), negras: banderaDe(t, p.negras, p.feds && p.feds.negras) },
     };
   }
 

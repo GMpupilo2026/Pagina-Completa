@@ -213,6 +213,26 @@ window.MetroEscenasMotor = (function () {
     const tam = f.tam || 40;
     x.font = (f.negrita ? "700 " : "500 ") + tam + "px " + MARCO.letra;
     const pad = Math.round(tam * 0.3);
+    const solo = /^\s*\{(blancas|negras)\s+([A-Za-z0-9]+)\s+(\d+)\}\s*$/.exec(f.texto || "");
+    if (solo) {
+      // Un nombre solo («{blancas A 1}»): con su bandera delante, en un renglón.
+      const p = d && d.partida && d.partida(solo[2], Number(solo[3]));
+      const nombre = (p && p[solo[1]]) || "—";
+      const iso = p && p.banderas && p.banderas[solo[1]];
+      const bh = Math.round(tam * 0.8), bw = iso ? Math.round(bh * 4 / 3) + Math.round(tam * 0.3) : 0;
+      const tw = Math.min(x.measureText(nombre).width, f.w - 2 * pad - bw);
+      const total = bw + tw;
+      const x0 = f.alinear === "izquierda" ? f.x + pad : f.alinear === "derecha" ? f.x + f.w - pad - total : f.x + (f.w - total) / 2;
+      const yb = f.y + (f.h - tam * 1.2) / 2 + tam * 0.95;
+      x.save();
+      x.beginPath(); x.rect(f.x, f.y, f.w, f.h); x.clip();
+      if (iso) dibujarBandera(x, iso, x0, yb - tam * 0.78, bh);
+      x.textAlign = "left";
+      x.fillStyle = f.color || "#ffffff";
+      x.fillText(nombre, x0 + bw, yb, Math.max(10, f.w - 2 * pad - bw));
+      x.restore();
+      return;
+    }
     const lineas = renglones(x, conJugadores(f.texto, d), f.w - 2 * pad);
     const alto = tam * 1.2;
     let y = f.y + (f.h - lineas.length * alto) / 2 + tam * 0.95;
@@ -338,6 +358,23 @@ window.MetroEscenasMotor = (function () {
     x.strokeRect(bxb + 0.5, by + 0.5, ancho - 1, alto - 1);
   }
 
+  // Las banderas (img/banderas/, las de los gafetes), cargadas una vez.
+  // Devuelve el ancho dibujado (0 si no hay bandera o todavía no cargó).
+  const banderas = new Map();
+  function dibujarBandera(x, iso, bx, by, alto) {
+    const B = window.GafetesBanderas;
+    if (!iso || !B) return 0;
+    let img = banderas.get(iso);
+    if (!img) { img = new Image(); img.src = B.ruta(iso); banderas.set(iso, img); }
+    if (!img.complete || !img.naturalWidth) return 0;
+    const ancho = Math.round(alto * 4 / 3);
+    x.drawImage(img, bx, by, ancho, alto);
+    x.strokeStyle = "rgba(255,255,255,0.5)";
+    x.lineWidth = 1;
+    x.strokeRect(bx + 0.5, by + 0.5, ancho - 1, alto - 1);
+    return ancho;
+  }
+
   // «1:29:50» o «4:05» (sin horas si no hacen falta).
   function relojTexto(seg) {
     const s = Math.max(0, Math.floor(seg));
@@ -372,7 +409,13 @@ window.MetroEscenasMotor = (function () {
     x.font = "600 " + tam + "px system-ui, sans-serif";
     x.textAlign = "left";
     x.fillStyle = "#fff";
-    x.fillText((color === "blancas" ? "♔ " : "♚ ") + (p[color] || "") + despues, bx + 6, base, Math.max(10, finNombre - bx - 6));
+    const pieza = color === "blancas" ? "♔ " : "♚ ";
+    x.fillText(pieza, bx + 6, base);
+    let xn = bx + 6 + x.measureText(pieza).width;
+    const bw = dibujarBandera(x, p.banderas && p.banderas[color], xn, y + franja * 0.2, franja * 0.6);
+    if (bw) xn += bw + 6;
+    x.fillStyle = "#fff";
+    x.fillText((p[color] || "") + despues, xn, base, Math.max(10, finNombre - xn));
   }
 
   function tabla(x, f, d) {

@@ -3124,6 +3124,15 @@ público.
     blancas, derecha negras: si las cámaras están al revés, se cambia el
     texto). No hizo falta migración: es una fuente de texto como cualquier
     otra, y un texto con nombres también hace que se pida esa partida.
+  - **La bandera de cada jugador** (pedido del 10/12/2026): en la franja del
+    tablero, después de ♔/♚, y delante del nombre cuando un texto es solo
+    `{blancas A 1}`. La federación sale de `[WhiteFed]`/`[BlackFed]` del PGN
+    si Lichess la trae y, si no, de la clasificación de chess-results,
+    buscando al jugador por su nombre sin tildes, comas ni orden («Pérez,
+    Ana» es «Ana Perez»); por eso un tablero también pide la clasificación de
+    su torneo. FIDE («CRC») → ISO («cr») y el dibujo son los de los gafetes
+    (`js/gafetes-banderas.js`, `img/banderas/`), sin otra copia. Sin dato,
+    sin bandera: no se adivina el país.
   - **Tablas**: `metropolitano-chess-results` con `accion: "escenas"` y el
     número de chess-results de cada torneo (de `MetropolitanoReglas`), para
     administración y el equipo (`metropolitano_pareo_enlace_estado()` con el

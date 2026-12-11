@@ -664,7 +664,7 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
 
     /* ----- Partidas, rondas y clasificación para el público ----- */
     const TOUR = "TourAbc1", RONDA = "RondaAb2";
-    const PGN = [1, 2, 3].map((m) => '[Event "Metropolitano A"]\n[White "Blancas ' + m + (m === 2 ? ' <b>x</b>' : "") + '"]\n[Black "Negras ' + m + '"]\n[Result "*"]\n[Board "' + m + '"]\n[GameURL "https://lichess.org/broadcast/metro-a/ronda-2/' + RONDA + '/Juego00' + m + '"]\n\n1. e4 { [%clk 1:29:50] } 1... e5 { [%clk 1:29:40] } 2. Nf3 { [%clk 1:29:00] } *').join("\n\n\n");
+    const PGN = [1, 2, 3].map((m) => '[Event "Metropolitano A"]\n[White "Blancas ' + m + (m === 2 ? ' <b>x</b>' : "") + '"]\n[Black "Negras ' + m + '"]' + (m === 1 ? '\n[WhiteFed "PAN"]' : "") + '\n[Result "*"]\n[Board "' + m + '"]\n[GameURL "https://lichess.org/broadcast/metro-a/ronda-2/' + RONDA + '/Juego00' + m + '"]\n\n1. e4 { [%clk 1:29:50] } 1... e5 { [%clk 1:29:40] } 2. Nf3 { [%clk 1:29:00] } *').join("\n\n\n");
     const LICHESS = async (p) => {
       const pedidos = [];
       await p.route("https://lichess.org/**", (r) => {
@@ -744,7 +744,7 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       const crs = [];
       await p.route("**/functions/v1/metropolitano-chess-results", (r) => {
         const q = JSON.parse(r.request().postData()); crs.push(q);
-        return json(r, { ok: true, torneos: { A: { clasificacion: { ronda: 2, jugadores: [{ puesto: 1, no: 4, titulo: "FM", nombre: "Pérez <b>Ana</b>", fed: "CRC", elo: 2210, puntos: "2" }] }, rondas: [{ ronda: 2, mesas: [{ mesa: 1, blancas: { no: 1, titulo: "", nombre: "Uno" }, negras: { no: 2, titulo: "", nombre: "Dos" }, resultado: "" }] }] } } });
+        return json(r, { ok: true, torneos: { A: { clasificacion: { ronda: 2, jugadores: [{ puesto: 1, no: 4, titulo: "FM", nombre: "Pérez <b>Ana</b>", fed: "CRC", elo: 2210, puntos: "2" }, { puesto: 2, no: 7, titulo: "", nombre: "1, Negras", fed: "GUA", elo: 1900, puntos: "1" }] }, rondas: [{ ronda: 2, mesas: [{ mesa: 1, blancas: { no: 1, titulo: "", nombre: "Uno" }, negras: { no: 2, titulo: "", nombre: "Dos" }, resultado: "" }] }] } } });
       });
       await LICHESS(p);
       await p.reload();
@@ -794,6 +794,12 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       const nombres = await p.evaluate(() => { const M = window.MetroEscenasMotor, D = window.MetroEscenasDatos; return [M.conJugadores("{blancas A 1} contra {negras A 1}", { partida: D.partida }), M.conJugadores("{negras A 7}", { partida: D.partida })]; });
       igual("«{blancas A 1}» se cambia por el nombre de la partida; una mesa sin partida da una raya", nombres, ["Blancas 1 contra Negras 1", "—"]);
       cierto("y sale en la lista de plantillas", (await p.locator("#escenas-plantilla option").allTextContents()).includes("Dos jugadores y su tablero"));
+      // Las banderas: blancas del PGN ([WhiteFed]), negras de la clasificación por su nombre.
+      await p.waitForFunction(() => { const q = window.MetroEscenasDatos.partida("A", 1); return q && q.banderas.negras; }, null, { timeout: 70000 }).catch(() => {});
+      igual("la bandera de cada jugador: del PGN si viene, si no de chess-results por su nombre («1, Negras» es «Negras 1»)", (await p.evaluate(() => window.MetroEscenasDatos.partida("A", 1))).banderas, { blancas: "pa", negras: "gt" });
+      await p.waitForTimeout(500);
+      const azul = await p.evaluate(() => { const d = document.getElementById("escenas-previa").getContext("2d").getImageData(845, 82, 80, 24).data; for (let i = 0; i < d.length; i += 4) if (d[i] < 120 && d[i + 2] > 150) return true; return false; });
+      cierto("y se dibuja en la franja, junto al nombre (el celeste de Guatemala)", azul);
       cierto("sin nada al aire, el programa lo dice", /Nada al aire/.test(await p.textContent("#escenas-programa-texto")));
 
       // Una escena nueva desde la plantilla «Pausa».
