@@ -380,7 +380,19 @@ function pruebaDesorden() {
   igual("probable: la coronación que no es legal la lee como coronación",
     jp(L.jugadaProbable(Chess, "4k3/P7/8/8/8/8/8/4K3 b - - 0 1", "Q3k3/8/8/8/8/8/8/4K3")), ["a7-a8=D", false, "le tocaba a las negras", null]);
   igual("probable: una pieza que falta se dice tal cual", conPiezas(AP, { d4: null }).texto, "Según las piezas, falta un peón blanco en d4: ¿se cayó o la levantaron?");
-  cierto("probable: el texto dice la jugada y por qué", /^Según las piezas, las blancas jugaron Cc3-e4 \(el caballo de c3 a e4\): es ilegal, porque deja a su propio rey en jaque\.$/.test(conPiezas(AP, { c3: null, e4: "N" }).texto), conPiezas(AP, { c3: null, e4: "N" }).texto);
+  cierto("probable: el texto dice la jugada, por qué y el artículo de las Leyes", /^Según las piezas, las blancas jugaron Cc3-e4 \(el caballo de c3 a e4\): es ilegal, porque deja a su propio rey en jaque \(Leyes de la FIDE, art\. 3\.9\.2\)\.$/.test(conPiezas(AP, { c3: null, e4: "N" }).texto), conPiezas(AP, { c3: null, e4: "N" }).texto);
+  const art = (x) => x && [x.motivo, x.articulo];
+  igual("ilegal: el alfil que salta por encima de un peón (art. 3.5), no «no se mueve así»", art(conPiezas(["e4", "e5"], { c1: null, g5: "B" })),
+    ["el alfil no puede saltar por encima de otra pieza", "3.5"]);
+  igual("ilegal: la torre que se mueve en diagonal no salta: no se mueve así (art. 3.3)", art(conPiezas(["e4", "e5"], { a1: null, b3: "R" })), ["la torre no se mueve así", "3.3"]);
+  igual("ilegal: la pieza que cae sobre una propia (art. 3.1)", art(conPiezas(["e4", "e5"], { b1: null, d2: "N" })), ["cae sobre una pieza de su propio color", "3.1"]);
+  igual("ilegal: el caballo, el peón y el rey, cada uno con su artículo", [
+    art(conPiezas(["e4", "e5"], { g1: null, g3: "N" }))[1], art(conPiezas(["e4", "e5"], { a2: null, a5: "P" }))[1], art(conPiezas(["e4", "e5"], { e1: null, e3: "K" }))[1]], ["3.6", "3.7", "3.8.1"]);
+  igual("ilegal: fuera de turno sola no cita artículo (es de quién juega, no de cómo se mueve)", art(conPiezas(AP, { e6: null, e5: "p" })), ["le tocaba a las blancas", null]);
+  const jpIl = conPiezas(AP, { c3: null, e4: "N" });
+  cierto("ilegal: con la sanción aparte (art. 7.5: dos minutos, uno en blitz, la segunda pierde), no dentro del texto corto",
+    /^Si ya apretó el reloj, es una jugada ilegal completada \(art\. 7\.5\): se vuelve a la posición de antes .*dos minutos más \(uno en blitz\).*pierde la partida .*Lo decide el árbitro\.$/.test(jpIl.sancion) && !jpIl.texto.includes("7.5"), jpIl.sancion);
+  igual("legal o una pieza que falta: sin sanción", [conPiezas(AP, { d4: null }).sancion, conPiezas(["e4", "e5"], { g1: null, f3: "N" }).sancion], [null, null]);
   igual("probable: sin diferencias, nada", conPiezas(AP, {}), null);
 
   const nueva = L.crearPartida(Chess);
@@ -533,7 +545,7 @@ function pruebaDesorden() {
 function clienteFalso() {
   return `window.SUPABASE_URL="https://falso.supabase.co";window.SUPABASE_ANON_KEY="x";
 window.sb={auth:{getSession:()=>Promise.resolve({data:{session:{user:{id:"a"},access_token:"t"}}}),getUser:()=>Promise.resolve({data:{user:{id:"a"}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
-from:()=>{const q={select(){return q},eq(){return q},maybeSingle(){return q},single(){return q},then(r){return Promise.resolve({data:null,error:null}).then(r)}};return q},
+from:(t)=>{let fila=null;const q={upsert(x){fila=x;return q},select(){return q},eq(){return q},maybeSingle(){return q},single(){return q},then(r){if(t!=="pareo_dgt_respaldo")return Promise.resolve({data:null,error:null}).then(r);if(fila){if(window.__nubeFalla)return Promise.resolve({data:null,error:{message:"sin internet"}}).then(r);const g=Object.assign({},fila,{actualizado:new Date().toISOString()});localStorage.setItem("prueba-nube",JSON.stringify(g));window.__subidasNube=(window.__subidasNube||0)+1;return Promise.resolve({data:g,error:null}).then(r)}const g=localStorage.getItem("prueba-nube");return Promise.resolve({data:g?JSON.parse(g):null,error:null}).then(r)}};return q},
 rpc:(n)=>({then(r){return Promise.resolve({data:n==="tengo_herramienta"?true:null,error:null}).then(r)}}),
 channel:()=>({on(){return this},subscribe(){return this},track(){return Promise.resolve()},presenceState:()=>({})}),removeChannel(){}};`;
 }
@@ -831,7 +843,7 @@ async function pruebaSala(browser) {
   await esperarAviso("Tablero 10001 .*no coincide con ninguna jugada");
   const trabada = (await avisos()).find((x) => /10001/.test(x) && /no coincide/.test(x)) || "";
   cierto("una pieza mal puesta: al rato se avisa qué tablero y qué casillas no cuadran",
-    /^Atención: Tablero 10001 \(Sub-12, mesa 1\): hace \d+ s que no coincide con ninguna jugada\. Según las piezas, las blancas jugaron Cb1-d4 \(el caballo de b1 a d4\): es ilegal, porque le tocaba a las negras, y además el caballo no se mueve así\. d4: en el tablero un caballo blanco, en la partida nada; b1: en el tablero nada, en la partida un caballo blanco\. ¿Una pieza mal puesta o una jugada ilegal\?$/.test(trabada), trabada);
+    /^Atención: Tablero 10001 \(Sub-12, mesa 1\): hace \d+ s que no coincide con ninguna jugada\. Según las piezas, las blancas jugaron Cb1-d4 \(el caballo de b1 a d4\): es ilegal, porque le tocaba a las negras, y además el caballo no se mueve así \(Leyes de la FIDE, art\. 3\.6\)\. d4: en el tablero un caballo blanco, en la partida nada; b1: en el tablero nada, en la partida un caballo blanco\. ¿Una pieza mal puesta o una jugada ilegal\? Si ya apretó el reloj, es una jugada ilegal completada \(art\. 7\.5\).* Lo decide el árbitro\.$/.test(trabada), trabada);
   igual("y suena (una vez por aviso nuevo)", await p.evaluate(() => window.__sonidosDirecto), 2);
 
   // Lo que tiene encima ahora: el ratón sobre el número muestra las piezas de
@@ -890,7 +902,7 @@ async function pruebaSala(browser) {
   await p.waitForFunction(() => document.getElementById("directo-detalle-estado").textContent === "Revisar", null, { timeout: 15000 });
   const d2 = await detalle();
   igual("algo que no cuadra: el panel dice «Revisar», muestra lo que tiene encima (el caballo en d4) y explica qué casillas no cuadran",
-    [d2.estado, d2.vista, d2.d4, /^Atención: hace \d+ s que no coincide con ninguna jugada\. Según las piezas, las blancas jugaron Cb1-d4 \(el caballo de b1 a d4\): es ilegal, porque le tocaba a las negras, y además el caballo no se mueve así\. d4: en el tablero un caballo blanco/.test(d2.aviso)], ["Revisar", "Lo que tiene encima ahora", true, true]);
+    [d2.estado, d2.vista, d2.d4, /^Atención: hace \d+ s que no coincide con ninguna jugada\. Según las piezas, las blancas jugaron Cb1-d4 \(el caballo de b1 a d4\): es ilegal, porque le tocaba a las negras, y además el caballo no se mueve así \(Leyes de la FIDE, art\. 3\.6\)\. d4: en el tablero un caballo blanco/.test(d2.aviso)], ["Revisar", "Lo que tiene encima ahora", true, true]);
   igual("y en la lista, con las cuentas de cada filtro", [await estados(), await cuentas()],
     [["10001:Revisar", "10002:Sin mesa", "10003:Sin mesa"], ["todos 3*", "revisar 1", "sin-senal 0", "sin-mesa 2", "en-juego 0", "terminada 0"]]);
   await p.click("[data-filtro='revisar']");
@@ -1833,6 +1845,190 @@ async function pruebaSiete(browser) {
   await ctx.close();
 }
 
+async function pruebaOcho(browser) {
+  console.log("\n=== pareo-dgt.html: mesas para mirar, tiempo por jugada, comentarios, imágenes para redes ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  const subidas = [];
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+  await ctx.route("https://lichess.org/**", (r) => {
+    const ruta = new URL(r.request().url()).pathname;
+    if (r.request().method() === "POST") subidas.push(ruta + " " + (r.request().postData() || ""));
+    if (ruta === "/api/account") return r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify({ id: "oscar", username: "Oscar" }) });
+    return r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" });
+  });
+  await p.addInitScript(preparar);
+  await p.addInitScript(() => {
+    const e = JSON.parse(localStorage.getItem("pareo-dgt"));
+    if (e.listoOcho) return;
+    const r = e.torneos[0].rondas[1];
+    const pts = [[2, 1.5], [1, 3]];
+    r.pareo.mesas.forEach((m, i) => { m.blancas.puntos = pts[i][0]; m.negras.puntos = pts[i][1]; m.blancas.elo = 1500 + i; m.negras.elo = 1400 + i; });
+    e.listoOcho = true;
+    localStorage.setItem("pareo-dgt", JSON.stringify(e));
+  });
+  await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  for (const [dir, tnr, mesa] of [[10003, "222", 1], [10002, "111", 2], [10001, "111", 1]]) {
+    const fila = "#directo-tableros tr:has(th:has-text('" + dir + "')) ";
+    await p.selectOption(fila + "select[aria-label^='Categoría']", tnr);
+    await p.fill(fila + "input[aria-label^='Mesa']", String(mesa));
+    await p.dispatchEvent(fila + "input[aria-label^='Mesa']", "change");
+  }
+  // Mesa 1: las negras piensan un rato y les quedan 50 s.
+  await p.evaluate(() => window.__jugar(0, "e4", 3));
+  await p.waitForTimeout(1600);
+  await p.evaluate(() => window.__jugar(0, "e5", 250));
+  await p.waitForFunction(() => /e5/.test(document.getElementById("directo-tableros").textContent), null, { timeout: 15000 });
+
+  // 1. El comentario, en el panel de la mesa.
+  await p.fill("#directo-ir-mesa", "Sub-12 1");
+  await p.press("#directo-ir-mesa", "Enter");
+  cierto("con la mesa elegida, el campo para comentar se ve", await p.isVisible("#directo-comentario"));
+  await p.click("#directo-comentar button[type=submit]");
+  igual("sin texto no comenta", await p.textContent("#directo-comentario-msg"), "Escribe el comentario.");
+  await p.fill("#directo-comentario", "¡Qué defensa! {sin} [%clk 9:99]");
+  await p.click("#directo-comentar button[type=submit]");
+  igual("el comentario va a la última jugada, limpio (sin llaves ni «[%»)", [await p.textContent("#directo-comentario-msg"), await p.$$eval("#directo-comentarios li span", (l) => l.map((x) => x.textContent))],
+    ["Comentario puesto en 1… e5. Va a Lichess con la próxima subida.", ["1… e5: ¡Qué defensa! sin [ %clk 9:99]"]]);
+  igual("en el PGN, en el mismo { } que el reloj de esa jugada", L.textoPgn(["e4", "e5"], [297, 50], "*", { 1: "¡Qué defensa! {sin} [%clk 9:99]" }),
+    "1. e4 { [%clk 0:04:57] } e5 { ¡Qué defensa! sin [ %clk 9:99] [%clk 0:00:50] } *");
+
+  // 2. La sala en vivo: el apuro, lo que pensó y el comentario.
+  await p.selectOption("#directo-sala-cat", "111");
+  const [sala] = await Promise.all([p.waitForEvent("popup"), p.click("#btn-directo-sala")]);
+  await sala.waitForFunction(() => document.getElementById("sala-destacadas") && document.getElementById("sala-destacadas").checkVisibility(), null, { timeout: 15000 });
+  const mesa1 = () => sala.evaluate(() => { const a = [...document.querySelectorAll("#sala-mesas article")].find((x) => /^Mesa 1/.test(x.querySelector("h2").textContent));
+    return { franja: document.getElementById("sala-destacadas").textContent, destacada: a.classList.contains("destacada"), destacar: a.querySelector(".destacar").checkVisibility() ? a.querySelector(".destacar").textContent : null,
+      negras: a.querySelectorAll(".jug")[1].children[1].textContent, color: getComputedStyle(a.querySelectorAll(".jug")[1].children[1]).color, pensar: a.querySelector(".pensar").textContent,
+      coment: a.querySelector(".coment").checkVisibility() ? a.querySelector(".coment").textContent : null }; });
+  const m1 = await mesa1();
+  igual("la mesa en apuro, marcada para mirar: arriba y en su tarjeta, con el porqué escrito", [m1.franja, m1.destacada, m1.destacar],
+    ["Para mirar ahora: Mesa 1: apuro de tiempo: a las negras les quedan 0:50", true, "★ Para mirar: apuro de tiempo: a las negras les quedan 0:50"]);
+  igual("el reloj en apuro dice «apuro» (y cambia de color, pero no solo eso)", [m1.negras, m1.color], ["0:50 · apuro", "rgb(252, 165, 165)"]);
+  cierto("cuánto pensó la última jugada y cuánto lleva el que está en turno", /^Última jugada: pensó 0:0[12] · Piensan las blancas: \d+:\d\d$/.test(m1.pensar), m1.pensar);
+  igual("el comentario, en su mesa", m1.coment, "Comentario (1… e5): ¡Qué defensa! sin [ %clk 9:99]");
+  const otra = await sala.evaluate(() => [...document.querySelectorAll("#sala-mesas article")].filter((x) => !/^Mesa 1/.test(x.querySelector("h2").textContent)).map((a) => a.classList.contains("destacada")));
+  igual("la que no tiene nada, sin marcar", otra, [false]);
+  await sala.close();
+
+  // 3. Con retraso: lo de hace 15 min (nada todavía): ni apuro ni comentario.
+  await p.check("#directo-sala-retraso");
+  await p.fill("#retraso", "15");
+  await p.dispatchEvent("#retraso", "change");
+  await p.waitForFunction(() => window.PareoDGTPagina.retraso() === 15);
+  const [sala2] = await Promise.all([p.waitForEvent("popup"), p.click("#btn-directo-sala")]);
+  await sala2.waitForFunction(() => document.querySelectorAll("#sala-mesas article").length === 2, null, { timeout: 15000 });
+  await sala2.waitForTimeout(600);
+  igual("con retraso, la sala no adelanta el apuro ni el comentario de una jugada que todavía no se ve",
+    await sala2.evaluate(() => [document.getElementById("sala-destacadas").checkVisibility(), [...document.querySelectorAll(".coment")].some((x) => x.checkVisibility()), [...document.querySelectorAll(".jug span:last-child")].some((x) => /apuro/.test(x.textContent))]),
+    [false, false, false]);
+  await sala2.close();
+  await p.uncheck("#directo-sala-retraso");
+  await p.uncheck("#directo-sala-destacar");
+  const [sala3] = await Promise.all([p.waitForEvent("popup"), p.click("#btn-directo-sala")]);
+  await sala3.waitForFunction(() => document.querySelectorAll("#sala-mesas article").length === 2, null, { timeout: 15000 });
+  await sala3.waitForTimeout(600);
+  igual("sin «Marcar las mesas para mirar»: ni franja ni marca (el reloj sigue diciendo «apuro»)",
+    await sala3.evaluate(() => [document.getElementById("sala-destacadas").checkVisibility(), document.querySelectorAll("article.destacada").length, [...document.querySelectorAll(".jug span:last-child")].some((x) => /apuro/.test(x.textContent))]),
+    [false, 0, true]);
+  cierto("y la página lo dice", /sin marcar las mesas para mirar/.test(await p.textContent("#directo-sala-texto")), await p.textContent("#directo-sala-texto"));
+  await sala3.close();
+
+  // 4. Las imágenes para redes: la mesa 2 termina con mate; la 1 se sigue jugando.
+  for (const san of ["f3", "e5", "g4", "Qh4#"]) { await p.evaluate((s) => window.__jugar(1, s, 2), san); await p.waitForTimeout(500); }
+  await p.waitForFunction(() => [...document.querySelectorAll("#directo-tableros tr")].some((tr) => /10002/.test(tr.querySelector("th").textContent) && tr.querySelector("[data-estado]").dataset.estado === "terminada"), null, { timeout: 15000 });
+  await p.evaluate(() => { window.__marcas = 0; const m = TablaImagen.marcar; TablaImagen.marcar = (c) => { window.__marcas += 1; return m(c); }; });
+  const [img] = await Promise.all([p.waitForEvent("popup"), p.click("#directo-categorias button:has-text('Imágenes para redes de la ronda 1')")]);
+  await img.waitForFunction(() => /lista/.test((document.getElementById("estado") || {}).textContent || ""), null, { timeout: 20000 });
+  const hoja = await img.evaluate(() => [document.querySelector("h1").textContent, document.getElementById("estado").textContent,
+    [...document.querySelectorAll("figure")].map((f) => [f.querySelector("figcaption").textContent, f.querySelector("img").alt, f.querySelector("img").naturalWidth + "x" + f.querySelector("img").naturalHeight, f.querySelector("a").getAttribute("download")])]);
+  igual("una imagen por partida terminada (la que se juega, no: sería en vivo) y la clasificación provisional",
+    [hoja[0], hoja[1], hoja[2].map((x) => x[0]), hoja[2].map((x) => x[3]), hoja[2][0][2]],
+    ["Imágenes para redes · Sub-12 · Ronda 1", "2 imágenes listas. Sin imagen todavía (se siguen jugando o no tienen tablero): la mesa 1.",
+      ["Mesa 2 · Sub-12 R1 blancas 2 – Sub-12 R1 negras 2 · 0–1: ganan las negras", "Clasificación (provisional)"],
+      ["sub-12-ronda-1-mesa-2.png", "sub-12-ronda-1-clasificacion.png"], "1080x1350"]);
+  igual("cada una con su texto alternativo, con el resultado escrito", hoja[2][0][1], "Mesa 2: Sub-12 R1 blancas 2 (blancas) contra Sub-12 R1 negras 2 (negras), 0–1: ganan las negras. Posición final.");
+  igual("con la marca de agua (la de la mesa la pone TablaImagen.marcar)", await p.evaluate(() => window.__marcas), 1);
+  // La posición final está dibujada: la dama negra en h4 (casilla oscura, la pieza oscura en su centro).
+  const pix = await p.evaluate(async () => {
+    const c = await PareoDGTImagenes.mesa({ mesa: 2, blancas: "A", negras: "B", resultado: "0-1", fen: "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3", ultima: "d8h4", jugadas: 4 }, { categoria: "Sub-12", ronda: 1 });
+    const x = c.getContext("2d"), cas = 900 / 8, bx = 90, by = 236;
+    const en = (col, fil) => [...x.getImageData(Math.round(bx + col * cas + cas / 2), Math.round(by + fil * cas + cas * 0.55), 1, 1).data].slice(0, 3);
+    return { h4: en(7, 4), a5: en(0, 3), banda: [...x.getImageData(10, 10, 1, 1).data].slice(0, 3) };
+  });
+  cierto("la imagen: la banda azul arriba y la dama negra en h4, encima de la casilla marcada", pix.banda.join() === "28,56,112" && pix.h4.every((v) => v < 90) && pix.a5.some((v) => v > 120), JSON.stringify(pix));
+  const [bajada] = await Promise.all([img.waitForEvent("download"), img.click("figure a")]);
+  igual("se baja con su nombre", bajada.suggestedFilename(), "sub-12-ronda-1-mesa-2.png");
+  await img.close();
+
+  // 5. El informe: la jugada más pensada, las partidas con apuro y los comentarios.
+  await p.click("#btn-directo-informe");
+  const lineas = await p.$$eval("#directo-informe-lista li", (l) => l.map((x) => x.textContent));
+  cierto("el informe dice la jugada más pensada, con su mesa", lineas.some((l) => /^La jugada más pensada: 1… e5, en la mesa 1 de Sub-12 \(0:0[12]\)\.$/.test(l)), lineas.join(" | "));
+  cierto("las partidas que llegaron al apuro y los comentarios", lineas.includes("Partidas que llegaron al apuro de tiempo (menos de un minuto en el reloj): 1.") && lineas.includes("Comentarios puestos para Lichess: 1."), lineas.join(" | "));
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
+async function pruebaNube(browser) {
+  console.log("\n=== pareo-dgt.html: el respaldo automático en la nube ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+  await ctx.route("https://lichess.org/**", (r) => r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" }));
+  await p.addInitScript(() => { window.PAREO_DGT_NUBE_MS = 400; });
+  await p.addInitScript(preparar);
+  await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+  await p.waitForTimeout(1500);
+  igual("sin puertos conectados no sube nada (una computadora nueva no pisa el respaldo bueno)", await p.evaluate(() => [window.__subidasNube || 0, localStorage.getItem("prueba-nube")]), [0, null]);
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  const fila = "#directo-tableros tr:has(th:has-text('10001')) ";
+  await p.selectOption(fila + "select[aria-label^='Categoría']", "111");
+  await p.fill(fila + "input[aria-label^='Mesa']", "1");
+  await p.dispatchEvent(fila + "input[aria-label^='Mesa']", "change");
+  await p.evaluate(() => window.__jugar(0, "e4", 3));
+  await p.waitForFunction(() => /e4/.test(localStorage.getItem("prueba-nube") || ""), null, { timeout: 15000 });
+  const nube = await p.evaluate(() => JSON.parse(localStorage.getItem("prueba-nube")));
+  igual("con los puertos conectados se guarda sola: la misma copia del .json, de su dueño, sin la clave de Lichess",
+    [nube.dueno_id, nube.copia.tipo, Object.keys(nube.copia.claves).sort().join(","), JSON.stringify(nube).includes("lip_prueba")],
+    ["a", "pareo-dgt-copia", "pareo-dgt,pareo-dgt-directo", false]);
+  cierto("y lo dice, con la hora", /^Respaldo en la nube guardado a las .+\. Se guarda solo cada poco si algo cambió\.$/.test(await p.textContent("#directo-nube-estado")), await p.textContent("#directo-nube-estado"));
+  const antes = await p.evaluate(() => window.__subidasNube);
+  await p.waitForTimeout(1500);
+  igual("si nada cambió, no vuelve a subir", await p.evaluate(() => window.__subidasNube), antes);
+  await p.evaluate(() => { window.__nubeFalla = true; window.__jugar(0, "e5", 3); });
+  await p.waitForFunction(() => /^No se pudo guardar/.test(document.getElementById("directo-nube-estado").textContent), null, { timeout: 15000 });
+  cierto("sin internet, lo dice (en rojo y escrito) y recuerda la copia en archivo", /^No se pudo guardar el respaldo en la nube \(sin internet\): se vuelve a intentar solo\. Mientras, «Bajar la copia» sigue sirviendo\.$/.test(await p.textContent("#directo-nube-estado")) &&
+    await p.evaluate(() => document.getElementById("directo-nube-estado").dataset.error === "1"));
+  await p.evaluate(() => { window.__nubeFalla = false; });
+  await p.waitForFunction(() => /e5/.test(localStorage.getItem("prueba-nube") || ""), null, { timeout: 15000 });
+  cierto("al volver internet, sube lo que faltaba", true);
+
+  // Otra computadora: sin nada de la transmisión (solo la nube, que es otra cuenta en la vida real... aquí la misma).
+  await p.evaluate(() => { for (const k of ["pareo-dgt", "pareo-dgt-directo", "pareo-dgt-directo-archivo", "pareo-dgt-reloj", "prueba-permiso"]) localStorage.removeItem(k); localStorage.setItem("pareo-dgt", JSON.stringify({ torneos: [] })); });
+  await p.reload({ waitUntil: "networkidle" });
+  await p.click("#directo-otra summary");
+  await p.click("#directo-nube-traer");
+  await p.waitForSelector("text=¿Traer el respaldo de la nube?", { timeout: 10000 });
+  cierto("antes de reemplazar, pregunta, con la fecha y la hora del respaldo", /^Respaldo encontrado: del .+ a las .+\.$/.test(await p.textContent("#directo-nube-estado")), await p.textContent("#directo-nube-estado"));
+  await Promise.all([p.waitForNavigation({ waitUntil: "networkidle" }), p.getByRole("button", { name: "Traer el respaldo", exact: true }).click()]);
+  const traido = await p.evaluate(() => [JSON.parse(localStorage.getItem("pareo-dgt")).torneos.length, /e5/.test(localStorage.getItem("pareo-dgt-directo") || ""), document.getElementById("directo-otra-estado").textContent]);
+  igual("trae las categorías y las partidas, y dice qué sigue", [traido[0], traido[1], /^Copia cargada\. Conecta Lichess/.test(traido[2])], [2, true, true]);
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   pruebaPiezas();
   await pruebaCadena();
@@ -1846,7 +2042,7 @@ async function pruebaSiete(browser) {
   try {
     // --solo=pruebaSeis corre solo esa (para ir más rápido al arreglar una).
     const solo = (process.argv.find((x) => x.startsWith("--solo=")) || "").slice(7);
-    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete]) {
+    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube]) {
       if (!solo || prueba.name === solo) await prueba(browser);
     }
   } finally {

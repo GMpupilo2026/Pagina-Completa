@@ -21927,6 +21927,76 @@ sigue la partida), el aviso sin red, el PGN de respaldo con la jugada hecha
 sin red, y que al volver Lichess la recibe. Si no se mueve la partida
 guardada, o si se quita la detección de la falta de red, la prueba falla.
 
+#### La sexta tanda: mesas para mirar, tiempo por jugada, comentarios, jugada ilegal con su regla e imágenes para redes
+
+El dueño la pidió el 10/12/2026 («haz todas»), después de la quinta. Seis
+piezas; la última, el respaldo en la nube, con una tabla nueva que el dueño
+autorizó («Sí, aplica la migración del respaldo»).
+
+- **Las mesas para mirar** (`momentosDe`, `pintarDestacadas`): en la sala,
+  una franja arriba con hasta tres mesas y, en cada una, «★ Para mirar: …»
+  con el porqué escrito y un borde. Es para quien maneja OBS: saber a qué
+  mesa llevar la cámara. Los motivos son un mate a la vista (5 o menos) o un
+  vuelco de la evaluación (25 puntos o más en la barra con una jugada), solo
+  con la evaluación (que exige 15 min de retraso), y el apuro de tiempo (menos
+  de un minuto en el reloj). Todo sobre lo que muestra la sala: con retraso,
+  el apuro es el de hace esos minutos, no el de ahora. «Marcar las mesas para
+  mirar» viene marcado; sin él no hay franja ni borde, pero el reloj sigue
+  diciendo «apuro».
+- **El tiempo por jugada**: cada tarjeta dice cuánto pensó la última jugada y
+  cuánto lleva pensando el que está en turno (la diferencia entre las horas
+  de las jugadas, que ya guardaba la línea de tiempo), y el reloj en apuro
+  lleva «apuro» escrito además del color (#fca5a5 sobre #12263f, 8:1). El
+  informe del día suma las partidas que llegaron al apuro y la jugada más
+  pensada.
+- **Los comentarios en vivo** (panel de la mesa): se escriben para la última
+  jugada y van a Lichess en el mismo `{ }` que su reloj (`textoPgn` con
+  `comentarios`), así el retraso de Lichess los guarda con su jugada. En la
+  sala sale el último comentario de una jugada que ya se ve
+  (`comentarioHasta`): con retraso, espera con ella. Se limpian
+  (`limpiarComentario`): sin llaves ni saltos de línea, que romperían el PGN,
+  y sin «[%», que Lichess leería como una orden. Se guardan con la partida
+  (`comentarios`), así pasan a otra computadora con la copia.
+- **La jugada ilegal con su regla** (`DgtLector.jugadaProbable`): el texto
+  cita el artículo de las Leyes de la FIDE del porqué (3.1 una pieza propia,
+  3.2–3.8.1 cómo se mueve cada pieza, 3.5 saltar por encima de otra, 3.8.2 el
+  enroque, 3.9.2 el rey en jaque). Saltar por encima se distingue de «no se
+  mueve así»: un alfil de c1 a g5 con el peón en d2 va por su diagonal. Jugar
+  fuera de turno no cita artículo. Aparte, en `sancion`, va qué hace el árbitro
+  si ya se apretó el reloj (art. 7.5: la posición de antes, la misma pieza si
+  puede, dos minutos al rival, uno en blitz, y la segunda pierde). La sanción
+  sale en el aviso y en el panel de la computadora, no en la versión corta
+  para la tablet del árbitro: no cabe en sus 480 caracteres.
+- **Las imágenes para redes** (`js/pareo-dgt-imagenes.js`, «Imágenes para
+  redes de la ronda N» en la lista de categorías): una imagen de 1080 × 1350
+  por cada partida TERMINADA, con la posición final, la última jugada
+  marcada, los nombres con Elo y el resultado escrito entero («0–1: ganan las
+  negras»), y otra con la clasificación (TablaImagen, «provisional» si queda
+  alguna partida). Todas con la marca de agua. Las que se siguen jugando no
+  salen (sería la posición en vivo, publicada sin el retraso) y la hoja dice
+  cuáles faltan. Cada una lleva su texto alternativo y su botón de bajar.
+- **El respaldo automático en la nube** (`js/pareo-dgt-otra.js`, migración
+  `pareo_dgt_respaldo`): la misma copia del .json de «Bajar la copia para otra
+  computadora» se guarda sola cada 2 minutos si algo cambió, en una fila por
+  cuenta que solo ve, cambia y borra su dueño (RLS con
+  `dueno_id = (select auth.uid())`; ni administración la lee: es el estado de
+  trabajo de una computadora). La clave de Lichess no va, como en el .json.
+  **Solo sube la computadora que tiene puertos conectados**: una computadora
+  nueva que abre la página no pisa el respaldo bueno antes de traerlo, y por
+  eso las instrucciones dicen «Traer el respaldo de la nube» ANTES de
+  conectar los puertos. La hora la pone la base (trigger), no el navegador.
+  Sin internet lo dice y se vuelve a intentar solo; el .json sigue sirviendo
+  para cuando no hay red. Se comprobó impersonando dos cuentas en SQL: cada
+  una ve y cambia solo la suya, y no puede escribir la de otra.
+- `verificar-pareo-dgt-lector.js`: los artículos y la sanción (sin
+  navegador) y `pruebaOcho` (el comentario limpio en el PGN y en la sala, el
+  apuro y la franja, la sala con retraso que no adelanta nada, sin marcar, las
+  imágenes con sus textos y la marca de agua, y el informe) y `pruebaNube`
+  (sin puertos no sube, sube sola y no repite, sin internet, y traerla en
+  otra computadora). Si la sala
+  muestra el comentario de una jugada que todavía no se ve, o las imágenes
+  incluyen una partida en juego, la prueba falla.
+
 #### La quinta tanda: armado, evaluación, clasificación en vivo, códigos QR, informe del día y atajos
 
 El dueño la pidió el 10/12/2026 («haz todas»), después de la cuarta. Seis

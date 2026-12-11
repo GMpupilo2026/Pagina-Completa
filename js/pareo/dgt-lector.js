@@ -46,7 +46,9 @@
  *   DgtLector.leerReloj(datos)            → { derecha, izquierda, corriendo, turno, sinReloj } | null
  *   DgtLector.crearPartida(Chess, opc)    → la partida de un tablero (ver abajo);
  *                                           opc.guardada: lo que dio p.guardar(), para seguirla
- *   DgtLector.textoPgn(jugadas, tiempos, resultado) → «1. e4 { [%clk 0:04:58] } … 1-0»
+ *   DgtLector.textoPgn(jugadas, tiempos, resultado, comentarios) → «1. e4 { [%clk 0:04:58] } … 1-0»
+ *       comentarios: { índice de la jugada (0 = la primera): texto }, el del
+ *       comentarista; va en el mismo { } que el reloj, como lo lee Lichess.
  *   DgtLector.reglasDeTablas(Chess, jugadas) → { repeticion, cincuenta, automatica }: la triple
  *                                           repetición y las 50 jugadas sobre la posición de ahora
  *   DgtLector.armadoInicial(casillas)   → { orientacion, diferencias }: lo que tiene encima contra la
@@ -203,7 +205,12 @@
   // las piezas: lo que se movió de una casilla a otra, y por qué chess.js no
   // lo acepta (fuera de turno, deja al rey en jaque, esa pieza no se mueve
   // así). Es lo que el árbitro necesita para ir a la mesa sabiendo qué mirar.
-  //   jugadaProbable(Chess, fen, piezas) → { jugada, color, legal, motivo, antes, texto } | null
+  //   jugadaProbable(Chess, fen, piezas) → { jugada, color, legal, motivo, articulo, antes, texto, sancion } | null
+  //   articulo: el de las Leyes del Ajedrez de la FIDE que dice por qué no
+  //   vale (3.1 a 3.9); sancion: qué hace el árbitro si ya se apretó el reloj
+  //   (art. 7.5), solo con una jugada ilegal. El texto lleva el artículo; la
+  //   sanción va aparte, porque la versión corta para la tablet del árbitro
+  //   (480 caracteres) no la aguanta.
   //   fen: la posición de la partida; piezas: la parte de piezas de un FEN con
   //   el tablero de verdad. Sin diferencias, null.
   const LETRA_ES = { k: "R", q: "D", r: "T", b: "A", n: "C", p: "" };
@@ -252,25 +259,45 @@
     : LETRA_ES[j.pieza.toLowerCase()] + j.from + (j.captura ? "x" : "-") + j.to + (j.promo ? "=" + LETRA_ES[j.promo] : "");
 
   // ¿Por qué chess.js no acepta esa jugada? null si es legal.
-  function motivoDe(Chess, fen, j) {
+  // El artículo de las Leyes de la FIDE de cómo se mueve cada pieza.
+  const ART_PIEZA = { b: "3.2", r: "3.3", q: "3.4", n: "3.6", p: "3.7", k: "3.8.1" };
+  const SANCION = "Si ya apretó el reloj, es una jugada ilegal completada (art. 7.5): se vuelve a la posición de antes y juega con la misma pieza si puede (art. 4.3); " +
+    "el rival recibe dos minutos más (uno en blitz), y la segunda jugada ilegal completada del mismo jugador pierde la partida (tablas si el rival ya no puede dar mate). Lo decide el árbitro.";
+  // ¿Un alfil, una torre o una dama que va por su línea pero con algo en medio? (art. 3.5)
+  function salta(ch, j) {
+    const t = j.pieza.toLowerCase();
+    if (!"brq".includes(t)) return false;
+    const f0 = j.from.charCodeAt(0) - 97, r0 = Number(j.from[1]), f1 = j.to.charCodeAt(0) - 97, r1 = Number(j.to[1]);
+    const df = f1 - f0, dr = r1 - r0;
+    const recta = df === 0 || dr === 0, diagonal = Math.abs(df) === Math.abs(dr);
+    if (!((t === "r" && recta) || (t === "b" && diagonal) || (t === "q" && (recta || diagonal)))) return false;
+    const n = Math.max(Math.abs(df), Math.abs(dr));
+    for (let i = 1; i < n; i++) if (ch.get(String.fromCharCode(97 + f0 + Math.sign(df) * i) + (r0 + Math.sign(dr) * i))) return true;
+    return false;
+  }
+  function porQue(Chess, fen, j) {
     const c = colorDe(j.pieza);
     const partes = fen.split(" ");
     const enTurno = partes[1] === c;
     const igual = (m) => m.from === j.from && m.to === j.to && (!j.promo || m.promotion === j.promo);
-    if (enTurno && new Chess(fen).moves({ verbose: true }).some(igual)) return null;
+    if (enTurno && new Chess(fen).moves({ verbose: true }).some(igual)) return { motivo: null, articulo: null };
     const fuera = enTurno ? "" : "le tocaba a " + colorTxt(partes[1]);
     // Las jugadas de ese color, como si le tocara (sin el al paso: ese derecho
     // era de quien estaba en turno).
     const suyo = new Chess();
-    if (!suyo.load([partes[0], c, partes[2], enTurno ? partes[3] : "-", partes[4] || "0", partes[5] || "1"].join(" "))) return fuera || "no es una jugada posible";
-    let porque = "";
-    if (j.comePropia) porque = "cae sobre una pieza de su propio color";
-    else if (!suyo.moves({ legal: false, verbose: true }).some(igual))
-      porque = esEnroque(j) ? "no se puede enrocar así (el rey o la torre ya se movieron, o el rey está en jaque o pasa por una casilla atacada)"
-        : NOMBRE_ES[j.pieza.toLowerCase()] + " no se mueve así";
-    else if (!suyo.moves({ verbose: true }).some(igual)) porque = suyo.in_check() ? "su rey estaba en jaque y esa jugada no lo saca del jaque" : "deja a su propio rey en jaque";
-    if (fuera && porque) return fuera + ", y además " + porque;
-    return fuera || porque || null;
+    if (!suyo.load([partes[0], c, partes[2], enTurno ? partes[3] : "-", partes[4] || "0", partes[5] || "1"].join(" "))) return { motivo: fuera || "no es una jugada posible", articulo: null };
+    let porque = "", articulo = null;
+    if (j.comePropia) { porque = "cae sobre una pieza de su propio color"; articulo = "3.1"; }
+    else if (!suyo.moves({ legal: false, verbose: true }).some(igual)) {
+      if (esEnroque(j)) { porque = "no se puede enrocar así (el rey o la torre ya se movieron, o el rey está en jaque o pasa por una casilla atacada)"; articulo = "3.8.2"; }
+      else if (salta(suyo, j)) { porque = NOMBRE_ES[j.pieza.toLowerCase()] + " no puede saltar por encima de otra pieza"; articulo = "3.5"; }
+      else { porque = NOMBRE_ES[j.pieza.toLowerCase()] + " no se mueve así"; articulo = ART_PIEZA[j.pieza.toLowerCase()]; }
+    } else if (!suyo.moves({ verbose: true }).some(igual)) {
+      porque = suyo.in_check() ? "su rey estaba en jaque y esa jugada no lo saca del jaque" : "deja a su propio rey en jaque";
+      articulo = "3.9.2";
+    }
+    if (fuera && porque) return { motivo: fuera + ", y además " + porque, articulo };
+    return { motivo: fuera || porque || null, articulo: porque ? articulo : null };
   }
 
   function jugadaProbable(Chess, fen, piezas) {
@@ -279,13 +306,13 @@
     for (let i = 0; i < 64; i++) if (a[i] !== b[i]) dif.push(i);
     if (!dif.length) return null;
     const armar = (j, fenDe, antes) => {
-      const motivo = motivoDe(Chess, fenDe, j);
+      const { motivo, articulo } = porQue(Chess, fenDe, j);
       const color = colorTxt(colorDe(j.pieza));
       const jugada = escribir(j);
       const que = esEnroque(j) ? "el enroque " + jugada : jugada + " (" + NOMBRE_ES[j.pieza.toLowerCase()] + " de " + j.from + " a " + j.to + ")";
       const texto = "Según las piezas, " + (antes ? "después de " + antes + ", " : "") + color + " jugaron " + que +
-        (motivo ? ": es ilegal, porque " + motivo + "." : ", que es legal: el tablero no la registró (quizá una pieza quedó mal apoyada).");
-      return { jugada, color, legal: !motivo, motivo, antes: antes || null, texto };
+        (motivo ? ": es ilegal, porque " + motivo + (articulo ? " (Leyes de la FIDE, art. " + articulo + ")" : "") + "." : ", que es legal: el tablero no la registró (quizá una pieza quedó mal apoyada).");
+      return { jugada, color, legal: !motivo, motivo, articulo: motivo ? articulo : null, antes: antes || null, texto, sancion: motivo ? SANCION : null };
     };
     const j = comoUnaJugada(a, b);
     if (j) return armar(j, fen);
@@ -301,7 +328,7 @@
       if (j2) { const r = armar(j2, fen2, espSan(m.san)); if (!r.legal) return r; }
     }
     // Ni una ni dos: se dice qué casillas no cuadran.
-    const solo = (texto) => ({ jugada: null, color: null, legal: false, motivo: null, antes: null, texto });
+    const solo = (texto) => ({ jugada: null, color: null, legal: false, motivo: null, articulo: null, antes: null, texto, sancion: null });
     if (dif.length === 1) {
       const i = dif[0];
       if (b[i] === ".") return solo("Según las piezas, falta " + conColor(a[i]) + " en " + nombre(i) + ": ¿se cayó o la levantaron?");
@@ -761,12 +788,17 @@
   }
 
   // Las jugadas en PGN, con el reloj de cada una ({ [%clk 0:04:58] }).
-  function textoPgn(jugadas, tiempos, resultado) {
+  // Un comentario escrito por una persona, sin nada que rompa el PGN: sin
+  // llaves, sin saltos de línea y sin «[%», que Lichess leería como una orden.
+  const limpiarComentario = (t) => String(t == null ? "" : t).replace(/[{}\r\n\t]/g, " ").replace(/\[%/g, "[ %").replace(/\s+/g, " ").trim().slice(0, 300);
+  function textoPgn(jugadas, tiempos, resultado, comentarios) {
     const partes = [];
     for (let i = 0; i < jugadas.length; i++) {
       if (i % 2 === 0) partes.push(i / 2 + 1 + ".");
       partes.push(jugadas[i]);
-      if (tiempos && tiempos[i] != null) partes.push("{ [%clk " + reloj(tiempos[i]) + "] }");
+      const c = comentarios && comentarios[i] != null ? limpiarComentario(comentarios[i]) : "";
+      const clk = tiempos && tiempos[i] != null ? "[%clk " + reloj(tiempos[i]) + "]" : "";
+      if (c || clk) partes.push("{ " + [c, clk].filter(Boolean).join(" ") + " }");
     }
     partes.push(resultado || "*");
     return partes.join(" ");
@@ -999,7 +1031,7 @@
     return out;
   }
 
-  const api = { CMD, MSG, INICIAL, LETRA, suma, direccion, pedido, crearFlujo, leerBus, leerReloj, leerMemoria, colocacion, jugadaProbable, crearPartida, textoPgn, partidasDeMemoria, reglasDeTablas, armadoInicial, textoArmado, crearCadena };
+  const api = { CMD, MSG, INICIAL, LETRA, suma, direccion, pedido, crearFlujo, leerBus, leerReloj, leerMemoria, colocacion, jugadaProbable, crearPartida, textoPgn, limpiarComentario, partidasDeMemoria, reglasDeTablas, armadoInicial, textoArmado, crearCadena };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.DgtLector = api;
 })(typeof self !== "undefined" ? self : this);

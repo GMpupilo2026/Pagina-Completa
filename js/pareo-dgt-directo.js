@@ -28,6 +28,9 @@
     const ESPERA_MS = 300;       // una respuesta: 80 ms dice DGT, más lo que tarda el USB
     const RONDAS_GUARDADAS = 3;  // por categoría, las últimas rondas con sus partidas
     const EVAL_MIN = 15;         // la evaluación del motor en la sala: con 15 min o más de retraso
+    const APURO_S = 60;          // apuro de tiempo: al que está en turno le queda menos de un minuto
+    const VUELCO = 25;           // «la evaluación cambió»: 25 puntos o más en la barra (de 0 a 100) con una jugada
+    const MATE_CERCA = 5;        // «mate a la vista»: el motor ve mate en 5 o menos
     const API = () => window.PareoDGTPagina;
     // Una pieza en la mano dura segundos; más que esto sin coincidir con
     // ninguna jugada es una pieza mal puesta o una jugada ilegal.
@@ -160,7 +163,8 @@
         // chess-results que ya se le puso. Para «cuadrar los resultados» (ver resultadosQueNoCuadran).
         t.juego = { tnr, ronda, partida: DgtLector.crearPartida(Chess, guardada ? { guardada } : {}),
             propio: (guardada && guardada.propio) || null, bandera: (guardada && guardada.bandera) || null, oficial: (guardada && guardada.oficial) || null,
-            puesto: (guardada && guardada.puesto) || null };   // puesto: el que se eligió a mano en la lista
+            puesto: (guardada && guardada.puesto) || null,   // puesto: el que se eligió a mano en la lista
+            comentarios: (guardada && guardada.comentarios) || null };   // los del comentarista: { jugada (0 = la primera): texto }
         t.rehechas = null;
         t.vistos = -1;
         if (repetir) {
@@ -198,7 +202,7 @@
         const a = asignacion(t.dir);
         if (!j || !j.tnr || !j.ronda || !a || a.tnr !== j.tnr) return;
         const k = clave(j.tnr, j.ronda);
-        const g = Object.assign(j.partida.guardar(), { mesa: a.mesa }, j.propio ? { propio: j.propio } : {}, j.bandera ? { bandera: j.bandera } : {}, j.oficial ? { oficial: j.oficial } : {}, j.puesto ? { puesto: j.puesto } : {});
+        const g = Object.assign(j.partida.guardar(), { mesa: a.mesa }, j.propio ? { propio: j.propio } : {}, j.bandera ? { bandera: j.bandera } : {}, j.oficial ? { oficial: j.oficial } : {}, j.puesto ? { puesto: j.puesto } : {}, j.comentarios && Object.keys(j.comentarios).length ? { comentarios: j.comentarios } : {});
         estado.juegos[k] = estado.juegos[k] || {};
         if (JSON.stringify(estado.juegos[k][t.dir]) === JSON.stringify(g)) return;
         // Una mesa, un tablero: si la tenía otro en esta ronda sin jugadas, la suelta.
@@ -558,7 +562,7 @@
         for (const g of Object.values(estado.juegos[k] || {})) {
             const res = resultadoDeMesa(r, g.mesa) || g.resultado;
             if (!g.jugadas.length && res === "*") continue;
-            jugadas[g.mesa] = { texto: DgtLector.textoPgn(g.jugadas, g.tiempos, res), resultado: res };
+            jugadas[g.mesa] = { texto: DgtLector.textoPgn(g.jugadas, g.tiempos, res, g.comentarios), resultado: res };
         }
         // Las mesas sin tablero (o que no se transmiten) también llevan el
         // resultado de chess-results.
@@ -656,6 +660,7 @@
                 enlace("PGN de todo el torneo", { tnr: it.tnr, todo: "1" });
                 if (it.rondas.length) enlace("Resultados de la ronda " + it.rondas[0], { tnr: it.tnr, resultados: it.rondas[0] });
                 if (it.qr) enlace("Códigos QR de la ronda " + it.qr, { tnr: it.tnr, qr: it.qr });
+                if (it.rondas.length) enlace("Imágenes para redes de la ronda " + it.rondas[0], { tnr: it.tnr, imagenes: it.rondas[0] });
             }
             ul.append(li);
         }
@@ -731,6 +736,28 @@
         return "Mesa " + x.mesa + " · " + x.blancas + " – " + x.negras + ": " + (x.oficial ? "" : "sin resultado todavía; ") + dice.join("; ") +
             (x.noCuadra ? ". NO CUADRA: " + (x.noCuadra.pantalla ? "aquí se anotó " : "el tablero dice ") + textoRes(x.noCuadra.tablero) : "") + ".";
     }
+    // Lo que necesita «Imágenes para redes»: las mesas TERMINADAS con su
+    // posición final (las que se siguen jugando no: sería la posición en vivo,
+    // sin el retraso) y la clasificación, si es la última ronda.
+    function datosImagenes(tnr, n) {
+        const r = API() ? API().ronda(tnr, n) : null;
+        const elos = new Map(r ? PareoDGT.partidas(r.pareo, { mesas: r.mesas }).map((m) => [m.mesa, [m.blancas.elo || 0, m.negras.elo || 0]]) : []);
+        const mesas = [], pendientes = [];
+        for (const x of mesasDeRonda(tnr, n)) {
+            const res = x.oficial || x.puesto || x.propio || (x.g && x.g.resultado !== "*" ? x.g.resultado : null);
+            if (!x.g || !x.g.jugadas.length || !x.terminada || !res) { pendientes.push(x.mesa); continue; }
+            const ch = new Chess();
+            let ultima = null;
+            for (const san of x.g.jugadas) { const m = ch.move(san); if (!m) break; ultima = m.from + m.to; }
+            const [eloB, eloN] = elos.get(x.mesa) || [0, 0];
+            mesas.push({ mesa: x.mesa, blancas: x.blancas, negras: x.negras, eloB, eloN, resultado: res, fen: ch.fen(), ultima, jugadas: x.g.jugadas.length });
+        }
+        const ultimaRonda = API() && API().ronda(tnr) && API().ronda(tnr).ronda === n;
+        const cl = ultimaRonda ? clasificacionEnVivo(tnr, 0) : null;
+        return { categoria: nombreDe(tnr), ronda: n, mesas, pendientes,
+            clasificacion: cl && !cl.sinPuntos ? { enJuego: cl.enJuego, filas: cl.filas.map((x) => ({ pos: x.pos, nombre: x.nombre, puntosTexto: puntosTexto(x.puntos) })) } : null };
+    }
+
     function verResultados(tnr, n) {
         const xs = mesasDeRonda(tnr, n);
         $("directo-resultados").hidden = false;
@@ -956,7 +983,7 @@
                     texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): hace " + Math.round((Date.now() - desde) / 1000) + " s que no coincide con ninguna jugada. " +
                         (jp ? jp.texto + " " : "") +
                         d.slice(0, 6).map((x) => x.casilla + ": en el tablero " + NOMBRE_PIEZA[x.tablero] + ", en la partida " + NOMBRE_PIEZA[x.partida]).join("; ") + (d.length > 6 ? "…" : "") +
-                        ". ¿Una pieza mal puesta o una jugada ilegal?" });
+                        ". ¿Una pieza mal puesta o una jugada ilegal?" + (jp && jp.sancion ? " " + jp.sancion : "") });
             }
             const b = p.resultado() === "*" ? p.bandera() : null;
             if (b) out.push({ clave: "bandera-" + t.dir + "-" + t.juego.ronda, tipo: "aviso", donde: dondeEsta(t),
@@ -1200,7 +1227,11 @@
         "aside h2{font-size:1.15rem;color:#fff;margin:6px 0}aside .nota{font-size:.9rem;color:#cbd5e1;margin:0 0 6px}" +
         "aside table{width:100%;border-collapse:collapse;font-size:1rem}aside th{text-align:left;color:#cbd5e1;font-weight:600;padding:2px 4px}" +
         "aside td{padding:3px 4px;border-top:1px solid #23415f}aside td.pts,aside th.pts{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}" +
-        "aside .juega{font-size:.8rem;color:#fcd34d;font-weight:600}.solo-clas aside table{font-size:1.25rem}";
+        "aside .juega{font-size:.8rem;color:#fcd34d;font-weight:600}.solo-clas aside table{font-size:1.25rem}" +
+        // Para mirar: borde y franja amarillos, y siempre el porqué escrito. Apuro: el reloj en rojo claro y «apuro» escrito.
+        "article.destacada{outline:4px solid #fcd34d;outline-offset:-2px}.destacar{background:#fcd34d;color:#0b1a2b;font-weight:700;border-radius:6px;padding:2px 6px;margin:4px 0;font-size:.95rem}" +
+        "#sala-destacadas{margin:0 20px 12px;background:#fcd34d;color:#0b1a2b;font-weight:700;font-size:1.15rem;border-radius:10px;padding:8px 14px}" +
+        ".jug .apuro{color:#fca5a5}.pensar{font-size:.9rem;color:#cbd5e1;margin-top:2px;font-variant-numeric:tabular-nums}.coment{font-size:.95rem;color:#e2e8f0;font-style:italic;margin-top:4px}";
     // «Para video (OBS)»: fondo magenta puro, que OBS quita con el filtro Clave
     // de croma en «Magenta» (ningún tablero ni texto lleva ese color; el verde
     // sí podría: hay casillas verdes). El encabezado y cada mesa conservan su
@@ -1237,10 +1268,10 @@
     function textoSalas() {
         const abiertas = [...salas.values()];
         if (!abiertas.length) return "";
-        if (abiertas.length === 1 && !abiertas[0].tnr && !abiertas[0].conRetraso && !abiertas[0].video && !abiertas[0].mesas && !abiertas[0].conEval && (abiertas[0].ver || "mesas") === "mesas") return "La sala está abierta en otra ventana: llévala al proyector y pon pantalla completa (F11).";
+        if (abiertas.length === 1 && !abiertas[0].tnr && !abiertas[0].conRetraso && !abiertas[0].video && !abiertas[0].mesas && !abiertas[0].conEval && abiertas[0].destacar !== false && (abiertas[0].ver || "mesas") === "mesas") return "La sala está abierta en otra ventana: llévala al proyector y pon pantalla completa (F11).";
         return (abiertas.length === 1 ? "Abierta en otra ventana: " : "Abiertas en otras ventanas: ") +
             abiertas.map((x) => (x.tnr ? nombreDe(x.tnr) : "todas las categorías") + (x.mesas ? ", " + textoMesas(x.mesas) : "") + (x.conRetraso ? " (con " + minutosRetraso() + " min de retraso)" : "") + (x.video ? " (para video: fondo magenta)" : "") +
-                (x.conEval ? " (con la evaluación del motor)" : "") + (x.ver === "clas" ? " (solo la clasificación en vivo)" : x.ver === "mesas-clas" ? " (con la clasificación en vivo)" : "")).join("; ") +
+                (x.conEval ? " (con la evaluación del motor)" : "") + (x.destacar === false ? " (sin marcar las mesas para mirar)" : "") + (x.ver === "clas" ? " (solo la clasificación en vivo)" : x.ver === "mesas-clas" ? " (con la clasificación en vivo)" : "")).join("; ") +
             ". Lleva cada una a su pantalla y pon pantalla completa (F11).";
     }
 
@@ -1253,17 +1284,18 @@
         // La evaluación del motor, solo para el público y con 15 min o más de
         // retraso: en vivo, alguien en la sala podría soplársela a un jugador.
         const conEval = !!($("directo-sala-eval") && $("directo-sala-eval").checked);
+        const destacar = !($("directo-sala-destacar") && !$("directo-sala-destacar").checked);
         if (conEval && !(conRetraso && minutosRetraso() >= EVAL_MIN)) {
             $("directo-sala-texto").textContent = "La evaluación del motor va solo con «Con el retraso de Lichess» y " + EVAL_MIN + " minutos o más de retraso (ahora " +
                 (conRetraso ? minutosRetraso() + " min" : "sin retraso") + "): con la partida en vivo, alguien en la sala podría soplársela a un jugador. Sube el retraso en el paso 3 o quita la evaluación.";
             return;
         }
-        const k = (tnr || "todas") + (conRetraso ? "-r" : "") + (video ? "-v" : "") + (conEval ? "-e" : "") + (ver !== "mesas" ? "-" + ver : "") + (mesas ? "-m" + [...mesas].sort((a, b) => a - b).join(".") : "");
+        const k = (tnr || "todas") + (conRetraso ? "-r" : "") + (video ? "-v" : "") + (conEval ? "-e" : "") + (destacar ? "" : "-sd") + (ver !== "mesas" ? "-" + ver : "") + (mesas ? "-m" + [...mesas].sort((a, b) => a - b).join(".") : "");
         const ya = salas.get(k);
         if (ya && !ya.win.closed) { ya.win.focus(); return; }
         const w = window.open("", "pareo-dgt-sala-" + k, "width=1280,height=800");
         if (!w) { $("directo-sala-texto").textContent = "El navegador no dejó abrir la ventana: permite las ventanas emergentes de esta página y vuelve a tocar «Proyectar la sala»."; return; }
-        salas.set(k, { win: w, tnr, conRetraso, video, mesas, ver, conEval });
+        salas.set(k, { win: w, tnr, conRetraso, video, mesas, ver, conEval, destacar });
         const d = w.document;
         d.title = (tnr ? nombreDe(tnr) + " · " : "") + "La sala · Pareo para DGT";
         d.documentElement.lang = "es";
@@ -1318,12 +1350,13 @@
         const c = t.salaRetraso;
         if (c && c.k === k && c.n === linea.length && c.cambios === p.cambios) return c;
         const ch = new Chess();
-        let ultima = null;
-        for (const x of linea.slice(0, k)) { const m = ch.move(x.san); if (!m) break; ultima = m.from + m.to; }
+        let ultima = null, fenAntes = null;
+        for (const x of linea.slice(0, k)) { fenAntes = ch.fen(); const m = ch.move(x.san); if (!m) break; ultima = m.from + m.to; }
         // El reloj de cada uno: lo que le quedó en su última jugada de entonces.
-        const quedan = { w: "", b: "" };
-        linea.slice(0, k).forEach((x, i) => { if (x.reloj != null) quedan[i % 2 ? "b" : "w"] = reloj(x.reloj); });
-        t.salaRetraso = { k, n: linea.length, cambios: p.cambios, fen: ch.fen(), ultima, quedan, todas: k === linea.length };
+        const quedan = { w: "", b: "" }, quedanS = { w: null, b: null };
+        linea.slice(0, k).forEach((x, i) => { if (x.reloj != null) { quedan[i % 2 ? "b" : "w"] = reloj(x.reloj); quedanS[i % 2 ? "b" : "w"] = x.reloj; } });
+        t.salaRetraso = { k, n: linea.length, cambios: p.cambios, fen: ch.fen(), fenAntes, ultima, quedan, quedanS, todas: k === linea.length,
+            penso: k ? linea[k - 1].penso : null, horaUltima: ultimaHora };
         return t.salaRetraso;
     }
 
@@ -1348,13 +1381,25 @@
                 const v = partidaHace(t, retrasoMs);
                 const res = v.todas && p.resultado() !== "*" ? p.resultado() : "*";
                 const san = v.k ? p.linea()[v.k - 1].san : null;
-                return Object.assign(base, { relojB: v.quedan.w, relojN: v.quedan.b, fen: v.fen, ultima: v.ultima,
-                    jugada: res !== "*" ? "Resultado: " + res.replace("1/2-1/2", "½-½") : san ? "Última: " + numeroDe(v.k) + espanol(san) : "Por empezar", aviso: "" });
+                // Al que está en turno le corre el reloj desde su jugada de antes, también con retraso.
+                const turno = v.k % 2 ? "b" : "w";
+                const piensa = res === "*" && v.k && v.horaUltima != null ? Math.max(0, Math.floor((Date.now() - retrasoMs - v.horaUltima) / 1000)) : null;
+                const quedanS = Object.assign({}, v.quedanS);
+                if (piensa != null && quedanS[turno] != null) quedanS[turno] = Math.max(0, quedanS[turno] - piensa);
+                return Object.assign(base, { relojB: v.quedan.w, relojN: v.quedan.b, fen: v.fen, fenAntes: v.fenAntes, ultima: v.ultima,
+                    jugada: res !== "*" ? "Resultado: " + res.replace("1/2-1/2", "½-½") : san ? "Última: " + numeroDe(v.k) + espanol(san) : "Por empezar", aviso: "",
+                    terminada: res !== "*", turno, quedanS, penso: v.penso, piensa, comentario: comentarioHasta(t, v.k) });
             }
             const h = p.jugadas();
             const av = avisos.get(t.dir);
+            const lin = p.linea(), ult = lin.length ? lin[lin.length - 1] : null;
+            const turnoV = h.length % 2 ? "b" : "w";
+            const sw = relojAhora(t, "w"), sb = relojAhora(t, "b");
             return Object.assign(base, {
                 relojB: seg("w"), relojN: seg("b"), fen: p.fen(), ultima: p.ultima(),
+                terminada: p.resultado() !== "*", turno: turnoV, quedanS: { w: sw, b: sb },
+                penso: ult ? ult.penso : null, comentario: comentarioHasta(t, h.length),
+                piensa: p.resultado() === "*" && ult && ult.hora != null ? Math.max(0, Math.floor((Date.now() - ult.hora) / 1000)) : null,
                 jugada: p.resultado() !== "*" ? "Resultado: " + p.resultado().replace("1/2-1/2", "½-½") :
                     h.length ? "Última: " + Math.ceil(h.length / 2) + (h.length % 2 ? ". " : "… ") + espanol(h[h.length - 1]) : "Por empezar",
                 aviso: t.fallas >= 3 ? "Sin señal del tablero" : av ? (/bandera/.test(av.texto) ? "Cayó la bandera" : /el reloj se detuvo/.test(av.texto) ? "Reloj detenido" : "Revisando la posición") : ""
@@ -1387,10 +1432,18 @@
             for (const m of mesas) {
                 if (/^Resultado/.test(m.jugada)) continue;
                 const v = PareoDGTEvaluacion.de(m.fen);
-                if (v) { m.evalTexto = PareoDGTEvaluacion.texto(v); m.evalBlancas = PareoDGTEvaluacion.blancas(v); } else { m.evalTexto = "…"; m.evalBlancas = 50; pedir.push(m.fen); }
+                if (v) { m.evalTexto = PareoDGTEvaluacion.texto(v); m.evalBlancas = PareoDGTEvaluacion.blancas(v); m.evalV = v; } else { m.evalTexto = "…"; m.evalBlancas = 50; pedir.push(m.fen); }
+            }
+            // La posición de antes de la última jugada, para ver si la evaluación cambió mucho (después de las de ahora).
+            for (const m of mesas) {
+                if (/^Resultado/.test(m.jugada) || !m.fenAntes) continue;
+                const va = PareoDGTEvaluacion.de(m.fenAntes);
+                if (va) m.evalAntes = va; else pedir.push(m.fenAntes);
             }
             PareoDGTEvaluacion.pedir(pedir);
         }
+        for (const m of mesas) momentosDe(m, x.destacar !== false);
+        pintarDestacadas(d, mesas, x.destacar !== false && x.ver !== "clas");
         pintarClasificacion(x, d, min);
         // Cada tarjeta se vuelve a dibujar solo si cambió lo suyo.
         const vistas = new Set();
@@ -1401,7 +1454,7 @@
             if (!art) {
                 art = d.createElement("article");
                 art.id = id;
-                art.innerHTML = "<h2></h2><div class='cine-tablero cine-tablero-mini'></div><div class='jug'><span></span><span></span></div><div class='jug'><span></span><span></span></div><div class='ult'></div><div class='eval' hidden><div class='eval-barra' aria-hidden='true'><div class='eval-blancas'></div></div><span class='eval-texto'></span></div><div class='aviso'></div>";
+                art.innerHTML = "<h2></h2><div class='destacar' hidden></div><div class='cine-tablero cine-tablero-mini'></div><div class='jug'><span></span><span></span></div><div class='jug'><span></span><span></span></div><div class='ult'></div><div class='pensar'></div><div class='coment' hidden></div><div class='eval' hidden><div class='eval-barra' aria-hidden='true'><div class='eval-blancas'></div></div><span class='eval-texto'></span></div><div class='aviso'></div>";
             }
             main.append(art);   // en orden: append mueve la que ya estaba
             const firma = JSON.stringify(m);
@@ -1409,9 +1462,19 @@
             art.dataset.firma = firma;
             art.querySelector("h2").textContent = m.titulo;
             const [b, n] = art.querySelectorAll(".jug");
-            b.children[0].textContent = "♔ " + m.blancas; b.children[1].textContent = m.relojB;
-            n.children[0].textContent = "♚ " + m.negras; n.children[1].textContent = m.relojN;
+            b.children[0].textContent = "♔ " + m.blancas; b.children[1].textContent = m.relojB + (m.apuro && m.apuro.w ? " · apuro" : "");
+            n.children[0].textContent = "♚ " + m.negras; n.children[1].textContent = m.relojN + (m.apuro && m.apuro.b ? " · apuro" : "");
+            b.children[1].classList.toggle("apuro", !!(m.apuro && m.apuro.w));
+            n.children[1].classList.toggle("apuro", !!(m.apuro && m.apuro.b));
             art.querySelector(".ult").textContent = m.jugada;
+            art.querySelector(".pensar").textContent = m.pensar || "";
+            const co = art.querySelector(".coment");
+            co.hidden = !m.comentario;
+            co.textContent = m.comentario ? "Comentario (" + m.comentario.jugada + "): " + m.comentario.texto : "";
+            const de = art.querySelector(".destacar");
+            de.hidden = !m.destacar;
+            de.textContent = m.destacar ? "★ Para mirar: " + m.destacar.texto : "";
+            art.classList.toggle("destacada", !!m.destacar);
             art.querySelector(".aviso").textContent = m.aviso;
             const ev = art.querySelector(".eval");
             ev.hidden = m.evalTexto == null;
@@ -1426,6 +1489,59 @@
         for (const art of [...main.children]) if (!vistas.has(art.id)) art.remove();
         if (!d.getElementById("sala-vacia")) { const v = d.createElement("p"); v.id = "sala-vacia"; v.style.padding = "0 20px"; d.body.append(v); }
         d.getElementById("sala-vacia").textContent = mesas.length || x.ver === "clas" ? "" : "Todavía no hay tableros con categoría y mesa" + (x.tnr ? " en esta categoría" : "") + (x.mesas ? " en " + textoMesas(x.mesas) : "") + ".";
+    }
+
+    // ------------------------------------------------------------ momentos para mirar
+
+    // Lo que vale la pena mirar en una mesa ahora (lo que muestra la sala, con
+    // su retraso): un mate a la vista o un vuelco de la evaluación (solo con la
+    // evaluación, que exige 15 min de retraso) y el apuro de tiempo. Para que
+    // quien maneja OBS sepa a qué mesa llevar la cámara. Siempre con el porqué
+    // escrito; nunca solo el color.
+    function momentosDe(m, destacar) {
+        m.apuro = { w: false, b: false };
+        const pensar = [];
+        if (m.penso != null) pensar.push("Última jugada: pensó " + reloj(m.penso));
+        if (m.piensa != null && !m.terminada && m.jugada !== "Por empezar") pensar.push((m.turno === "w" ? "Piensan las blancas: " : "Piensan las negras: ") + reloj(m.piensa));
+        m.pensar = pensar.join(" · ");
+        const motivos = [];
+        if (!m.terminada && m.quedanS) {
+            for (const c of ["w", "b"]) {
+                const q = m.quedanS[c];
+                if (q == null || q >= APURO_S || m.jugada === "Por empezar") continue;
+                m.apuro[c] = true;
+                motivos.push({ peso: 1 + (c === m.turno ? 0.5 : 0), q, texto: "apuro de tiempo: a las " + (c === "w" ? "blancas" : "negras") + " les quedan " + reloj(q) });
+            }
+            const v = m.evalV, a = m.evalAntes;
+            if (v && v.mate != null && v.mate !== 0 && Math.abs(v.mate) <= MATE_CERCA)
+                motivos.push({ peso: 3, texto: "mate en " + Math.abs(v.mate) + " a la vista para las " + (v.mate > 0 ? "blancas" : "negras") });
+            else if (v && a && Math.abs(PareoDGTEvaluacion.blancas(v) - PareoDGTEvaluacion.blancas(a)) >= VUELCO)
+                motivos.push({ peso: 2, texto: "la evaluación cambió con la última jugada: " + PareoDGTEvaluacion.texto(a) + " → " + PareoDGTEvaluacion.texto(v) });
+        }
+        motivos.sort((x, y) => y.peso - x.peso || (x.q != null && y.q != null ? x.q - y.q : 0));
+        m.destacar = destacar && motivos.length ? { peso: motivos[0].peso, texto: motivos[0].texto, q: motivos[0].q } : null;
+        delete m.quedanS; delete m.evalV; delete m.evalAntes; delete m.fenAntes; delete m.piensa;   // ya están en el texto: que la firma no cambie por nada
+    }
+
+    // La franja de arriba: hasta tres mesas para mirar, la más urgente primero.
+    function pintarDestacadas(d, mesas, si) {
+        let band = d.getElementById("sala-destacadas");
+        if (!band) { band = d.createElement("div"); band.id = "sala-destacadas"; d.getElementById("sala-cuerpo").before(band); }
+        const xs = si ? mesas.filter((m) => m.destacar).sort((a, b) => b.destacar.peso - a.destacar.peso || (a.destacar.q != null && b.destacar.q != null ? a.destacar.q - b.destacar.q : 0) || a.orden - b.orden || a.mesa - b.mesa).slice(0, 3) : [];
+        band.hidden = !xs.length;
+        const texto = xs.length ? "Para mirar ahora: " + xs.map((m) => m.titulo.replace(/ · Ronda \d+/, "") + ": " + m.destacar.texto).join(" · ") : "";
+        if (band.textContent !== texto) band.textContent = texto;
+    }
+
+    // El comentario más reciente que ya se puede mostrar: el de una jugada que
+    // la sala ya mostró (con retraso, el que se escribió para una jugada que
+    // todavía no se ve, espera con ella).
+    function comentarioHasta(t, k) {
+        const cs = t.juego && t.juego.comentarios;
+        if (!cs) return null;
+        let mejor = -1;
+        for (const i of Object.keys(cs)) if (Number(i) < k && Number(i) > mejor) mejor = Number(i);
+        return mejor < 0 ? null : { jugada: numeroDe(mejor + 1).trim() + " " + espanol(t.juego.partida.jugadas()[mejor] || ""), texto: cs[mejor] };
     }
 
     // ------------------------------------------------------------ la clasificación en vivo
@@ -1543,7 +1659,7 @@
     function informeDelDia() {
         const hoy = diaCR(Date.now());
         const porCat = new Map();
-        let partidas = 0, completas = 0, conResultado = 0, aMano = 0, rehechas = 0, jugadas = 0;
+        let partidas = 0, completas = 0, conResultado = 0, aMano = 0, rehechas = 0, jugadas = 0, comentarios = 0, conApuro = 0, masPensada = null;
         for (const [k, juegos] of Object.entries(estado.juegos)) {
             const [tnr, n] = k.split("|");
             const oficiales = new Map(mesasDeRonda(tnr, Number(n)).map((x) => [x.mesa, x.oficial]));
@@ -1555,6 +1671,12 @@
                 partidas += 1; jugadas += (g.jugadas || []).length; aMano += man; rehechas += reh;
                 if (conRes) conResultado += 1;
                 if (conRes && !man && !reh && !g.aMano) completas += 1;
+                comentarios += Object.keys(g.comentarios || {}).length;
+                if ((g.tiempos || []).some((x) => x != null && x < APURO_S)) conApuro += 1;
+                // Lo que pensó cada jugada: el tiempo entre una y la de antes (solo con las dos horas).
+                const H = g.horas || [];
+                for (let i = 1; i < H.length; i++) if (H[i] != null && H[i - 1] != null && (!masPensada || H[i] - H[i - 1] > masPensada.ms))
+                    masPensada = { ms: H[i] - H[i - 1], jugada: numeroDe(i + 1).trim() + " " + espanol(g.jugadas[i] || ""), mesa: g.mesa, tnr };
                 const c = porCat.get(tnr) || { rondas: new Set(), partidas: 0, completas: 0 };
                 c.rondas.add(Number(n)); c.partidas += 1; if (conRes && !man && !reh && !g.aMano) c.completas += 1;
                 porCat.set(tnr, c);
@@ -1564,6 +1686,9 @@
         lineas.push("Partidas transmitidas hoy: " + partidas + " (" + jugadas + " jugadas). Completas: " + completas + " (con resultado y sin jugadas anotadas a mano ni rehechas); con resultado: " + conResultado + ".");
         for (const [tnr, c] of porCat) lineas.push(nombreDe(tnr) + ": ronda" + (c.rondas.size === 1 ? " " : "s ") + [...c.rondas].sort((a, b) => a - b).join(", ") + "; " + c.partidas + " partida" + (c.partidas === 1 ? "" : "s") + ", " + c.completas + " completa" + (c.completas === 1 ? "" : "s") + ".");
         if (aMano || rehechas) lineas.push("Arreglos: " + aMano + " jugada" + (aMano === 1 ? "" : "s") + " anotada" + (aMano === 1 ? "" : "s") + " a mano y " + rehechas + " rehecha" + (rehechas === 1 ? "" : "s") + " (perdidas por el tablero).");
+        if (conApuro) lineas.push("Partidas que llegaron al apuro de tiempo (menos de un minuto en el reloj): " + conApuro + ".");
+        if (masPensada) lineas.push("La jugada más pensada: " + masPensada.jugada + ", en la mesa " + masPensada.mesa + " de " + nombreDe(masPensada.tnr) + " (" + reloj(Math.round(masPensada.ms / 1000)) + ").");
+        if (comentarios) lineas.push("Comentarios puestos para Lichess: " + comentarios + ".");
         const deHoy = estado.incidentes.filter((x) => diaCR(x.hora) === hoy);
         const cuenta = INCIDENTES.map(([re, uno, varios]) => { const xs = deHoy.filter((x) => re.test(x.clave)); return [xs.length === 1 ? uno : varios, xs]; }).filter(([, xs]) => xs.length);
         lineas.push(cuenta.length ? "Avisos: " + cuenta.map(([nombre, xs]) => xs.length + " " + nombre).join(", ") + "." : "Avisos: ninguno grave.");
@@ -1846,7 +1971,8 @@
             if (tab2.dataset.firma !== firma2) { tab2.dataset.firma = firma2; TableroFen.dibujar(tab2, fen2, null, { miniatura: true }); marcarCasillas(tab2, marcas); }
             $("directo-detalle-diferencias").textContent = "No cuadra" + (dif.length === 1 ? " una casilla: " : "n " + dif.length + " casillas: ") +
                 dif.slice(0, 8).map((x) => x.casilla + " (encima: " + NOMBRE_PIEZA[x.tablero] + "; debería: " + NOMBRE_PIEZA[x.partida] + ")").join(", ") + (dif.length > 8 ? "…" : "") +
-                ". " + (p.jugadaProbable && p.jugadaProbable() ? p.jugadaProbable().texto + " " : "") + "Acomoda las piezas como en la partida y sigue sola.";
+                ". " + (p.jugadaProbable && p.jugadaProbable() ? p.jugadaProbable().texto + " " : "") + "Acomoda las piezas como en la partida y sigue sola." +
+                (p.jugadaProbable && p.jugadaProbable() && p.jugadaProbable().sancion ? " " + p.jugadaProbable().sancion : "");
         }
         const av = $("directo-detalle-aviso");
         av.hidden = !aviso;
@@ -1873,6 +1999,8 @@
         pintarLinea(t);
         pintarMemoria(t);
         pintarCambiar(t);
+        pintarComentarios(t);
+        $("directo-comentar").hidden = !p;
     }
 
     // La línea de tiempo de la mesa elegida: solo si está abierta (y si cambió).
@@ -1942,7 +2070,7 @@
         const texto = memoriaLeida.partidas.map((x, i) => [
             '[Event "Memoria del tablero ' + memoriaLeida.dir + '"]', '[Site "?"]', '[Date "????.??.??"]', '[Round "' + (i + 1) + '"]',
             '[White "?"]', '[Black "?"]', '[Result "' + x.resultado + '"]', '[Annotator "Ajedrez Integral: leída de la memoria el ' + fecha + '"]', "",
-            DgtLector.textoPgn(x.jugadas, x.tiempos, x.resultado), ""].join("\n")).join("\n");
+            DgtLector.textoPgn(x.jugadas, x.tiempos, x.resultado, x.comentarios), ""].join("\n")).join("\n");
         API().bajar("memoria-tablero-" + memoriaLeida.dir + "-" + fecha + ".pgn", texto);
     }
 
@@ -2069,6 +2197,59 @@
         $("directo-amano-msg").textContent = san ? "Se quitó " + numeroDe(n) + espanol(san) + "." : "No hay jugadas para quitar.";
         if (san) trasCambio(t);
     }
+    // Un comentario para la última jugada de la mesa elegida: va a Lichess
+    // pegado a esa jugada (y, con retraso, sale cuando sale la jugada) y a la sala.
+    function comentar(ev) {
+        ev.preventDefault();
+        const t = tableroElegido(), msg = $("directo-comentario-msg");
+        const p = t && t.juego && t.juego.partida;
+        const texto = DgtLector.limpiarComentario($("directo-comentario").value);
+        if (!p || !t.juego.ronda) { msg.textContent = "Elige una mesa con su ronda para comentar."; return; }
+        const n = p.jugadas().length;
+        if (!n) { msg.textContent = "Todavía no hay jugadas: el comentario va pegado a una jugada."; return; }
+        if (!texto) { msg.textContent = "Escribe el comentario."; return; }
+        t.juego.comentarios = Object.assign({}, t.juego.comentarios || {}, { [n - 1]: texto });
+        $("directo-comentario").value = "";
+        msg.textContent = "Comentario puesto en " + numeroDe(n).trim() + " " + espanol(p.jugadas()[n - 1]) + ". Va a Lichess con la próxima subida.";
+        trasCambio(t);
+        pintarSalaPronto();
+    }
+    function quitarComentario(i) {
+        const t = tableroElegido();
+        if (!t || !t.juego || !t.juego.comentarios) return;
+        const cs = Object.assign({}, t.juego.comentarios);
+        delete cs[i];
+        t.juego.comentarios = Object.keys(cs).length ? cs : null;
+        $("directo-comentario-msg").textContent = "Comentario quitado.";
+        trasCambio(t);
+        pintarSalaPronto();
+    }
+    function pintarComentarios(t) {
+        const ul = $("directo-comentarios");
+        if (!ul) return;
+        const cs = (t && t.juego && t.juego.comentarios) || {};
+        const js = t && t.juego ? t.juego.partida.jugadas() : [];
+        const items = Object.keys(cs).map(Number).sort((a, b) => a - b);
+        const firma = (t ? t.dir : "") + "|" + JSON.stringify(cs);
+        if (ul.dataset.firma === firma) return;
+        ul.dataset.firma = firma;
+        ul.textContent = "";
+        for (const i of items) {
+            const li = document.createElement("li");
+            li.className = "flex items-start justify-between gap-2";
+            const sp = document.createElement("span");
+            sp.textContent = numeroDe(i + 1).trim() + " " + espanol(js[i] || "") + ": " + cs[i];
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "shrink-0 text-xs underline text-brand-700 dark:text-brand-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+            b.textContent = "Quitar";
+            b.setAttribute("aria-label", "Quitar el comentario de " + numeroDe(i + 1).trim() + " " + espanol(js[i] || ""));
+            b.addEventListener("click", () => quitarComentario(i));
+            li.append(sp, b);
+            ul.append(li);
+        }
+    }
+
     function guardarNota() {
         const t = elegido !== null ? tableros.get(elegido) : null;
         if (!t) return;
@@ -2639,6 +2820,7 @@
             if (b.dataset.ronda) bajarPgn(b.dataset.tnr, Number(b.dataset.ronda));
             else if (b.dataset.todo) bajarPgnTorneo(b.dataset.tnr);
             else if (b.dataset.resultados) verResultados(b.dataset.tnr, Number(b.dataset.resultados));
+            else if (b.dataset.imagenes && window.PareoDGTImagenes) PareoDGTImagenes.abrir(datosImagenes(b.dataset.tnr, Number(b.dataset.imagenes))).then((r) => { if (r && r.error && /ventanas emergentes/.test(r.error)) $("directo-sala-texto").textContent = r.error; });
             else if (b.dataset.qr && window.PareoDGTQR) PareoDGTQR.abrir(b.dataset.tnr).then((r) => { if (r && r.error && /ventanas emergentes/.test(r.error)) $("directo-sala-texto").textContent = r.error; });
         });
         $("btn-directo-sala").addEventListener("click", abrirSala);
@@ -2668,6 +2850,7 @@
         // Lichess no recibió). El aviso se quita cuando Lichess contesta.
         window.addEventListener("online", () => { for (const k of Object.keys(estado.juegos)) sucias.add(k); empujar(); });
         $("directo-memoria-bajar").addEventListener("click", bajarMemoria);
+        $("directo-comentar").addEventListener("submit", comentar);
         $("directo-linea").addEventListener("toggle", () => pintarLinea(elegido !== null ? tableros.get(elegido) : null));
         // El reloj corre de segundo en segundo entre lectura y lectura.
         let tic = 0;
