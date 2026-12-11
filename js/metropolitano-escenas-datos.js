@@ -23,7 +23,18 @@
  *                                     el que juega ya descontado; ultima: {
  *                                     desde, hasta, numero, texto } (la
  *                                     última jugada, en notación española:
- *                                     «7… d6», «8. Ac4») o null
+ *                                     «7… d6», «8. Ac4») o null; evaluacion:
+ *                                     { cp } | { mate } para las blancas, o
+ *                                     null (todavía no, o no se permite);
+ *                                     conEval: si se dibuja la barra
+ *   MetroEscenasDatos.evaluar(si)     permite la evaluación del motor (la
+ *                                     sala la llama con el retraso del video)
+ *
+ * LA EVALUACIÓN DEL MOTOR es la de los tableros DGT (js/pareo-dgt-evaluacion.js,
+ * Stockfish en esta computadora, una posición a la vez y guardada por FEN), y
+ * con la misma regla: solo con 15 minutos o más de retraso del VIDEO. En vivo,
+ * alguien con el celular en la sala podría ver la transmisión y soplársela a
+ * un jugador. Sin permiso no se analiza nada (no se gasta la computadora).
  *
  * LOS RELOJES salen de los comentarios [%clk h:mm:ss] que Lichess pone en
  * cada jugada (DGT los manda desde el reloj): el último de cada color es lo
@@ -48,21 +59,24 @@ window.MetroEscenasDatos = (function () {
   let toursAl = 0;
   const rondaDe = {};         // t → { tour, id, al }
   let reloj = null;
+  let conEval = false;        // la evaluación, solo con 15 min o más de retraso del video
+  let mesasVistas = new Set(); // «t|mesa» de los tableros de las escenas miradas
+  const EV = () => window.PareoDGTEvaluacion;
 
   const R = () => window.MetropolitanoReglas;
   const NOMBRE = (t) => (R() && R().TORNEOS[t] ? R().TORNEOS[t].nombre : t);
 
   function usar(escenas) {
-    const tb = new Set(), ta = new Set();
+    const tb = new Set(), ta = new Set(), mv = new Set();
     for (const e of escenas || []) {
       for (const f of (e && e.fuentes) || []) {
         if (f.oculto) continue;
-        if (f.tipo === "tablero") tb.add(f.torneo);
+        if (f.tipo === "tablero") { tb.add(f.torneo); mv.add(f.torneo + "|" + f.mesa); }
         if (f.tipo === "tabla") ta.add(f.torneo);
       }
     }
     const nuevo = [...tb].some((t) => !tableros.has(t)) || [...ta].some((t) => !tablas.has(t));
-    tableros = tb; tablas = ta;
+    tableros = tb; tablas = ta; mesasVistas = mv;
     if (!reloj) {
       reloj = { lichess: setInterval(leerLichess, CADA_LICHESS), tablas: setInterval(leerTablas, CADA_TABLAS) };
     }
@@ -112,6 +126,7 @@ window.MetroEscenasDatos = (function () {
         }
         partidas[t] = porMesa;
       }));
+      pedirEvaluaciones();
     } finally {
       leyendoLichess = false;
     }
@@ -151,6 +166,25 @@ window.MetroEscenasDatos = (function () {
     return { blancas: ultimo(0), negras: ultimo(1) };
   }
 
+  // Al motor, solo las posiciones de los tableros que se miran, y con permiso.
+  function pedirEvaluaciones() {
+    if (!conEval || !EV()) return;
+    const fens = [];
+    for (const k of mesasVistas) {
+      const [t, mesa] = k.split("|");
+      const p = partidas[t] && partidas[t][mesa];
+      if (p) fens.push(p.fen);
+    }
+    EV().pedir(fens);
+  }
+
+  function evaluar(si) {
+    const antes = conEval;
+    conEval = !!si && !!EV();
+    if (conEval && !antes) pedirEvaluaciones();
+    if (!conEval && antes && EV()) EV().pedir([]);
+  }
+
   // ------------------------------------------------------------- chess-results
 
   let leyendoTablas = false;
@@ -183,7 +217,10 @@ window.MetroEscenasDatos = (function () {
       relojes = { blancas: p.relojes.blancas, negras: p.relojes.negras };
       if (enJuego && relojes[turno] != null) relojes[turno] = Math.max(0, relojes[turno] - (Date.now() - p.desde) / 1000);
     }
-    return { fen: p.fen, blancas: p.blancas, negras: p.negras, resultado: p.resultado, relojes, turno: enJuego ? turno : null, ultima: p.ultima || null };
+    return {
+      fen: p.fen, blancas: p.blancas, negras: p.negras, resultado: p.resultado, relojes, turno: enJuego ? turno : null, ultima: p.ultima || null,
+      conEval, evaluacion: conEval ? EV().de(p.fen) : null,
+    };
   }
 
   const nombreCR = (j) => (j ? (j.titulo ? j.titulo + " " : "") + j.nombre : "");
@@ -215,7 +252,7 @@ window.MetroEscenasDatos = (function () {
     };
   }
 
-  return { usar, partida, tabla, rondas, fenDe, relojesDe, jugar };
+  return { usar, partida, tabla, rondas, fenDe, relojesDe, jugar, evaluar };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

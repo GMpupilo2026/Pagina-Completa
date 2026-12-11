@@ -3101,6 +3101,21 @@ público.
     española: R, D, T, A, C). Las da chess.js (`history({ verbose: true })`)
     al jugar el PGN, y el número sale de la FEN. Va con los nombres: un
     tablero sin nombres no lleva la franja, pero sí las casillas marcadas.
+  - **La evaluación del motor** (pedido del 10/12/2026): una barra al
+    costado de cada tablero (lo blanco es de las blancas) y el número
+    escrito en la franja de la jugada («Motor: +0,4»; la barra sola no dice
+    cuánto). Es la de los tableros DGT, `js/pareo-dgt-evaluacion.js`
+    (Stockfish en la computadora que dibuja, una posición a la vez y
+    guardada por FEN), sin otra copia, y **con su misma regla: solo con 15
+    minutos o más de retraso del video**. En vivo, alguien con el celular en
+    la sala podría ver la transmisión y soplársela a un jugador. La sala la
+    enciende o la apaga al leer `retraso_s` (`MetroEscenasDatos.evaluar`); sin
+    permiso no se analiza nada. La evaluación no sale del PGN de Lichess
+    porque DGT no la trae.
+  - **Plantilla «Dos jugadores y su tablero»** (pedido del 10/12/2026): una
+    cámara a cada lado (las dos primeras, recortadas con «cubrir» para que
+    se vea al jugador) y la partida en medio. Qué cámara es de quién lo
+    decide quien la arma: la plantilla no lo sabe.
   - **Tablas**: `metropolitano-chess-results` con `accion: "escenas"` y el
     número de chess-results de cada torneo (de `MetropolitanoReglas`), para
     administración y el equipo (`metropolitano_pareo_enlace_estado()` con el
