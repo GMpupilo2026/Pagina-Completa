@@ -2204,6 +2204,8 @@ async function pruebaSimulador(browser) {
   await p.waitForTimeout(1500);   // el respaldo (400 ms), la Mesa y Lichess tuvieron tiempo de salir
   igual("mientras dura, no sale nada: ni a Lichess, ni a la Mesa, ni a la nube", [salidas, await p.evaluate(() => [window.__subidasNube || 0, window.__rpcs])], [[], [0, []]]);
   cierto("el botón para terminar se ve y el de empezar no", await p.evaluate(() => document.getElementById("sim-terminar").checkVisibility() && !document.getElementById("sim-empezar").checkVisibility()));
+  // Como la página de verdad, que guarda lo suyo mientras se cierra (en el CI lento pisaba la copia devuelta).
+  await p.evaluate(() => window.addEventListener("pagehide", () => localStorage.setItem("pareo-dgt-directo", "{\"de\":\"ensayo, al cerrar\"}")));
   await p.click("#sim-terminar");
   await Promise.all([p.waitForNavigation({ waitUntil: "networkidle" }), p.getByRole("button", { name: "Terminar el ensayo", exact: true }).last().click()]);
   const despues = await p.evaluate(() => ["pareo-dgt", "pareo-dgt-directo", "pareo-dgt-directo-archivo", "pareo-dgt-reloj"].map((k) => localStorage.getItem(k)));
@@ -2211,7 +2213,7 @@ async function pruebaSimulador(browser) {
   igual("y lo dice", await p.textContent("#sim-estado"), "Ensayo terminado: todo volvió a como estaba antes.");
 
   // Un ensayo que quedó a medias (se cerró la página): al abrirla, vuelve solo.
-  await p.evaluate(() => { localStorage.setItem("pareo-dgt-ensayo-sala", JSON.stringify({ hecha: Date.now(), claves: { "pareo-dgt": localStorage.getItem("pareo-dgt") } })); localStorage.setItem("pareo-dgt-directo", "{\"de\":\"ensayo\"}"); });
+  await p.evaluate(() => { localStorage.setItem("pareo-dgt-ensayo-sala", JSON.stringify({ hecha: Date.now(), claves: { "pareo-dgt": localStorage.getItem("pareo-dgt") }, todas: ["pareo-dgt", "pareo-dgt-directo", "pareo-dgt-directo-archivo", "pareo-dgt-reloj"] })); localStorage.setItem("pareo-dgt-directo", "{\"de\":\"ensayo\"}"); });
   await p.reload({ waitUntil: "networkidle" });
   await p.waitForFunction(() => !localStorage.getItem("pareo-dgt-ensayo-sala") && document.getElementById("sim-estado").textContent.length > 0, null, { timeout: 10000 });
   igual("un ensayo a medias vuelve solo al abrir la página (sin lo del ensayo)", await p.evaluate(() => localStorage.getItem("pareo-dgt-directo")), null);

@@ -13,6 +13,10 @@
    - Antes de empezar se guarda lo de ahora (lo mismo que la copia para otra
      computadora) y al terminar vuelve tal cual, con la página recargada. Si
      la página se cierra o se recarga a media prueba, al abrirla vuelve sola.
+     Vuelve AL CARGAR, antes que nada: este archivo va antes que
+     js/pareo-dgt.js en la página, porque la página que se va todavía guarda
+     lo suyo mientras se cierra (devolver la copia antes de recargar no
+     servía: en el CI, lo del ensayo la pisaba).
    - Mientras dura no sale nada: ni a Lichess, ni a la Mesa del árbitro, ni al
      reloj del principal, ni al respaldo en la nube, ni a los árbitros
      (PareoDGTSimulador.activo() lo preguntan esos módulos).
@@ -29,6 +33,20 @@
     const API = () => window.PareoDGTPagina;
     const D = () => window.PareoDGTDirecto;
     let activo = false, timer = null, tabs = [];
+
+    // Lo de antes del ensayo, tal cual: corre al cargar el archivo, antes de
+    // que la página lea lo suyo.
+    (function volverAlCargar() {
+        let copia = null;
+        try { copia = JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (_) { copia = null; }
+        if (!copia) { localStorage.removeItem(CLAVE); return; }
+        for (const k of copia.todas || Object.keys(copia.claves || {})) {
+            if (typeof (copia.claves || {})[k] === "string") localStorage.setItem(k, copia.claves[k]);
+            else localStorage.removeItem(k);
+        }
+        localStorage.removeItem(CLAVE);
+        try { sessionStorage.setItem(VUELTO, "1"); } catch (_) { /* nada */ }
+    })();
 
     // ------------------------------------------------------------ el puerto de mentira
 
@@ -98,7 +116,7 @@
         if (!ok) return;
         const claves = {};
         for (const k of window.PareoDGTOtra.CLAVES) { const v = localStorage.getItem(k); if (v != null) claves[k] = v; }
-        localStorage.setItem(CLAVE, JSON.stringify({ hecha: Date.now(), claves }));
+        localStorage.setItem(CLAVE, JSON.stringify({ hecha: Date.now(), claves, todas: window.PareoDGTOtra.CLAVES.slice() }));
         activo = true;
         document.documentElement.dataset.ensayoSala = "1";
         pintar();
@@ -144,20 +162,9 @@
         volver();
     }
 
-    // Lo de antes del ensayo, tal cual, y a recargar.
+    // A recargar: lo de antes vuelve al cargar (volverAlCargar).
     function volver() {
         if (timer) clearInterval(timer);
-        let copia = null;
-        try { copia = JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (_) { copia = null; }
-        if (copia && copia.claves) {
-            for (const k of window.PareoDGTOtra.CLAVES) {
-                if (typeof copia.claves[k] === "string") localStorage.setItem(k, copia.claves[k]);
-                else localStorage.removeItem(k);
-            }
-        }
-        localStorage.removeItem(CLAVE);
-        try { sessionStorage.setItem(VUELTO, "1"); } catch (_) { /* nada */ }
-        activo = false;
         location.reload();
     }
 
@@ -169,8 +176,6 @@
 
     document.addEventListener("DOMContentLoaded", () => {
         if (!$("directo-ensayo-sala")) return;
-        // Un ensayo que quedó a medias (se cerró o se recargó la página): vuelve solo.
-        if (localStorage.getItem(CLAVE)) { volver(); return; }
         let vuelto = null;
         try { vuelto = sessionStorage.getItem(VUELTO); sessionStorage.removeItem(VUELTO); } catch (_) { /* nada */ }
         if (vuelto) { $("directo-ensayo-sala").open = true; estado("Ensayo terminado: todo volvió a como estaba antes."); }

@@ -21945,7 +21945,11 @@ piezas, sin tablas nuevas.
     empezar se guardan las mismas claves que la copia para otra computadora
     (`PareoDGTOtra.CLAVES`) y al terminar vuelven tal cual, con la página
     recargada. Si la página se cierra a media prueba, al abrirla vuelve sola
-    (la copia queda en `pareo-dgt-ensayo-sala` mientras dura).
+    (la copia queda en `pareo-dgt-ensayo-sala` mientras dura). Vuelve al
+    CARGAR la página, no antes de recargar: la página que se va todavía guarda
+    lo suyo mientras se cierra, y en el CI eso pisaba la copia ya devuelta. Por
+    eso `pareo-dgt-simulador.js` va antes que `pareo-dgt.js`, y la prueba
+    escribe en `pagehide` para atraparlo también en una máquina rápida.
   - Mientras dura no sale nada: Lichess (`empujar`), la Mesa del árbitro
     (`pareo-dgt-mesa.js`), el reloj del principal (`pareo-dgt-reloj.js`), el
     respaldo en la nube (`pareo-dgt-otra.js`) y la llamada al árbitro
