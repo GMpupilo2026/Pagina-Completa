@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261211030628
+# al-dia-con: 20261211041644
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -255,6 +255,7 @@ tabla  pareo_adjuntos  rls=true
 tabla  pareo_avisos_enviados  rls=true
 tabla  pareo_avisos_push_enviados  rls=true
 tabla  pareo_cola  rls=true
+tabla  pareo_dgt_respaldo  rls=true
 tabla  pareo_moderaciones  rls=true
 tabla  pareo_nube_cuentas  rls=true
 tabla  pareo_nube_torneos  rls=true
@@ -2662,6 +2663,10 @@ columna  pareo_cola.nombre  text
 columna  pareo_cola.organizacion  uuid
 columna  pareo_cola.publicado_id  uuid
 columna  pareo_cola.ronda  smallint
+columna  pareo_dgt_respaldo.actualizado  timestamp with time zone
+columna  pareo_dgt_respaldo.computadora  text
+columna  pareo_dgt_respaldo.copia  jsonb
+columna  pareo_dgt_respaldo.dueno_id  uuid
 columna  pareo_moderaciones.cuando  timestamp with time zone
 columna  pareo_moderaciones.id  bigint
 columna  pareo_moderaciones.motivo  text
@@ -4149,6 +4154,7 @@ funcion  interno.otorgar_puntos_de_examen()  definer  anon=false  auth=false
 funcion  interno.pagar(p_pagos jsonb, p_metodo text, p_referencia text, p_nota text, p_fecha date)  definer  anon=false  auth=false
 funcion  interno.paquetes_de_alta(p_quien uuid)  definer  anon=false  auth=false
 funcion  interno.pareo_clave_evento(p_torneo uuid)  definer  anon=false  auth=false
+funcion  interno.pareo_dgt_respaldo_hora()  invoker  anon=false  auth=false
 funcion  interno.periodo_texto(p_desde date, p_hasta date)  invoker  anon=false  auth=false
 funcion  interno.pizarras_de_sala_validas(p jsonb)  invoker  anon=true  auth=true
 funcion  interno.plantillas_casa_tope()  definer  anon=false  auth=false
@@ -5063,6 +5069,10 @@ politica  pagos  pagos_select  SELECT
 politica  pagos_reportados  pagos_reportados_lee  SELECT
 politica  paquete_alumnos  paquete_alumnos_select  SELECT
 politica  paquetes_acceso  paquetes_acceso_select  SELECT
+politica  pareo_dgt_respaldo  pareo_dgt_respaldo_agregar  INSERT
+politica  pareo_dgt_respaldo  pareo_dgt_respaldo_borrar  DELETE
+politica  pareo_dgt_respaldo  pareo_dgt_respaldo_cambiar  UPDATE
+politica  pareo_dgt_respaldo  pareo_dgt_respaldo_ver  SELECT
 politica  pareo_moderaciones  pareo_moderaciones_admin  SELECT
 politica  pareo_nube_cuentas  pareo_nube_cuentas_activar  INSERT
 politica  pareo_nube_cuentas  pareo_nube_cuentas_apagar  DELETE
@@ -5459,6 +5469,7 @@ trigger  pagos_reportados  auditar
 trigger  paquete_alumnos  auditar
 trigger  paquetes_acceso  auditar
 trigger  pareo_adjuntos  auditar
+trigger  pareo_dgt_respaldo  pareo_dgt_respaldo_hora
 trigger  pareo_organizadores  auditar
 trigger  pareo_publicados  auditar_oculto
 trigger  pareo_solicitudes_sello  auditar
@@ -6097,6 +6108,7 @@ indice  pareo_cola  pareo_cola_organizacion_idx
 indice  pareo_cola  pareo_cola_partida_una
 indice  pareo_cola  pareo_cola_pkey
 indice  pareo_cola  pareo_cola_publicado_idx
+indice  pareo_dgt_respaldo  pareo_dgt_respaldo_pkey
 indice  pareo_moderaciones  pareo_moderaciones_cuando_idx
 indice  pareo_moderaciones  pareo_moderaciones_pkey
 indice  pareo_nube_cuentas  pareo_nube_cuentas_pkey
@@ -7354,6 +7366,10 @@ grant  paquetes_acceso  authenticated  REFERENCES
 grant  paquetes_acceso  authenticated  SELECT
 grant  paquetes_acceso  authenticated  TRIGGER
 grant  paquetes_acceso  authenticated  TRUNCATE
+grant  pareo_dgt_respaldo  authenticated  DELETE
+grant  pareo_dgt_respaldo  authenticated  INSERT
+grant  pareo_dgt_respaldo  authenticated  SELECT
+grant  pareo_dgt_respaldo  authenticated  UPDATE
 grant  pareo_moderaciones  authenticated  SELECT
 grant  pareo_nube_cuentas  authenticated  DELETE
 grant  pareo_nube_cuentas  authenticated  INSERT
