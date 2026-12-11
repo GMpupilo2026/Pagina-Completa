@@ -72,6 +72,8 @@ window.MetroEscenasDatos = (function () {
       for (const f of (e && e.fuentes) || []) {
         if (f.oculto) continue;
         if (f.tipo === "tablero") { tb.add(f.torneo); mv.add(f.torneo + "|" + f.mesa); }
+        // Un texto con «{blancas A 1}» también necesita esa partida (el nombre).
+        if (f.tipo === "texto") for (const m of String(f.texto || "").matchAll(/\{(?:blancas|negras)\s+([A-Za-z0-9]+)\s+\d+\}/g)) tb.add(m[1]);
         if (f.tipo === "tabla") ta.add(f.torneo);
       }
     }

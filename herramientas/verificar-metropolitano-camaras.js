@@ -789,7 +789,10 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       await p.evaluate(() => window.MetroEscenasDatos.evaluar(true));
       // La plantilla de los dos jugadores: cámara, tablero, cámara y el marco.
       const dos = await p.evaluate(() => window.MetroEscenasMotor.plantillas([3, 5]).find((e) => e.nombre === "Dos jugadores y su tablero"));
-      igual("la plantilla «Dos jugadores y su tablero»: una cámara a cada lado y la partida en medio", dos && dos.fuentes.map((f) => f.tipo + (f.numero ? f.numero : "") + "@" + f.x), ["camara3@0", "tablero@408", "camara5@880", "marco@0"]);
+      igual("la plantilla «Dos jugadores y su tablero»: una cámara a cada lado y la partida en medio", dos && dos.fuentes.map((f) => f.tipo + (f.numero ? f.numero : "") + "@" + f.x), ["camara3@0", "tablero@408", "camara5@880", "texto@0", "texto@880", "marco@0"]);
+      igual("y debajo de cada cámara, el nombre de su jugador (de Lichess, no escrito a mano)", dos.fuentes.filter((f) => f.tipo === "texto").map((f) => f.texto), ["{blancas A 1}", "{negras A 1}"]);
+      const nombres = await p.evaluate(() => { const M = window.MetroEscenasMotor, D = window.MetroEscenasDatos; return [M.conJugadores("{blancas A 1} contra {negras A 1}", { partida: D.partida }), M.conJugadores("{negras A 7}", { partida: D.partida })]; });
+      igual("«{blancas A 1}» se cambia por el nombre de la partida; una mesa sin partida da una raya", nombres, ["Blancas 1 contra Negras 1", "—"]);
       cierto("y sale en la lista de plantillas", (await p.locator("#escenas-plantilla option").allTextContents()).includes("Dos jugadores y su tablero"));
       cierto("sin nada al aire, el programa lo dice", /Nada al aire/.test(await p.textContent("#escenas-programa-texto")));
 

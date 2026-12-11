@@ -558,7 +558,7 @@ window.MetroEscenas = (function () {
       casilla(mas, "Negrita", f, "negrita");
       color(mas, "Color de la letra", f, "color");
       color(mas, "Color del fondo", f, "fondo", true);
-      const nota = el("p", "text-xs text-brand-600 dark:text-brand-300 sm:col-span-2", "Elige colores que se lean: blanco sobre el azul del torneo (#1d134d) da 16,8:1.");
+      const nota = el("p", "text-xs text-brand-600 dark:text-brand-300 sm:col-span-2", "Escribe {blancas A 1} o {negras A 1} y sale el nombre de ese jugador (torneo A, mesa 1), de Lichess: cambia solo en cada ronda. Elige colores que se lean: blanco sobre el azul del torneo (#1d134d) da 16,8:1.");
       mas.append(nota);
     } else if (f.tipo === "imagen") {
       const i = campo(mas, f.imagen && imagenes[f.imagen] ? "Cambiar la imagen" : "Subir la imagen (PNG, JPG o WebP)", () => el("input", "text-sm"));
