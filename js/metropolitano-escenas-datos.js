@@ -28,7 +28,8 @@
  *                                     null (todavía no, o no se permite);
  *                                     conEval: si se dibuja la barra
  *                                     banderas: { blancas, negras }: el código
- *                                     ISO de su bandera (img/banderas/) o null
+ *                                     ISO de su bandera (img/banderas/) o null;
+ *                                     elos: { blancas, negras }: su Elo o null
  *   MetroEscenasDatos.evaluar(si)     permite la evaluación del motor (la
  *                                     sala la llama con el retraso del video)
  *
@@ -37,6 +38,9 @@
  * al jugador por su nombre (sin tildes, comas ni orden: «Pérez, Ana» es
  * «Ana Perez»). La federación FIDE («CRC») se pasa a la bandera ISO («cr»)
  * con js/gafetes-banderas.js, la tabla de los gafetes. Sin dato, sin bandera.
+ *
+ * EL ELO, igual: [WhiteElo]/[BlackElo] del PGN y, si no viene (o es 0), el de
+ * la clasificación de chess-results por el nombre. Sin Elo, no se escribe.
  *
  * LA EVALUACIÓN DEL MOTOR es la de los tableros DGT (js/pareo-dgt-evaluacion.js,
  * Stockfish en esta computadora, una posición a la vez y guardada por FEN), y
@@ -132,6 +136,7 @@ window.MetroEscenasDatos = (function () {
             relojes: relojesDe(p.pgn),
             ultima: jugado.ultima,
             feds: { blancas: etiqueta(p.pgn, "WhiteFed"), negras: etiqueta(p.pgn, "BlackFed") },
+            elos: { blancas: Number(etiqueta(p.pgn, "WhiteElo")) || 0, negras: Number(etiqueta(p.pgn, "BlackElo")) || 0 },
             // Desde cuándo está ESTA posición (para descontarle al que piensa).
             desde: viejo && viejo.fen === fen ? viejo.desde : Date.now(),
           };
@@ -184,17 +189,26 @@ window.MetroEscenasDatos = (function () {
   const clave = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/[^a-z0-9ñ ]+/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
 
+  // El jugador en la clasificación de chess-results, por su nombre.
+  function enClasificacion(t, nombre) {
+    const c = leidas[t] && leidas[t].clasificacion;
+    const k = clave(nombre);
+    return (k && c && (c.jugadores || []).find((x) => clave(x.nombre) === k)) || null;
+  }
+
   function banderaDe(t, nombre, fed) {
     const B = window.GafetesBanderas;
     if (!B) return null;
     let f = fed;
-    if (!f) {
-      const c = leidas[t] && leidas[t].clasificacion;
-      const k = clave(nombre);
-      const j = k && c && (c.jugadores || []).find((x) => clave(x.nombre) === k);
-      f = j ? j.fed : "";
-    }
+    if (!f) { const j = enClasificacion(t, nombre); f = j ? j.fed : ""; }
     return (f && B.iso(f)) || null;
+  }
+
+  function eloDe(t, nombre, delPgn) {
+    if (delPgn > 0) return delPgn;
+    const j = enClasificacion(t, nombre);
+    const e = j ? Number(j.elo) : 0;
+    return e > 0 ? e : null;
   }
 
   // Al motor, solo las posiciones de los tableros que se miran, y con permiso.
@@ -252,6 +266,7 @@ window.MetroEscenasDatos = (function () {
       fen: p.fen, blancas: p.blancas, negras: p.negras, resultado: p.resultado, relojes, turno: enJuego ? turno : null, ultima: p.ultima || null,
       conEval, evaluacion: conEval ? EV().de(p.fen) : null,
       banderas: { blancas: banderaDe(t, p.blancas, p.feds && p.feds.blancas), negras: banderaDe(t, p.negras, p.feds && p.feds.negras) },
+      elos: { blancas: eloDe(t, p.blancas, p.elos && p.elos.blancas), negras: eloDe(t, p.negras, p.elos && p.elos.negras) },
     };
   }
 

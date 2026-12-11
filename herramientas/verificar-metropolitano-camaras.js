@@ -664,7 +664,7 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
 
     /* ----- Partidas, rondas y clasificación para el público ----- */
     const TOUR = "TourAbc1", RONDA = "RondaAb2";
-    const PGN = [1, 2, 3].map((m) => '[Event "Metropolitano A"]\n[White "Blancas ' + m + (m === 2 ? ' <b>x</b>' : "") + '"]\n[Black "Negras ' + m + '"]' + (m === 1 ? '\n[WhiteFed "PAN"]' : "") + '\n[Result "*"]\n[Board "' + m + '"]\n[GameURL "https://lichess.org/broadcast/metro-a/ronda-2/' + RONDA + '/Juego00' + m + '"]\n\n1. e4 { [%clk 1:29:50] } 1... e5 { [%clk 1:29:40] } 2. Nf3 { [%clk 1:29:00] } *').join("\n\n\n");
+    const PGN = [1, 2, 3].map((m) => '[Event "Metropolitano A"]\n[White "Blancas ' + m + (m === 2 ? ' <b>x</b>' : "") + '"]\n[Black "Negras ' + m + '"]' + (m === 1 ? '\n[WhiteFed "PAN"]\n[WhiteElo "2105"]' : "") + '\n[Result "*"]\n[Board "' + m + '"]\n[GameURL "https://lichess.org/broadcast/metro-a/ronda-2/' + RONDA + '/Juego00' + m + '"]\n\n1. e4 { [%clk 1:29:50] } 1... e5 { [%clk 1:29:40] } 2. Nf3 { [%clk 1:29:00] } *').join("\n\n\n");
     const LICHESS = async (p) => {
       const pedidos = [];
       await p.route("https://lichess.org/**", (r) => {
@@ -797,6 +797,8 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       // Las banderas: blancas del PGN ([WhiteFed]), negras de la clasificación por su nombre.
       await p.waitForFunction(() => { const q = window.MetroEscenasDatos.partida("A", 1); return q && q.banderas.negras; }, null, { timeout: 70000 }).catch(() => {});
       igual("la bandera de cada jugador: del PGN si viene, si no de chess-results por su nombre («1, Negras» es «Negras 1»)", (await p.evaluate(() => window.MetroEscenasDatos.partida("A", 1))).banderas, { blancas: "pa", negras: "gt" });
+      igual("el Elo de cada uno: del PGN si viene, si no de chess-results por su nombre", (await p.evaluate(() => window.MetroEscenasDatos.partida("A", 1))).elos, { blancas: 2105, negras: 1900 });
+      igual("y sin Elo en ninguno de los dos, no se escribe", (await p.evaluate(() => window.MetroEscenasDatos.partida("A", 3))).elos, { blancas: null, negras: null });
       await p.waitForTimeout(500);
       const azul = await p.evaluate(() => { const d = document.getElementById("escenas-previa").getContext("2d").getImageData(845, 82, 80, 24).data; for (let i = 0; i < d.length; i += 4) if (d[i] < 120 && d[i + 2] > 150) return true; return false; });
       cierto("y se dibuja en la franja, junto al nombre (el celeste de Guatemala)", azul);

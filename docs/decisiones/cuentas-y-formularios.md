@@ -3133,6 +3133,11 @@ público.
     su torneo. FIDE («CRC») → ISO («cr») y el dibujo son los de los gafetes
     (`js/gafetes-banderas.js`, `img/banderas/`), sin otra copia. Sin dato,
     sin bandera: no se adivina el país.
+  - **El Elo de cada jugador** (pedido del 10/12/2026): « · 2310» después
+    del nombre, en la franja del tablero y en el nombre de debajo de cada
+    cámara. Sale como la bandera: `[WhiteElo]`/`[BlackElo]` del PGN y, si no
+    viene o es 0, el de la clasificación de chess-results buscando por el
+    nombre. Sin Elo, no se escribe nada (ni «0» ni «sin Elo»).
   - **Tablas**: `metropolitano-chess-results` con `accion: "escenas"` y el
     número de chess-results de cada torneo (de `MetropolitanoReglas`), para
     administración y el equipo (`metropolitano_pareo_enlace_estado()` con el
