@@ -753,23 +753,25 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       // El tablero, dibujado con la partida de Lichess (1. e4): a8 clara y a5 oscura y vacía.
       await p.waitForFunction(() => {
         const x = document.getElementById("escenas-previa").getContext("2d");
-        const px = Array.from(x.getImageData(847, 308, 1, 1).data.slice(0, 3));
+        const px = Array.from(x.getImageData(847, 294, 1, 1).data.slice(0, 3));
         return px.join() === "181,136,99";
       }, null, { timeout: 15000 }).catch(() => {});
       const casillas = await p.evaluate(() => {
         const x = document.getElementById("escenas-previa").getContext("2d");
         const px = (a, b) => Array.from(x.getImageData(a, b, 1, 1).data.slice(0, 3));
-        return { a8: px(823, 119), a5: px(847, 308), franja: px(640, 717) };
+        return { a8: px(823, 105), a5: px(847, 294), g1: px(1155, 492), franja: px(640, 717) };
       });
       igual("la vista previa dibuja el tablero de la partida de Lichess, con sus casillas", [casillas.a8, casillas.a5], [[240, 217, 181], [181, 136, 99]]);
       igual("y el marco del torneo", casillas.franja, [29, 19, 77]);
       // Los relojes, de los [%clk] de Lichess: le toca a negras (tras 2. Nf3).
       const reloj = await p.evaluate(() => window.MetroEscenasDatos.partida("A", 1));
       cierto("los relojes salen del PGN: a blancas le quedaban 1:29:00, y a negras 1:29:40 (corriendo)", reloj.relojes.blancas === 5340 && reloj.relojes.negras <= 5380 && reloj.relojes.negras > 5300 && reloj.turno === "negras", reloj);
-      const chip = await p.evaluate(() => Array.from(document.getElementById("escenas-previa").getContext("2d").getImageData(1255, 86, 1, 1).data.slice(0, 3)));
+      const chip = await p.evaluate(() => Array.from(document.getElementById("escenas-previa").getContext("2d").getImageData(1255, 72, 1, 1).data.slice(0, 3)));
       igual("el reloj del que piensa (negras, arriba) va resaltado en amarillo", chip, [240, 180, 41]);
-      const otro = await p.evaluate(() => Array.from(document.getElementById("escenas-previa").getContext("2d").getImageData(1255, 116 + 440 + 4, 1, 1).data.slice(0, 3)));
+      const otro = await p.evaluate(() => Array.from(document.getElementById("escenas-previa").getContext("2d").getImageData(1255, 546, 1, 1).data.slice(0, 3)));
       cierto("y el de blancas, no", otro.join() !== "240,180,41", otro);
+      igual("la última jugada, en notación española y con su número", reloj.ultima, { desde: "g1", hasta: "f3", numero: 2, texto: "2. Cf3" });
+      cierto("y sus casillas marcadas en el tablero (g1 ya no es la casilla oscura de siempre)", casillas.g1.join() !== "181,136,99" && casillas.g1.join() !== "240,217,181", casillas.g1);
       cierto("sin nada al aire, el programa lo dice", /Nada al aire/.test(await p.textContent("#escenas-programa-texto")));
 
       // Una escena nueva desde la plantilla «Pausa».

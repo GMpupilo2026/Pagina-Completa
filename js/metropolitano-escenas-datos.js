@@ -20,7 +20,10 @@
  *   MetroEscenasDatos.partida(torneo, mesa) → { fen, blancas, negras, resultado,
  *                                     relojes } o null; relojes: { blancas,
  *                                     negras } en segundos (null si no se sabe),
- *                                     el que juega ya descontado
+ *                                     el que juega ya descontado; ultima: {
+ *                                     desde, hasta, numero, texto } (la
+ *                                     última jugada, en notación española:
+ *                                     «7… d6», «8. Ac4») o null
  *
  * LOS RELOJES salen de los comentarios [%clk h:mm:ss] que Lichess pone en
  * cada jugada (DGT los manda desde el reloj): el último de cada color es lo
@@ -95,12 +98,14 @@ window.MetroEscenasDatos = (function () {
         const porMesa = {};
         const antes = partidas[t] || {};
         for (const p of lista) {
-          const fen = fenDe(p.pgn);
-          if (!fen) continue;
+          const jugado = jugar(p.pgn);
+          if (!jugado) continue;
+          const fen = jugado.fen;
           const viejo = antes[p.mesa];
           porMesa[p.mesa] = {
             fen, blancas: p.blancas, negras: p.negras, resultado: p.resultado,
             relojes: relojesDe(p.pgn),
+            ultima: jugado.ultima,
             // Desde cuándo está ESTA posición (para descontarle al que piensa).
             desde: viejo && viejo.fen === fen ? viejo.desde : Date.now(),
           };
@@ -113,12 +118,27 @@ window.MetroEscenasDatos = (function () {
   }
 
   // La posición de ahora, jugando el PGN con chess.js (0.10.3).
-  function fenDe(pgn) {
+  // La posición y la última jugada (casillas, número y cómo se escribe).
+  const LETRA_ES = { K: "R", Q: "D", R: "T", B: "A", N: "C" };
+  const enEspanol = (san) => san.replace(/^[KQRBN]/, (l) => LETRA_ES[l]).replace(/=([QRBN])/, (_, l) => "=" + LETRA_ES[l]);
+  function jugar(pgn) {
     if (!window.Chess || !pgn) return null;
     const c = new window.Chess();
     const limpio = String(pgn).replace(/\{[^}]*\}/g, " ");
-    return c.load_pgn(limpio, { sloppy: true }) ? c.fen() : null;
+    if (!c.load_pgn(limpio, { sloppy: true })) return null;
+    const fen = c.fen();
+    const hechas = c.history({ verbose: true });
+    const u = hechas[hechas.length - 1];
+    let ultima = null;
+    if (u) {
+      // El número de la jugada: el de la FEN, que sube después de las negras.
+      const completa = Number(fen.split(" ")[5]) || 1;
+      const numero = u.color === "b" ? completa - 1 : completa;
+      ultima = { desde: u.from, hasta: u.to, numero, texto: numero + (u.color === "b" ? "… " : ". ") + enEspanol(u.san) };
+    }
+    return { fen, ultima };
   }
+  const fenDe = (pgn) => { const j = jugar(pgn); return j ? j.fen : null; };
 
   // Lo que le quedaba a cada uno en su última jugada, de los [%clk h:mm:ss]
   // (alternan: blancas, negras, blancas…, desde la primera jugada).
@@ -163,7 +183,7 @@ window.MetroEscenasDatos = (function () {
       relojes = { blancas: p.relojes.blancas, negras: p.relojes.negras };
       if (enJuego && relojes[turno] != null) relojes[turno] = Math.max(0, relojes[turno] - (Date.now() - p.desde) / 1000);
     }
-    return { fen: p.fen, blancas: p.blancas, negras: p.negras, resultado: p.resultado, relojes, turno: enJuego ? turno : null };
+    return { fen: p.fen, blancas: p.blancas, negras: p.negras, resultado: p.resultado, relojes, turno: enJuego ? turno : null, ultima: p.ultima || null };
   }
 
   const nombreCR = (j) => (j ? (j.titulo ? j.titulo + " " : "") + j.nombre : "");
@@ -195,7 +215,7 @@ window.MetroEscenasDatos = (function () {
     };
   }
 
-  return { usar, partida, tabla, rondas, fenDe, relojesDe };
+  return { usar, partida, tabla, rondas, fenDe, relojesDe, jugar };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

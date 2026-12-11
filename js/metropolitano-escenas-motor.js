@@ -22,7 +22,8 @@
  *   MetroEscenasMotor.dibujar(x, escena, datos)  datos: {
  *       video(numero) → <video> o null, imagen(id) → imagen o null,
  *       partida(torneo, mesa) → { fen, blancas, negras, resultado,
- *         relojes: { blancas, negras } (segundos) o null, turno } o null,
+ *         relojes: { blancas, negras } (segundos) o null, turno,
+ *         ultima: { desde, hasta, numero, texto } o null } o null,
  *       tabla(torneo, que, ronda) → { titulo, columnas, filas } o null }
  *   MetroEscenasMotor.dibujarMarco(x, textoDerecha)
  *   MetroEscenasMotor.plantillas(numeros) → [{ nombre, fuentes }]
@@ -222,6 +223,7 @@ window.MetroEscenasMotor = (function () {
   // Las piezas, con el selector de texto (U+FE0E) para que no salgan como emoji.
   const PIEZA = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
   const CLARA = "#f0d9b5", OSCURA = "#b58863";
+  const ULTIMA = "rgba(155,199,0,0.41)";   // el verde de la última jugada en Lichess
 
   function filasDeFen(fen) {
     const tablero = String(fen || "").split(" ")[0].split("/");
@@ -240,8 +242,10 @@ window.MetroEscenasMotor = (function () {
     const p = d.partida && d.partida(f.torneo, f.mesa);
     const conNombres = f.nombres !== false;
     const franja = conNombres ? Math.max(18, Math.min(34, f.h * 0.07)) : 0;
-    const lado = Math.max(8, Math.min(f.w, f.h - 2 * franja));
-    const bx = f.x + (f.w - lado) / 2, by = f.y + (f.h - lado) / 2;
+    // Debajo de los nombres, la franja de la jugada («Jugada 7 · última: 7… d6»).
+    const franjaJ = conNombres ? Math.round(franja * 0.85) : 0;
+    const lado = Math.max(8, Math.min(f.w, f.h - 2 * franja - franjaJ));
+    const bx = f.x + (f.w - lado) / 2, by = f.y + (f.h - lado - 2 * franja - franjaJ) / 2 + franja;
     const filas = p && filasDeFen(p.fen);
     if (!filas) {
       aviso(x, { x: bx, y: by, w: lado, h: lado }, "Mesa " + f.mesa + " · " + f.torneo + ": sin partida");
@@ -255,6 +259,12 @@ window.MetroEscenasMotor = (function () {
         const rf = f.girar ? 7 - fi : fi, rc = f.girar ? 7 - co : co;
         x.fillStyle = (fi + co) % 2 ? OSCURA : CLARA;
         x.fillRect(bx + co * c, by + fi * c, c + 0.5, c + 0.5);
+        // La última jugada: sus dos casillas, como en Lichess.
+        const casilla = "abcdefgh"[rc] + (8 - rf);
+        if (p.ultima && (casilla === p.ultima.desde || casilla === p.ultima.hasta)) {
+          x.fillStyle = ULTIMA;
+          x.fillRect(bx + co * c, by + fi * c, c + 0.5, c + 0.5);
+        }
         const pieza = filas[rf][rc];
         if (!pieza) continue;
         const blanca = pieza === pieza.toUpperCase();
@@ -274,6 +284,18 @@ window.MetroEscenasMotor = (function () {
       const arriba = f.girar ? "blancas" : "negras", abajo = f.girar ? "negras" : "blancas";
       franjaJugador(x, p, arriba, bx, by - franja, lado, franja, "");
       franjaJugador(x, p, abajo, bx, by + lado, lado, franja, res);
+      // La jugada: blanco sobre el azul del torneo (16,8:1).
+      const yj = by + lado + franja;
+      x.fillStyle = MARCO.azul;
+      x.fillRect(bx, yj, lado, franjaJ);
+      x.fillStyle = "#ffffff";
+      x.font = "600 " + Math.round(franjaJ * 0.66) + "px system-ui, sans-serif";
+      x.textAlign = "center";
+      const u = p.ultima;
+      const jugada = !u ? "Sin jugadas todavía"
+        : (p.turno ? "Jugada " + (p.turno === "blancas" ? u.numero + 1 : u.numero) + " · " : "") + "última: " + u.texto;
+      x.fillText(jugada, bx + lado / 2, yj + franjaJ * 0.7, lado - 12);
+      x.textAlign = "left";
     }
   }
 

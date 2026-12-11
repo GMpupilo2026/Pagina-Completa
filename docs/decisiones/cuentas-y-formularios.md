@@ -3094,6 +3094,13 @@ público.
     se corrige solo con la jugada siguiente. El del que piensa va en
     amarillo (`#f0b429` con `#1d134d` encima, 9:1); terminada la partida no
     corre. Sin `[%clk]` en el PGN, no se dibuja reloj.
+  - **La última jugada** (pedido del 10/12/2026): sus dos casillas van
+    marcadas con el verde de Lichess (`rgba(155,199,0,0.41)`) y, debajo del
+    nombre de abajo, una franja azul dice «Jugada 8 · última: 7… d6» (el
+    número es el de la jugada que se está jugando; la última, en notación
+    española: R, D, T, A, C). Las da chess.js (`history({ verbose: true })`)
+    al jugar el PGN, y el número sale de la FEN. Va con los nombres: un
+    tablero sin nombres no lleva la franja, pero sí las casillas marcadas.
   - **Tablas**: `metropolitano-chess-results` con `accion: "escenas"` y el
     número de chess-results de cada torneo (de `MetropolitanoReglas`), para
     administración y el equipo (`metropolitano_pareo_enlace_estado()` con el
