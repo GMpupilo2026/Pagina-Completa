@@ -657,6 +657,9 @@
         let allUsers = [];
         // Quién tiene activada la verificación en dos pasos (personas_con_dos_pasos()).
         let conDosPasos = new Set();
+        // La cuenta de cobro de cada alumno (cuentas_cobro_vista): con ella se
+        // apaga o enciende por falta de pago, igual que en mensualidades.html.
+        let cuentaCobroDe = new Map();
         /* La visión de cada persona (public.vision_personas): quién ve poco y
            quién no ve. La marca quien administra y la plataforma se acomoda
            sola en la cuenta de esa persona (js/vision-cuenta.js). */
@@ -818,6 +821,13 @@
                     corona.title = "Administrador";
                     nameLine.appendChild(corona);
                 }
+                if (cuentaCobroDe.get(u.id)?.estado === "apagado") {
+                    const apagada = document.createElement("span");
+                    apagada.className = "shrink-0 text-xs font-semibold text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900 rounded px-1.5";
+                    apagada.textContent = "Desactivada";
+                    apagada.title = "Cuenta apagada por falta de pago";
+                    nameLine.appendChild(apagada);
+                }
                 if (conDosPasos.has(u.id)) {
                     const candado = document.createElement("span");
                     candado.className = "shrink-0 text-xs";
@@ -943,6 +953,79 @@
             if (id !== null) abrirFicha(id);
         }
 
+        /* Desactivar por falta de pago es apagar su cuenta de cobro, lo mismo
+           que «Apagar ahora» de mensualidades.html: el alumno entra, ve
+           «Tu usuario está inactivo» con el monto y el SINPE, sube su
+           comprobante, y al registrar el pago se enciende solo. No hay un
+           segundo candado: lo decide acceso_vigente() con la cuenta (ver
+           «Cobros, versión 2» en cobros-acceso-y-tienda.md). */
+        function renderCobroFicha(u, nombre) {
+            const caja = document.createElement("div");
+            caja.className = "space-y-2";
+            const nota = (texto, clase) => {
+                const p = document.createElement("p");
+                p.className = "text-sm " + (clase || "text-brand-450 dark:text-brand-350");
+                p.textContent = texto;
+                caja.appendChild(p);
+            };
+            const enlace = (texto, href) => {
+                const a = document.createElement("a");
+                a.href = href;
+                a.className = "inline-block text-sm font-semibold underline text-accent-700 dark:text-accent-400";
+                a.textContent = texto;
+                caja.appendChild(a);
+            };
+            const c = cuentaCobroDe.get(u.id);
+            if (!c) {
+                nota("No tiene cuenta de cobro. Para poder desactivarla por falta de pago, créale una en Cobros.");
+                enlace("Crearle su cuenta de cobro →", "mensualidades.html#nueva");
+                return caja;
+            }
+            const varios = (c.alumnos || []).length > 1;
+            if (c.estado === "apagado" && !c.apagada) {
+                nota("Desactivada sola por falta de pago: se activa al registrar el pago.", "font-semibold text-red-700 dark:text-red-300");
+            } else {
+                if (c.apagada) nota("Cuenta desactivada: ve el aviso para pagar y no puede usar la Academia hasta que pague o la actives.", "font-semibold text-red-700 dark:text-red-300");
+                const btn = botonFicha(c.apagada ? "Activar la cuenta" : "Desactivar la cuenta", !c.apagada);
+                btn.addEventListener("click", async () => {
+                    const apagar = !c.apagada;
+                    const quienes = varios ? ` Es la cuenta «${c.nombre}», con ${c.alumnos.length} alumnos: se ${apagar ? "desactivan" : "activan"} todos.` : "";
+                    const si = await Avisos.confirmar(apagar
+                        ? "No va a poder usar la Academia hasta que pague o la actives. Al entrar le sale el aviso con lo que tiene que pagar y puede subir su comprobante." + quienes
+                        : "Vuelve a entrar ya. Ojo: activarla no registra ningún pago." + quienes, {
+                        titulo: (apagar ? "¿Desactivar la cuenta de " : "¿Activar la cuenta de ") + nombre + "?",
+                        aceptar: apagar ? "Desactivar la cuenta" : "Activar la cuenta", peligro: apagar,
+                    });
+                    if (!si) return;
+                    btn.disabled = true;
+                    const { error } = await sb.rpc("cuenta_cobro_apagar", { p_id: c.id, p_apagar: apagar });
+                    if (error) {
+                        btn.disabled = false;
+                        Avisos.avisar((apagar ? "No se pudo desactivar: " : "No se pudo activar: ") + error.message, { tipo: "error" });
+                        return;
+                    }
+                    Avisos.avisar(apagar ? `Listo: la cuenta de ${nombre} quedó desactivada.` : `Listo: ${nombre} ya puede entrar otra vez.`);
+                    await cargarCuentasCobro();
+                    pintarCuentas();
+                    refrescarFicha();
+                });
+                const fila = document.createElement("div");
+                fila.className = "flex flex-wrap gap-2";
+                fila.appendChild(btn);
+                caja.appendChild(fila);
+            }
+            enlace("Ver su cuenta de cobro →", "mensualidades.html#cuenta=" + encodeURIComponent(c.id));
+            return caja;
+        }
+
+        async function cargarCuentasCobro() {
+            try {
+                const filas = await traerTodo(() => sb.from("cuentas_cobro_vista").select("id, nombre, apagada, estado, alumnos").order("nombre"));
+                cuentaCobroDe = new Map();
+                (filas || []).forEach((c) => (c.alumnos || []).forEach((a) => cuentaCobroDe.set(a, c)));
+            } catch (e) { cuentaCobroDe = new Map(); }
+        }
+
         function pintarFicha(u) {
             const isSelf = u.id === currentUserId;
             const nombre = nombreDe(u);
@@ -950,6 +1033,7 @@
             document.getElementById("ficha-titulo").textContent = nombre;
             const sub = [NOMBRE_ROL[u.role] || u.role];
             if (u.is_admin) sub.push("administra");
+            if (cuentaCobroDe.get(u.id)?.estado === "apagado") sub.push("desactivada");
             if (u.grupo) sub.push(u.grupo);
             if (u.created_at) sub.push("cuenta creada el " + fmtDate(u.created_at));
             document.getElementById("ficha-sub").textContent = sub.join(" · ");
@@ -1197,6 +1281,7 @@
                 filaEntra.appendChild(quitarBtn);
             }
             entra.appendChild(filaEntra);
+            if (u.role === "alumno") entra.appendChild(renderCobroFicha(u, nombre));
             if (u.role === "alumno" && accesoAbierto.has(u.id)) {
                 detalleAcceso = renderAccesoFila(u, () => { correoCaja.pintarVista(); pintarCuentas(); });
                 entra.appendChild(detalleAcceso);
@@ -2523,6 +2608,7 @@
                 const { data: dp, error: dpError } = await sb.rpc("personas_con_dos_pasos");
                 conDosPasos = new Set(dpError ? [] : (dp || []).map((x) => (typeof x === "string" ? x : Object.values(x)[0])));
             } catch (e) { conDosPasos = new Set(); }
+            await cargarCuentasCobro();
             try {
                 const vs = await traerTodo(() => sb.from("vision_personas").select("persona_id, vision"));
                 visionPorPersona = new Map((vs || []).map((v) => [v.persona_id, v.vision]));

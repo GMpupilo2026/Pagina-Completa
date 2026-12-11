@@ -158,6 +158,12 @@ window.__consultas = [];
     solicitudes_academia: [
       { id: "s-1", estado: "pendiente" }, { id: "s-2", estado: "pendiente" }, { id: "s-3", estado: "aprobada" },
     ],
+    /* Las cuentas de cobro (la ficha las apaga y enciende): Ana al día; la
+       familia de los alumnos 8 y 9 apagada a mano; el 10 apagado solo, por
+       no pagar (apagada false, estado apagado), que no se enciende a mano.
+       Solo las trae la prueba que las pide (window.__cuentasCobro): en las
+       demás, «Lo urgente» contaría cuentas apagadas que no esperan. */
+    cuentas_cobro_vista: window.__cuentasCobro || [],
     // Un recibo por revisar y entregar, uno ya entregado: solo el primero cuenta.
     recibos: [{ id: "r-1", estado: "emitido", entrega: null }, { id: "r-2", estado: "emitido", entrega: "mano" }],
   };
@@ -176,7 +182,7 @@ window.__consultas = [];
     window.__consultas.push(anotado);
     let filas2 = (filas || []).slice(), unica = false, cabeza = false;
     const b = {
-      select(_c, op) { if (op && op.head) { cabeza = true; anotado.head = true; } return b; },
+      select(_c, op) { anotado.cols = _c; if (op && op.head) { cabeza = true; anotado.head = true; } return b; },
       conCabeza(op) { if (op && op.head) { cabeza = true; anotado.head = true; } return b; },
       eq(col, val) { anotado.eq[col] = val; filas2 = filas2.filter((r) => String(r[col]) === String(val)); return b; },
       gt(col, val) { anotado.eq[col + ">"] = val; filas2 = filas2.filter((r) => String(r[col]) > String(val)); return b; },
@@ -291,6 +297,14 @@ window.__consultas = [];
           { persona_id: "u-ase1", horario_id: "hs1", fecha: "2026-10-12", parte: 1, total: 10, respondidas: 3, aciertos: 2 },
           { persona_id: "u-ase2", horario_id: "hs1", fecha: "2026-10-12", parte: 1, total: 10, respondidas: 0, aciertos: 0 },
         ], error: null });
+      }
+      /* Apagar o encender una cuenta de cobro: la base la cambia y la
+         página vuelve a LEER la lista. Se anota lo que se pidió. */
+      if (n === "cuenta_cobro_apagar") {
+        window.__apagados = (window.__apagados || []).concat([args]);
+        const c = TABLAS.cuentas_cobro_vista.find((x) => x.id === args.p_id);
+        if (c) { c.apagada = !!args.p_apagar; c.estado = args.p_apagar ? "apagado" : "al_dia"; }
+        return Promise.resolve({ data: null, error: null });
       }
       if (n === "activar_preparacion_rivales") {
         window.__activaciones = (window.__activaciones || []).concat([args]);
@@ -607,7 +621,10 @@ async function pruebaUrgente(browser) {
 
   // Se cuenta en la base, no bajándose la lista.
   // Los cobros (cuentas vencidas o apagadas y comprobantes por confirmar) son los de mensualidades.html.
-  const consultas = await page.evaluate(() => window.__consultas.filter((c) => ["solicitudes_academia", "cuentas_cobro_vista", "pagos_reportados", "respuestas_satisfaccion"].includes(c.tabla)).map((c) => c.tabla + (c.head ? ":head" : ":LISTA")));
+  const consultas = await page.evaluate(() => window.__consultas.filter((c) => ["solicitudes_academia", "cuentas_cobro_vista", "pagos_reportados", "respuestas_satisfaccion"].includes(c.tabla)
+    // La ficha de cada persona lee la cuenta de cobro de cada alumno (para
+    // «Desactivar la cuenta»): esa lista no es un conteo de «Lo urgente».
+    && !(c.tabla === "cuentas_cobro_vista" && /alumnos/.test(c.cols || ""))).map((c) => c.tabla + (c.head ? ":head" : ":LISTA")));
   igual("solicitudes, cobros y satisfacción se cuentan con head", consultas.sort(), ["cuentas_cobro_vista:head", "pagos_reportados:head", "respuestas_satisfaccion:head", "solicitudes_academia:head"]);
   igual("«este mes» arranca el primero del mes", /-01$/.test((await page.evaluate(() => window.__satisfaccion)).p_desde), true);
 
@@ -1661,6 +1678,79 @@ async function pruebaFichaDePersona(browser) {
   await ctx.close();
 }
 
+/* ====================== admin.html · desactivar y activar por falta de pago ======================
+   El botón de la ficha apaga y enciende la cuenta de COBRO del alumno
+   (cuenta_cobro_apagar, lo mismo que mensualidades.html): no hay un segundo
+   candado. Lo que se rompe callado: apagar sin preguntar, mandar la cuenta
+   equivocada o el valor al revés, que la lista no diga quién está
+   desactivado, o que «Activar» aparezca en una cuenta que se apagó sola (no
+   se arregla encendiéndola: se arregla registrando el pago). */
+async function pruebaDesactivarPorPago(browser) {
+  console.log("\n=== Desactivar y activar por falta de pago ===");
+  const cuentas = [
+    { id: "cc-7", nombre: "Ana Ramírez", apagada: false, estado: "al_dia", alumnos: ["u-7"] },
+    { id: "cc-89", nombre: "Familia Ocho", apagada: true, estado: "apagado", alumnos: ["u-8", "u-9"] },
+    { id: "cc-10", nombre: "Alumno 10", apagada: false, estado: "apagado", alumnos: ["u-10"] },
+  ];
+  const { page, ctx, errores } = await abrir(browser, "/admin.html", ADMIN, { viewport: { width: 1280, height: 900 } },
+    { antes: "window.__cuentasCobro = " + JSON.stringify(cuentas) + "; ", perfiles: cuentasDeMentira(), parejas: parejasDeMentira() });
+  await page.goto(BASE + "/admin.html", { waitUntil: "networkidle" });
+  await page.waitForSelector("#app:not(.hidden)", { timeout: 20000 });
+  await page.evaluate(contestarAvisos);
+  const textoFicha = () => page.locator("#ficha-cuerpo").innerText();
+  const botones = () => page.evaluate(() => Array.from(document.querySelectorAll("#ficha-cuerpo button")).map((b) => b.textContent).filter((t) => /ctivar la cuenta/.test(t)));
+  const abrirDe = async (buscar, nombre) => {
+    if (await page.evaluate(() => document.getElementById("ficha-persona").checkVisibility())) {
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.getElementById("ficha-persona").checkVisibility(), { timeout: 5000 });
+    }
+    await page.fill("#user-search", buscar);
+    await page.locator('#users-body .persona-abrir[aria-label="Abrir la ficha de ' + nombre + '"]').click();
+    await page.waitForFunction((n) => document.getElementById("ficha-titulo").textContent === n, nombre, { timeout: 5000 });
+  };
+
+  await page.fill("#user-search", "Alumno 8");
+  igual("la lista de cuentas de cobro se pide de mil en mil (range)",
+    await page.evaluate(() => window.__consultas.filter((c) => c.tabla === "cuentas_cobro_vista" && /alumnos/.test(c.cols || "")).every((c) => !!c.range)), true);
+  const fila8 = page.locator('#users-body tr[data-persona="u-8"]');
+  await fila8.waitFor({ timeout: 10000 });
+  igual("en la lista, la cuenta apagada dice «Desactivada»", /Desactivada/.test(await fila8.innerText()), true);
+
+  await abrirDe("ramirez", "Ana Ramírez");
+  igual("al día: ofrece «Desactivar la cuenta» y lleva a su cuenta de cobro",
+    [await botones(), await page.getAttribute("#ficha-cuerpo a[href^='mensualidades.html#cuenta=']", "href")],
+    [["Desactivar la cuenta"], "mensualidades.html#cuenta=cc-7"]);
+  await page.evaluate(() => { window.__avisos = []; });
+  await page.locator("#ficha-cuerpo button", { hasText: "Desactivar la cuenta" }).click();
+  await page.waitForFunction(() => (window.__apagados || []).length === 1, { timeout: 5000 });
+  igual("pregunta antes de apagar", await page.evaluate(() => window.__avisos.some((a) => /Desactivar la cuenta de Ana Ramírez/.test(a))), true);
+  igual("apaga SU cuenta de cobro", await page.evaluate(() => window.__apagados[0]), { p_id: "cc-7", p_apagar: true });
+  await page.waitForFunction(() => /desactivada/.test(document.getElementById("ficha-sub").textContent), { timeout: 5000 });
+  igual("la ficha lo dice y ofrece activarla", [await botones(), /Cuenta desactivada/.test(await textoFicha())], [["Activar la cuenta"], true]);
+  await page.locator("#ficha-cuerpo button", { hasText: "Activar la cuenta" }).click();
+  await page.waitForFunction(() => (window.__apagados || []).length === 2, { timeout: 5000 });
+  igual("activarla la enciende", await page.evaluate(() => window.__apagados[1]), { p_id: "cc-7", p_apagar: false });
+  await page.waitForFunction(() => !/desactivada/.test(document.getElementById("ficha-sub").textContent), { timeout: 5000 });
+
+  await abrirDe("Alumno 9", "Alumno 9");
+  await page.evaluate(() => { window.__avisos = []; });
+  await page.locator("#ficha-cuerpo button", { hasText: "Activar la cuenta" }).click();
+  await page.waitForFunction(() => (window.__apagados || []).length === 3, { timeout: 5000 });
+  igual("en una cuenta de familia avisa que son varios alumnos",
+    await page.evaluate(() => window.__avisos.some((a) => /Familia Ocho.*2 alumnos/.test(a))), true);
+
+  await abrirDe("Alumno 10", "Alumno 10");
+  igual("apagada sola: no ofrece activarla a mano, dice que se activa al pagar",
+    [await botones(), /se activa al registrar el pago/.test(await textoFicha())], [[], true]);
+
+  await abrirDe("Alumno 11", "Alumno 11");
+  igual("sin cuenta de cobro: no hay botón, lleva a crearla",
+    [await botones(), await page.getAttribute("#ficha-cuerpo a[href='mensualidades.html#nueva']", "href")], [[], "mensualidades.html#nueva"]);
+
+  igual("sin errores en consola", errores.join(" | ") || "ninguno", "ninguno");
+  await ctx.close();
+}
+
 /* ====================== admin.html · Ctrl + K ======================
    El buscador de todo el panel: personas, secciones y páginas, sin salir.
    Lo que se rompe callado: que Ctrl + K se vaya a clases.html (el atajo del
@@ -2141,6 +2231,7 @@ async function pruebaVolcarEnUnEquipo(browser) {
     await pruebaBuscarEntreGrupos(browser);
     await pruebaElNombreNoSeCorta(browser);
     await pruebaFichaDePersona(browser);
+    await pruebaDesactivarPorPago(browser);
     await pruebaBuscador(browser);
     await pruebaUsuarioYContrasena(browser);
     await pruebaCrearConUsuario(browser);
