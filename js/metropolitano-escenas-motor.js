@@ -217,7 +217,7 @@ window.MetroEscenasMotor = (function () {
     if (solo) {
       // Un nombre solo («{blancas A 1}»): con su bandera delante, en un renglón.
       const p = d && d.partida && d.partida(solo[2], Number(solo[3]));
-      const nombre = (p && p[solo[1]]) || "—";
+      const nombre = p && p[solo[1]] ? p[solo[1]] + conElo(p, solo[1]) : "—";
       const iso = p && p.banderas && p.banderas[solo[1]];
       const bh = Math.round(tam * 0.8), bw = iso ? Math.round(bh * 4 / 3) + Math.round(tam * 0.3) : 0;
       const tw = Math.min(x.measureText(nombre).width, f.w - 2 * pad - bw);
@@ -358,6 +358,9 @@ window.MetroEscenasMotor = (function () {
     x.strokeRect(bxb + 0.5, by + 0.5, ancho - 1, alto - 1);
   }
 
+  // « · 2310» después del nombre, si se sabe su Elo.
+  const conElo = (p, color) => (p && p.elos && p.elos[color] ? " · " + p.elos[color] : "");
+
   // Las banderas (img/banderas/, las de los gafetes), cargadas una vez.
   // Devuelve el ancho dibujado (0 si no hay bandera o todavía no cargó).
   const banderas = new Map();
@@ -415,7 +418,7 @@ window.MetroEscenasMotor = (function () {
     const bw = dibujarBandera(x, p.banderas && p.banderas[color], xn, y + franja * 0.2, franja * 0.6);
     if (bw) xn += bw + 6;
     x.fillStyle = "#fff";
-    x.fillText((p[color] || "") + despues, xn, base, Math.max(10, finNombre - xn));
+    x.fillText((p[color] || "") + conElo(p, color) + despues, xn, base, Math.max(10, finNombre - xn));
   }
 
   function tabla(x, f, d) {
