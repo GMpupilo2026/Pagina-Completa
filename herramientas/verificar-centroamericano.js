@@ -496,6 +496,10 @@ ok("la página carga el cliente de Supabase antes que su código en vivo", html.
           reloj: rel.checkVisibility() ? { etiqueta: rel.querySelector("[data-reloj-etiqueta]").textContent,
             cifras: [...rel.querySelectorAll(".cac-hoy-reloj-casilla")].map((c) => c.innerText.replace(/\s+/g, " ")).join(" | "),
             sr: rel.querySelector("[data-reloj-texto]").textContent, oculto: rel.querySelector("[data-reloj-cifras]").getAttribute("aria-hidden") } : null }; });
+      // El reloj falso sigue andando en tiempo real: se pausa para que entre
+      // las dos lecturas pase exactamente el segundo de runFor (en una máquina
+      // lenta se colaba otro y la cuenta bajaba 2).
+      await pg.clock.pauseAt((await pg.evaluate(() => Date.now())) + 1000);
       const r = await leer();
       // Un segundo después, la cuenta bajó un segundo.
       await pg.clock.runFor(1000);
