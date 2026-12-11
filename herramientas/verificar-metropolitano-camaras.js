@@ -730,6 +730,20 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       cierto("y la clasificación, después de la ronda 1", /Clasificación/.test(textoPanel) && /Después de la ronda 1\./.test(textoPanel) && /2500/.test(textoPanel));
       cierto("lo que viene de afuera no se vuelve HTML", (await p.locator("#publico-panel i").count()) === 0);
       cierto("con un solo torneo publicado no hay botones de torneo", !(await p.locator("#publico-torneos").isVisible()));
+      // La pantalla completa: el video y, al lado, las partidas (sin recargarlas).
+      const srcs = () => p.locator("#escenario-partidas iframe").evaluateAll((f) => f.map((x) => x.getAttribute("src")));
+      cierto("el video no ofrece su propia pantalla completa (sería sin los tableros)", /nofullscreen/.test(await p.getAttribute("#video", "controlslist") || ""));
+      cierto("fuera de la pantalla completa, el lugar de al lado del video no se ve", !(await p.locator("#escenario-partidas").isVisible()) && !(await p.locator("#salir-pantalla").isVisible()));
+      await p.click("#pantalla-completa");
+      await p.waitForFunction(() => document.fullscreenElement && document.fullscreenElement.id === "escenario", null, { timeout: 5000 }).catch(() => {});
+      cierto("«Pantalla completa con los tableros» pone en pantalla completa el cuadro entero, no el video", await p.evaluate(() => !!document.fullscreenElement && document.fullscreenElement.id === "escenario"));
+      igual("y las partidas pasan al lado del video", await srcs(), ["https://lichess.org/embed/broadcast/metro-a/ronda-2/" + RONDA + "/Juego001", "https://lichess.org/embed/broadcast/metro-a/ronda-2/" + RONDA + "/Juego003"]);
+      const lado = await p.evaluate(() => { const v = document.querySelector(".metro-escenario-video").getBoundingClientRect(); const t = document.getElementById("escenario-partidas").getBoundingClientRect(); return { video: v.right <= t.left + 1, tableros: t.width > 200 && t.height > 200, visto: document.getElementById("escenario-partidas").checkVisibility() }; });
+      cierto("se ven uno junto al otro: el video a la izquierda, los tableros a la derecha", lado.video && lado.tableros && lado.visto, lado);
+      cierto("con el botón para salir a la vista", await p.locator("#salir-pantalla").isVisible());
+      await p.click("#salir-pantalla");
+      await p.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
+      cierto("al salir, las partidas vuelven a su sección, primero", await p.evaluate(() => !document.fullscreenElement && document.querySelector("#publico-panel > [data-partidas]") === document.getElementById("publico-panel").firstElementChild && document.querySelectorAll("#publico-panel iframe").length === 2));
       // La ronda entera.
       publicado = { A: { chess: 1559854, lichess: TOUR, mesas: "todas", rondas: [], clasificacion: false } };
       await p.reload();
