@@ -27,6 +27,7 @@
     const RELOJ_CADA = 3;        // el reloj, una vuelta de cada 3
     const ESPERA_MS = 300;       // una respuesta: 80 ms dice DGT, más lo que tarda el USB
     const RONDAS_GUARDADAS = 3;  // por categoría, las últimas rondas con sus partidas
+    const EVAL_MIN = 15;         // la evaluación del motor en la sala: con 15 min o más de retraso
     const API = () => window.PareoDGTPagina;
     // Una pieza en la mano dura segundos; más que esto sin coincidir con
     // ninguna jugada es una pieza mal puesta o una jugada ilegal.
@@ -58,8 +59,9 @@
                 rey: e.rey !== false, casillaRey: /^[a-h][1-8]$/.test(e.casillaRey || "") ? e.casillaRey : "e4",
                 ultimaCategoria: typeof e.ultimaCategoria === "string" ? e.ultimaCategoria : "",
                 terminadas: e.terminadas && typeof e.terminadas === "object" ? e.terminadas : {},
+                incidentes: Array.isArray(e.incidentes) ? e.incidentes.filter((x) => x && x.hora && x.clave) : [],
                 notas: e.notas && typeof e.notas === "object" ? e.notas : {} };
-        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {} }; }
+        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {}, incidentes: [] }; }
     }
     const estado = leer();
     function guardar() {
@@ -620,7 +622,7 @@
                  "ronda " + r.ronda + (e && e.error ? ". Lichess no recibió la última subida (" + e.error + ")" : e && e.hora ? ". Subido a Lichess: " + e.hora : "")) + ".";
             // Las partidas de cada ronda en un PGN, para subirlas a chess-results.
             const rondas = Object.keys(estado.juegos).filter((k) => k.startsWith(tnr + "|")).map((k) => Number(k.split("|")[1])).sort((a, b) => b - a);
-            items.push({ texto, tnr, rondas, todo: true });
+            items.push({ texto, tnr, rondas, todo: true, qr: r && r.lichess ? r.ronda : 0 });
         }
         if (sin) items.push({ texto: sin + " tablero" + (sin === 1 ? "" : "s") + " sin categoría: no se transmite" + (sin === 1 ? "" : "n") + ".", rondas: [] });
         pintarLista(ul, items);
@@ -653,6 +655,7 @@
             if (it.todo) {
                 enlace("PGN de todo el torneo", { tnr: it.tnr, todo: "1" });
                 if (it.rondas.length) enlace("Resultados de la ronda " + it.rondas[0], { tnr: it.tnr, resultados: it.rondas[0] });
+                if (it.qr) enlace("Códigos QR de la ronda " + it.qr, { tnr: it.tnr, qr: it.qr });
             }
             ul.append(li);
         }
@@ -847,8 +850,13 @@
             ? "todavía tiene la partida de la ronda " + t.juego.ronda + " (" + n + " jugada" + (n === 1 ? "" : "s") + ")"
             : "ya tiene " + n + " jugada" + (n === 1 ? "" : "s") + ": ¿empezaron?");
         else {
-            const d = p.rotado() === null ? null : p.diferencias() || [];
-            if (!d || d.length) out.push("las piezas no están en la posición inicial" + (d ? " (revisa " + lista(d.map((x) => x.casilla)) + ")" : ""));
+            // Qué pieza falta, sobra o está cambiada, desde lo que tiene encima.
+            const ar = t.fisico && t.fisico.length === 64 ? DgtLector.textoArmado(DgtLector.armadoInicial(t.fisico)) : null;
+            if (ar) { if (ar.length) out.push(...ar.slice(0, 4), ...(ar.length > 4 ? ["y " + (ar.length - 4) + " cosa" + (ar.length === 5 ? "" : "s") + " más"] : [])); }
+            else {
+                const d = p.rotado() === null ? null : p.diferencias() || [];
+                if (!d || d.length) out.push("las piezas no están en la posición inicial" + (d ? " (revisa " + lista(d.map((x) => x.casilla)) + ")" : ""));
+            }
         }
         const rl = p.ultimoReloj();
         if (!rl || rl.sinReloj) out.push("no se lee el reloj: ¿está conectado y encendido?");
@@ -864,6 +872,37 @@
         if (ps) out.push("en lo que va de la sesión " + ps + ": revisa el cable");
         return out;
     }
+    // El armado de la ronda que va a empezar, sin tocar ningún botón: por
+    // categoría, mientras ninguna mesa empezó (sin jugadas de la ronda y sin
+    // reloj corriendo). Lo que «¿Está todo listo?» dice de las piezas y del
+    // reloj, al día mientras arman; cuando todo está bien, no dice nada.
+    const NO_ES_ARMADO = /no contesta|todavía no se leyó|anotando a mano|en lo que va de la sesión/;
+    function armadoDeRondas() {
+        const out = [];
+        for (const c of API() ? API().torneos() : []) {
+            const r = API().ronda(c.tnr);
+            if (!r) continue;
+            const ts = [...tableros.values()].filter((t) => { const a = asignacion(t.dir); return a && a.tnr === c.tnr && t.juego; }).sort(porMesa);
+            if (!ts.length) continue;
+            const empezo = ts.some((t) => {
+                const p = t.juego.partida, rl = p.ultimoReloj();
+                return (t.juego.ronda === r.ronda && p.jugadas().length) || (rl && rl.corriendo);
+            });
+            if (empezo) continue;
+            const m = masRepetido(ts.map(tiempoDe).filter((x) => x != null));
+            const mal = [];
+            for (const t of ts) {
+                const ps = problemasDe(t, m.valor).filter((x) => !NO_ES_ARMADO.test(x));
+                if (ps.length) mal.push("Mesa " + asignacion(t.dir).mesa + ": " + ps.join("; ") + ".");
+            }
+            if (!mal.length) continue;
+            out.push({ clave: "armado-" + c.tnr + "-" + r.ronda, tipo: "info", sinEstado: true, donde: c.nombre + ", ronda " + r.ronda,
+                texto: "Armado de la ronda " + r.ronda + " de " + c.nombre + ": " + mal.length + " de " + ts.length + " mesa" + (ts.length === 1 ? "" : "s") + " por arreglar. " +
+                    mal.slice(0, 8).join(" ") + (mal.length > 8 ? " Y " + (mal.length - 8) + " mesa" + (mal.length === 9 ? "" : "s") + " más: «¿Está todo listo?» las da todas." : "") });
+        }
+        return out;
+    }
+
     function revisarListo() {
         const porCat = new Map();
         for (const t of tableros.values()) { const a = asignacion(t.dir); if (a) porCat.set(a.tnr, (porCat.get(a.tnr) || []).concat([t])); }
@@ -1000,6 +1039,7 @@
                 if (faltan.length && conTablero.size) out.push({ clave: "faltan-" + c.tnr + "-" + r.ronda + "-" + faltan.join(","), tipo: "info",
                     texto: c.nombre + ", ronda " + r.ronda + ": " + (faltan.length === 1 ? "la mesa " : "las mesas ") + lista(faltan) + " no tiene" + (faltan.length === 1 ? "" : "n") + " tablero conectado: no se transmite" + (faltan.length === 1 ? "" : "n") + "." });
             }
+            for (const a of armadoDeRondas()) out.push(a);
             const sinMesa = orden.filter((t) => !asignacion(t.dir)).map((t) => t.dir);
             if (sinMesa.length) out.push({ clave: "sin-mesa-" + sinMesa.join(","), tipo: "info", texto: "Sin categoría ni mesa: " + (sinMesa.length === 1 ? "el tablero " : "los tableros ") + lista(sinMesa) + "." });
         }
@@ -1043,12 +1083,14 @@
             li.className = "rounded-lg px-3 py-2 " + CLASE_ALERTA[a.tipo];
             li.textContent = PREFIJO[a.tipo] + a.texto;
             li.dataset.tipo = a.tipo;
+            li.tabIndex = -1;   // la tecla A llega a cada aviso
             if (a.acciones) li.append(botonesDe(a));
             ul.append(li);
         }
         $("directo-alertas-vacio").hidden = xs.length > 0;
         const nuevos = xs.filter((a) => a.tipo !== "info" && !avisados.has(a.clave));
         for (const a of nuevos) avisados.add(a.clave);
+        anotarIncidentes(nuevos);
         if (nuevos.length && estado.sonido) sonar();
         // Los que van al reloj del principal los elige js/pareo-dgt-reloj.js.
         document.dispatchEvent(new CustomEvent("pareo-dgt:avisos", { detail: xs.map((a) => ({ clave: a.clave, tipo: a.tipo, texto: a.texto, donde: a.donde || "" })) }));
@@ -1150,7 +1192,15 @@
         ".jug{display:flex;justify-content:space-between;gap:8px;font-size:1.05rem;font-weight:600;margin:4px 0}" +
         ".jug span:last-child{font-variant-numeric:tabular-nums}" +
         ".ult{font-size:1rem;color:#cbd5e1;margin-top:4px}.aviso{color:#fcd34d;font-weight:700;margin-top:4px}" +
-        ".cine-tablero{width:100%}.retraso{font-size:1rem;color:#cbd5e1;font-weight:600}";
+        ".cine-tablero{width:100%}.retraso{font-size:1rem;color:#cbd5e1;font-weight:600}" +
+        "#sala-cuerpo{display:flex;align-items:flex-start}#sala-cuerpo main{flex:1}" +
+        ".eval{display:flex;align-items:center;gap:8px;margin-top:4px}.eval-barra{flex:1;height:10px;background:#0b0f14;border:1px solid #94a3b8;border-radius:5px;overflow:hidden}" +
+        ".eval-blancas{height:100%;background:#f8fafc}.eval-texto{font-size:.95rem;font-weight:700;color:#e2e8f0;min-width:4.5rem;text-align:right;font-variant-numeric:tabular-nums}" +
+        "aside{background:#12263f;border-radius:12px;padding:10px 14px;margin:0 20px 20px 0;min-width:19rem}.solo-clas aside{flex:1;margin-left:20px}" +
+        "aside h2{font-size:1.15rem;color:#fff;margin:6px 0}aside .nota{font-size:.9rem;color:#cbd5e1;margin:0 0 6px}" +
+        "aside table{width:100%;border-collapse:collapse;font-size:1rem}aside th{text-align:left;color:#cbd5e1;font-weight:600;padding:2px 4px}" +
+        "aside td{padding:3px 4px;border-top:1px solid #23415f}aside td.pts,aside th.pts{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}" +
+        "aside .juega{font-size:.8rem;color:#fcd34d;font-weight:600}.solo-clas aside table{font-size:1.25rem}";
     // «Para video (OBS)»: fondo magenta puro, que OBS quita con el filtro Clave
     // de croma en «Magenta» (ningún tablero ni texto lleva ese color; el verde
     // sí podría: hay casillas verdes). El encabezado y cada mesa conservan su
@@ -1187,9 +1237,10 @@
     function textoSalas() {
         const abiertas = [...salas.values()];
         if (!abiertas.length) return "";
-        if (abiertas.length === 1 && !abiertas[0].tnr && !abiertas[0].conRetraso && !abiertas[0].video && !abiertas[0].mesas) return "La sala está abierta en otra ventana: llévala al proyector y pon pantalla completa (F11).";
+        if (abiertas.length === 1 && !abiertas[0].tnr && !abiertas[0].conRetraso && !abiertas[0].video && !abiertas[0].mesas && !abiertas[0].conEval && (abiertas[0].ver || "mesas") === "mesas") return "La sala está abierta en otra ventana: llévala al proyector y pon pantalla completa (F11).";
         return (abiertas.length === 1 ? "Abierta en otra ventana: " : "Abiertas en otras ventanas: ") +
-            abiertas.map((x) => (x.tnr ? nombreDe(x.tnr) : "todas las categorías") + (x.mesas ? ", " + textoMesas(x.mesas) : "") + (x.conRetraso ? " (con " + minutosRetraso() + " min de retraso)" : "") + (x.video ? " (para video: fondo magenta)" : "")).join("; ") +
+            abiertas.map((x) => (x.tnr ? nombreDe(x.tnr) : "todas las categorías") + (x.mesas ? ", " + textoMesas(x.mesas) : "") + (x.conRetraso ? " (con " + minutosRetraso() + " min de retraso)" : "") + (x.video ? " (para video: fondo magenta)" : "") +
+                (x.conEval ? " (con la evaluación del motor)" : "") + (x.ver === "clas" ? " (solo la clasificación en vivo)" : x.ver === "mesas-clas" ? " (con la clasificación en vivo)" : "")).join("; ") +
             ". Lleva cada una a su pantalla y pon pantalla completa (F11).";
     }
 
@@ -1198,12 +1249,21 @@
         const conRetraso = !!($("directo-sala-retraso") && $("directo-sala-retraso").checked);
         const video = !!($("directo-sala-video") && $("directo-sala-video").checked);
         const mesas = mesasElegidas($("directo-sala-mesas") ? $("directo-sala-mesas").value : "");
-        const k = (tnr || "todas") + (conRetraso ? "-r" : "") + (video ? "-v" : "") + (mesas ? "-m" + [...mesas].sort((a, b) => a - b).join(".") : "");
+        const ver = $("directo-sala-ver") ? $("directo-sala-ver").value : "mesas";
+        // La evaluación del motor, solo para el público y con 15 min o más de
+        // retraso: en vivo, alguien en la sala podría soplársela a un jugador.
+        const conEval = !!($("directo-sala-eval") && $("directo-sala-eval").checked);
+        if (conEval && !(conRetraso && minutosRetraso() >= EVAL_MIN)) {
+            $("directo-sala-texto").textContent = "La evaluación del motor va solo con «Con el retraso de Lichess» y " + EVAL_MIN + " minutos o más de retraso (ahora " +
+                (conRetraso ? minutosRetraso() + " min" : "sin retraso") + "): con la partida en vivo, alguien en la sala podría soplársela a un jugador. Sube el retraso en el paso 3 o quita la evaluación.";
+            return;
+        }
+        const k = (tnr || "todas") + (conRetraso ? "-r" : "") + (video ? "-v" : "") + (conEval ? "-e" : "") + (ver !== "mesas" ? "-" + ver : "") + (mesas ? "-m" + [...mesas].sort((a, b) => a - b).join(".") : "");
         const ya = salas.get(k);
         if (ya && !ya.win.closed) { ya.win.focus(); return; }
         const w = window.open("", "pareo-dgt-sala-" + k, "width=1280,height=800");
         if (!w) { $("directo-sala-texto").textContent = "El navegador no dejó abrir la ventana: permite las ventanas emergentes de esta página y vuelve a tocar «Proyectar la sala»."; return; }
-        salas.set(k, { win: w, tnr, conRetraso, video, mesas });
+        salas.set(k, { win: w, tnr, conRetraso, video, mesas, ver, conEval });
         const d = w.document;
         d.title = (tnr ? nombreDe(tnr) + " · " : "") + "La sala · Pareo para DGT";
         d.documentElement.lang = "es";
@@ -1212,7 +1272,7 @@
         const raiz = getComputedStyle(document.documentElement);
         st.textContent = reglasDelTablero() + ESTILO_SALA + (video ? ESTILO_VIDEO : "") + ":root{" + ["--sq-light", "--sq-dark", "--esc-ultima"].map((v) => raiz.getPropertyValue(v).trim() ? v + ":" + raiz.getPropertyValue(v).trim() : "").filter(Boolean).join(";") + "}";
         d.head.append(st);
-        d.body.innerHTML = "<header><span id='sala-titulo'></span><span><span id='sala-retraso' class='retraso'></span> <span id='sala-hora'></span></span></header><main id='sala-mesas'></main>";
+        d.body.innerHTML = "<header><span id='sala-titulo'></span><span><span id='sala-retraso' class='retraso'></span> <span id='sala-hora'></span></span></header><div id='sala-cuerpo'><main id='sala-mesas'></main><aside id='sala-clas' hidden></aside></div>";
         $("directo-sala-texto").textContent = textoSalas();
         pintarSala();
     }
@@ -1318,7 +1378,20 @@
         d.getElementById("sala-titulo").textContent = x.tnr ? nombreDe(x.tnr) : (API() ? API().torneos() : []).map((c) => c.nombre).join(" · ") || "La sala";
         d.getElementById("sala-retraso").textContent = min ? "Con " + min + " min de retraso ·" : "";
         d.getElementById("sala-hora").textContent = window.HoraCR ? HoraCR.hora(new Date()) : "";
-        const mesas = mesasDeLaSala(x.tnr, min * 60000).filter((m) => !x.mesas || x.mesas.has(m.mesa));
+        const mesas = x.ver === "clas" ? [] : mesasDeLaSala(x.tnr, min * 60000).filter((m) => !x.mesas || x.mesas.has(m.mesa));
+        // La evaluación: solo si el retraso sigue en 15 min o más (se puede bajar con la sala abierta).
+        const evalSi = x.conEval && min >= EVAL_MIN && window.PareoDGTEvaluacion;
+        if (x.conEval && !evalSi) d.getElementById("sala-retraso").textContent += " Sin evaluación: el retraso bajó de " + EVAL_MIN + " min ·";
+        if (evalSi) {
+            const pedir = [];
+            for (const m of mesas) {
+                if (/^Resultado/.test(m.jugada)) continue;
+                const v = PareoDGTEvaluacion.de(m.fen);
+                if (v) { m.evalTexto = PareoDGTEvaluacion.texto(v); m.evalBlancas = PareoDGTEvaluacion.blancas(v); } else { m.evalTexto = "…"; m.evalBlancas = 50; pedir.push(m.fen); }
+            }
+            PareoDGTEvaluacion.pedir(pedir);
+        }
+        pintarClasificacion(x, d, min);
         // Cada tarjeta se vuelve a dibujar solo si cambió lo suyo.
         const vistas = new Set();
         for (const m of mesas) {
@@ -1328,7 +1401,7 @@
             if (!art) {
                 art = d.createElement("article");
                 art.id = id;
-                art.innerHTML = "<h2></h2><div class='cine-tablero cine-tablero-mini'></div><div class='jug'><span></span><span></span></div><div class='jug'><span></span><span></span></div><div class='ult'></div><div class='aviso'></div>";
+                art.innerHTML = "<h2></h2><div class='cine-tablero cine-tablero-mini'></div><div class='jug'><span></span><span></span></div><div class='jug'><span></span><span></span></div><div class='ult'></div><div class='eval' hidden><div class='eval-barra' aria-hidden='true'><div class='eval-blancas'></div></div><span class='eval-texto'></span></div><div class='aviso'></div>";
             }
             main.append(art);   // en orden: append mueve la que ya estaba
             const firma = JSON.stringify(m);
@@ -1340,12 +1413,243 @@
             n.children[0].textContent = "♚ " + m.negras; n.children[1].textContent = m.relojN;
             art.querySelector(".ult").textContent = m.jugada;
             art.querySelector(".aviso").textContent = m.aviso;
+            const ev = art.querySelector(".eval");
+            ev.hidden = m.evalTexto == null;
+            if (m.evalTexto != null) {
+                ev.querySelector(".eval-blancas").style.width = m.evalBlancas + "%";
+                ev.querySelector(".eval-texto").textContent = m.evalTexto;
+                ev.setAttribute("aria-label", "Evaluación del motor: " + (m.evalTexto === "…" ? "calculando" : m.evalTexto));
+            }
             const tab = art.querySelector(".cine-tablero");
             if (tab.dataset.fen !== m.fen) { tab.dataset.fen = m.fen; TableroFen.dibujar(tab, m.fen, m.ultima, { miniatura: true }); }
         }
         for (const art of [...main.children]) if (!vistas.has(art.id)) art.remove();
         if (!d.getElementById("sala-vacia")) { const v = d.createElement("p"); v.id = "sala-vacia"; v.style.padding = "0 20px"; d.body.append(v); }
-        d.getElementById("sala-vacia").textContent = mesas.length ? "" : "Todavía no hay tableros con categoría y mesa" + (x.tnr ? " en esta categoría" : "") + (x.mesas ? " en " + textoMesas(x.mesas) : "") + ".";
+        d.getElementById("sala-vacia").textContent = mesas.length || x.ver === "clas" ? "" : "Todavía no hay tableros con categoría y mesa" + (x.tnr ? " en esta categoría" : "") + (x.mesas ? " en " + textoMesas(x.mesas) : "") + ".";
+    }
+
+    // ------------------------------------------------------------ la clasificación en vivo
+
+    // Los puntos de antes de la ronda (los trae el pareo de chess-results) más
+    // lo que se va jugando: el resultado de chess-results, si no el que vio el
+    // tablero (mate, tablas, bandera) o el anotado aquí. Con retraso, una
+    // partida cuenta recién cuando la sala ya mostró su final: la clasificación
+    // no puede adelantar un resultado que el público todavía no vio.
+    // Provisional y sin desempates: esos los da chess-results al cerrar la ronda.
+    const puntosTexto = (n) => (Math.floor(n) || (n % 1 ? "" : "0")) + (n % 1 ? "½" : "");
+    function resultadoEnVivo(x, retrasoMs) {
+        if (retrasoMs && x.g) {
+            const hs = (x.g.horas || []).filter((h) => h != null);
+            if (!hs.length || hs[hs.length - 1] > Date.now() - retrasoMs) return null;
+        }
+        const tablero = x.g && x.g.resultado && x.g.resultado !== "*" ? x.g.resultado : null;
+        return x.oficial || x.propio || x.puesto || tablero || (x.bandera ? DE_BANDERA[x.bandera] : null);
+    }
+    function clasificacionEnVivo(tnr, retrasoMs) {
+        const r = API() ? API().ronda(tnr) : null;
+        if (!r) return null;
+        const jugadores = new Map();
+        const sumar = (j, mas, juega, libre) => {
+            if (!j || !j.nombre) return;
+            const k = j.no || j.nombre;
+            jugadores.set(k, { nombre: j.nombre, elo: j.elo || 0, puntos: j.puntos == null ? null : j.puntos + mas, juega, libre });
+        };
+        const porMesa = new Map(mesasDeRonda(tnr, r.ronda).map((x) => [x.mesa, x]));
+        let enJuego = 0;
+        for (const m of r.pareo.mesas || []) {
+            if (!m.negras) { sumar(m.blancas, 0, false, true); continue; }
+            const x = porMesa.get(m.mesa);
+            const res = x ? resultadoEnVivo(x, retrasoMs) : PareoDGT.resultadoCR(m.resultado);
+            if (!res) enJuego += 1;
+            const b = res === "1-0" ? 1 : res === "0-1" ? 0 : res ? 0.5 : 0;
+            sumar(m.blancas, res ? b : 0, !res, false);
+            sumar(m.negras, res ? 1 - b : 0, !res, false);
+        }
+        const filas = [...jugadores.values()];
+        if (!filas.length) return null;
+        if (filas.some((f) => f.puntos == null)) return { nombre: nombreDe(tnr), ronda: r.ronda, sinPuntos: true, filas: [] };
+        filas.sort((a, b) => b.puntos - a.puntos || b.elo - a.elo || a.nombre.localeCompare(b.nombre, "es"));
+        let pos = 0;
+        filas.forEach((f, i) => { if (!i || f.puntos !== filas[i - 1].puntos) pos = i + 1; f.pos = pos; });
+        return { nombre: nombreDe(tnr), ronda: r.ronda, enJuego, filas };
+    }
+    function pintarClasificacion(x, d, min) {
+        const aside = d.getElementById("sala-clas"), main = d.getElementById("sala-mesas");
+        if (!aside) return;
+        const ver = x.ver || "mesas";
+        aside.hidden = ver === "mesas";
+        main.hidden = ver === "clas";
+        d.body.classList.toggle("solo-clas", ver === "clas");
+        if (ver === "mesas") return;
+        const tnrs = x.tnr ? [x.tnr] : (API() ? API().torneos() : []).map((c) => c.tnr);
+        const tope = ver === "clas" ? 30 : 12;
+        const datos = tnrs.map((tnr) => clasificacionEnVivo(tnr, min * 60000)).filter(Boolean);
+        const firma = JSON.stringify([datos, tope]);
+        if (aside.dataset.firma === firma) return;
+        aside.dataset.firma = firma;
+        aside.textContent = "";
+        if (!datos.length) { const p = d.createElement("p"); p.className = "nota"; p.textContent = "La clasificación sale cuando llega la ronda de chess-results."; aside.append(p); return; }
+        for (const c of datos) {
+            const h2 = d.createElement("h2");
+            h2.textContent = "Clasificación en vivo · " + c.nombre;
+            const nota = d.createElement("p");
+            nota.className = "nota";
+            aside.append(h2, nota);
+            if (c.sinPuntos) { nota.textContent = "chess-results todavía no trajo los puntos de la ronda " + c.ronda + ": salen en la próxima lectura del pareo."; continue; }
+            nota.textContent = "Ronda " + c.ronda + ": " + (c.enJuego ? c.enJuego + " partida" + (c.enJuego === 1 ? "" : "s") + " en juego" : "todas terminadas") + ". Provisional, sin desempates.";
+            const tabla = d.createElement("table");
+            const cab = d.createElement("tr");
+            for (const [t, cl] of [["Pos.", ""], ["Jugador", ""], ["Pts.", "pts"]]) { const th = d.createElement("th"); th.textContent = t; if (cl) th.className = cl; th.scope = "col"; cab.append(th); }
+            const thead = d.createElement("thead"); thead.append(cab);
+            const tbody = d.createElement("tbody");
+            for (const f of c.filas.slice(0, tope)) {
+                const tr = d.createElement("tr");
+                const a = d.createElement("td"); a.textContent = f.pos;
+                const b = d.createElement("td"); b.textContent = f.nombre;
+                if (f.juega || f.libre) { const s = d.createElement("span"); s.className = "juega"; s.textContent = f.juega ? " · en juego" : " · libre"; b.append(s); }
+                const c2 = d.createElement("td"); c2.className = "pts"; c2.textContent = puntosTexto(f.puntos);
+                tr.append(a, b, c2);
+                tbody.append(tr);
+            }
+            tabla.append(thead, tbody);
+            aside.append(tabla);
+            if (c.filas.length > tope) { const p = d.createElement("p"); p.className = "nota"; p.textContent = "Y " + (c.filas.length - tope) + " más."; aside.append(p); }
+        }
+    }
+
+    // ------------------------------------------------------------ el informe del día
+
+    // Lo que pasó hoy con la transmisión, para el árbitro principal y para
+    // saber qué tableros revisar mañana: cuántas partidas salieron completas
+    // (con resultado y sin jugadas anotadas a mano ni rehechas), lo que hubo
+    // que arreglar, los avisos que salieron (cortes, tableros sin respuesta,
+    // banderas, piezas trabadas, resultados que no cuadran) y los tableros
+    // con más fallas de lectura.
+    const diaCR = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
+    const horaCorta = (ms) => HoraCR.hora(new Date(ms), { hour: "2-digit", minute: "2-digit", hour12: false });
+    const INCIDENTES = [
+        [/^corte-/, "corte de cadena", "cortes de cadena"], [/^sin-respuesta-/, "tablero sin respuesta", "tableros sin respuesta"],
+        [/^bandera-/, "bandera caída", "banderas caídas"], [/^trabada-/, "pieza que no cuadraba", "piezas que no cuadraban"],
+        [/^no-cuadra-/, "resultado que no cuadraba con chess-results", "resultados que no cuadraban con chess-results"],
+        [/^sin-red/, "corte de internet", "cortes de internet"],
+    ];
+    function anotarIncidentes(nuevos) {
+        const de = nuevos.filter((a) => INCIDENTES.some(([re]) => re.test(a.clave)));
+        if (!de.length) return;
+        for (const a of de) estado.incidentes.push({ hora: Date.now(), clave: a.clave, texto: a.texto });
+        if (estado.incidentes.length > 400) estado.incidentes = estado.incidentes.slice(-400);
+        guardar();
+    }
+    function informeDelDia() {
+        const hoy = diaCR(Date.now());
+        const porCat = new Map();
+        let partidas = 0, completas = 0, conResultado = 0, aMano = 0, rehechas = 0, jugadas = 0;
+        for (const [k, juegos] of Object.entries(estado.juegos)) {
+            const [tnr, n] = k.split("|");
+            const oficiales = new Map(mesasDeRonda(tnr, Number(n)).map((x) => [x.mesa, x.oficial]));
+            for (const g of Object.values(juegos || {})) {
+                const hs = (g.horas || []).filter((h) => h != null);
+                if (!hs.length || diaCR(hs[hs.length - 1]) !== hoy) continue;
+                const man = (g.origenes || []).filter((o) => o === "m").length, reh = (g.origenes || []).filter((o) => o === "r").length;
+                const conRes = !!(oficiales.get(g.mesa) || (g.resultado && g.resultado !== "*"));
+                partidas += 1; jugadas += (g.jugadas || []).length; aMano += man; rehechas += reh;
+                if (conRes) conResultado += 1;
+                if (conRes && !man && !reh && !g.aMano) completas += 1;
+                const c = porCat.get(tnr) || { rondas: new Set(), partidas: 0, completas: 0 };
+                c.rondas.add(Number(n)); c.partidas += 1; if (conRes && !man && !reh && !g.aMano) c.completas += 1;
+                porCat.set(tnr, c);
+            }
+        }
+        const lineas = [];
+        lineas.push("Partidas transmitidas hoy: " + partidas + " (" + jugadas + " jugadas). Completas: " + completas + " (con resultado y sin jugadas anotadas a mano ni rehechas); con resultado: " + conResultado + ".");
+        for (const [tnr, c] of porCat) lineas.push(nombreDe(tnr) + ": ronda" + (c.rondas.size === 1 ? " " : "s ") + [...c.rondas].sort((a, b) => a - b).join(", ") + "; " + c.partidas + " partida" + (c.partidas === 1 ? "" : "s") + ", " + c.completas + " completa" + (c.completas === 1 ? "" : "s") + ".");
+        if (aMano || rehechas) lineas.push("Arreglos: " + aMano + " jugada" + (aMano === 1 ? "" : "s") + " anotada" + (aMano === 1 ? "" : "s") + " a mano y " + rehechas + " rehecha" + (rehechas === 1 ? "" : "s") + " (perdidas por el tablero).");
+        const deHoy = estado.incidentes.filter((x) => diaCR(x.hora) === hoy);
+        const cuenta = INCIDENTES.map(([re, uno, varios]) => { const xs = deHoy.filter((x) => re.test(x.clave)); return [xs.length === 1 ? uno : varios, xs]; }).filter(([, xs]) => xs.length);
+        lineas.push(cuenta.length ? "Avisos: " + cuenta.map(([nombre, xs]) => xs.length + " " + nombre).join(", ") + "." : "Avisos: ninguno grave.");
+        for (const x of deHoy.filter((x) => /^corte-/.test(x.clave)).slice(-10)) lineas.push("A las " + horaCorta(x.hora) + ": " + x.texto);
+        const fallan = [...tableros.values()].map((t) => {
+            const s = salud(t);
+            return { t, s, pct: s.lecturas ? s.fallos / s.lecturas : 0 };
+        }).filter((x) => x.s.caidas || (x.s.lecturas >= SALUD_MINIMO && x.pct >= 0.01)).sort((a, b) => b.s.caidas - a.s.caidas || b.pct - a.pct).slice(0, 8);
+        lineas.push(fallan.length ? "Tableros para revisar mañana (más fallas de lectura en esta sesión):" : "Ningún tablero falló más de lo normal en esta sesión.");
+        for (const x of fallan) lineas.push("Tablero " + x.t.dir + " (" + dondeEsta(x.t) + "): " + Math.round(x.pct * 100) + " % de lecturas sin respuesta" + (x.s.caidas ? ", " + x.s.caidas + " vez" + (x.s.caidas === 1 ? "" : "es") + " sin señal" : "") + ".");
+        return { hoy, lineas, partidas, completas };
+    }
+    function verInforme() {
+        const r = informeDelDia();
+        $("directo-informe").hidden = false;
+        $("directo-informe-resumen").textContent = "Hoy, " + HoraCR.fecha(new Date(), { weekday: "long", day: "numeric", month: "long" }) + ", a las " + horaCorta(Date.now()) + ".";
+        const ul = $("directo-informe-lista");
+        ul.textContent = "";
+        for (const l of r.lineas) { const li = document.createElement("li"); li.textContent = l; ul.append(li); }
+        $("t-directo-informe").focus();
+    }
+    function bajarInforme() {
+        const r = informeDelDia();
+        const texto = "Informe de la transmisión · " + r.hoy + "\nAjedrez Integral · Pareo para DGT\n\n" + r.lineas.join("\n") + "\n";
+        API() && API().bajar("informe-transmision-" + r.hoy + ".txt", texto);
+    }
+
+    // ------------------------------------------------------------ los atajos de teclado
+
+    // Para quien maneja 60 tableros con la sala llena, sin el ratón. Solo con
+    // el foco fuera de un campo de texto y sin Ctrl, Alt ni Cmd (así no chocan
+    // con escribir ni con los atajos del navegador o del lector de pantalla).
+    //   A: el aviso siguiente · M: ir a una mesa · R: el resultado del tablero
+    //   elegido · Esc (con el foco en el panel de la mesa): soltarla · ?: la lista de atajos
+    let avisoActual = -1;
+    function escribiendo(el) {
+        if (!el) return false;
+        const tag = el.tagName;
+        return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+    }
+    function atajo(ev) {
+        if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.defaultPrevented || escribiendo(ev.target)) return;
+        if (!tableros.size || !$("directo-alertas") || $("directo-alertas").closest("[hidden]")) return;
+        const k = ev.key;
+        if (k === "a" || k === "A") {
+            const lis = [...$("directo-alertas").children];
+            if (!lis.length) { $("directo-ir-msg").textContent = "No hay avisos."; return; }
+            avisoActual = (avisoActual + 1) % lis.length;
+            lis[avisoActual].focus();
+            ev.preventDefault();
+        } else if (k === "m" || k === "M") {
+            $("directo-ir-mesa").focus();
+            $("directo-ir-mesa").select();
+            ev.preventDefault();
+        } else if (k === "r" || k === "R") {
+            const t = elegido !== null ? tableros.get(elegido) : null;
+            const sel = t && t.fila && t.fila.querySelector("select[aria-label^='Resultado']");
+            if (sel) { sel.focus(); ev.preventDefault(); }
+            else $("directo-ir-msg").textContent = "Primero elige una mesa (M) para poner su resultado.";
+        } else if (k === "?") {
+            const d = $("directo-atajos");
+            d.open = true;
+            d.querySelector("summary").focus();
+            ev.preventDefault();
+        } else if (k === "Escape" && elegido !== null && $("directo-detalle").contains(document.activeElement)) {
+            seleccionar(null);
+        }
+    }
+    // «3», «Sub-12 3» o el número del tablero («10003»).
+    function irAMesa(ev) {
+        ev.preventDefault();
+        const texto = $("directo-ir-mesa").value.trim();
+        const msg = $("directo-ir-msg");
+        const m = /^(.*?)\s*(\d+)$/.exec(texto);
+        if (!m) { msg.textContent = "Escribe el número de la mesa (por ejemplo 7, o «Sub-12 7» si hay varias categorías con esa mesa)."; return; }
+        const num = Number(m[2]), cat = m[1].trim().toLowerCase();
+        let ts = [...tableros.values()].filter((t) => { const a = asignacion(t.dir); return a && a.mesa === num && (!cat || nombreDe(a.tnr).toLowerCase().includes(cat)); });
+        if (!ts.length && !cat && tableros.has(num)) ts = [tableros.get(num)];
+        if (!ts.length) { msg.textContent = "Ningún tablero tiene la mesa " + num + (cat ? " en «" + m[1].trim() + "»" : "") + "."; return; }
+        if (ts.length > 1) { msg.textContent = "La mesa " + num + " está en " + ts.map((t) => nombreDe(asignacion(t.dir).tnr)).join(" y ") + ": escribe también la categoría (por ejemplo «" + nombreDe(asignacion(ts[0].dir).tnr) + " " + num + "»)."; return; }
+        const t = ts[0];
+        msg.textContent = "";
+        if (t.fila && t.fila.hidden) { const todos = document.querySelector("[data-filtro='todos']"); if (todos) todos.click(); }
+        seleccionar(t);
+        $("directo-detalle").scrollIntoView({ block: "nearest" });
+        $("directo-detalle-titulo").focus();
     }
 
     // ------------------------------------------------------------ lo que tiene encima ahora
@@ -1704,6 +2008,7 @@
     function perderRed() {
         if (sinRedDesde) return;
         sinRedDesde = Date.now();
+        anotarIncidentes([{ clave: "sin-red-" + sinRedDesde, texto: "Sin internet desde las " + horaDe(sinRedDesde) + "." }]);
         API() && API().anotar("Sin internet desde las " + horaDe(sinRedDesde) + ": las jugadas quedan guardadas en esta computadora y van a Lichess al volver.", { error: true });
         pintarSinRed();
     }
@@ -2334,8 +2639,14 @@
             if (b.dataset.ronda) bajarPgn(b.dataset.tnr, Number(b.dataset.ronda));
             else if (b.dataset.todo) bajarPgnTorneo(b.dataset.tnr);
             else if (b.dataset.resultados) verResultados(b.dataset.tnr, Number(b.dataset.resultados));
+            else if (b.dataset.qr && window.PareoDGTQR) PareoDGTQR.abrir(b.dataset.tnr).then((r) => { if (r && r.error && /ventanas emergentes/.test(r.error)) $("directo-sala-texto").textContent = r.error; });
         });
         $("btn-directo-sala").addEventListener("click", abrirSala);
+        if (window.PareoDGTEvaluacion) PareoDGTEvaluacion.alCambiar(pintarSalaPronto);
+        $("btn-directo-informe").addEventListener("click", verInforme);
+        $("directo-informe-bajar").addEventListener("click", bajarInforme);
+        $("directo-ir").addEventListener("submit", irAMesa);
+        document.addEventListener("keydown", atajo);
         opcionesSala();
         pintarRetrasoSala();
         $("directo-sala-retraso").addEventListener("focus", pintarRetrasoSala);

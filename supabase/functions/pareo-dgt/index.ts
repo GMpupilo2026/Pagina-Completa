@@ -90,7 +90,7 @@
 //
 // Body: { tnr: "1498221" | "https://…chess-results.com/tnr1498221.aspx…", rd?: 1..99 }
 // Respuesta: { tnr, url, torneo, ficha: { control, lugar, pais, rondas }, ronda, fecha, hora, mesas: [{ mesa,
-//   blancas: { no, titulo, nombre, elo, club, fide, fed }, negras: … | null,
+//   blancas: { no, titulo, nombre, elo, puntos, club, fide, fed }, negras: … | null,
 //   sinRival: "" | "bye" | "sin emparejar" | …, resultado }], leido_en, viejo? }
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -186,6 +186,14 @@ const SIN_RIVAL = /^(bye|sin emparejar|not paired|spielfrei|libre|exento|descans
 // El pareo de una ronda (art=2). Las blancas se leen por su posición en el
 // encabezado; las negras, desde el final de la fila («No.» es la última), así
 // una columna de más o de menos antes de «Resultado» no las corre.
+// «2½», «2,5», «2.5» → 2.5; sin columna o sin número, null (no 0: no se sabe).
+export function puntos(texto: string): number | null {
+  const t = String(texto || "").replace(/\s+/g, "").replace("½", ".5").replace(",", ".");
+  if (!/^\d*(\.\d+)?$/.test(t) || t === "") return null;
+  const n = Number(t.startsWith(".") ? "0" + t : t);
+  return Number.isFinite(n) ? n : null;
+}
+
 export function leerPareo(html: string) {
   const t = tablaCRs1(html);
   const ficha = leerFicha(html);
@@ -209,6 +217,12 @@ export function leerPareo(html: string) {
   const iClubB = cab.findIndex((c, i) => i > iB && i < iRes && /^(Club\/Ciudad|Club\/City|Verein\/Ort)$/i.test(c));
   const iEloN = cab.findIndex((c, i) => i > iN && /^(Elo|Rtg|EloN|EloI)$/i.test(c));
   const iClubN = cab.findIndex((c, i) => i > iN && /^(Club\/Ciudad|Club\/City|Verein\/Ort)$/i.test(c));
+  // Los puntos de cada uno ANTES de la ronda (la clasificación en vivo los suma
+  // con lo que se va jugando). «Pts.», «Ptos.» o «Pkt.»: el de las blancas va
+  // antes del resultado y el de las negras, entre el resultado y su nombre.
+  const PTS = /^(Pts\.?|Ptos\.?|Pkt\.?)$/i;
+  const iPtsB = cab.findIndex((c, i) => i > iB && i < iRes && PTS.test(c));
+  const iPtsN = cab.findIndex((c, i) => i > iRes && i < iN && PTS.test(c));
   const desdeFin = (i: number) => i - cab.length;   // negativo: se cuenta desde el final de la fila
   const mesas = t.datos.slice(0, MAX_MESAS).map((c) => {
     const v = c.map(texto);
@@ -224,6 +238,7 @@ export function leerPareo(html: string) {
         titulo: de(iB - 1),
         nombre: de(iB),
         elo: Number(de(iEloB)) || 0,
+        puntos: puntos(de(iPtsB)),
         club: de(iClubB),
         fide: "",
         fed: bandera(c[iB - 2] || ""),
@@ -234,6 +249,7 @@ export function leerPareo(html: string) {
           titulo: finN(iN - 1),
           nombre: nombreN,
           elo: Number(finN(iEloN)) || 0,
+          puntos: puntos(finN(iPtsN)),
           club: finN(iClubN),
           fide: "",
           fed: bandera(c[c.length - 2] || ""),

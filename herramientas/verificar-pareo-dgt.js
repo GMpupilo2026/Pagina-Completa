@@ -68,7 +68,7 @@ const HTML_CLUB = pagina("Torneo Blitz de Prueba - FEMENINO", "3. Ronda el 2026/
   '<tr class="CRng2"><td class="CRc">3</td><td class="CRc">7</td><td class="CR">' + flag + '</td><td class="CR"></td><td class="CR">Soto Ríos, Eva</td><td class="CRc">1489</td><td class="CR">Club Dos</td><td class="CRc">0</td> <td class="CRc">0</td><td & colsp & class="CRc"></td> <td class="CR"></td><td class="CR">sin emparejar</td><td class="CRc">&nbsp;</td><td class="CRc">&nbsp;</td><td></td></tr>',
 ]);
 const HTML_SIN_CLUB = pagina("Torneo Blitz de Prueba - ABSOLUTO", "6. Ronda el 2026/11/07 a las 11:00am", CAB_SIN_CLUB, [
-  fila("CRng2", ["1", "8", flag, "", "López Bustos, Fabio", "1797", "3", "", "3", "FM", "Montero Romo, Gil", "1968", flag, "6"]),
+  fila("CRng2", ["1", "8", flag, "", "López Bustos, Fabio", "1797", "3½", "", "3,5", "FM", "Montero Romo, Gil", "1968", flag, "6"]),
   fila("CRng1", ["2", "18", flag, "", "Chaves Aragón, Hugo", "1461", "2", "", "", "", "bye", "", "", ""]),
 ]);
 const HTML_LISTA = `<table class="CRs1"><tr class="CRng1b"><th class="CRc">No.</th><th class="CRc">&nbsp;</th><th class="CR"></th><th class="CR">Nombre</th><th class="CRr">FIDE-ID</th><th class="CR">FED</th><th class="CRr">EloN</th><th class="CR">Club/Ciudad</th></tr>
@@ -99,9 +99,9 @@ function pruebaFuncion() {
   igual("el torneo, la ronda, la fecha y la hora del título", [a.torneo, a.ronda, a.fecha, a.hora],
     ["Torneo Blitz de Prueba - FEMENINO", 3, "2026.11.07", "3:00pm"]);
   igual("mesa 1: las blancas con su título, Elo, club y federación", a.mesas[0].blancas,
-    { no: 1, titulo: "WIM", nombre: "Rojas Mora, Ana Lucía", elo: 2075, club: "Club Uno", fide: "", fed: "CRC" });
+    { no: 1, titulo: "WIM", nombre: "Rojas Mora, Ana Lucía", elo: 2075, puntos: 2, club: "Club Uno", fide: "", fed: "CRC" });
   igual("y las negras, leídas desde el final de la fila", a.mesas[0].negras,
-    { no: 2, titulo: "WCM", nombre: "Vargas Solís, Bea", elo: 1890, club: "Club Dos", fide: "", fed: "CRC" });
+    { no: 2, titulo: "WCM", nombre: "Vargas Solís, Bea", elo: 1890, puntos: 2, club: "Club Dos", fide: "", fed: "CRC" });
   igual("mesa 2: nombres con comillas y eñes, tal cual", [a.mesas[1].blancas.nombre, a.mesas[1].negras.nombre, a.mesas[1].negras.no],
     ['Quesada "La Torre" Paz, Cris', "Núñez Brenes, Dora", 9]);
   igual("«sin emparejar» (con su <td> mal escrito) no es una partida", [a.mesas[2].mesa, a.mesas[2].negras, a.mesas[2].sinRival, a.mesas[2].blancas.nombre],
@@ -112,6 +112,8 @@ function pruebaFuncion() {
   igual("las negras no se corren", [b.mesas[0].negras.nombre, b.mesas[0].negras.titulo, b.mesas[0].negras.elo, b.mesas[0].negras.no],
     ["Montero Romo, Gil", "FM", 1968, 6]);
   igual("el bye tampoco es una partida", [b.mesas[1].negras, b.mesas[1].sinRival], [null, "bye"]);
+  igual("los puntos antes de la ronda (para la clasificación en vivo): con ½ o con coma, también del que no juega",
+    [b.mesas[0].blancas.puntos, b.mesas[0].negras.puntos, b.mesas[1].blancas.puntos, a.mesas[1].negras.puntos], [3.5, 3.5, 2, 1]);
 
   igual("la lista inicial: el FIDE-ID de cada número (un 0 es «sin ID»)", leerLista(HTML_LISTA).jugadores,
     { 1: { fide: "6500001", fed: "CRC" }, 2: { fide: "", fed: "CRC" } });

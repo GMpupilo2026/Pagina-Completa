@@ -49,6 +49,9 @@
  *   DgtLector.textoPgn(jugadas, tiempos, resultado) → «1. e4 { [%clk 0:04:58] } … 1-0»
  *   DgtLector.reglasDeTablas(Chess, jugadas) → { repeticion, cincuenta, automatica }: la triple
  *                                           repetición y las 50 jugadas sobre la posición de ahora
+ *   DgtLector.armadoInicial(casillas)   → { orientacion, diferencias }: lo que tiene encima contra la
+ *                                           posición inicial (derecho, dado vuelta o de costado)
+ *   DgtLector.textoArmado(armado)        → [«falta un caballo blanco en g1», …]: qué arreglar
  *   DgtLector.partidasDeMemoria(Chess, eventos) → [{ jugadas, tiempos, resultado, rehechas, dudoso }]: las partidas
  *                                           que quedaron en la memoria del tablero (lo que trae 0x86)
  *   DgtLector.crearCadena(puerto, opc)    → encontrar y leer los tableros de un puerto
@@ -924,7 +927,79 @@
     return { encontrar, cambios, tablero, reloj: relojDe, memoria, preguntar };
   }
 
-  const api = { CMD, MSG, INICIAL, LETRA, suma, direccion, pedido, crearFlujo, leerBus, leerReloj, leerMemoria, colocacion, jugadaProbable, crearPartida, textoPgn, partidasDeMemoria, reglasDeTablas, crearCadena };
+  // ¿Está armado el tablero para empezar? Compara lo que tiene encima (las
+  // 64 casillas, como llegan) con la posición inicial, de las cuatro maneras
+  // en que se puede haber puesto: derecho, dado vuelta (las blancas del lado
+  // del conector: eso está bien, se lee al revés) y de costado (las piezas en
+  // las columnas: eso no se puede leer). Se queda con la que menos difiere.
+  //   { orientacion: 0 | 90 | 180 | 270, diferencias: [{ casilla, hay, va }] }
+  // Las casillas, vistas desde las blancas en esa orientación: lo que el
+  // árbitro ve parado del lado de las blancas.
+  function armadoInicial(casillas) {
+    const a = expandir(colocacion(casillas || []));
+    const ini = expandir(INICIAL);
+    // f, c: fila y columna desde a8 (como el FEN). Girar 90° a la derecha:
+    // la casilla (f, c) de la posición queda en (c, 7 - f) del tablero.
+    const de = {
+      0: (f, c) => f * 8 + c,
+      180: (f, c) => (7 - f) * 8 + (7 - c),
+      90: (f, c) => c * 8 + (7 - f),
+      270: (f, c) => (7 - c) * 8 + f,
+    };
+    let mejor = null;
+    for (const o of [0, 180, 90, 270]) {
+      const dif = [];
+      for (let f = 0; f < 8; f++) for (let c = 0; c < 8; c++) {
+        const hay = a[de[o](f, c)], va = ini[f * 8 + c];
+        if (hay !== va) dif.push({ casilla: nombre(f * 8 + c), hay, va });
+      }
+      if (!mejor || dif.length < mejor.diferencias.length) mejor = { orientacion: o, diferencias: dif };
+    }
+    return mejor;
+  }
+
+  // Lo que hay que arreglar, en palabras: «falta un caballo blanco en g1»,
+  // «el rey y la dama blancos están cambiados (d1 y e1)». [] si está bien.
+  const PIEZA_ARMADO = { P: "un peón blanco", N: "un caballo blanco", B: "un alfil blanco", R: "una torre blanca", Q: "la dama blanca", K: "el rey blanco",
+    p: "un peón negro", n: "un caballo negro", b: "un alfil negro", r: "una torre negra", q: "la dama negra", k: "el rey negro" };
+  const SOLA = { P: "el peón", N: "el caballo", B: "el alfil", R: "la torre", Q: "la dama", K: "el rey", p: "el peón", n: "el caballo", b: "el alfil", r: "la torre", q: "la dama", k: "el rey" };
+  function textoArmado(r) {
+    if (!r) return [];
+    if ((r.orientacion === 90 || r.orientacion === 270) && r.diferencias.length < 32) return ["el tablero está de costado: las piezas quedaron en las columnas y no en las filas; gíralo un cuarto de vuelta o vuelve a armarlas"];
+    const out = [];
+    const quedan = r.diferencias.slice();
+    // Dos casillas con las piezas cruzadas (el rey y la dama, un alfil y un caballo).
+    for (let i = 0; i < quedan.length; i++) {
+      const x = quedan[i];
+      if (x.hay === "." || x.va === ".") continue;
+      const j = quedan.findIndex((y, k) => k > i && y.hay === x.va && y.va === x.hay);
+      if (j < 0) continue;
+      const y = quedan[j];
+      const mismoColor = (x.va === x.va.toUpperCase()) === (x.hay === x.hay.toUpperCase());
+      out.push(mismoColor
+        ? SOLA[x.va] + " y " + SOLA[x.hay] + " " + (x.va === x.va.toUpperCase() ? "blancos" : "negros") + " están cambiados (" + x.casilla + " y " + y.casilla + ")"
+        : "en " + x.casilla + " y " + y.casilla + " están cambiadas " + PIEZA_ARMADO[x.va] + " y " + PIEZA_ARMADO[x.hay]);
+      quedan.splice(j, 1); quedan.splice(i, 1); i -= 1;
+    }
+    // Una pieza en la casilla de al lado: está, pero mal puesta.
+    for (let i = 0; i < quedan.length; i++) {
+      const x = quedan[i];
+      if (x.hay !== ".") continue;
+      const j = quedan.findIndex((y) => y.va === "." && y.hay === x.va);
+      if (j < 0) continue;
+      out.push(PIEZA_ARMADO[x.va] + " está en " + quedan[j].casilla + " y va en " + x.casilla);
+      const y = quedan[j];
+      quedan.splice(quedan.indexOf(x), 1); quedan.splice(quedan.indexOf(y), 1); i = -1;
+    }
+    for (const x of quedan) {
+      if (x.hay === ".") out.push("falta " + PIEZA_ARMADO[x.va] + " en " + x.casilla);
+      else if (x.va === ".") out.push("sobra " + PIEZA_ARMADO[x.hay] + " en " + x.casilla);
+      else out.push("en " + x.casilla + " hay " + PIEZA_ARMADO[x.hay] + " y va " + PIEZA_ARMADO[x.va]);
+    }
+    return out;
+  }
+
+  const api = { CMD, MSG, INICIAL, LETRA, suma, direccion, pedido, crearFlujo, leerBus, leerReloj, leerMemoria, colocacion, jugadaProbable, crearPartida, textoPgn, partidasDeMemoria, reglasDeTablas, armadoInicial, textoArmado, crearCadena };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.DgtLector = api;
 })(typeof self !== "undefined" ? self : this);
