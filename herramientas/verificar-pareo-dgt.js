@@ -321,7 +321,7 @@ async function pruebaPagina(browser) {
     const borrar = /^\/broadcast\/([A-Za-z0-9]{8})\/delete$/.exec(ruta);
     if (borrar) { if (borrar[1] !== "AJENO001") estado.borrados.add(borrar[1]); return [200, { redirigido: true }]; }
     const uno = /^\/api\/broadcast\/([A-Za-z0-9]{8})$/.exec(ruta);
-    if (uno) return estado.borrados.has(uno[1]) || !MIOS.some(([id]) => id === uno[1]) ? [404, { error: "Not found" }] : [200, { tour: { id: uno[1] } }];
+    if (uno) return estado.borrados.has(uno[1]) || !MIOS.some(([id]) => id === uno[1]) ? [404, { error: "Not found" }] : [200, { tour: { id: uno[1] }, rounds: estado.rondasYa || [] }];
     return [404, { error: "no" }];
   }
   await ctx.route("https://falso.supabase.co/functions/v1/pareo-dgt", (r) => {
@@ -559,6 +559,20 @@ async function pruebaPagina(browser) {
     [["private", "public"], [null, "900"]]);
   await page.fill("#retraso", "0");
   await page.dispatchEvent("#retraso", "change");
+
+  // Otra computadora ya creó la ronda 6 en Lichess («Pasar la transmisión a
+  // otra computadora» con una copia de antes): se sigue en ella, sin crear otra.
+  estado.borrados.delete("TOUR0001");
+  estado.rondasYa = [{ id: "YAESTA01", name: "Ronda 6", url: "https://lichess.org/broadcast/blitz/ronda-6/YAESTA01" }];
+  const r6 = lichess.length;
+  estado.leer = respuesta(6, DATOS.mesas);
+  const sexta = page.waitForEvent("download");
+  await page.click("#btn-revisar");
+  await sexta;
+  await page.waitForFunction(() => /ronda 6: ya estaba en Lichess/.test(document.getElementById("bitacora").textContent));
+  const rutas6 = lichess.slice(r6).map((l) => l.ruta).filter((x) => x !== "/api/account");
+  cierto("la ronda que ya estaba en Lichess (la creó otra computadora) no se crea otra vez: se le empuja el pareo",
+    !rutas6.includes("/broadcast/TOUR0001/new") && rutas6.includes("/api/broadcast/round/YAESTA01/push"), rutas6.join(" | "));
 
   // Vigilar.
   await page.click("#btn-vigilar");

@@ -57,8 +57,9 @@
                 juegos: e.juegos && typeof e.juegos === "object" ? e.juegos : {}, sonido: !!e.sonido,
                 rey: e.rey !== false, casillaRey: /^[a-h][1-8]$/.test(e.casillaRey || "") ? e.casillaRey : "e4",
                 ultimaCategoria: typeof e.ultimaCategoria === "string" ? e.ultimaCategoria : "",
+                terminadas: e.terminadas && typeof e.terminadas === "object" ? e.terminadas : {},
                 notas: e.notas && typeof e.notas === "object" ? e.notas : {} };
-        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {} }; }
+        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {} }; }
     }
     const estado = leer();
     function guardar() {
@@ -153,7 +154,11 @@
         // jugadas: lo que se jugó desde entonces es de esta partida, aunque la
         // ronda haya llegado tarde (sin internet no se lee chess-results).
         const repetir = !guardada && t.inicio && t.inicioTrasJugadas && t.desdeInicio.length;
-        t.juego = { tnr, ronda, partida: DgtLector.crearPartida(Chess, guardada ? { guardada } : {}) };
+        // propio: el resultado que vio el tablero (mate, ahogado); bandera: de qué color cayó; oficial: el de
+        // chess-results que ya se le puso. Para «cuadrar los resultados» (ver resultadosQueNoCuadran).
+        t.juego = { tnr, ronda, partida: DgtLector.crearPartida(Chess, guardada ? { guardada } : {}),
+            propio: (guardada && guardada.propio) || null, bandera: (guardada && guardada.bandera) || null, oficial: (guardada && guardada.oficial) || null,
+            puesto: (guardada && guardada.puesto) || null };   // puesto: el que se eligió a mano en la lista
         t.rehechas = null;
         t.vistos = -1;
         if (repetir) {
@@ -191,7 +196,7 @@
         const a = asignacion(t.dir);
         if (!j || !j.tnr || !j.ronda || !a || a.tnr !== j.tnr) return;
         const k = clave(j.tnr, j.ronda);
-        const g = Object.assign(j.partida.guardar(), { mesa: a.mesa });
+        const g = Object.assign(j.partida.guardar(), { mesa: a.mesa }, j.propio ? { propio: j.propio } : {}, j.bandera ? { bandera: j.bandera } : {}, j.oficial ? { oficial: j.oficial } : {}, j.puesto ? { puesto: j.puesto } : {});
         estado.juegos[k] = estado.juegos[k] || {};
         if (JSON.stringify(estado.juegos[k][t.dir]) === JSON.stringify(g)) return;
         // Una mesa, un tablero: si la tenía otro en esta ronda sin jugadas, la suelta.
@@ -203,9 +208,22 @@
     }
 
     // De cada categoría quedan solo las últimas rondas.
+    // La ronda que se va queda como PGN en el archivo, para «PGN de todo el torneo».
     function podar(tnr) {
         const rondas = Object.keys(estado.juegos).filter((k) => k.startsWith(tnr + "|")).map((k) => Number(k.split("|")[1])).sort((a, b) => b - a);
-        for (const n of rondas.slice(RONDAS_GUARDADAS)) delete estado.juegos[clave(tnr, n)];
+        for (const n of rondas.slice(RONDAS_GUARDADAS)) {
+            const r = API() ? API().ronda(tnr, n) : null;
+            if (r) archivar(tnr, n, pgnDe(clave(tnr, n), r));
+            delete estado.juegos[clave(tnr, n)];
+        }
+    }
+    const CLAVE_ARCHIVO = "pareo-dgt-directo-archivo";
+    function archivo() { try { const a = JSON.parse(localStorage.getItem(CLAVE_ARCHIVO) || "{}"); return a && typeof a === "object" ? a : {}; } catch (_) { return {}; } }
+    function archivar(tnr, n, pgn) {
+        const a = archivo();
+        a[tnr] = a[tnr] || {};
+        a[tnr][n] = pgn;
+        try { localStorage.setItem(CLAVE_ARCHIVO, JSON.stringify(a)); } catch (_) { API() && API().anotar("No cabe más en el archivo de esta computadora: el PGN de la ronda " + n + " de " + nombreDe(tnr) + " no queda para «PGN de todo el torneo». Bájalo ahora con «PGN de la ronda».", { error: true }); }
     }
 
     // Antes de leer: ¿sigue en la partida que tiene? Cambia si cambió su
@@ -222,6 +240,8 @@
     // resultado o con las piezas otra vez en la posición inicial) deja lugar a
     // la nueva.
     function despues(t) {
+        const b = t.juego && t.juego.partida.resultado() === "*" ? t.juego.partida.bandera() : null;
+        if (b && b.color && !t.juego.bandera) t.juego.bandera = b.color;
         resultadoOficial(t);
         anotarJuego(t);
         const obj = rondaObjetivo(t);
@@ -243,7 +263,11 @@
         const j = t.juego, a = asignacion(t.dir);
         if (!j || !j.tnr || !j.ronda || !a || a.tnr !== j.tnr || !API()) return;
         const res = resultadoDeMesa(API().ronda(j.tnr, j.ronda), a.mesa);
-        if (res && res !== j.partida.resultado()) j.partida.ponerResultado(res);
+        const p = j.partida;
+        // Lo que vio el tablero se guarda antes de que lo tape el oficial.
+        if (p.resultado() !== "*" && p.resultado() !== j.oficial && p.resultado() !== j.puesto && !j.propio) j.propio = p.resultado();
+        if (res && res !== p.resultado()) p.ponerResultado(res);
+        if (res) j.oficial = res;
     }
 
     // ------------------------------------------------------------ leer los tableros
@@ -596,7 +620,7 @@
                  "ronda " + r.ronda + (e && e.error ? ". Lichess no recibió la última subida (" + e.error + ")" : e && e.hora ? ". Subido a Lichess: " + e.hora : "")) + ".";
             // Las partidas de cada ronda en un PGN, para subirlas a chess-results.
             const rondas = Object.keys(estado.juegos).filter((k) => k.startsWith(tnr + "|")).map((k) => Number(k.split("|")[1])).sort((a, b) => b - a);
-            items.push({ texto, tnr, rondas });
+            items.push({ texto, tnr, rondas, todo: true });
         }
         if (sin) items.push({ texto: sin + " tablero" + (sin === 1 ? "" : "s") + " sin categoría: no se transmite" + (sin === 1 ? "" : "n") + ".", rondas: [] });
         pintarLista(ul, items);
@@ -617,14 +641,18 @@
             const txt = document.createElement("span");
             txt.textContent = it.texto;
             li.append(txt);
-            for (const n of it.rondas) {
+            const enlace = (texto, datos) => {
                 const b = document.createElement("button");
                 b.type = "button";
                 b.className = "underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
-                b.textContent = "PGN de la ronda " + n;
-                b.dataset.tnr = it.tnr;
-                b.dataset.ronda = n;
+                b.textContent = texto;
+                Object.assign(b.dataset, datos);
                 li.append(b);
+            };
+            for (const n of it.rondas) enlace("PGN de la ronda " + n, { tnr: it.tnr, ronda: n });
+            if (it.todo) {
+                enlace("PGN de todo el torneo", { tnr: it.tnr, todo: "1" });
+                if (it.rondas.length) enlace("Resultados de la ronda " + it.rondas[0], { tnr: it.tnr, resultados: it.rondas[0] });
             }
             ul.append(li);
         }
@@ -634,6 +662,112 @@
         const r = API().ronda(tnr, n);
         if (!r) return;
         API().bajar(PareoDGT.nombreArchivo(r.nombre || nombreDe(tnr), n, API().torneos().map((x) => x.nombre)).replace(/\.pgn$/, "-partidas.pgn"), pgnDe(clave(tnr, n), r));
+    }
+
+    // Todas las rondas del torneo en un PGN, con el reloj de cada jugada: las
+    // que todavía están en juego (o recién terminadas) como están ahora, y las
+    // de antes desde el archivo (podar las deja ahí).
+    function pgnTorneo(tnr) {
+        const viejas = archivo()[tnr] || {};
+        const vivas = Object.keys(estado.juegos).filter((k) => k.startsWith(tnr + "|")).map((k) => Number(k.split("|")[1]));
+        const numeros = [...new Set(Object.keys(viejas).map(Number).concat(vivas))].filter(Boolean).sort((a, b) => a - b);
+        const partes = [];
+        for (const n of numeros) {
+            const r = vivas.includes(n) && API() ? API().ronda(tnr, n) : null;
+            const pgn = r ? pgnDe(clave(tnr, n), r) : viejas[n];
+            if (pgn) partes.push(String(pgn).trim());
+        }
+        return { pgn: partes.join("\n\n") + (partes.length ? "\n" : ""), rondas: numeros };
+    }
+    function bajarPgnTorneo(tnr) {
+        const { pgn, rondas } = pgnTorneo(tnr);
+        if (!rondas.length) return;
+        const base = nombreDe(tnr).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase() || "torneo";
+        API().bajar(base + "-todas-las-rondas.pgn", pgn);
+        API().anotar(nombreDe(tnr) + ": PGN de todo el torneo (" + (rondas.length === 1 ? "ronda " : "rondas ") + rondas.join(", ") + ").");
+    }
+
+    // ------------------------------------------------------------ los resultados de la ronda
+
+    // Cómo terminó cada mesa de una ronda, según chess-results y según el
+    // tablero. «Cuadrar»: el resultado que anotó el árbitro (chess-results)
+    // contra lo que vio el tablero. Un mate o un ahogado que vio el tablero es
+    // seguro; una bandera casi siempre (pierde quien se quedó sin tiempo,
+    // salvo que el otro no pueda dar mate, o que ya hubiera abandonado y el
+    // reloj siguiera corriendo).
+    const DE_BANDERA = { w: "0-1", b: "1-0" };
+    const textoRes = (r) => String(r).replace("1/2-1/2", "½-½");
+    function juegoDeMesa(k, mesa) { return Object.values(estado.juegos[k] || {}).find((g) => g.mesa === mesa) || null; }
+    function mesasDeRonda(tnr, n) {
+        const r = API() ? API().ronda(tnr, n) : null;
+        if (!r) return [];
+        const k = clave(tnr, n);
+        return PareoDGT.partidas(r.pareo, { mesas: r.mesas }).map((m) => {
+            const oficial = resultadoDeMesa(r, m.mesa);
+            const g = juegoDeMesa(k, m.mesa);
+            const propio = g ? g.propio || null : null;
+            const puesto = g && !propio ? g.puesto || null : null;
+            const bandera = g && g.bandera ? g.bandera : null;
+            const terminada = !!(oficial || (g && (g.resultado !== "*" || g.cerrada || bandera)));
+            let noCuadra = null;
+            if (oficial && propio && oficial !== propio) noCuadra = { grave: true, tablero: propio };
+            else if (oficial && puesto && oficial !== puesto) noCuadra = { grave: true, tablero: puesto, pantalla: true };
+            else if (oficial && !propio && bandera && oficial !== "1/2-1/2" && oficial !== DE_BANDERA[bandera]) noCuadra = { grave: false, tablero: DE_BANDERA[bandera] };
+            return { mesa: m.mesa, blancas: m.blancas.nombre, negras: m.negras.nombre, oficial, propio, puesto, bandera, g, terminada, noCuadra };
+        });
+    }
+    function textoDeMesa(x) {
+        const dice = [];
+        if (x.oficial) dice.push(textoRes(x.oficial) + " en chess-results");
+        if (x.puesto) dice.push("anotado aquí: " + textoRes(x.puesto));
+        if (x.propio) dice.push("el tablero vio " + (x.propio === "1/2-1/2" ? "tablas (ahogado o sin material para dar mate)" : "jaque mate: " + textoRes(x.propio)));
+        else if (x.bandera) dice.push("cayó la bandera de las " + (x.bandera === "w" ? "blancas" : "negras"));
+        else if (x.g && x.g.cerrada) dice.push("terminó en " + numeroDe(x.g.jugadas.length) + espanol(x.g.jugadas[x.g.jugadas.length - 1] || ""));
+        if (!x.g) dice.push("sin tablero");
+        else if (!x.terminada) dice.push("se sigue jugando (" + x.g.jugadas.length + " jugadas)");
+        return "Mesa " + x.mesa + " · " + x.blancas + " – " + x.negras + ": " + (x.oficial ? "" : "sin resultado todavía; ") + dice.join("; ") +
+            (x.noCuadra ? ". NO CUADRA: " + (x.noCuadra.pantalla ? "aquí se anotó " : "el tablero dice ") + textoRes(x.noCuadra.tablero) : "") + ".";
+    }
+    function verResultados(tnr, n) {
+        const xs = mesasDeRonda(tnr, n);
+        $("directo-resultados").hidden = false;
+        $("t-directo-resultados").textContent = "Resultados: " + nombreDe(tnr) + ", ronda " + n;
+        const conRes = xs.filter((x) => x.oficial).length, malas = xs.filter((x) => x.noCuadra).length;
+        $("directo-resultados-resumen").textContent = conRes + " de " + xs.length + " con resultado en chess-results" +
+            (malas ? "; " + malas + (malas === 1 ? " no cuadra" : " no cuadran") + " con el tablero: revísal" + (malas === 1 ? "o" : "os") + " antes de emparejar la ronda siguiente." : ".");
+        const ul = $("directo-resultados-lista");
+        ul.textContent = "";
+        for (const x of xs) {
+            const li = document.createElement("li");
+            li.textContent = textoDeMesa(x);
+            if (x.noCuadra) { li.className = "font-semibold text-red-800 dark:text-red-200"; li.dataset.noCuadra = "1"; }
+            ul.append(li);
+        }
+        $("t-directo-resultados").focus();
+    }
+    // Las rondas guardadas en esta computadora (las de ahora y las dos de antes).
+    function rondasGuardadas() {
+        return Object.keys(estado.juegos).map((k) => { const [tnr, n] = k.split("|"); return { tnr, n: Number(n) }; }).filter((x) => x.n);
+    }
+
+    // «Ronda terminada»: todas las mesas de la ronda actual de un torneo con
+    // resultado (o terminadas en el tablero). Una sola vez por ronda: se baja
+    // el PGN, se anota en la bitácora y queda un aviso hasta tocar «Entendido».
+    function revisarRondas() {
+        if (!puertos.length || !API()) return;
+        for (const c of API().torneos()) {
+            const r = API().ronda(c.tnr);
+            if (!r) continue;
+            const k = clave(c.tnr, r.ronda);
+            if (estado.terminadas[k]) continue;
+            const xs = mesasDeRonda(c.tnr, r.ronda);
+            if (!xs.length || !xs.some((x) => x.g && x.g.jugadas.length) || !xs.every((x) => x.terminada)) continue;
+            estado.terminadas[k] = { hora: Date.now(), visto: false };
+            for (const viejo of Object.keys(estado.terminadas)) if (!estado.juegos[viejo] && viejo !== k) delete estado.terminadas[viejo];
+            guardar();
+            API().anotar(c.nombre + ", ronda " + r.ronda + ": terminaron todas las partidas (" + xs.length + "). Se bajó el PGN de la ronda.");
+            bajarPgn(c.tnr, r.ronda);
+        }
     }
 
     // ------------------------------------------------------------ los avisos de la sala
@@ -788,6 +922,26 @@
             const b = p.resultado() === "*" ? p.bandera() : null;
             if (b) out.push({ clave: "bandera-" + t.dir + "-" + t.juego.ronda, tipo: "aviso", donde: dondeEsta(t),
                 texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): cayó la bandera de " + (b.color === "w" ? "las blancas" : b.color === "b" ? "las negras" : "la " + b.lado) + ". El resultado lo decide el árbitro." });
+            // La triple repetición y las 50 jugadas: el árbitro sabe la respuesta antes de que le reclamen.
+            if (p.resultado() === "*" && !p.cerrada()) {
+                const tb = tablasDe(t);
+                const enPly = (i) => i ? numeroDe(i) + espanol(p.jugadas()[i - 1]) : "la posición inicial";
+                const base = { tipo: "aviso", donde: dondeEsta(t), sinEstado: true };
+                if (tb.repeticion) {
+                    const pl = tb.repeticion.plies;
+                    out.push(Object.assign({ clave: "tablas-rep-" + t.dir + "-" + t.juego.ronda + "-" + pl.length + "-" + pl[pl.length - 1],
+                        texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): la posición después de " + enPly(pl[pl.length - 1]) + " se repitió " + pl.length + " veces (" +
+                            pl.slice(0, -1).map((i) => i ? "después de " + enPly(i) : "la inicial").join(", ") + " y ahora). " +
+                            (tb.automatica === "quintuple" ? "Con cinco son tablas sin que nadie reclame (Leyes de la FIDE, 9.6.1)." : "Si un jugador reclama, son tablas por triple repetición (9.2).") }, base));
+                }
+                if (tb.cincuenta) {
+                    const setenta = tb.cincuenta.medias >= 150;
+                    out.push(Object.assign({ clave: "tablas-50-" + t.dir + "-" + t.juego.ronda + "-" + (setenta ? 75 : 50) + "-" + tb.cincuenta.desde,
+                        texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): " + Math.floor(tb.cincuenta.medias / 2) + " jugadas de cada uno sin captura ni movimiento de peón (" +
+                            (tb.cincuenta.desde ? "desde " + enPly(tb.cincuenta.desde) : "desde el comienzo") + "). " +
+                            (setenta ? "Con 75 son tablas sin que nadie reclame (9.6.2)." : "Si un jugador reclama, son tablas por la regla de las 50 jugadas (9.3).") }, base));
+                }
+            }
             const rl = p.ultimoReloj();
             if (rl && rl.bateriaBaja) out.push({ clave: "bateria-" + t.dir, tipo: "aviso",
                 texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): el reloj avisa batería baja. Cámbiale las pilas entre partidas: si se apaga, no llega el tiempo." });
@@ -815,6 +969,28 @@
                     acciones: [{ accion: "terminar", texto: "Terminó en " + ult }, { accion: "seguir", texto: "Siguen jugando" }] });
             }
         }
+        // Los resultados que no cuadran con el tablero, de las rondas que siguen en esta computadora.
+        for (const { tnr, n } of rondasGuardadas()) {
+            for (const x of mesasDeRonda(tnr, n)) {
+                if (!x.noCuadra) continue;
+                out.push({ clave: "no-cuadra-" + tnr + "-" + n + "-" + x.mesa + "-" + x.oficial, tipo: x.noCuadra.grave ? "error" : "aviso", donde: nombreDe(tnr) + ", ronda " + n + ", mesa " + x.mesa,
+                    texto: nombreDe(tnr) + ", ronda " + n + ", mesa " + x.mesa + " (" + x.blancas + " – " + x.negras + "): chess-results tiene " + textoRes(x.oficial) + ", pero " +
+                        (x.noCuadra.pantalla ? "en esta pantalla se anotó " + textoRes(x.puesto) + "." : x.noCuadra.grave ? "el tablero vio " + (x.propio === "1/2-1/2" ? "tablas (ahogado o sin material)" : "jaque mate: " + textoRes(x.propio)) + "."
+                            : "cayó la bandera de las " + (x.bandera === "w" ? "blancas" : "negras") + " (" + textoRes(x.noCuadra.tablero) + "). Si ya habían abandonado y el reloj siguió, está bien.") +
+                        " Revísalo antes de emparejar la ronda siguiente." });
+            }
+        }
+        // La ronda que terminó entera.
+        for (const [k, v] of Object.entries(estado.terminadas)) {
+            if (!v || v.visto) continue;
+            const [tnr, n] = k.split("|");
+            const xs = mesasDeRonda(tnr, Number(n));
+            const faltan = xs.filter((x) => !x.oficial).length;
+            out.push({ clave: "ronda-terminada-" + k, tipo: "aviso", k, donde: nombreDe(tnr) + ", ronda " + n,
+                texto: nombreDe(tnr) + ", ronda " + n + ": terminaron todas las partidas (" + xs.length + ") a las " + HoraCR.hora(new Date(v.hora), { hour: "2-digit", minute: "2-digit", hour12: false }) + ". El PGN se bajó solo. " +
+                    (faltan ? "Faltan " + faltan + " resultado" + (faltan === 1 ? "" : "s") + " en chess-results." : "Todos los resultados están en chess-results."),
+                acciones: [{ accion: "ronda-resultados", texto: "Ver los resultados" }, { accion: "ronda-pgn", texto: "Bajar el PGN otra vez" }, { accion: "ronda-visto", texto: "Entendido" }] });
+        }
         if (tableros.size) {
             for (const c of API() ? API().torneos() : []) {
                 const r = API().ronda(c.tnr);
@@ -835,17 +1011,28 @@
     const CLASE_ALERTA = { error: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200", aviso: "bg-accent-100 text-brand-900 dark:bg-brand-800 dark:text-white", info: "bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-100" };
     const PREFIJO = { error: "Problema: ", aviso: "Atención: ", info: "" };
 
+    // La triple repetición y las 50 jugadas de la partida de un tablero, una vez por jugada (rehacerla es caro).
+    function tablasDe(t) {
+        const p = t.juego.partida, h = p.jugadas();
+        const firma = h.length + "|" + (h[h.length - 1] || "");
+        if (t.tablas && t.tablas.firma === firma && t.tablas.juego === t.juego) return t.tablas.r;
+        const r = DgtLector.reglasDeTablas(Chess, h);
+        t.tablas = { firma, juego: t.juego, r };
+        return r;
+    }
+
     function pintarAlertas() {
         if (!$("directo-alertas")) return;
+        revisarRondas();
         const xs = alertas();
         const firma = xs.map((a) => a.clave + "|" + a.texto).join("\n");
         if (firma === ultimasAlertas) return;
         ultimasAlertas = firma;
         // El aviso de cada tablero, para su estado en la lista y en el panel.
         avisosDe = new Map();
-        for (const a of xs) { const m = /^Tablero (\d+) /.exec(a.texto); if (m && a.tipo !== "info" && !avisosDe.has(Number(m[1]))) avisosDe.set(Number(m[1]), a); }
+        for (const a of xs) { const m = /^Tablero (\d+) /.exec(a.texto); if (m && a.tipo !== "info" && !a.sinEstado && !avisosDe.has(Number(m[1]))) avisosDe.set(Number(m[1]), a); }
         accionesDe = new Map();
-        for (const a of xs) if (a.acciones && !accionesDe.has(a.dir)) accionesDe.set(a.dir, a);
+        for (const a of xs) if (a.acciones && a.dir != null && !accionesDe.has(a.dir)) accionesDe.set(a.dir, a);
         for (const t of tableros.values()) pintarEstadoDe(t);
         pintarFiltros();
         pintarDetalle();
@@ -876,7 +1063,8 @@
             b.type = "button";
             b.className = CLASE_BOTON_AVISO;
             b.dataset.accion = x.accion;
-            b.dataset.dir = String(a.dir);
+            if (a.dir != null) b.dataset.dir = String(a.dir);
+            if (a.k) b.dataset.k = a.k;
             b.textContent = x.texto;
             div.append(b);
         }
@@ -888,6 +1076,13 @@
     function accionDeAviso(ev) {
         const b = ev.target.closest("button[data-accion]");
         if (!b) return;
+        if (b.dataset.k) {
+            const [tnr, n] = b.dataset.k.split("|");
+            if (b.dataset.accion === "ronda-resultados") verResultados(tnr, Number(n));
+            else if (b.dataset.accion === "ronda-pgn") bajarPgn(tnr, Number(n));
+            else if (b.dataset.accion === "ronda-visto" && estado.terminadas[b.dataset.k]) { estado.terminadas[b.dataset.k].visto = true; guardar(); pintarAlertas(); }
+            return;
+        }
         const t = tableros.get(Number(b.dataset.dir));
         if (!t || !t.juego) return;
         const p = t.juego.partida;
@@ -944,7 +1139,7 @@
     // Lichess. Con retraso, la ventana muestra cada partida como estaba esos
     // minutos atrás (las jugadas tienen su hora) y no dice nada que el público
     // de Lichess todavía no vea: ni avisos ni el reloj corriendo.
-    const salas = new Map();     // clave («todas» o el tnr, y «-r» con retraso) → { win, tnr, conRetraso }
+    const salas = new Map();     // clave («todas» o el tnr, «-r» con retraso, «-v» para video, «-m1-4» las mesas) → { win, tnr, conRetraso, video, mesas }
     let salaPendiente = false;
     const haySala = () => salas.size > 0;
     const ESTILO_SALA = ":root{--esc-ultima:rgba(250,204,21,.45)}body{margin:0;background:#0b1a2b;color:#fff;font-family:system-ui,sans-serif}" +
@@ -956,6 +1151,24 @@
         ".jug span:last-child{font-variant-numeric:tabular-nums}" +
         ".ult{font-size:1rem;color:#cbd5e1;margin-top:4px}.aviso{color:#fcd34d;font-weight:700;margin-top:4px}" +
         ".cine-tablero{width:100%}.retraso{font-size:1rem;color:#cbd5e1;font-weight:600}";
+    // «Para video (OBS)»: fondo magenta puro, que OBS quita con el filtro Clave
+    // de croma en «Magenta» (ningún tablero ni texto lleva ese color; el verde
+    // sí podría: hay casillas verdes). El encabezado y cada mesa conservan su
+    // fondo oscuro, así se leen encima de la cámara.
+    const ESTILO_VIDEO = "body{background:#ff00ff}header{background:#0b1a2b;border-radius:12px;margin:12px 20px;padding:8px 16px}#sala-vacia{display:none}";
+
+    // «1-4, 7» → las mesas 1, 2, 3, 4 y 7 (vacío: todas).
+    function mesasElegidas(texto) {
+        const s = new Set();
+        for (const parte of String(texto || "").split(/[,;\s]+/)) {
+            const m = /^(\d{1,4})(?:-(\d{1,4}))?$/.exec(parte);
+            if (!m) continue;
+            const a = Number(m[1]), b = Number(m[2] || m[1]);
+            for (let i = Math.min(a, b); i <= Math.max(a, b) && s.size < 500; i++) s.add(i);
+        }
+        return s.size ? s : null;
+    }
+    const textoMesas = (s) => { const xs = [...s].sort((a, b) => a - b); return (xs.length === 1 ? "mesa " : "mesas ") + lista(xs); };
 
     // Las reglas del tablero dibujado (.cine-*, .piece-*) de las hojas que ya
     // cargó esta página: una ventana about:blank no carga las enlazadas, y así
@@ -974,28 +1187,30 @@
     function textoSalas() {
         const abiertas = [...salas.values()];
         if (!abiertas.length) return "";
-        if (abiertas.length === 1 && !abiertas[0].tnr && !abiertas[0].conRetraso) return "La sala está abierta en otra ventana: llévala al proyector y pon pantalla completa (F11).";
+        if (abiertas.length === 1 && !abiertas[0].tnr && !abiertas[0].conRetraso && !abiertas[0].video && !abiertas[0].mesas) return "La sala está abierta en otra ventana: llévala al proyector y pon pantalla completa (F11).";
         return (abiertas.length === 1 ? "Abierta en otra ventana: " : "Abiertas en otras ventanas: ") +
-            abiertas.map((x) => (x.tnr ? nombreDe(x.tnr) : "todas las categorías") + (x.conRetraso ? " (con " + minutosRetraso() + " min de retraso)" : "")).join("; ") +
+            abiertas.map((x) => (x.tnr ? nombreDe(x.tnr) : "todas las categorías") + (x.mesas ? ", " + textoMesas(x.mesas) : "") + (x.conRetraso ? " (con " + minutosRetraso() + " min de retraso)" : "") + (x.video ? " (para video: fondo magenta)" : "")).join("; ") +
             ". Lleva cada una a su pantalla y pon pantalla completa (F11).";
     }
 
     function abrirSala() {
         const tnr = $("directo-sala-cat") ? $("directo-sala-cat").value : "";
         const conRetraso = !!($("directo-sala-retraso") && $("directo-sala-retraso").checked);
-        const k = (tnr || "todas") + (conRetraso ? "-r" : "");
+        const video = !!($("directo-sala-video") && $("directo-sala-video").checked);
+        const mesas = mesasElegidas($("directo-sala-mesas") ? $("directo-sala-mesas").value : "");
+        const k = (tnr || "todas") + (conRetraso ? "-r" : "") + (video ? "-v" : "") + (mesas ? "-m" + [...mesas].sort((a, b) => a - b).join(".") : "");
         const ya = salas.get(k);
         if (ya && !ya.win.closed) { ya.win.focus(); return; }
         const w = window.open("", "pareo-dgt-sala-" + k, "width=1280,height=800");
         if (!w) { $("directo-sala-texto").textContent = "El navegador no dejó abrir la ventana: permite las ventanas emergentes de esta página y vuelve a tocar «Proyectar la sala»."; return; }
-        salas.set(k, { win: w, tnr, conRetraso });
+        salas.set(k, { win: w, tnr, conRetraso, video, mesas });
         const d = w.document;
         d.title = (tnr ? nombreDe(tnr) + " · " : "") + "La sala · Pareo para DGT";
         d.documentElement.lang = "es";
         const st = d.createElement("style");
         // Las casillas con los colores que eligió quien maneja la página.
         const raiz = getComputedStyle(document.documentElement);
-        st.textContent = reglasDelTablero() + ESTILO_SALA + ":root{" + ["--sq-light", "--sq-dark", "--esc-ultima"].map((v) => raiz.getPropertyValue(v).trim() ? v + ":" + raiz.getPropertyValue(v).trim() : "").filter(Boolean).join(";") + "}";
+        st.textContent = reglasDelTablero() + ESTILO_SALA + (video ? ESTILO_VIDEO : "") + ":root{" + ["--sq-light", "--sq-dark", "--esc-ultima"].map((v) => raiz.getPropertyValue(v).trim() ? v + ":" + raiz.getPropertyValue(v).trim() : "").filter(Boolean).join(";") + "}";
         d.head.append(st);
         d.body.innerHTML = "<header><span id='sala-titulo'></span><span><span id='sala-retraso' class='retraso'></span> <span id='sala-hora'></span></span></header><main id='sala-mesas'></main>";
         $("directo-sala-texto").textContent = textoSalas();
@@ -1056,7 +1271,7 @@
     function mesasDeLaSala(tnr, retrasoMs) {
         const orden = new Map((API() ? API().torneos() : []).map((c, i) => [c.tnr, i]));
         const avisos = new Map();
-        if (!retrasoMs) for (const a of alertas()) { const m = /^Tablero (\d+) /.exec(a.texto); if (m && a.tipo !== "info") avisos.set(Number(m[1]), a); }
+        if (!retrasoMs) for (const a of alertas()) { const m = /^Tablero (\d+) /.exec(a.texto); if (m && a.tipo !== "info" && !a.sinEstado) avisos.set(Number(m[1]), a); }
         return [...tableros.values()].map((t) => {
             const a = asignacion(t.dir);
             if (!a || !t.juego || (tnr && a.tnr !== tnr)) return null;
@@ -1103,7 +1318,7 @@
         d.getElementById("sala-titulo").textContent = x.tnr ? nombreDe(x.tnr) : (API() ? API().torneos() : []).map((c) => c.nombre).join(" · ") || "La sala";
         d.getElementById("sala-retraso").textContent = min ? "Con " + min + " min de retraso ·" : "";
         d.getElementById("sala-hora").textContent = window.HoraCR ? HoraCR.hora(new Date()) : "";
-        const mesas = mesasDeLaSala(x.tnr, min * 60000);
+        const mesas = mesasDeLaSala(x.tnr, min * 60000).filter((m) => !x.mesas || x.mesas.has(m.mesa));
         // Cada tarjeta se vuelve a dibujar solo si cambió lo suyo.
         const vistas = new Set();
         for (const m of mesas) {
@@ -1130,7 +1345,7 @@
         }
         for (const art of [...main.children]) if (!vistas.has(art.id)) art.remove();
         if (!d.getElementById("sala-vacia")) { const v = d.createElement("p"); v.id = "sala-vacia"; v.style.padding = "0 20px"; d.body.append(v); }
-        d.getElementById("sala-vacia").textContent = mesas.length ? "" : "Todavía no hay tableros con categoría y mesa" + (x.tnr ? " en esta categoría." : ".");
+        d.getElementById("sala-vacia").textContent = mesas.length ? "" : "Todavía no hay tableros con categoría y mesa" + (x.tnr ? " en esta categoría" : "") + (x.mesas ? " en " + textoMesas(x.mesas) : "") + ".";
     }
 
     // ------------------------------------------------------------ lo que tiene encima ahora
@@ -1965,7 +2180,7 @@
                 op.textContent = txt;
                 res.append(op);
             }
-            res.addEventListener("change", () => { if (!t.juego) return; t.juego.partida.ponerResultado(res.value); despues(t); pintarFila(t); empujar(); });
+            res.addEventListener("change", () => { if (!t.juego) return; t.juego.puesto = res.value === "*" ? null : res.value; t.juego.partida.ponerResultado(res.value); despues(t); pintarFila(t); empujar(); });
             td().append(res);
             t.celdas.resultado = res;
             t.fila = tr;
@@ -2055,6 +2270,51 @@
             }
             return out;
         },
+        // «Traer las partidas de la Mesa» (js/pareo-dgt-otra.js): lo último que
+        // publicó otra computadora (centroamericano_dgt_usb, en la forma de
+        // DgtMesa.fila). Cada tablero toma su categoría y su mesa, y la partida
+        // de su ronda si trae más jugadas que la de aquí. Las jugadas se
+        // comprueban con chess.js: desde la primera que no es legal, no entra.
+        importar(filas) {
+            const torneos = new Set((API() ? API().torneos() : []).map((c) => c.tnr));
+            const faltan = new Set();
+            let nTableros = 0, nPartidas = 0, hasta = 0;
+            const cambiados = new Set();
+            for (const f of filas || []) {
+                const dir = Number(f.tablero), tnr = String(f.tnr || ""), ronda = Number(f.ronda) || 0, mesa = Number(f.mesa) || 0;
+                if (!dir || !tnr) continue;
+                if (!torneos.has(tnr)) { faltan.add((f.categoria || "tnr" + tnr) + " (chess-results " + tnr + ")"); continue; }
+                const cuando = Date.parse(f.actualizado || "") || Date.now();
+                hasta = Math.max(hasta, cuando);
+                if (mesa) { estado.asignadas[dir] = { tnr, mesa }; nTableros += 1; }
+                if (!ronda || !mesa) continue;
+                const pa = f.partida || {};
+                const ch = new Chess(), jugadas = [], tiempos = [];
+                for (const x of Array.isArray(pa.jugadas) ? pa.jugadas : []) {
+                    const [san, seg] = String(x).split(" ");
+                    const mv = ch.move(san);
+                    if (!mv) break;
+                    jugadas.push(mv.san);
+                    tiempos.push(seg != null && /^\d+$/.test(seg) ? Number(seg) : null);
+                }
+                const k = clave(tnr, ronda);
+                const aqui = estado.juegos[k] && estado.juegos[k][dir];
+                if (aqui && aqui.jugadas.length >= jugadas.length) continue;
+                estado.juegos[k] = estado.juegos[k] || {};
+                for (const [otro, g] of Object.entries(estado.juegos[k])) if (Number(otro) !== dir && g.mesa === mesa) delete estado.juegos[k][otro];
+                // Sin la hora de cada jugada: la de la última publicación (la sala con retraso las muestra pasado el retraso).
+                estado.juegos[k][dir] = { jugadas, tiempos, horas: jugadas.map(() => cuando), resultado: pa.resultado || "*", mesa };
+                sucias.add(k);
+                cambiados.add(dir);
+                nPartidas += 1;
+            }
+            guardar();
+            // Los tableros ya conectados toman la partida que llegó.
+            for (const t of tableros.values()) if (cambiados.has(t.dir) || !t.juego) { t.juego = null; alDia(t); }
+            pintarTableros();
+            empujar();
+            return { tableros: nTableros, partidas: nPartidas, faltan: [...faltan], hasta };
+        },
     };
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -2069,8 +2329,11 @@
         $("directo-recorrer-panel").addEventListener("keydown", (ev) => { if (ev.key === "Escape") terminarRecorrido(); });
         casillaEnTextos();
         $("directo-categorias").addEventListener("click", (ev) => {
-            const b = ev.target.closest("button[data-ronda]");
-            if (b) bajarPgn(b.dataset.tnr, Number(b.dataset.ronda));
+            const b = ev.target.closest("button[data-tnr]");
+            if (!b) return;
+            if (b.dataset.ronda) bajarPgn(b.dataset.tnr, Number(b.dataset.ronda));
+            else if (b.dataset.todo) bajarPgnTorneo(b.dataset.tnr);
+            else if (b.dataset.resultados) verResultados(b.dataset.tnr, Number(b.dataset.resultados));
         });
         $("btn-directo-sala").addEventListener("click", abrirSala);
         opcionesSala();

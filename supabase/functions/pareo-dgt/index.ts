@@ -81,6 +81,13 @@
 // largo.
 //   { accion: "reloj", evento, titulo, cuerpo, etiqueta } → { mandados }
 //
+// TRAER DE LA MESA (body.accion = "traer", 10/12/2026): para «Pasar la
+// transmisión a otra computadora». Lo último que publicó la computadora de los
+// tableros en ese evento (centroamericano_dgt_usb, que no tiene política: nadie
+// la lee por PostgREST). Con la misma comprobación del evento, con el token de
+// quien llama; la tabla se lee con la clave de servicio.
+//   { accion: "traer", evento } → { tableros: [{ tablero, tnr, categoria, ronda, mesa, partida, actualizado }] }
+//
 // Body: { tnr: "1498221" | "https://…chess-results.com/tnr1498221.aspx…", rd?: 1..99 }
 // Respuesta: { tnr, url, torneo, ficha: { control, lugar, pais, rondas }, ronda, fecha, hora, mesas: [{ mesa,
 //   blancas: { no, titulo, nombre, elo, club, fide, fed }, negras: … | null,
@@ -323,18 +330,37 @@ async function aLichess(body: Record<string, unknown>) {
   }
 }
 
+// El evento tiene que ser de quien llama: centroamericano_eventos, con SU token, solo deja ver los suyos.
 // deno-lint-ignore no-explicit-any
-async function alReloj(comoQuienLlama: any, admin: any, body: Record<string, unknown>) {
+async function eventoMio(comoQuienLlama: any, body: Record<string, unknown>): Promise<{ evento: string } | Response> {
   const evento = typeof body.evento === "string" ? body.evento.trim().slice(0, 120) : "";
-  const titulo = typeof body.titulo === "string" ? body.titulo.trim() : "";
-  const cuerpo = typeof body.cuerpo === "string" ? body.cuerpo.trim() : "";
-  const etiqueta = typeof body.etiqueta === "string" ? body.etiqueta.replace(/[^\w.:-]/g, "").slice(0, 50) : "";
-  if (!evento || !titulo) return json({ error: "Falta el evento o el aviso." }, 400);
+  if (!evento) return json({ error: "Falta el evento." }, 400);
   const { data: ev, error } = await comoQuienLlama.from("centroamericano_eventos").select("evento").eq("evento", evento).maybeSingle();
   if (error) return json({ error: "No se pudo comprobar el evento: " + error.message }, 403);
   if (!ev) return json({ error: "Ese evento no es tuyo ni de tu equipo." }, 403);
-  const r = await llamarAlPrincipal(admin, evento, { titulo, cuerpo, etiqueta: "dgt-" + (etiqueta || "aviso"), url: "/centroamericano-mesas.html" });
+  return { evento };
+}
+
+// deno-lint-ignore no-explicit-any
+async function alReloj(comoQuienLlama: any, admin: any, body: Record<string, unknown>) {
+  const titulo = typeof body.titulo === "string" ? body.titulo.trim() : "";
+  const cuerpo = typeof body.cuerpo === "string" ? body.cuerpo.trim() : "";
+  const etiqueta = typeof body.etiqueta === "string" ? body.etiqueta.replace(/[^\w.:-]/g, "").slice(0, 50) : "";
+  if (!titulo) return json({ error: "Falta el aviso." }, 400);
+  const mio = await eventoMio(comoQuienLlama, body);
+  if (mio instanceof Response) return mio;
+  const r = await llamarAlPrincipal(admin, mio.evento, { titulo, cuerpo, etiqueta: "dgt-" + (etiqueta || "aviso"), url: "/centroamericano-mesas.html" });
   return json(r);
+}
+
+// deno-lint-ignore no-explicit-any
+async function traerDeLaMesa(comoQuienLlama: any, admin: any, body: Record<string, unknown>) {
+  const mio = await eventoMio(comoQuienLlama, body);
+  if (mio instanceof Response) return mio;
+  const { data, error } = await admin.from("centroamericano_dgt_usb")
+    .select("tablero, tnr, categoria, ronda, mesa, partida, actualizado").eq("evento", mio.evento).order("tablero").limit(200);
+  if (error) return json({ error: "No se pudo leer la Mesa: " + error.message }, 500);
+  return json({ tableros: data ?? [] });
 }
 
 Deno.serve(async (req) => {
@@ -360,6 +386,7 @@ Deno.serve(async (req) => {
   }
   if (body.accion === "lichess") return await aLichess(body);
   if (body.accion === "reloj") return await alReloj(comoQuienLlama, admin, body);
+  if (body.accion === "traer") return await traerDeLaMesa(comoQuienLlama, admin, body);
   const tnr = tnrDe(body.tnr);
   if (!tnr) return json({ error: "Eso no es un torneo de chess-results: pega su dirección (…chess-results.com/tnr123456.aspx) o su número." }, 400);
   const rd = body.rd === undefined || body.rd === null || body.rd === "" ? null : Number(body.rd);

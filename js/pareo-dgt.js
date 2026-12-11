@@ -325,6 +325,7 @@
             const idTorneo = await torneoPrivado(t);
             if (!idTorneo) return;
             const r = t.rondas[String(datos.ronda)];
+            if (!r.privada) r.privada = await rondaQueYaEsta(idTorneo, datos.ronda) || undefined;
             if (!r.privada) {
                 const nueva = await lichess("/broadcast/" + idTorneo + "/new", { form: PareoDGT.formRonda({ ronda: datos.ronda, inicio: PareoDGT.inicioRonda(datos.fecha, datos.hora) }) });
                 r.privada = { id: nueva.round.id, url: nueva.round.url };
@@ -468,6 +469,19 @@
         pintarLichess();
     }
 
+    // ¿La ronda ya está creada en ese torneo de Lichess? Pasa si otra
+    // computadora la creó («Pasar la transmisión a otra computadora», con una
+    // copia de antes de esa ronda): se sigue en ella, en vez de crear otra con
+    // el mismo nombre. Si Lichess no contesta, se crea como siempre.
+    async function rondaQueYaEsta(idTorneo, ronda) {
+        try {
+            const d = await lichess("/api/broadcast/" + idTorneo);
+            const nombre = PareoDGT.formRonda({ ronda })[0][1];
+            const x = ((d && d.rounds) || []).find((r) => r && r.name === nombre && r.id);
+            return x ? { id: x.id, url: x.url || "" } : null;
+        } catch (_) { return null; }
+    }
+
     // La ronda en Lichess, con el pareo empujado. Una sola vez por ronda.
     async function rondaLichess(t, datos, pgn) {
         const r = t.rondas[String(datos.ronda)];
@@ -482,6 +496,15 @@
         }
         const idTorneo = await torneoLichess(t);
         if (!idTorneo) return;
+        const ya = await rondaQueYaEsta(idTorneo, datos.ronda);
+        if (ya) {
+            r.lichess = ya;
+            guardar();
+            await lichess("/api/broadcast/round/" + ya.id + "/push", { texto: pgn });
+            r.empujada = true;
+            anotar("«" + t.nombre + "», ronda " + datos.ronda + ": ya estaba en Lichess (la creó otra computadora); se sigue en ella.", ya.url ? { enlaces: [{ href: ya.url, texto: "Ver la ronda" }] } : {});
+            return;
+        }
         // Solo la pública lleva el retraso; la copia privada de los árbitros, nunca.
         const nueva = await lichess("/broadcast/" + idTorneo + "/new", { form: PareoDGT.formRonda({ ronda: datos.ronda, inicio: PareoDGT.inicioRonda(datos.fecha, datos.hora), retraso: estado.retraso }) });
         r.lichess = { id: nueva.round.id, url: nueva.round.url };

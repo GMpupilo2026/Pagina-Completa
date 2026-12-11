@@ -1430,9 +1430,9 @@ async function pruebaReloj(browser) {
 
   await p.goto(BASE + "/pareo-dgt.html?evento=Metro%202026", { waitUntil: "networkidle" });
   await p.waitForFunction(() => /Conectado a Lichess/.test(document.getElementById("lichess-estado").textContent));
-  igual("desde la Mesa: las tres clases de aviso encendidas y el botón de prueba",
+  igual("desde la Mesa: las cinco clases de aviso encendidas y el botón de prueba",
     await p.evaluate(() => [document.getElementById("directo-reloj-fuera").checkVisibility(), ...[...document.querySelectorAll("input[data-reloj]")].map((c) => c.dataset.reloj + ":" + c.checked), document.getElementById("directo-reloj-probar").checkVisibility()]),
-    [false, "bandera:true", "senal:true", "pieza:true", true]);
+    [false, "bandera:true", "senal:true", "pieza:true", "resultado:true", "ronda:true", true]);
 
   const hasta = async (n, ms) => { const t0 = Date.now(); while (relojes.length < n && Date.now() - t0 < (ms || 30000)) await p.waitForTimeout(200); return relojes.length >= n; };
 
@@ -1501,21 +1501,184 @@ async function pruebaReloj(browser) {
   await ctx.close();
 }
 
+
+// La triple repetición y las 50 jugadas, sin navegador.
+function pruebaTablas() {
+  console.log("\n=== La triple repetición y las 50 jugadas ===");
+  const ida = ["Nf3", "Nf6", "Ng1", "Ng8"];
+  let r = L.reglasDeTablas(Chess, ida.concat(ida));
+  igual("tres veces la misma posición (contando la inicial): se puede reclamar", [r.repeticion && r.repeticion.veces, r.repeticion && r.repeticion.plies, r.automatica], [3, [0, 4, 8], null]);
+  igual("dos veces no", L.reglasDeTablas(Chess, ida).repeticion, null);
+  // e4 deja la casilla de paso e3 aunque nadie pueda capturar al paso: para la FIDE es la misma posición que después de volver.
+  r = L.reglasDeTablas(Chess, ["e4", "Nf6", "Nf3", "Ng8", "Ng1", "Nf6", "Nf3", "Ng8", "Ng1"]);
+  igual("la casilla de paso sin captura posible no hace distinta la posición", r.repeticion && r.repeticion.plies, [1, 5, 9]);
+  igual("después de otra jugada, el derecho se pierde", L.reglasDeTablas(Chess, ida.concat(ida, ["e4"])).repeticion, null);
+  const baile = [];
+  for (let i = 0; i < 25; i++) baile.push(...ida);
+  r = L.reglasDeTablas(Chess, ["e4", "e5"].concat(baile));
+  igual("50 jugadas de cada uno sin captura ni peón: desde la última de peón", [r.cincuenta && r.cincuenta.medias, r.cincuenta && r.cincuenta.desde], [100, 2]);
+  igual("y con cinco repeticiones son tablas sin reclamar", r.automatica, "quintuple");
+  igual("con 49 todavía no", L.reglasDeTablas(Chess, ["e4", "e5"].concat(baile.slice(0, 98))).cincuenta, null);
+}
+
+// La triple repetición en la sala, los resultados que no cuadran, la ronda
+// terminada, el PGN de todo el torneo, la sala para video y pasar la
+// transmisión a otra computadora.
+async function pruebaSeis(browser) {
+  console.log("\n=== pareo-dgt.html: repetición, resultados, ronda terminada, PGN del torneo, video y otra computadora ===");
+  const rutas = async (pg, funcion) => {
+    await pg.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+    await pg.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+    await pg.route("https://falso.supabase.co/**", (r) => {
+      let b = {};
+      try { b = JSON.parse(r.request().postData() || "{}"); } catch (_) { /* nada */ }
+      return r.fulfill({ contentType: "application/json", body: JSON.stringify(funcion ? funcion(b) : {}) });
+    });
+    await pg.route("https://lichess.org/**", (r) => /[/]api[/]account$/.test(r.request().url())
+      ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "oscar", username: "Oscar" }) })
+      : r.fulfill({ contentType: "application/json", body: "{}" }));
+  };
+  const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  await rutas(p);
+  await p.addInitScript(preparar);
+  // Una ronda vieja que ya salió de las guardadas (podar la deja en el archivo).
+  await p.addInitScript(() => { if (!localStorage.getItem("pareo-dgt-directo-archivo")) localStorage.setItem("pareo-dgt-directo-archivo", JSON.stringify({ 111: { 5: "[Event \"Sub-12\"]\n[Round \"5\"]\n\n1. d4 d5 1/2-1/2" } })); });
+  await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+  await p.waitForFunction(() => /Conectado a Lichess/.test(document.getElementById("lichess-estado").textContent));
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  for (const i of [3, 2, 1]) {
+    const fila = "#directo-tableros tr:has(th:has-text('1000" + i + "')) ";
+    await p.selectOption(fila + "select[aria-label^='Categoría']", "111");
+    await p.fill(fila + "input[aria-label^='Mesa']", String(i));
+    await p.dispatchEvent(fila + "input[aria-label^='Mesa']", "change");
+  }
+  await p.waitForTimeout(1500);
+  const avisos = () => p.$$eval("#directo-alertas li", (l) => l.map((x) => x.textContent));
+  const esperarAviso = (re, sin) => p.waitForFunction(([re, sin]) => [...document.querySelectorAll("#directo-alertas li")].some((x) => new RegExp(re).test(x.textContent)) !== !!sin, [re, sin], { timeout: 30000 });
+  const estadoDe = (n) => p.$eval("#directo-tableros tr:has(th:has-text('" + n + "')) [data-estado]", (e) => e.dataset.estado);
+  const jugar = async (i, sans) => { for (const san of sans) { await p.evaluate(([i, s]) => window.__jugar(i, s, 2), [i, san]); await p.waitForTimeout(700); } };
+
+  // La triple repetición en la mesa 1.
+  await jugar(0, ["Nf3", "Nf6", "Ng1", "Ng8", "Nf3", "Nf6", "Ng1", "Ng8"]);
+  await esperarAviso("se repitió 3 veces");
+  igual("la triple repetición: qué posición, cuándo se repitió y qué pasa si reclaman; el tablero sigue «En juego»",
+    [(await avisos()).find((x) => /se repitió/.test(x)), await estadoDe("10001")],
+    ["Atención: Tablero 10001 (Sub-12, mesa 1): la posición después de 4… Cg8 se repitió 3 veces (la inicial, después de 2… Cg8 y ahora). Si un jugador reclama, son tablas por triple repetición (9.2).", "en-juego"]);
+  await jugar(0, ["e4"]);
+  await esperarAviso("se repitió", true);
+  cierto("con otra jugada, el derecho a reclamar se pierde y el aviso se va", true, "");
+
+  // Jaque mate en la mesa 2; chess-results anota 1-0 (mal) en la mesa 2 y tablas en la 1.
+  await jugar(1, ["f3", "e5", "g4", "Qh4#"]);
+  await p.waitForFunction(() => [...document.querySelectorAll("#directo-tableros tr")].some((tr) => /10002/.test(tr.querySelector("th").textContent) && tr.querySelector("[data-estado]").dataset.estado === "terminada"), null, { timeout: 15000 });
+  await p.evaluate(() => window.__guardarFens());
+  await p.waitForTimeout(800);
+  await p.evaluate(() => {
+    const e = JSON.parse(localStorage.getItem("pareo-dgt"));
+    const r = e.torneos[0].rondas[1].pareo;
+    r.mesas[0].resultado = "½ - ½"; r.mesas[1].resultado = "1 - 0";
+    localStorage.setItem("pareo-dgt", JSON.stringify(e));
+  });
+  const bajadaRonda = p.waitForEvent("download", { timeout: 60000 });
+  await p.reload({ waitUntil: "networkidle" });
+  await esperarAviso("chess-results tiene 1-0, pero el tablero vio jaque mate");
+  await esperarAviso("terminaron todas las partidas");
+  const ronda = await bajadaRonda;
+  const av = await avisos();
+  igual("el resultado que no cuadra con el tablero: qué mesa, quiénes, qué dice cada uno",
+    av.find((x) => /chess-results tiene/.test(x)),
+    "Problema: Sub-12, ronda 1, mesa 2 (Sub-12 R1 blancas 2 – Sub-12 R1 negras 2): chess-results tiene 1-0, pero el tablero vio jaque mate: 0-1. Revísalo antes de emparejar la ronda siguiente.");
+  cierto("la ronda terminada: cuántas, a qué hora, que el PGN se bajó solo y que ya están los resultados, con sus botones",
+    /^Atención: Sub-12, ronda 1: terminaron todas las partidas \(2\) a las [0-9]{2}:[0-9]{2}\. El PGN se bajó solo\. Todos los resultados están en chess-results\.Ver los resultadosBajar el PGN otra vezEntendido$/.test(av.find((x) => /terminaron/.test(x))) &&
+      /-partidas[.]pgn$/.test(ronda.suggestedFilename()), av.join(" | ") + " | " + ronda.suggestedFilename());
+  await p.click("#directo-alertas button:has-text('Ver los resultados')");
+  igual("«Ver los resultados»: cada mesa con lo que dice cada uno, la que no cuadra marcada; el foco va al título",
+    [await p.textContent("#t-directo-resultados"), await p.textContent("#directo-resultados-resumen"), await p.$$eval("#directo-resultados-lista li", (l) => l.map((x) => (x.dataset.noCuadra ? "! " : "") + x.textContent)), await p.evaluate(() => document.activeElement.id)],
+    ["Resultados: Sub-12, ronda 1", "2 de 2 con resultado en chess-results; 1 no cuadra con el tablero: revísalo antes de emparejar la ronda siguiente.", [
+      "Mesa 1 · Sub-12 R1 blancas 1 – Sub-12 R1 negras 1: ½-½ en chess-results.",
+      "! Mesa 2 · Sub-12 R1 blancas 2 – Sub-12 R1 negras 2: 1-0 en chess-results; el tablero vio jaque mate: 0-1. NO CUADRA: el tablero dice 0-1."], "t-directo-resultados"]);
+  await p.click("#directo-alertas button:has-text('Entendido')");
+  await esperarAviso("terminaron todas", true);
+  cierto("«Entendido» quita el aviso de la ronda; el que no cuadra se queda", (await avisos()).some((x) => /chess-results tiene 1-0/.test(x)), (await avisos()).join(" | "));
+
+  const [todo] = await Promise.all([p.waitForEvent("download"), p.click("#directo-categorias button:has-text('PGN de todo el torneo')")]);
+  const textoTodo = fs.readFileSync(await todo.path(), "utf8");
+  cierto("«PGN de todo el torneo»: la ronda de ahora con sus partidas y la vieja del archivo, en orden",
+    todo.suggestedFilename() === "sub-12-todas-las-rondas.pgn" && /Qh4#/.test(textoTodo) && textoTodo.indexOf("Qh4#") < textoTodo.indexOf("1. d4 d5 1/2-1/2") && /\[%clk /.test(textoTodo), todo.suggestedFilename() + " | " + textoTodo.slice(0, 300));
+
+  // La sala para video (OBS): fondo magenta y solo las mesas elegidas.
+  await p.fill("#directo-sala-mesas", "2");
+  await p.check("#directo-sala-video");
+  const [sala] = await Promise.all([p.waitForEvent("popup"), p.click("#btn-directo-sala")]);
+  await sala.waitForFunction(() => document.querySelectorAll("#sala-mesas article").length > 0, null, { timeout: 15000 });
+  igual("para video: fondo magenta (OBS lo quita con «Clave de croma»), solo la mesa 2, y la mesa con su fondo oscuro",
+    await sala.evaluate(() => [getComputedStyle(document.body).backgroundColor, [...document.querySelectorAll("#sala-mesas h2")].map((h) => h.textContent), getComputedStyle(document.querySelector("#sala-mesas article")).backgroundColor]),
+    ["rgb(255, 0, 255)", ["Sub-12 · Mesa 2 · Ronda 1"], "rgb(18, 38, 63)"]);
+  igual("y la página dice qué ventana es", await p.textContent("#directo-sala-texto"), "Abierta en otra ventana: todas las categorías, mesa 2 (para video: fondo magenta). Lleva cada una a su pantalla y pon pantalla completa (F11).");
+  await sala.close();
+
+  // La copia para otra computadora.
+  await p.click("#directo-otra summary");
+  const [copia] = await Promise.all([p.waitForEvent("download"), p.click("#directo-copia-bajar")]);
+  const rutaCopia = await copia.path();
+  const textoCopia = fs.readFileSync(rutaCopia, "utf8");
+  const c = JSON.parse(textoCopia);
+  igual("la copia trae lo de la transmisión y no la clave de Lichess",
+    [c.tipo, Object.keys(c.claves).sort(), /lip_/.test(textoCopia), /^transmision-dgt-copia-[0-9-]+[.]json$/.test(copia.suggestedFilename())],
+    ["pareo-dgt-copia", ["pareo-dgt", "pareo-dgt-directo", "pareo-dgt-directo-archivo"], false, true]);
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  const copiaGuardada = rutaCopia + ".json";
+  fs.copyFileSync(rutaCopia, copiaGuardada);
+  await ctx.close();
+
+  // La otra computadora: vacía, carga la copia y trae lo último de la Mesa.
+  const ctx2 = await browser.newContext({ serviceWorkers: "block" });
+  const q = await ctx2.newPage();
+  const errores2 = [];
+  q.on("pageerror", (e) => errores2.push(String(e)));
+  const ahora = new Date().toISOString();
+  await rutas(q, (b) => b.accion === "traer" ? { tableros: [
+    { tablero: 10003, tnr: "111", categoria: "Sub-12", ronda: 1, mesa: 3, partida: { jugadas: ["e4 290", "e5 288", "Nf3 285", "Zz9"], resultado: null }, actualizado: ahora },
+    { tablero: 10002, tnr: "111", categoria: "Sub-12", ronda: 1, mesa: 2, partida: { jugadas: ["f3 299"], resultado: null }, actualizado: ahora },
+    { tablero: 20001, tnr: "999", categoria: "Otro torneo", ronda: 1, mesa: 1, partida: { jugadas: [] }, actualizado: ahora },
+  ] } : {});
+  await q.goto(BASE + "/pareo-dgt.html?evento=Metro", { waitUntil: "networkidle" });
+  await q.click("#directo-otra summary");
+  await q.setInputFiles("#directo-copia-cargar", copiaGuardada);
+  await q.click("dialog[open] button:has-text('Cargar la copia')");
+  await q.waitForFunction(() => /^Copia cargada[.]/.test((document.getElementById("directo-otra-estado") || {}).textContent || ""), null, { timeout: 20000 });
+  const cargado = await q.evaluate(() => { const d = JSON.parse(localStorage.getItem("pareo-dgt-directo")); return [JSON.parse(localStorage.getItem("pareo-dgt")).torneos.length, d.asignadas[10002] && d.asignadas[10002].mesa, Object.keys(d.juegos["111|1"] || {}).length]; });
+  igual("la otra computadora, con la copia: las categorías, los tableros con su mesa y las partidas", cargado, [2, 2, 3]);
+  await q.click("#directo-traer");
+  await q.waitForFunction(() => /^Traído de la Mesa/.test(document.getElementById("directo-otra-estado").textContent), null, { timeout: 15000 });
+  cierto("«Traer las partidas de la Mesa»: lo que trae, hasta qué hora, y la categoría que falta en el paso 1",
+    /^Traído de la Mesa: 2 tableros con su mesa y 1 partida más al día que las de aquí, hasta las [0-9]{2}:[0-9]{2}[.] Falta agregar en el paso 1: Otro torneo \(chess-results 999\) \(o cargar primero la copia\)[.]$/.test(await q.textContent("#directo-otra-estado")), await q.textContent("#directo-otra-estado"));
+  igual("la partida que traía más jugadas entra (hasta la primera que no es legal), con su reloj; la que traía menos, no",
+    await q.evaluate(() => { const j = JSON.parse(localStorage.getItem("pareo-dgt-directo")).juegos["111|1"]; return [j[10003] && j[10003].jugadas, j[10003] && j[10003].tiempos, j[10002] && j[10002].jugadas.length]; }),
+    [["e4", "e5", "Nf3"], [290, 288, 285], 4]);
+  cierto("sin errores en la otra computadora", errores2.length === 0, errores2.join(" | "));
+  await ctx2.close();
+}
+
 (async () => {
   pruebaPiezas();
   await pruebaCadena();
   await pruebaPartidas();
   await pruebaMemoria();
+  pruebaTablas();
   pruebaDesorden();
   if (process.argv.includes("--sin-navegador")) return terminar();
   const browser = await chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined });
   try {
-    await pruebaPagina(browser);
-    await pruebaSala(browser);
-    await pruebaListoYCorte(browser);
-    await pruebaCambioYRed(browser);
-    await pruebaEnsayoYSala(browser);
-    await pruebaReloj(browser);
+    // --solo=pruebaSeis corre solo esa (para ir más rápido al arreglar una).
+    const solo = (process.argv.find((x) => x.startsWith("--solo=")) || "").slice(7);
+    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis]) {
+      if (!solo || prueba.name === solo) await prueba(browser);
+    }
   } finally {
     await browser.close();
   }
