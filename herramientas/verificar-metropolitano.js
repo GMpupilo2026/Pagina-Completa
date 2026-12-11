@@ -510,6 +510,9 @@ const FILAS_FIDE = [
       && JSON.stringify(x1.acompanantes_detalle) === JSON.stringify([{ nombre: "Luis Mora Rojas", documento: "PA123456", nacimiento: "1975-02-02", parentesco: "Padre" }]), e1);
     cierto("dice el código", /MET-0012/.test(await p.textContent("#listo-texto")));
     cierto("y que la organización le manda el correo de confirmación a su correo", /te manda a ana@ejemplo\.com el correo de confirmación con tu código/.test(await p.textContent("#listo-pago")), await p.textContent("#listo-pago"));
+    // El gafete lo prepara la organización: el aviso dice que no hace falta imprimirlo, y que descargarlo es opcional.
+    cierto("el gafete avisa que está listo, que no hay que imprimirlo y que la copia es opcional", /Tu gafete ya está listo: nosotros lo preparamos para ti\. No tienes que imprimirlo\./.test(await p.textContent("#listo"))
+      && /Descargar una copia de los gafetes/.test(await p.textContent("#bajar-gafete")) && !/Lleven el gafete|impreso o en el celular/.test(await p.textContent("#listo")), await p.textContent("#listo"));
     const [descarga] = await Promise.all([p.waitForEvent("download"), p.click("#bajar-gafete")]);
     const pdf = fs.readFileSync(await descarga.path());
     cierto("el gafete se descarga en PDF de 5,5 × 9 cm vertical, con dos páginas y sin fuentes",
