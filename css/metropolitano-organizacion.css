@@ -259,3 +259,10 @@ html.mo-widget .metro-org .mo-vistas, html.mo-widget .metro-org .mo-ritmo, html.
 .metro-org .mo-extras { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .metro-org .mo-extra { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem auto; gap: .5rem; align-items: center; }
 .metro-org #form-material fieldset .mo-enlace { justify-self: start; }
+
+/* Lo que lleva el equipo al torneo (metropolitano-materiales.html). */
+.mo-checklist { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.mo-check { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.mo-check-casilla { width: 1.25rem; height: 1.25rem; flex-shrink: 0; accent-color: var(--mo-barra); cursor: pointer; }
+.mo-check-texto { flex: 1; min-width: 12rem; cursor: pointer; }
+.mo-check-casilla:focus-visible { outline: 3px solid var(--mo-barra); outline-offset: 2px; }

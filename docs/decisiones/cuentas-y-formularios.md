@@ -4256,6 +4256,14 @@ para mirar» de `metropolitano-organizacion.html`
 
 #### Los materiales del Metropolitano
 
+- **La checklist de lo que lleva el equipo** (12/12/2026) es otra tabla,
+  `metropolitano_equipo_checklist` (migración
+  `20261212120000_metropolitano_checklist_equipo.sql`), en la misma página
+  debajo de la tabla de materiales. No se cuenta: cada fila tiene cuántas
+  (texto libre, «4», «17») y si ya está lista. La escribe el equipo con las
+  mismas políticas (`metropolitano_en_equipo()`) y el mismo sello que los
+  materiales. No la calcula ninguna función ni la muestra la página de solo mirar.
+
 El 9/12/2026 el dueño pidió, en la barra del Metropolitano, «materiales a
 necesitar»: que tableros, relojes, mesas, sillas, manteles y numeración «se
 vayan actualizando automáticamente», poder agregar y quitar cosas, y un acceso
