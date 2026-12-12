@@ -208,8 +208,67 @@
     pintarEnlaces();
   }
 
+  /* ===================== Lo que lleva el equipo al torneo ===================== */
+  let checklist = [];
+  async function cargarChecklist() {
+    const { data, error } = await window.sb.from("metropolitano_equipo_checklist").select("id,nombre,cantidad,listo,orden").order("orden", { ascending: true }).order("id", { ascending: true });
+    if (error) throw error;
+    checklist = data || [];
+  }
+  function pintarCuenta() {
+    const hechas = checklist.filter((i) => i.listo).length;
+    $("checklist-cuenta").textContent = checklist.length ? hechas + " de " + checklist.length + (checklist.length === 1 ? " lista" : " listas") : "Todavía no hay nada en la lista.";
+  }
+  function pintarChecklist() {
+    const ul = $("checklist-lista"); ul.textContent = "";
+    checklist.forEach((it) => {
+      const li = el("li", "mo-check");
+      const cb = el("input", "mo-check-casilla"); cb.type = "checkbox"; cb.id = "chk-" + it.id; cb.checked = !!it.listo;
+      const lab = el("label", "mo-check-texto"); lab.htmlFor = cb.id;
+      lab.append(el("span", "mo-persona-nombre", it.nombre));
+      if (it.cantidad) lab.append(el("span", "mo-det", " · " + it.cantidad));
+      cb.addEventListener("change", () => marcarItem(it, cb));
+      li.append(cb, lab, boton("Quitar", "mo-enlace mo-peligro", () => quitarItem(it), "Quitar " + it.nombre));
+      ul.append(li);
+    });
+    pintarCuenta();
+  }
+  async function marcarItem(it, cb) {
+    const listo = cb.checked;
+    const r = await window.sb.from("metropolitano_equipo_checklist").update({ listo }).eq("id", it.id);
+    if (r.error) { cb.checked = !listo; window.Avisos.avisar("No se pudo marcar: " + r.error.message, { tipo: "error" }); return; }
+    it.listo = listo;
+    pintarCuenta();
+    $("estado").textContent = (listo ? "Listo: " : "Pendiente: ") + "«" + it.nombre + "».";
+  }
+  async function quitarItem(it) {
+    const ok = await window.Avisos.confirmar("«" + it.nombre + "» sale de la lista del equipo.", { titulo: "Quitar de la lista", aceptar: "Quitar «" + it.nombre + "»", peligro: true });
+    if (!ok) return;
+    const r = await window.sb.from("metropolitano_equipo_checklist").delete().eq("id", it.id);
+    if (r.error) { window.Avisos.avisar("No se pudo quitar: " + r.error.message, { tipo: "error" }); return; }
+    $("estado").textContent = "Quitado de la lista: «" + it.nombre + "».";
+    await refrescarChecklist();
+  }
+  async function refrescarChecklist() {
+    try { await cargarChecklist(); pintarChecklist(); } catch (e) { /* la próxima vez */ }
+  }
+  async function agregarItem(ev) {
+    ev.preventDefault();
+    const nombre = $("chk-nombre").value.trim();
+    const cantidad = $("chk-cantidad").value.trim();
+    if (!nombre) { $("chk-nombre").focus(); return; }
+    const orden = checklist.reduce((x, i) => Math.max(x, Number(i.orden) || 0), 0) + 10;
+    const r = await window.sb.from("metropolitano_equipo_checklist").insert({ nombre, cantidad: cantidad || null, orden });
+    if (r.error) { window.Avisos.avisar("No se pudo agregar: " + r.error.message, { tipo: "error" }); return; }
+    $("chk-nombre").value = ""; $("chk-cantidad").value = "";
+    $("estado").textContent = "Agregado a la lista: «" + nombre + "».";
+    await refrescarChecklist();
+    $("chk-nombre").focus();
+  }
+
   async function refrescar() {
     try { const d = await cargar(); if (d) { datos = d; pintar(); } } catch (e) { /* la próxima vez */ }
+    await refrescarChecklist();
   }
   const escribiendo = () => !$("form-material").classList.contains("hidden") || document.activeElement === $("enlace-para");
 
@@ -221,6 +280,8 @@
     if (!datos) { $("denegado").classList.remove("hidden"); return; }
     $("app").classList.remove("hidden");
     pintar();
+    await refrescarChecklist();
+    $("form-checklist").addEventListener("submit", agregarItem);
     $("nuevo").addEventListener("click", () => ($("form-material").classList.contains("hidden") ? abrirForm(null) : cerrarForm()));
     $("mat-cancelar").addEventListener("click", cerrarForm);
     $("extra-nuevo").addEventListener("click", () => renglonExtra(null).focus());

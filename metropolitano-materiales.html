@@ -87,6 +87,20 @@
                 <table id="tabla" class="mo-tabla"></table>
             </div>
 
+            <section id="checklist-equipo" class="mo-panel" aria-labelledby="checklist-titulo">
+                <h2 id="checklist-titulo">Lo que lleva el equipo al torneo</h2>
+                <p class="mo-persona-dato mb-2">Lo que el equipo lleva de la casa. Quien del equipo lo tenga listo lo marca.</p>
+                <p id="checklist-cuenta" class="mo-persona-nombre mb-2" aria-live="polite"></p>
+                <ul id="checklist-lista" class="mo-checklist"></ul>
+                <form id="form-checklist" class="mo-form">
+                    <label class="mo-campo" for="chk-nombre"><span>Qué lleva</span>
+                        <input id="chk-nombre" class="mo-caja" maxlength="80" required placeholder="Por ejemplo: cinta adhesiva"></label>
+                    <label class="mo-campo" for="chk-cantidad"><span>Cuántos (opcional)</span>
+                        <input id="chk-cantidad" class="mo-caja" maxlength="40" placeholder="Por ejemplo: 4"></label>
+                    <button type="submit" class="mo-primario">Agregar a la lista</button>
+                </form>
+            </section>
+
             <section id="compartir" class="mo-panel hidden" aria-labelledby="compartir-titulo">
                 <h2 id="compartir-titulo">Compartir solo para mirar</h2>
                 <p class="mo-persona-dato mb-2">Un enlace privado para quien preste o consiga los materiales (la federación, el Estadio, un proveedor): ve esta tabla al día, sin cuenta y sin poder cambiar nada. No ve nombres de jugadores, solo cuántos hay. Lo puedes apagar cuando quieras.</p>
