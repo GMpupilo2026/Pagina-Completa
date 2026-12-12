@@ -27,11 +27,6 @@
             `Hola Oscar, quiero una cuenta de la Academia: ${f(P.INDIVIDUAL)} al mes o ${f(P.anual(P.INDIVIDUAL))} al año.` +
             " ¿Me pasas los datos para pagar por SINPE Móvil o transferencia?");
         ["cuenta-pagar", "cierre-pagar"].forEach((id) => { const a = $(id); a.href = waCuenta; a.target = "_blank"; a.rel = "noopener"; });
-        // La prueba gratis se pide por WhatsApp: la cuenta la crea quien
-        // administra. Sin JavaScript, los enlaces llevan a prueba-gratis.html.
-        const waPrueba = waBase + "?text=" + encodeURIComponent(
-            "Hola Oscar, me interesa la prueba gratis de 3 días de la Academia de Ajedrez Integral.");
-        document.querySelectorAll("[data-pedir-prueba]").forEach((a) => { a.href = waPrueba; a.target = "_blank"; a.rel = "noopener"; });
         $("precio-profesor-extra").textContent = f(P.PROFESOR_EXTRA);
         $("precio-profesor-extra-anual").textContent = f(P.anual(P.PROFESOR_EXTRA));
         document.querySelectorAll(".meses-ciclo").forEach((e) => { e.textContent = P.MESES_CICLO; });
