@@ -1,25 +1,22 @@
 /**
- * Ajedrez Integral — la prueba gratis de 3 días (prueba-gratis.html).
+ * Ajedrez Integral — la prueba gratis de 5 días (prueba-gratis.html).
  *
- * La prueba se PIDE por WhatsApp y la CREA quien administra. Así que la
- * página tiene dos caras:
+ * Tiene dos altas, las dos con la misma duración (la base pone el vencimiento):
  *
- *  - Todo el mundo ve qué trae la prueba y el botón para pedirla por
- *    WhatsApp, con el mensaje de interés ya escrito. Esa cara es HTML puro:
- *    funciona aunque falle todo lo demás.
- *  - Quien administra (lo pregunta `soy_admin()`) ve además el formulario:
- *    nombre, su WhatsApp (opcional, no se guarda) y una contraseña ya
- *    armada. La Edge Function `prueba-gratis` —que solo acepta a quien
- *    administra— crea la cuenta con un usuario sin buzón, y la base le pone
- *    el vencimiento: a las 72 horas `acceso_vigente()` le cierra la Academia
- *    sola. Al final se enseña el usuario que devolvió el SERVIDOR (si dos
- *    personas se llaman igual, numera) y un botón que abre el WhatsApp de la
- *    persona con su acceso ya escrito.
+ *  - Autoservicio (todo el mundo): la persona escribe su nombre y una
+ *    contraseña, marca los Términos y la Política, y la Edge Function
+ *    `prueba-autoservicio` le abre la cuenta sola. Al crearla enseña el
+ *    usuario y la contraseña y un botón para entrar. Sin WhatsApp ni trámites.
+ *  - Administración (lo pregunta `soy_admin()`): quien administra ve además el
+ *    formulario de «Crear una prueba», para quien la pidió por WhatsApp. La
+ *    Edge Function `prueba-gratis` —que solo acepta a quien administra— la crea
+ *    y al final enseña un botón que abre el WhatsApp de la persona con su
+ *    acceso ya escrito.
  *
- * Esta página no decide quién puede crear nada: si alguien fuerza la cara
- * de administración desde la consola, la función igual lo rechaza.
+ * Quien administra ve la cara de administración en lugar de la pública. Si
+ * alguien fuerza la cara desde la consola, las funciones igual lo rechazan.
  *
- * Ver «La prueba gratis de 3 días» en docs/decisiones/cobros-acceso-y-tienda.md.
+ * Ver «La prueba gratis de 5 días» en docs/decisiones/cobros-acceso-y-tienda.md.
  */
 (function () {
   "use strict";
@@ -74,12 +71,90 @@
 
   function mensaje(nombre, usuario, clave, vence) {
     const primero = nombre.split(" ")[0];
-    return `Hola ${primero}, ya tienes tu prueba gratis de 3 días de la Academia de Ajedrez Integral.\n\n` +
+    return `Hola ${primero}, ya tienes tu prueba gratis de 5 días de la Academia de Ajedrez Integral.\n\n` +
       `Entra en ${SITIO}login.html\n` +
       `Usuario: ${usuario}\n` +
       `Contraseña: ${clave}\n\n` +
       `Tu prueba dura hasta el ${fechaHora(vence)}. Anota el usuario y la contraseña: la cuenta no tiene correo.\n\n` +
       `Al usar la cuenta aceptas los Términos (${SITIO}terminos.html#prueba) y la Política de privacidad (${SITIO}privacidad.html).`;
+  }
+
+  /* El alta de autoservicio: la abre quien quiera, sola (Edge Function
+     prueba-autoservicio). Al crearla enseña el usuario, la contraseña y un
+     botón que entra con ellas. */
+  const auto = $("auto-form");
+  if (auto) {
+    const autoNombre = $("auto-nombre");
+    const autoClave = $("auto-clave");
+    const autoAcepto = $("auto-acepto");
+    const autoError = $("auto-error");
+    const autoBoton = $("auto-enviar");
+    const TEXTO_AUTO = autoBoton.textContent;
+    let creada = null;
+
+    const errorAuto = (texto, campo) => {
+      autoError.textContent = texto;
+      autoError.classList.remove("hidden");
+      if (campo) {
+        campo.setAttribute("aria-invalid", "true");
+        campo.focus();
+      }
+    };
+
+    autoClave.value = claveNueva();
+    $("auto-otra-clave").addEventListener("click", () => { autoClave.value = claveNueva(); });
+
+    auto.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      autoError.classList.add("hidden");
+      auto.querySelectorAll("[aria-invalid]").forEach((c) => c.removeAttribute("aria-invalid"));
+
+      const nombre = autoNombre.value.replace(/\s+/g, " ").trim();
+      const clave = autoClave.value.trim();
+      if ((nombre.match(/\p{L}/gu) || []).length < 2) return errorAuto("Escribe tu nombre: con él se arma tu usuario.", autoNombre);
+      if (clave.length < 8) return errorAuto("La contraseña tiene que tener al menos 8 caracteres.", autoClave);
+      if (clave.length > 72) return errorAuto("La contraseña puede tener hasta 72 caracteres.", autoClave);
+      if (!autoAcepto.checked) return errorAuto("Marca que aceptas los Términos y la Política de privacidad.", autoAcepto);
+
+      autoBoton.disabled = true;
+      autoBoton.textContent = "Abriendo tu prueba…";
+      const legal = window.LegalVersion || {};
+      let r = null;
+      try {
+        const { data, error: err } = await window.sb.functions.invoke("prueba-autoservicio", {
+          body: { nombre, contrasena: clave, privacidad_version: legal.PRIVACIDAD, terminos_version: legal.TERMINOS },
+        });
+        r = data;
+        if (err) { try { r = await err.context.json(); } catch (x) { r = null; } }
+      } catch (x) { r = null; }
+      autoBoton.disabled = false;
+      autoBoton.textContent = TEXTO_AUTO;
+
+      if (!r || !r.ok) return errorAuto((r && r.error) || "No se pudo abrir la prueba. Revisa la conexión e intenta de nuevo.");
+
+      creada = { correo: r.correo, clave };
+      $("auto-usuario").textContent = r.usuario;
+      $("auto-clave-lista").textContent = clave;
+      $("auto-vence").textContent = fechaHora(r.vence);
+      auto.classList.add("hidden");
+      $("auto-lista").classList.remove("hidden");
+      $("auto-lista-titulo").focus();
+    });
+
+    $("auto-entrar").addEventListener("click", async () => {
+      const boton = $("auto-entrar");
+      const aviso = $("auto-aviso");
+      boton.disabled = true;
+      let ok = false;
+      try {
+        const { error } = await window.sb.auth.signInWithPassword({ email: creada.correo, password: creada.clave });
+        ok = !error;
+      } catch (x) { ok = false; }
+      if (ok) { location.href = "clases.html"; return; }
+      boton.disabled = false;
+      aviso.textContent = "No pudimos entrar sola. Usa tu usuario y tu contraseña en Inicia sesión.";
+      aviso.classList.remove("hidden");
+    });
   }
 
   function limpiar() {

@@ -1246,19 +1246,35 @@ el control tape con el acceso vencido, no tape con el vigente y **no tape si la
 consulta falla**. Está probado que falla de verdad: haciendo que el grupo se
 mande solo, saltan 3 comprobaciones.
 
-## La prueba gratis de 3 días
+## La prueba gratis de 5 días
 
-Tres días de la Academia **sin correo y sin tarjeta**, que se cierran solos a
-las 72 horas. **Se pide por WhatsApp y la crea quien administra**: así lo
-decidió el dueño del sitio, para saber quién la pidió y escribirle. La primera
-versión (#445) dejaba que cualquiera se la abriera desde la página con nombre y
-contraseña; duró unas horas.
+Cinco días de la Academia **sin correo y sin tarjeta**, que se cierran solos a
+los 5 días exactos (`now() + interval '5 days'`). Hay **dos altas con la misma
+duración**, y la base decide el corte en las dos:
 
-- **Quien la quiere** ve en `prueba-gratis.html` qué trae y el botón «Pedir mi
-  prueba por WhatsApp», con el mensaje de interés ya escrito. `precios.html` la
-  ofrece en cuatro lugares (arriba, en «Pruébalo gratis», en las preguntas y en
-  el cierre) con el mismo mensaje, armado con el número de `#cta-wa` (una sola
-  copia); sin JavaScript, esos enlaces llevan a `prueba-gratis.html`.
+- **Autoservicio (desde el 12/12/2026, la que ofrece la página).** Cualquiera
+  abre la prueba sola desde `prueba-gratis.html`: nombre, contraseña y la casilla
+  de los Términos y la Política. La Edge Function `prueba-autoservicio`
+  (`verify_jwt` en false, como `cuenta-invitado`) la crea, y al terminar la página
+  enseña el usuario y la contraseña y entra con ellas a `clases.html`. Sin
+  WhatsApp, sin planes y sin que intervenga quien administra: lo pidió el dueño
+  del sitio para quienes solo quieren probar.
+- **Administración (la de antes, por WhatsApp).** Quien administra la crea desde
+  la misma página, con `prueba-gratis` (`verify_jwt` en true y `is_admin`), para
+  quien la pidió por WhatsApp.
+
+Lo que cambió con la decisión de autoservicio: la primera versión (#445)
+también dejaba que cualquiera la abriera, se retiró en pocas horas porque
+el dueño quería saber quién la pedía. Ahora vuelve a ser pública a propósito, y
+el freno es lo que la protege: `prueba_autoservicio_frenar()` usa el tipo
+`prueba` de `interno.frenar_envio_publico()` (**3 por IP en una hora y 40 en
+total por hora**, ámbito `autoservicio`). Si esos topes frenan a gente real, se
+suben ahí, no en la página.
+
+- **Quien la quiere** ve en `prueba-gratis.html` qué trae y el formulario de
+  autoservicio. `precios.html` la ofrece en cuatro lugares (arriba, en «Pruébalo
+  gratis», en las preguntas y en el cierre), todos enlazando a
+  `prueba-gratis.html`; sin JavaScript también llevan ahí.
 - **Quien administra** entra a la misma página (atajo «🎁 Prueba gratis» en
   `admin.html`, grupo Acceso a la plataforma) y ve el formulario: nombre, su
   WhatsApp (opcional, no se guarda) y una contraseña ya armada con dos palabras
@@ -1289,7 +1305,7 @@ con «Tu prueba gratis terminó» y dos salidas: los precios y el WhatsApp.
 
 - **La función solo acepta a quien administra**: `verify_jwt` en true y,
   además, `is_admin` del perfil de la sesión. Por eso no tiene freno: no queda
-  ninguna puerta pública que abra cuentas (la migración
+  ninguna puerta pública que abra cuentas de administración (la migración
   `prueba_gratis_la_crea_administracion` borró `prueba_gratis_frenar()`; el
   tipo `prueba` de `interno.frenar_envio_publico()` quedó sin uso).
 - **Una cuenta sin su fila de prueba sería acceso gratis para siempre**
@@ -1334,7 +1350,7 @@ Lo pidió el dueño del sitio para que los que entran a la página del torneo
 conozcan la Academia: «que se las puedan hacer automáticamente sin yo
 intervenir, que se almacene en cuentas de invitado para llevar ese control y
 que se cierren automáticamente». Es la excepción a «la prueba la crea
-administración» (ver «La prueba gratis de 3 días»), con fecha de fin y todo en
+administración» (ver «La prueba gratis de 5 días»), con fecha de fin y todo en
 la base.
 
 - **Es la prueba gratis con otra puerta, en la misma tabla.**
@@ -1372,7 +1388,7 @@ la base.
   abrirla (`js/invitado-centroamericano.js`).
 - **El panel dice cuál es.** `mi_acceso()` devuelve `origen` y `dias_total`, y
   `js/acceso-vigente.js` dice «tu cuenta gratis del Centroamericano» y «de 5
-  días», no «prueba gratis de 3 días».
+  días», no «prueba gratis de 5 días».
 - **El control: la lista de administración.** En `prueba-gratis.html`, la cara
   de quien administra, «Cuentas de invitado del Centroamericano» dice cuántas
   hay, abiertas y cerradas. Cada cuenta lleva su nombre, su usuario, cuándo se
@@ -1413,7 +1429,7 @@ cuentas en la academia MEP que valen hasta el 20 de diciembre de 2026.
 
 **Por qué no la prueba gratis.** Ya cerraba una cuenta en una fecha, pero dice
 lo que es: el panel avisaba «Estás en tu prueba gratis: te quedan 73 días» y al
-final «Tu prueba gratis de 3 días terminó», con la salida a los precios, a gente
+final «Tu prueba gratis de 5 días terminó», con la salida a los precios, a gente
 a la que se le dio la cuenta. Además, `prueba_gratis_activar()` solo acepta una
 cuenta creada hace menos de 10 minutos y con la aceptación legal, y la lista de
 pruebas de administración (para ofrecerles la cuenta) se habría llenado de
