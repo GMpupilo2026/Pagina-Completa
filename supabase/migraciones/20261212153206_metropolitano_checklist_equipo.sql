@@ -1,18 +1,3 @@
--- La checklist de lo que lleva el equipo organizador del Metropolitano 2026
--- (metropolitano-materiales.html, sección «Lo que lleva el equipo al torneo»).
---
--- Pedido del dueño (12/12/2026): impresora, tinta, hojas, 4 tabletas, 17
--- celulares, parales de piezas grandes, caja de lapiceros, planillas, internet,
--- grapadoras y grapas.
---
--- Qué hay acá: una fila por cosa que se lleva, con cuántas (texto libre: «4»,
--- «17») y si ya está lista. Cualquiera del equipo marca, agrega y quita (la RLS
--- lo decide con metropolitano_en_equipo(), igual que los materiales). No reparte
--- acceso ni dinero, así que no lleva auditoría. El sello (editado / editado_por)
--- lo pone el mismo trigger que usan los materiales.
---
--- Ver «Los materiales del Metropolitano» en docs/decisiones/cuentas-y-formularios.md.
-
 create table public.metropolitano_equipo_checklist (
   id          bigint generated always as identity primary key,
   nombre      text not null check (char_length(btrim(nombre)) between 1 and 80),

@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261211095610
+# al-dia-con: 20261212153528
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -222,6 +222,7 @@ tabla  metropolitano_embudo  rls=true
 tabla  metropolitano_encuesta  rls=true
 tabla  metropolitano_enlaces  rls=true
 tabla  metropolitano_equipo  rls=true
+tabla  metropolitano_equipo_checklist  rls=true
 tabla  metropolitano_guarda  rls=true
 tabla  metropolitano_hospedaje  rls=true
 tabla  metropolitano_inscripciones  rls=true
@@ -2279,6 +2280,13 @@ columna  metropolitano_equipo.agregado_en  timestamp with time zone
 columna  metropolitano_equipo.agregado_por  uuid
 columna  metropolitano_equipo.coordina  boolean
 columna  metropolitano_equipo.persona_id  uuid
+columna  metropolitano_equipo_checklist.cantidad  text
+columna  metropolitano_equipo_checklist.editado  timestamp with time zone
+columna  metropolitano_equipo_checklist.editado_por  uuid
+columna  metropolitano_equipo_checklist.id  bigint
+columna  metropolitano_equipo_checklist.listo  boolean
+columna  metropolitano_equipo_checklist.nombre  text
+columna  metropolitano_equipo_checklist.orden  integer
 columna  metropolitano_guarda.bolsa  integer
 columna  metropolitano_guarda.comprobo  text
 columna  metropolitano_guarda.devuelto  timestamp with time zone
@@ -5028,6 +5036,10 @@ politica  metropolitano_agenda  metropolitano_agenda_ver  SELECT
 politica  metropolitano_codigos  metropolitano_codigos_ver  SELECT
 politica  metropolitano_dispositivos  metropolitano_dispositivos_ver  SELECT
 politica  metropolitano_equipo  metropolitano_equipo_ver  SELECT
+politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_agregar  INSERT
+politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_cambiar  UPDATE
+politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_quitar  DELETE
+politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_ver  SELECT
 politica  metropolitano_guarda  metropolitano_guarda_ver  SELECT
 politica  metropolitano_hospedaje  metropolitano_hospedaje_ver  SELECT
 politica  metropolitano_inscripciones  metropolitano_ver  SELECT
@@ -5446,6 +5458,7 @@ trigger  mensajes_casa  mensajes_casa_al_crear
 trigger  metropolitano_codigos  auditar
 trigger  metropolitano_dispositivos  auditar
 trigger  metropolitano_equipo  auditar
+trigger  metropolitano_equipo_checklist  sellar
 trigger  metropolitano_hospedaje  auditar
 trigger  metropolitano_inscripciones  auditar
 trigger  metropolitano_inscripciones  metropolitano_correo_avisa
@@ -6028,6 +6041,7 @@ indice  metropolitano_encuesta  metropolitano_encuesta_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_token_key
 indice  metropolitano_equipo  metropolitano_equipo_pkey
+indice  metropolitano_equipo_checklist  metropolitano_equipo_checklist_pkey
 indice  metropolitano_guarda  metropolitano_guarda_bolsa_ocupada
 indice  metropolitano_guarda  metropolitano_guarda_pkey
 indice  metropolitano_guarda  metropolitano_guarda_por_fecha
@@ -7288,6 +7302,10 @@ grant  metas_tiempo_semanal  authenticated  SELECT
 grant  metropolitano_agenda  authenticated  SELECT
 grant  metropolitano_codigos  authenticated  SELECT
 grant  metropolitano_equipo  authenticated  SELECT
+grant  metropolitano_equipo_checklist  authenticated  DELETE
+grant  metropolitano_equipo_checklist  authenticated  INSERT
+grant  metropolitano_equipo_checklist  authenticated  SELECT
+grant  metropolitano_equipo_checklist  authenticated  UPDATE
 grant  metropolitano_guarda  authenticated  SELECT
 grant  metropolitano_hospedaje  authenticated  SELECT
 grant  metropolitano_inscripciones  authenticated  REFERENCES
