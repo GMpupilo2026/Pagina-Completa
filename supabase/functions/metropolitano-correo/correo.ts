@@ -395,3 +395,42 @@ export function correoEnlace(filas: Fila[], token: string): Correo | null {
   return { para: String(p.correo).trim().toLowerCase(), asunto: "Tu enlace para corregir la inscripción · Metropolitano 2026", html,
     texto: [intro, "", enlace, "", mas, "", "Consultas: " + CONTACTO].join("\n"), ids: [p.id] };
 }
+
+/** El correo «todo listo» (desde el 12/12/2026; pedido del dueño): la organización revisó la
+ *  inscripción y ya no falta nada. Solo se arma si TODAS las personas del envío están aceptadas y
+ *  sin pendientes (faltaDe vacío, con el pago verificado o sin costo). Lo manda quien administra
+ *  con «✉️ Enviar correo», cuando decide. A quien mandó el envío, con el código y la primera
+ *  ronda de cada persona, y el enlace para ver la inscripción. */
+export function correoListo(filas: Fila[], token?: string | null): Correo | null {
+  const p = principalDe(filas);
+  if (!p || !correoOk(p.correo) || !filas.length) return null;
+  if (filas.some((x) => !x.aceptada || faltaDe(x).length)) return null;
+  const quien = p.delegacion ? "de la delegación " + p.delegacion : codigoDe(p);
+  const bloques = filas.map((x) => {
+    const torneos = (x.torneos || []).filter((t) => TORNEOS[t]).map((t) => TORNEOS[t]);
+    const r = (x.torneos || []).map((t) => PRIMERA_RONDA[t]).find((v) => !!v);
+    const ronda = enlaceRonda(x);
+    return { x, torneos, primera: r ? "primera ronda: " + (r.nombre === "Ronda 1" ? "ronda 1" : r.nombre.toLowerCase()) + ", el " + DIA_LARGO(r.fecha) + " a las " + r.hora : "", ronda };
+  });
+  const enlace = enlaceCorregir(token);
+  const intro = "Hola, " + p.nombre + ": la organización revisó la inscripción " + quien + " y ya está completa. No falta nada: todo está listo para el torneo.";
+  // Quien compra solo el parqueo no lleva gafete: entra con la placa (igual que en la confirmación).
+  const mas = filas.every((x) => x.rol === "parqueo")
+    ? "Guarda este correo. El espacio queda apartado esos días. En la entrada del parqueo del Estadio Nacional se busca tu placa."
+    : "Guarda este correo. Lleva tu gafete (impreso o en el celular) el día del torneo: del 26 al 30 de diciembre en el Estadio Nacional, La Sabana.";
+  const html = marco("Todo listo · Metropolitano 2026",
+    `<p style="margin:0 0 12px;font-size:15px;color:#243b53">${esc(intro)}</p>`
+    + bloques.map((b) => `<div style="border:1px solid #d9e2ec;border-radius:12px;padding:12px 14px;margin:0 0 10px">`
+      + `<p style="margin:0 0 4px;font-size:16px;font-weight:bold;color:#102a43">${esc(codigoDe(b.x))} · ${esc(nombreDe(b.x))}</p>`
+      + (b.torneos.length ? `<p style="margin:0 0 4px;font-size:14px;color:#243b53">${esc(b.torneos.join(" · "))}</p>` : "")
+      + (b.primera ? `<p style="margin:0 0 4px;font-size:14px;color:#243b53">${esc(b.primera)}</p>` : "")
+      + (b.ronda ? `<p style="margin:6px 0 0;font-size:14px"><a href="${esc(b.ronda)}" style="color:#0b5cad;font-weight:bold">Mi ronda y mi mesa →</a></p>` : "")
+      + `</div>`).join("")
+    + `<p style="margin:12px 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>`
+    + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
+    + (enlace ? botonCorregir(enlace, "Ver mi inscripción") : "")
+    + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Consultas: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
+  const texto = [intro, "", ...bloques.flatMap((b) => [codigoDe(b.x) + " · " + nombreDe(b.x), ...(b.torneos.length ? ["  " + b.torneos.join(" · ")] : []), ...(b.primera ? ["  " + b.primera] : []), ...(b.ronda ? ["  Mi ronda y mi mesa: " + b.ronda] : []), ""]),
+    mas, "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
+  return { para: String(p.correo).trim().toLowerCase(), asunto: "Todo listo para el Metropolitano 2026 · " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)), html, texto, ids: filas.map((x) => x.id) };
+}

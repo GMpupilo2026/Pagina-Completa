@@ -3727,7 +3727,8 @@ un Drive, ordenado por torneo y, si es una delegación, en su carpeta:
 
 Pedido del dueño: al inscribirse, un correo de confirmación.
 
-**Desde el 10/12/2026 ningún correo del Metropolitano sale solo.** Pedido del
+**Desde el 12/12/2026 solo sale solo la confirmación, al inscribirse; el resto
+sigue a mano.** Desde el 10/12/2026 ningún correo del Metropolitano salía solo. Pedido del
 dueño: «bloquea a todos los correos, dame un botón de enviar correo y yo decido
 cuándo y a quién». Pasó con la delegación del CCDR Escazú: alguien marcó el
 pago como verificado sin tenerlo y el aviso del pago salió solo, y a veces
@@ -3742,7 +3743,20 @@ hecha a mano) sin que la persona se entere todavía.
   correo, los recordatorios de lo pendiente, el correo del día antes, la
   encuesta ni el aviso de la licencia. Volver a encenderlo es un `update` de esa
   fila.
-- Los correos se mandan con **«✉️ Enviar correo»** en la ficha de cada
+- **La confirmación sí sale sola** (desde el 12/12/2026, pedido del dueño: que la
+  persona reciba el resumen apenas se inscribe y pueda pedir un cambio): el
+  interruptor `interno.metropolitano_correo_ajuste.confirmacion_automatica` está
+  encendido, y `tocar()` llama a la función con `solo: "confirmacion"`, que manda
+  solo las confirmaciones pendientes y no toca avisos, recordatorios, previo,
+  encuesta ni licencia. `automatico` sigue apagado y controla todo lo demás.
+- **«Todo listo»** (desde el 12/12/2026): el correo que manda quien administra
+  cuando ya no falta nada. `correoListo()` (en `correo.ts`) solo lo arma si todas
+  las personas del envío están aceptadas y sin pendientes (`faltaDe` vacío); si
+  no, la función contesta 400 y no manda nada. Dice que la inscripción está
+  completa, con cada código, los torneos, la primera ronda y «Mi ronda y mi mesa»,
+  y el enlace para ver la inscripción. Lo marca `listo_en` (la lista lo muestra
+  en la ficha). Es la opción «Todo listo» de «✉️ Enviar correo».
+- Los demás correos se mandan con **«✉️ Enviar correo»** en la ficha de cada
   inscripción de la lista de inscritos (la acción `mandar` de
   `metropolitano-correo`, con la sesión de quien administra): se elige cuál
   (confirmación, pago verificado o rechazado, lo que falta, la licencia de la

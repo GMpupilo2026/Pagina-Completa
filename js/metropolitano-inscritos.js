@@ -146,7 +146,7 @@
       { k: "Piden alimentación", f: (x) => x.comidas.length > 0, det: (x) => x.comidas.join(", ") + (x.dieta ? " · dieta: " + x.dieta : "") },
       { k: "Aún no saben si comerán", f: (x) => x.alimentacion === "tal_vez" },
       { k: "Con parqueo", f: (x) => x.parqueo, det: (x) => "Placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + " · " + diasParqueo(x) },
-      { k: "Sin el correo de confirmación", f: (x) => !x.confirmacion_en, det: (x) => x.confirmacion_error || "Se manda con «✉️ Enviar correo»" },
+      { k: "Sin el correo de confirmación", f: (x) => !x.confirmacion_en, det: (x) => x.confirmacion_error || "Sale sola al inscribirse; si no salió, «✉️ Enviar correo»" },
       // Pidieron su enlace con el código y el correo: desde el 10/12/2026 se manda a mano («El enlace para corregir»).
       { k: "Pidieron su enlace", f: (x) => !!x.enlace_pedido_en && (!x.enlace_enviado_en || x.enlace_pedido_en > x.enlace_enviado_en), det: (x) => "Lo pidió " + window.HoraCR.fechaHora(x.enlace_pedido_en) },
       { k: "De otro país", f: (x) => !esCR(x), det: (x) => x.pais_residencia },
@@ -474,6 +474,7 @@
         ["Corrigió su inscripción", x.corregido_en ? window.HoraCR.fechaHora(x.corregido_en) : ""],
         ["En el Drive", x.drive_en ? "Sí, desde " + window.HoraCR.fechaHora(x.drive_en) : x.drive_error ? "Todavía no: " + x.drive_error : "Todavía no (se manda sola)"],
         ["Correo de confirmación", estadoCorreo(x)],
+        ["Correo «todo listo»", x.listo_en ? "Enviado el " + window.HoraCR.fechaHora(x.listo_en) : "No se ha mandado"],
         ["Correo del pago", x.pago_aviso_en ? "Enviado el " + window.HoraCR.fechaHora(x.pago_aviso_en) + " (" + (PAGO[x.pago_aviso_estado] || {}).texto + ")" : x.pago_aviso_error ? "No salió: " + x.pago_aviso_error : ""],
         ["Llegó", x.acreditado_en ? window.HoraCR.fechaHora(x.acreditado_en) : ""],
       ]],
@@ -544,11 +545,11 @@
     return d;
   }
 
-  // El correo de confirmación: desde el 10/12/2026 sale solo con «✉️ Enviar correo».
+  // El correo de confirmación: sale solo al inscribirse (desde el 12/12/2026); si no salió, «✉️ Enviar correo».
   function estadoCorreo(x) {
     if (x.confirmacion_en) return "Enviado el " + window.HoraCR.fechaHora(x.confirmacion_en) + (x.confirmacion_error ? " · " + x.confirmacion_error : "");
     if (x.confirmacion_error) return "Sin mandar · " + x.confirmacion_error;
-    return "Sin mandar (se manda con «✉️ Enviar correo»)";
+    return "Sin mandar (si no salió solo, «✉️ Enviar correo»)";
   }
   // «✉️ Enviar correo» (pedido del dueño, 10/12/2026): la base ya no manda nada sola.
   // Se elige qué correo y a quién; «Una vista previa» lo manda a otra dirección
@@ -559,6 +560,7 @@
     ["pendientes", "Lo que le falta (aceptada con pendientes)"],
     ["licencia", "La licencia de la FCA que falta pagar"],
     ["enlace", "El enlace para corregir la inscripción"],
+    ["listo", "Todo listo: ya no falta nada (solo si toda la inscripción está aceptada y completa)"],
   ];
   async function enviarCorreo(x, boton) {
     const delEnvio = x.grupo ? filas.filter((y) => y.grupo === x.grupo && y.estado === "activa") : [x];
@@ -569,7 +571,7 @@
     opcionesA.push(["otro", "Una vista previa a otro correo (no le llega a nadie más)"]);
     const r = await window.Avisos.formulario({
       titulo: "Enviar correo · " + (x.grupo && x.delegacion ? "delegación " + x.delegacion : codigo(x)),
-      texto: "No sale ningún correo solo: este se manda ahora, una vez, a quien elijas.",
+      texto: "Solo la confirmación sale sola al inscribirse. Los demás los mandas tú, una vez, a quien elijas.",
       campos: [
         { nombre: "tipo", etiqueta: "Qué correo", tipo: "select", opciones: TIPOS_CORREO, valor: x.confirmacion_en ? "pago" : "confirmacion" },
         { nombre: "a", etiqueta: "A quién", tipo: "select", opciones: opcionesA, valor: "envio" },
