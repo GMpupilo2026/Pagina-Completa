@@ -796,6 +796,26 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       const nombres = await p.evaluate(() => { const M = window.MetroEscenasMotor, D = window.MetroEscenasDatos; return [M.conJugadores("{blancas A 1} contra {negras A 1}", { partida: D.partida }), M.conJugadores("{negras A 7}", { partida: D.partida })]; });
       igual("«{blancas A 1}» se cambia por el nombre de la partida; una mesa sin partida da una raya", nombres, ["Blancas 1 contra Negras 1", "—"]);
       cierto("y sale en la lista de plantillas", (await p.locator("#escenas-plantilla option").allTextContents()).includes("Dos jugadores y su tablero"));
+      // La cuenta regresiva: del horario de las bases (hora de Costa Rica).
+      const cuenta = await p.evaluate(() => {
+        const M = window.MetroEscenasMotor, D = window.MetroEscenasDatos;
+        const en = (iso) => ({ siguiente: (t) => D.siguiente(t, Date.parse(iso)) });
+        return {
+          a: D.siguiente("A", Date.parse("2026-12-27T08:59:00-06:00")),
+          todos: M.conJugadores("{cuenta}", en("2026-12-26T09:47:26-06:00")),
+          hora: M.conJugadores("Faltan: {cuenta A}", en("2026-12-27T07:57:55-06:00")),
+          dias: M.conJugadores("{cuenta A}", en("2026-12-25T07:58:59-06:00")),
+          blitz: M.conJugadores("{cuenta blitz}", en("2026-12-30T15:59:30-06:00")),
+          fin: M.conJugadores("{cuenta A}", en("2026-12-30T09:00:01-06:00")),
+        };
+      });
+      igual("la siguiente ronda de A, del horario: la 3, el 27/12 a las 9:00 (falta 1 min)", cuenta.a, { torneo: "A", torneoNombre: "Metropolitano A", nombre: "Ronda 3", numero: 3, faltan: 60 });
+      igual("«{cuenta}» es la más próxima de todos los torneos, con su nombre", cuenta.todos, "Metropolitano B · Ronda 1 en 12:34");
+      igual("con horas", cuenta.hora, "Faltan: Ronda 3 en 1:02:05");
+      igual("con días", cuenta.dias, "Ronda 1 en 1 día y 1:01:01");
+      igual("el Blitz se llama «Blitz» (y el torneo, en minúscula, vale)", cuenta.blitz, "Blitz en 0:30");
+      igual("después de la última ronda, lo dice", cuenta.fin, "Sin más rondas");
+      cierto("y la plantilla «Cuenta regresiva» está en la lista", (await p.locator("#escenas-plantilla option").allTextContents()).includes("Cuenta regresiva"));
       // Las banderas: blancas del PGN ([WhiteFed]), negras de la clasificación por su nombre.
       await p.waitForFunction(() => { const q = window.MetroEscenasDatos.partida("A", 1); return q && q.banderas.negras; }, null, { timeout: 70000 }).catch(() => {});
       igual("la bandera de cada jugador: del PGN si viene, si no de chess-results por su nombre («1, Negras» es «Negras 1»)", (await p.evaluate(() => window.MetroEscenasDatos.partida("A", 1))).banderas, { blancas: "pa", negras: "gt" });

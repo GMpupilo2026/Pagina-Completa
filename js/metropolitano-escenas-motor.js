@@ -28,7 +28,9 @@
  *   MetroEscenasMotor.dibujarMarco(x, textoDerecha)
  *   MetroEscenasMotor.plantillas(numeros) → [{ nombre, fuentes }]
  *   MetroEscenasMotor.conJugadores(texto, datos) → el texto con cada
- *     «{blancas A 1}» / «{negras A 1}» cambiado por el nombre del jugador
+ *     «{blancas A 1}» / «{negras A 1}» cambiado por el nombre del jugador,
+ *     y cada «{cuenta A}» (o «{cuenta}», la ronda más próxima de cualquier
+ *     torneo) por la cuenta regresiva: «Ronda 3 en 12:34»
  *
  * Las piezas se dibujan con las letras de ajedrez de Unicode (♚♛♜♝♞♟, con
  * el selector de texto para que no salgan como emoji): el sitio no tiene
@@ -201,11 +203,26 @@ window.MetroEscenasMotor = (function () {
   // esa mesa, de la partida de Lichess: cambia solo con cada ronda. Sin
   // partida, una raya (nada se inventa).
   const JUGADOR = /\{(blancas|negras)\s+([A-Za-z0-9]+)\s+(\d+)\}/g;
+  // «{cuenta A}»: cuánto falta para la siguiente ronda del torneo A, según el
+  // horario de las bases; «{cuenta}», la más próxima de todos (con el nombre
+  // del torneo). Se dibuja en cada cuadro, así que corre sola.
+  const CUENTA = /\{cuenta(?:\s+([A-Za-z0-9]+))?\}/gi;
+  const dos = (v) => String(v).padStart(2, "0");
+  function cuanto(s) {
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    if (d) return d + (d === 1 ? " día y " : " días y ") + h + ":" + dos(m) + ":" + dos(x);
+    return (h ? h + ":" + dos(m) : String(m)) + ":" + dos(x);
+  }
+  function cuentaRegresiva(torneo, d) {
+    const r = d && d.siguiente && d.siguiente(torneo || null);
+    if (!r) return "Sin más rondas";
+    return (torneo ? "" : r.torneoNombre + " · ") + r.nombre + " en " + cuanto(r.faltan);
+  }
   function conJugadores(t, d) {
     return String(t || "").replace(JUGADOR, (_, color, torneo, mesa) => {
       const p = d && d.partida && d.partida(torneo, Number(mesa));
       return (p && p[color]) || "—";
-    });
+    }).replace(CUENTA, (_, torneo) => cuentaRegresiva(torneo, d));
   }
 
   function texto(x, f, d) {
@@ -540,6 +557,13 @@ window.MetroEscenasMotor = (function () {
       { nombre: "Cámara y clasificación", fuentes: [cam(n1, { x: 0, y: AREA.y, w: 760, h: AREA.h }), fuenteNueva("tabla", { x: 770, y: AREA.y + 8, w: 500, h: AREA.h - 16 }), marco()] },
       { nombre: "Cuatro tableros", fuentes: [1, 2, 3, 4].map((m, i) => fuenteNueva("tablero", { mesa: m, x: (i % 2) * 640 + 120, y: AREA.y + Math.floor(i / 2) * (AREA.h / 2), w: 400, h: AREA.h / 2 })).concat(marco()) },
       { nombre: "Pantalla dividida", fuentes: ns.map((n, i) => cam(n, { x: (i % cols) * cw, y: AREA.y + Math.floor(i / cols) * ch, w: cw, h: ch }, { rotulo: ns.length > 1 })).concat(marco()) },
+      // Entre rondas: cuánto falta para la siguiente (la de cualquier torneo;
+      // para uno solo, «{cuenta A}»).
+      { nombre: "Cuenta regresiva", fuentes: [
+        fuenteNueva("texto", { texto: "La siguiente ronda empieza pronto", tam: 40, negrita: false, fondo: "", x: 140, y: 200, w: 1000, h: 80 }),
+        fuenteNueva("texto", { texto: "{cuenta}", tam: 64, negrita: true, fondo: "", x: 60, y: 290, w: 1160, h: 140 }),
+        marco(),
+      ] },
       { nombre: "Pausa", fuentes: [fuenteNueva("texto", { texto: "Volvemos en unos minutos", tam: 72, fondo: "", x: 140, y: 240, w: 1000, h: 220 }), marco()] },
     ];
   }
