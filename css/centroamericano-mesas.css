@@ -384,6 +384,7 @@ body:has(#control-tiempos:not([hidden])) .cam-fab { right: auto; left: 1rem; }
 .cam-asignaciones-lista { display: grid; gap: 0.7rem; grid-template-columns: 1fr; }
 @media (min-width: 900px) { .cam-asignaciones-lista { grid-template-columns: repeat(2, 1fr); } }
 .cam-conectado { font-size: 0.85rem; font-weight: 700; }
+.cam-bateria { display: block; font-weight: 600; margin-top: 0.2rem; }
 .cam-conectado[data-en-linea="si"] { color: var(--cac-verde); }
 .dark .cam-conectado[data-en-linea="si"] { color: #9be0bb; }
 

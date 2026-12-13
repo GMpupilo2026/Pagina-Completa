@@ -25,7 +25,7 @@ function dobleOrganizacion(licencia) {
     { tnr: "1532448", nombre: "PRUEBA grupo A", categoria: "Sub-8", rama: "Absoluto", orden: 901, sid_en_boveda: true, clave_puesta: "2026-11-01T10:00:00Z", acceso_tnr: "1532448", prueba: true }];
   // Ana abrió su enlace hace medio minuto; «Árbitro 1» (por definir) todavía no, pero ya terminó sus 15 mesas.
   const ASIG = [
-    { id: "asig-ana", codigo: "K7M29QXA", token: "a".repeat(64), tnr: "1529733", arbitro: "Ana Árbitra", nombrado: true, mesa_desde: 1, mesa_hasta: 15, vence: VENCE, revocada: false, creada: "2026-11-02T10:00:00Z", ultimo_uso: hace(30) },
+    { id: "asig-ana", codigo: "K7M29QXA", token: "a".repeat(64), tnr: "1529733", arbitro: "Ana Árbitra", nombrado: true, mesa_desde: 1, mesa_hasta: 15, vence: VENCE, revocada: false, creada: "2026-11-02T10:00:00Z", ultimo_uso: hace(30), bateria: 15, cargando: false, bateria_en: hace(30) },
     { id: "asig-arb1", codigo: "N3P5R7TW", token: "b".repeat(64), tnr: "1529733", arbitro: "Árbitro 1", nombrado: false, mesa_desde: 16, mesa_hasta: 30, vence: VENCE, revocada: false, creada: "2026-11-02T10:01:00Z", ultimo_uso: null },
     { id: "asig-ensayo", codigo: "H2J4K6MX", token: "e".repeat(64), tnr: "1532448", arbitro: "Árbitro de ensayo 1", nombrado: false, mesa_desde: 1, mesa_hasta: 15, vence: VENCE, revocada: false, creada: "2026-11-02T10:02:00Z", ultimo_uso: null }];
   // «?ritmos=1» en la dirección: suma un torneo Rápido y uno Blitz con su enlace cada uno (para ver la página separada por modo).

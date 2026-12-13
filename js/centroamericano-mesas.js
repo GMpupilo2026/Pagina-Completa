@@ -178,6 +178,19 @@
   // anota el uso cada 20 s como mucho).
   const enLinea = (a, ahora) => !!a.ultimo_uso && (ahora.getTime() - new Date(a.ultimo_uso).getTime()) < 2 * 60 * 1000;
 
+  // La batería de la tablet del árbitro (la manda la tablet y la guarda centroamericano-mesa, ver su bateria.ts). Solo
+  // si se leyó en los últimos 5 min: una lectura vieja no se muestra como si fuera de ahora. Baja: sin cargador y 20 % o menos.
+  const BATERIA_BAJA = 20, BATERIA_VIGENTE_MS = 5 * 60 * 1000;
+  function bateriaTablet(a, ahora) {
+    if (!a || typeof a.bateria !== "number" || !a.bateria_en) return null;
+    if (ahora.getTime() - new Date(a.bateria_en).getTime() > BATERIA_VIGENTE_MS) return null;
+    const baja = !a.cargando && a.bateria <= BATERIA_BAJA;
+    return {
+      baja, cargando: !!a.cargando,
+      texto: "🔋 Tablet: " + a.bateria + " %" + (a.cargando ? ", cargando." : baja ? ", sin cargador: que la conecte ya." : ", sin cargador."),
+    };
+  }
+
   // «hace 3 min», para los pedidos de ayuda.
   function hace(desde, ahora) {
     const s = Math.max(0, Math.round((ahora.getTime() - new Date(desde).getTime()) / 1000));
@@ -395,7 +408,7 @@
     return b && !n ? "blancas" : n && !b ? "negras" : "mesa";
   }
 
-  const api = { fairPlayDeMesa, fairPlayAlcance, ARTICULO_ILEGAL, ritmoRapido, RITMOS, ritmoDe, configDeRitmo, minutosIlegal, FIN_DEL_TORNEO, marcasTexto, avisoIlegal, estadoMesa, estadoAsignacion, vencimiento, enlaceArbitro, CODIGO_CORTO, PUERTA_CORTA, limpiarCodigo, codigoLindo, textoWhatsapp, leerClaves, jugadoresMarcados, repartirMesas, leerRango, nombrePorDefinir, enLinea, hace, enviosAgrupados, TIPOS_ILEGAL, TIPOS_IRREGULARIDAD, SANCIONES_TIEMPO, ARTICULO_SANCION, sancionTexto, leerSancion, textoTipo, listaMesas, rondasPorTorneo, textoRondas, resumenRonda, sugerirAyuda, textoSugerencia, leerTiempo, ponerDosPuntos, tiempoEnPalabras, formatoTiempo, ultimasLecturas, RITMO, BONO_ILEGAL, relojApagado, bonosIlegales, ARTICULO_TARDE, leerTarde, llegadasTarde, ultimoControl, jugadoresQueFaltan, presenciaDeLaMesa };
+  const api = { fairPlayDeMesa, fairPlayAlcance, ARTICULO_ILEGAL, ritmoRapido, RITMOS, ritmoDe, configDeRitmo, minutosIlegal, FIN_DEL_TORNEO, marcasTexto, avisoIlegal, estadoMesa, estadoAsignacion, vencimiento, enlaceArbitro, CODIGO_CORTO, PUERTA_CORTA, limpiarCodigo, codigoLindo, textoWhatsapp, leerClaves, jugadoresMarcados, repartirMesas, leerRango, nombrePorDefinir, enLinea, bateriaTablet, BATERIA_BAJA, hace, enviosAgrupados, TIPOS_ILEGAL, TIPOS_IRREGULARIDAD, SANCIONES_TIEMPO, ARTICULO_SANCION, sancionTexto, leerSancion, textoTipo, listaMesas, rondasPorTorneo, textoRondas, resumenRonda, sugerirAyuda, textoSugerencia, leerTiempo, ponerDosPuntos, tiempoEnPalabras, formatoTiempo, ultimasLecturas, RITMO, BONO_ILEGAL, relojApagado, bonosIlegales, ARTICULO_TARDE, leerTarde, llegadasTarde, ultimoControl, jugadoresQueFaltan, presenciaDeLaMesa };
   if (enNode) module.exports = api;
   else raiz.CentroamericanoMesas = api;
 })(typeof self !== "undefined" ? self : this);

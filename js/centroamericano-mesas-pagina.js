@@ -1083,6 +1083,7 @@
     function filaAsignacion(a) {
         const est = C.estadoAsignacion(a, new Date());
         const linea = C.enLinea(a, new Date());
+        const bat = linea ? C.bateriaTablet(a, new Date()) : null;
         const boton = (accion, texto, fn, extra) => el("button", { type: "button", class: "cam-btn cam-btn-chico " + (extra || "cam-btn-claro"), "data-accion": accion, onclick: fn }, texto);
         return el("tr", { class: "cam-asignacion", "data-estado": est, "data-id": a.id, "data-nombrado": a.nombrado === false ? "no" : "si" },
             el("td", {}, el("strong", { texto: a.arbitro }),
@@ -1094,6 +1095,7 @@
             el("td", { texto: a.mesa_desde + " a " + a.mesa_hasta }),
             el("td", { texto: textoEstado(a) }),
             el("td", { class: "cam-conectado", "data-en-linea": linea ? "si" : "no" }, linea ? "● Conectado ahora" : a.ultimo_uso ? "Visto: " + window.HoraCR.fechaHora(a.ultimo_uso) : "Todavía no ha abierto el enlace",
+                bat ? el("span", { class: "cam-bateria" + (bat.baja ? " cam-fallo" : ""), "data-bateria": bat.baja ? "baja" : bat.cargando ? "cargando" : "sin-cargador", texto: bat.texto }) : null,
                 el("span", { class: "cam-fallo cam-pedidos-abiertos", "data-pedidos": a.id, hidden: true }),
                 el("span", { class: "cam-salidas cam-fallo", "data-salidas": a.id, "data-fuera": "no", hidden: true })),
             el("td", {}, el("div", { class: "cam-acciones cam-acciones-sin-margen" },
@@ -1181,7 +1183,7 @@
     function pintarAsignaciones() {
         $("sin-asignaciones").hidden = asignaciones.length > 0;
         const ahora = new Date();
-        const firma = JSON.stringify([torneos.map((t) => [t.nombre, t.ritmo]), asignaciones.map((a) => [a.id, a.arbitro, a.nombrado, a.persona, a.mesa_desde, a.mesa_hasta, a.revocada, a.vence, a.concluyo_en, a.concentracion, a.todas_las_mesas, C.enLinea(a, ahora), C.enLinea(a, ahora) ? null : a.ultimo_uso])]);
+        const firma = JSON.stringify([torneos.map((t) => [t.nombre, t.ritmo]), asignaciones.map((a) => [a.id, a.arbitro, a.nombrado, a.persona, a.mesa_desde, a.mesa_hasta, a.revocada, a.vence, a.concluyo_en, a.concentracion, a.todas_las_mesas, C.enLinea(a, ahora), C.enLinea(a, ahora) ? null : a.ultimo_uso, C.enLinea(a, ahora) && C.bateriaTablet(a, ahora) ? C.bateriaTablet(a, ahora).texto : null])]);
         if (firma === firmaAsignaciones) return;
         firmaAsignaciones = firma;
         const grupos = new Map();
