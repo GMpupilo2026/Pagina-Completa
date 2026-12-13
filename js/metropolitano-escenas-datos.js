@@ -30,6 +30,12 @@
  *                                     banderas: { blancas, negras }: el código
  *                                     ISO de su bandera (img/banderas/) o null;
  *                                     elos: { blancas, negras }: su Elo o null
+ *   MetroEscenasDatos.siguiente(torneo, ahora) → la próxima ronda según el
+ *                                     horario de las bases: { torneo,
+ *                                     torneoNombre, nombre, numero, faltan }
+ *                                     (faltan en segundos), o null si ya no
+ *                                     queda ninguna; sin torneo, la más
+ *                                     próxima de todos
  *   MetroEscenasDatos.evaluar(si)     permite la evaluación del motor (la
  *                                     sala la llama con el retraso del video)
  *
@@ -235,6 +241,27 @@ window.MetroEscenasDatos = (function () {
     if (!conEval && antes && EV()) EV().pedir([]);
   }
 
+  // ------------------------------------------------------------- la cuenta regresiva
+
+  // La siguiente ronda, del horario de las bases (MetropolitanoReglas.rondas,
+  // con su hora de Costa Rica ya escrita como instante: no depende de la zona
+  // de la computadora). Es la hora del horario: si la ronda se atrasa, la
+  // cuenta llega a la hora anunciada y pasa a la siguiente.
+  function siguiente(t, ahora) {
+    if (!R() || typeof R().rondas !== "function") return null;
+    const n = ahora == null ? Date.now() : ahora;
+    const torneos = t ? [String(t).toUpperCase()] : Object.keys(R().HORARIOS || {});
+    let mejor = null;
+    for (const k of torneos) {
+      for (const r of R().rondas(k)) {
+        const ms = new Date(r.inicio).getTime() - n;
+        if (ms > 0 && (!mejor || ms < mejor.ms)) mejor = { torneo: k, nombre: r.nombre, numero: r.numero, ms };
+      }
+    }
+    if (!mejor) return null;
+    return { torneo: mejor.torneo, torneoNombre: NOMBRE(mejor.torneo), nombre: mejor.nombre, numero: mejor.numero, faltan: Math.ceil(mejor.ms / 1000) };
+  }
+
   // ------------------------------------------------------------- chess-results
 
   let leyendoTablas = false;
@@ -304,7 +331,7 @@ window.MetroEscenasDatos = (function () {
     };
   }
 
-  return { usar, partida, tabla, rondas, fenDe, relojesDe, jugar, evaluar };
+  return { usar, partida, tabla, rondas, siguiente, fenDe, relojesDe, jugar, evaluar };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

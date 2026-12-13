@@ -3138,6 +3138,18 @@ público.
     cámara. Sale como la bandera: `[WhiteElo]`/`[BlackElo]` del PGN y, si no
     viene o es 0, el de la clasificación de chess-results buscando por el
     nombre. Sin Elo, no se escribe nada (ni «0» ni «sin Elo»).
+  - **La cuenta regresiva para la siguiente ronda** (pedido del 11/12/2026).
+    En cualquier texto, `{cuenta A}` se cambia por «Ronda 3 en 12:34» (con
+    horas, «1:02:05»; con días, «1 día y 1:01:01») y `{cuenta}` por la ronda
+    más próxima de cualquier torneo, con su nombre («Metropolitano A · Ronda
+    2 en 12:19»); después de la última, «Sin más rondas». Sale del horario de
+    las bases (`MetropolitanoReglas.rondas()`, el mismo de la cuenta
+    regresiva de la página del torneo), con la hora de Costa Rica ya escrita
+    como instante: no depende de la zona de la computadora. Es la hora
+    anunciada: si una ronda se atrasa, la cuenta llega a cero y pasa a la
+    siguiente (no se adivina el atraso). Corre sola porque la escena se
+    dibuja en cada cuadro. Plantilla «Cuenta regresiva» para entre rondas.
+    Sin migración: es un texto como cualquier otro.
   - **Fluidez: nada pesado en el hilo que dibuja** (11/12/2026, «¿qué
     podemos mejorar para mayor velocidad y fluidez?»). Se midió: una escena
     con dos cámaras, tablero, nombres y marco se dibuja en ~1,8 ms (de 41 ms

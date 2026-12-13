@@ -670,6 +670,7 @@
     imagen: (id) => (window.MetroEscenas ? window.MetroEscenas.imagen(id) : null),
     partida: (t, m) => (window.MetroEscenasDatos ? window.MetroEscenasDatos.partida(t, m) : null),
     tabla: (t, q, r) => (window.MetroEscenasDatos ? window.MetroEscenasDatos.tabla(t, q, r) : null),
+    siguiente: (t) => (window.MetroEscenasDatos ? window.MetroEscenasDatos.siguiente(t) : null),
   });
 
   function dibujarUna(x, escena) {
