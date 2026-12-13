@@ -4,8 +4,16 @@
    Metropolitano). Página pública, sin cuenta. Lee public.pareo_dgt_publico
    (?e=<slug>), que sube la computadora de los tableros
    (js/pareo-dgt-publicar.js): los pareos y resultados oficiales de
-   chess-results, con la hora de cada ronda y el enlace a Lichess. Nada más:
-   las jugadas se ven en Lichess, con su retraso.
+   chess-results, con la hora de cada ronda y el enlace a Lichess. Desde la
+   novena tanda (13/12/2026), también las jugadas y el reloj de cada mesa que
+   se transmite, CON EL RETRASO que eligió la organización (lo pone la
+   computadora de los tableros antes de subirlos: aquí no llega nada más
+   nuevo). La ficha del jugador muestra su partida en un tablero (dibujado
+   con chess.js, desde su lado), la última jugada y todas, en letras
+   españolas (R, D, T, A, C), y lo que le queda a cada uno en el reloj: el de
+   su última jugada, y al que está en turno se le descuenta lo que lleva
+   pensando (desde, la hora en que empezó, ya corrida por el retraso), así
+   que baja solo aunque la fila no cambie.
 
    - Sin «pantalla»: una familia busca a su jugador (sin importar tildes ni
      mayúsculas) y ve su mesa de esta ronda, el color, contra quién, cuánto
@@ -63,14 +71,28 @@
                 else if (res === "1/2-1/2") { texto = "Tablas (½ – ½)"; gane = 0.5; }
                 else { gane = (res === "1-0") === !!blancas ? 1 : 0; texto = (gane ? "Ganó" : "Perdió") + " (" + res.replace("-", " – ") + ")"; }
                 partidas.push({ ronda: r.ronda, mesa: m.mesa, color: rival ? (blancas ? "Blancas" : "Negras") : "—", rival: rival ? rival.nombre + (rival.elo ? " (" + rival.elo + ")" : "") : "—",
-                    resultado: texto, jugada: !!res, inicio: r.inicio, lichess: r.lichess, puntosAntes: yo.puntos, gane });
+                    resultado: texto, jugada: !!res, inicio: r.inicio, lichess: r.lichess, puntosAntes: yo.puntos, gane,
+                    vivo: Array.isArray(m.jugadas) ? { jugadas: m.jugadas, reloj: m.reloj || null, turno: m.turno || "w", corre: !!m.corre, desde: m.desde || null, final: m.final || "*" } : null,
+                    blancas: m.blancas ? m.blancas.nombre : "", negras: m.negras ? m.negras.nombre : "" });
                 if (yo.puntos != null) puntos = yo.puntos + (gane || 0);
             }
         }
         return { tnr, categoria: c.nombre, nombre, partidas, puntos, actual: partidas.length ? partidas[partidas.length - 1] : null };
     }
 
-    const api = { sinTildes, jugadores, buscar, ficha };
+    // «Cf3», «exd8=D+», «O-O»: las letras de las piezas en español.
+    const LETRAS = { K: "R", Q: "D", R: "T", B: "A", N: "C" };
+    const espanol = (san) => String(san || "").replace(/^[KQRBN]/, (x) => LETRAS[x]).replace(/=([QRBN])/, (_, x) => "=" + LETRAS[x]);
+    // «1. e4 e5 2. Cf3 Cc6 3. Ab5».
+    function lineaTexto(jugadas) {
+        return (jugadas || []).map((x, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + espanol(x)).join(" ");
+    }
+    // «12… Cf6» o «13. Ab5»: la última jugada con su número.
+    function ultimaTexto(jugadas) {
+        const n = (jugadas || []).length;
+        return n ? Math.ceil(n / 2) + (n % 2 ? ". " : "… ") + espanol(jugadas[n - 1]) : "";
+    }
+    const api = { sinTildes, jugadores, buscar, ficha, espanol, lineaTexto, ultimaTexto };
     if (typeof module === "object" && module.exports) { module.exports = api; return; }
 
     const $ = (id) => document.getElementById(id);
@@ -152,6 +174,71 @@
             tb.append(tr);
         }
         $("td-ficha-puntos").textContent = f.puntos != null ? "Lleva " + pts(f.puntos) + "." : "";
+        pintarVivo(f);
+    }
+
+    // ------------------------------------------------------------ la partida, con el retraso
+
+    const SVG = "http://www.w3.org/2000/svg";
+    const PIEZA = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+    const NOMBRE = { k: "rey", q: "dama", r: "torre", b: "alfil", n: "caballo", p: "peón" };
+    const R = (seg) => seg == null ? "—" : E.reloj(seg);
+    let firmaTablero = "";
+
+    function pintarVivo(f) {
+        const a = f && f.actual, v = a && a.vivo;
+        const caja = $("td-vivo");
+        caja.hidden = !v || !window.Chess;
+        if (caja.hidden) return;
+        const min = Number(datos.retrasoMin) || 0;
+        $("td-vivo-retraso").textContent = min ? "Con " + min + " minuto" + (min === 1 ? "" : "s") + " de retraso, como en Lichess." : "En vivo.";
+        const ch = new Chess();
+        for (const x of v.jugadas) if (!ch.move(x, { sloppy: true })) break;
+        const n = v.jugadas.length;
+        $("td-vivo-ultima").textContent = v.final !== "*" ? "Terminó: " + v.final.replace("1/2-1/2", "½ – ½").replace(/^(\d)-(\d)$/, "$1 – $2") + (n ? ", después de " + ultimaTexto(v.jugadas) + "." : ".") :
+            n ? "Última jugada: " + ultimaTexto(v.jugadas) + ". Juegan las " + (n % 2 ? "negras" : "blancas") + "." : "Todavía no se movió ninguna pieza.";
+        $("td-vivo-jugadas").textContent = n ? lineaTexto(v.jugadas) : "Ninguna todavía.";
+        pintarRelojes(f);
+        const negras = a.color === "Negras";
+        const firma = ch.fen() + negras;
+        if (firma === firmaTablero) return;
+        firmaTablero = firma;
+        dibujarTablero(ch, negras, $("td-vivo-tablero"), a);
+    }
+
+    function pintarRelojes(f) {
+        const a = f && f.actual, v = a && a.vivo;
+        if (!v) return;
+        const r = E.relojesAhora({ reloj: v.reloj, turno: v.turno, corre: v.corre, desde: v.desde, resultado: v.final }, Date.now());
+        const turno = (c) => v.corre && v.final === "*" && v.turno === c ? " (le toca)" : "";
+        $("td-vivo-relojes").textContent = r ? "Reloj: ♔ " + (a.blancas || "Blancas") + " " + R(r.w) + turno("w") + " · ♚ " + (a.negras || "Negras") + " " + R(r.b) + turno("b") : "";
+    }
+
+    // El tablero en SVG, desde el lado del jugador, con las casillas de siempre y la descripción para el lector de pantalla.
+    function dibujarTablero(ch, negras, caja, a) {
+        caja.textContent = "";
+        const svg = document.createElementNS(SVG, "svg");
+        svg.setAttribute("viewBox", "0 0 8 8");
+        svg.setAttribute("aria-hidden", "true");
+        svg.setAttribute("focusable", "false");
+        const b = ch.board(), piezas = [];
+        for (let fi = 0; fi < 8; fi++) for (let co = 0; co < 8; co++) {
+            const F = negras ? 7 - fi : fi, C = negras ? 7 - co : co;
+            const rc = document.createElementNS(SVG, "rect");
+            rc.setAttribute("x", co); rc.setAttribute("y", fi); rc.setAttribute("width", 1.01); rc.setAttribute("height", 1.01);
+            rc.setAttribute("fill", (fi + co) % 2 ? "#b58863" : "#f0d9b5");
+            svg.append(rc);
+            const p = b[F][C];
+            if (!p) continue;
+            const t = document.createElementNS(SVG, "text");
+            t.setAttribute("x", co + 0.5); t.setAttribute("y", fi + 0.55);
+            t.setAttribute("class", "td-pieza " + (p.color === "w" ? "td-blanca" : "td-negra"));
+            t.textContent = PIEZA[p.type] + "︎";
+            svg.append(t);
+            piezas.push((p.color === "w" ? "blanca" : "negra") + " " + NOMBRE[p.type] + " en " + "abcdefgh"[C] + (8 - F));
+        }
+        caja.append(svg);
+        caja.setAttribute("aria-label", "Tablero de la mesa " + a.mesa + ", visto desde las " + (negras ? "negras" : "blancas") + ". " + (piezas.length > 20 ? piezas.length + " piezas: la lista de jugadas lo dice todo." : "Piezas: " + piezas.join(", ") + "."));
     }
 
     function pintarCategoria() {
@@ -181,7 +268,8 @@
     function categoriasEntrada() {
         return ((datos && datos.categorias) || []).map((c) => {
             const act = c.rondas[c.rondas.length - 1], ant = c.rondas.length > 1 ? c.rondas[c.rondas.length - 2] : null;
-            return { tnr: c.tnr, nombre: c.nombre, actual: { ronda: act.ronda, pareo: { mesas: act.mesas }, inicio: act.inicio }, anterior: ant ? { ronda: ant.ronda, pareo: { mesas: ant.mesas } } : null };
+            const vivo = new Map(act.mesas.filter((m) => m.reloj).map((m) => [m.mesa, { reloj: m.reloj, turno: m.turno, corre: m.corre, desde: m.desde, resultado: m.final || "*" }]));
+            return { tnr: c.tnr, nombre: c.nombre, actual: { ronda: act.ronda, pareo: { mesas: act.mesas }, inicio: act.inicio, vivo }, anterior: ant ? { ronda: ant.ronda, pareo: { mesas: ant.mesas } } : null };
         });
     }
     function pintarPantalla() {
@@ -201,9 +289,12 @@
         if (tb.dataset.firma === firma) return;
         tb.dataset.firma = firma;
         tb.textContent = "";
+        $("tdp-th-reloj").hidden = !(p && p.conReloj);
         for (const x of p ? p.filas : []) {
             const tr = document.createElement("tr");
-            for (const [cl, v] of [["m", x.mesa], ["", x.blancas], ["", x.negras], ["r", x.resultado || (p.tipo === "pareo" ? "" : "—")]]) { const td = document.createElement("td"); if (cl) td.className = cl; td.textContent = String(v); tr.append(td); }
+            const celdas = [["m", x.mesa], ["", x.blancas], ["", x.negras], ["r", x.resultado || (p.tipo === "pareo" ? "" : "—")]];
+            if (p.conReloj) celdas.push(["c", x.reloj]);
+            for (const [cl, v] of celdas) { const td = document.createElement("td"); if (cl) td.className = cl; td.textContent = String(v); tr.append(td); }
             tb.append(tr);
         }
     }
@@ -220,7 +311,12 @@
         } else {
             $("td-buscar").addEventListener("input", () => { if (datos) pintarBusqueda(); });
             $("td-cat").addEventListener("change", () => { if (datos) pintarCategoria(); });
-            setInterval(() => { if (datos && elegido) $("td-ficha-cuenta").textContent = (() => { const f = ficha(datos, elegido.tnr, elegido.nombre, PareoDGT.resultadoCR); const a = f && f.actual; return a && !a.jugada ? E.cuenta(a.ronda, a.inicio, Date.now()) : ""; })(); }, 1000);
+            setInterval(() => {
+                if (!datos || !elegido) return;
+                const f = ficha(datos, elegido.tnr, elegido.nombre, PareoDGT.resultadoCR), a = f && f.actual;
+                $("td-ficha-cuenta").textContent = a && !a.jugada ? E.cuenta(a.ronda, a.inicio, Date.now()) : "";
+                pintarRelojes(f);
+            }, 1000);
         }
         traer();
         setInterval(traer, CADA_MS);

@@ -29,6 +29,8 @@
         tablero: "El tablero no transmite: revisa las piezas y el cable",
         resultado: "Parece que terminó: confirma el resultado",
         arranque: "La partida no arrancó: revisa si falta un jugador o si el reloj está andando",
+        bandera: "Cayó la bandera: revisa el reloj",
+        "no-cuadra": "El resultado anotado no cuadra con el tablero: revísalo",
     };
 
     // El enlace vigente que cubre esa mesa de ese torneo (el más nuevo, si hay dos).
@@ -55,8 +57,12 @@
     function decir(t) { $("directo-llamar-msg").textContent = t; }
 
     // Llama al árbitro de la mesa m ({ tnr, mesa, categoria, blancas, negras }) y devuelve qué pasó, para decirlo.
-    // La usa también el aviso de la partida que no arrancó (js/pareo-dgt-directo.js).
-    async function llamarA(m, motivo) {
+    // La usa también el aviso de la partida que no arrancó (js/pareo-dgt-directo.js) y los
+    // avisos que van solos a cada sector (js/pareo-dgt-sectores.js), estos con
+    // { soloArbitro: true }: si la mesa no tiene árbitro, no se molesta al principal.
+    // Cada llamada queda en el acta de incidentes (js/pareo-dgt-acta.js).
+    async function llamarA(m, motivo, opciones) {
+        const o = opciones || {};
         if (!m) return "Este tablero no tiene categoría ni mesa: asígnaselas primero.";
         if (window.PareoDGTSimulador && window.PareoDGTSimulador.activo()) return "Es el ensayo de la sala: no se llama a nadie.";
         if (!EVENTO || !window.sb) return "Para llamar a los árbitros, abre esta herramienta desde la Mesa del árbitro de tu evento.";
@@ -72,18 +78,26 @@
                 if (e) throw new Error(e.message);
                 const dicho = "Listo: le llegó a " + (a.arbitro || "el árbitro") + " (mesas " + a.mesa_desde + " a " + a.mesa_hasta + " de " + m.categoria + "). Le suena en su tablet hasta que toque «Entendido»; en la Mesa del árbitro ves si lo leyó.";
                 window.PareoDGTPagina && PareoDGTPagina.anotar("Se llamó a " + (a.arbitro || "el árbitro") + " a la mesa " + m.mesa + " de " + m.categoria + ": " + (MOTIVOS[motivo] || "") + ".");
+                incidente("Se llamó a " + (a.arbitro || "el árbitro") + (o.soloArbitro ? " (aviso automático a su sector)" : "") + ": " + (MOTIVOS[motivo] || MOTIVOS.mirar) + ".", m);
                 return dicho;
+            } else if (o.soloArbitro) {
+                return "La mesa " + m.mesa + " de " + m.categoria + " no tiene un árbitro con enlace vigente: el aviso queda solo en esta pantalla.";
             } else {
                 const r = await PareoDGTPagina.funcion({ accion: "reloj", evento: EVENTO, titulo: "Mesa " + m.mesa + " de " + m.categoria + ": sin árbitro", cuerpo: t, etiqueta: "llamar-" + m.tnr + "-" + m.mesa });
                 const n = Number(r && r.mandados) || 0;
                 const dicho = "La mesa " + m.mesa + " de " + m.categoria + " no tiene un árbitro con enlace vigente en la Mesa del árbitro: " +
                     (n ? "se le avisó al reloj del principal." : "tampoco hay un celular del principal que reciba las llamadas. Ve tú o manda a alguien.");
                 window.PareoDGTPagina && PareoDGTPagina.anotar("Mesa " + m.mesa + " de " + m.categoria + " sin árbitro con enlace: la llamada fue al principal (" + n + " aparato" + (n === 1 ? "" : "s") + ").", n ? {} : { error: true });
+                incidente((n ? "Se llamó al principal (la mesa no tiene árbitro con enlace): " : "Se quiso llamar, pero no había árbitro de la mesa ni celular del principal: ") + (MOTIVOS[motivo] || MOTIVOS.mirar) + ".", m);
                 return dicho;
             }
         } catch (e) {
             return "No se pudo llamar: " + (e && e.message ? e.message : e) + ". Llama por radio o ve a la mesa.";
         }
+    }
+
+    function incidente(texto, m) {
+        document.dispatchEvent(new CustomEvent("pareo-dgt:incidente", { detail: { tipo: "llamada", texto, donde: m.categoria + ", mesa " + m.mesa } }));
     }
 
     async function llamar(ev) {

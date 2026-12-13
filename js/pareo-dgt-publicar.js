@@ -10,8 +10,11 @@
      (por el QR de la entrada o el enlace en el chat del club).
    - transmision-dgt.html?e=<slug>&pantalla=entrada: la pantalla de la
      entrada en otra computadora, sin cable desde la de los tableros.
-   Ni jugadas ni nada de la Academia: lo de los tableros no sale por aquí
-   (las jugadas van a Lichess, con su retraso).
+   Nada de la Academia. Desde la novena tanda (13/12/2026) van también las
+   jugadas y el reloj de cada mesa que se transmite, CON EL RETRASO de la
+   transmisión (PareoDGTDirecto.publicoEnVivo): lo mismo que ya muestra
+   Lichess, así que nadie le puede pasar jugadas a un jugador que sigue en su
+   partida. Sin retraso elegido, en vivo, igual que Lichess.
 
    El slug es al azar (12 letras y números) y queda en esta computadora
    (localStorage «pareo-dgt-publico»): el QR impreso sigue sirviendo todo el
@@ -24,9 +27,19 @@
 
     const jugador = (j) => j ? { nombre: String(j.nombre || "").slice(0, 120), elo: Number(j.elo) || 0, puntos: j.puntos == null ? null : Number(j.puntos) } : null;
 
-    // Lo que se publica. torneos: [{ tnr, nombre }]; rondaDe(tnr, n?) como PareoDGTPagina.ronda; inicioDe(pareo) → ms | null.
-    function datosPublicos(titulo, torneos, rondaDe, inicioDe) {
+    const JUGADAS_MAX = 400;
+    // Lo que se publica. torneos: [{ tnr, nombre }]; rondaDe(tnr, n?) como PareoDGTPagina.ronda; inicioDe(pareo) → ms | null;
+    // vivo (opcional): { retrasoMin, mesas: [{ tnr, ronda, mesa, jugadas, resultado, reloj, turno, corre, desde }] }, ya con el retraso.
+    function datosPublicos(titulo, torneos, rondaDe, inicioDe, vivo) {
         const categorias = [];
+        const deVivo = new Map(((vivo && vivo.mesas) || []).map((v) => [v.tnr + "|" + v.ronda + "|" + v.mesa, v]));
+        const conVivo = (tnr, n, m) => {
+            const v = deVivo.get(tnr + "|" + n + "|" + m.mesa);
+            if (!v || !m.negras) return m;
+            const seg = (x) => x == null ? null : Math.max(0, Math.round(Number(x)) || 0);
+            return Object.assign(m, { jugadas: (v.jugadas || []).slice(0, JUGADAS_MAX).map((x) => String(x).slice(0, 10)), reloj: v.reloj ? { w: seg(v.reloj.w), b: seg(v.reloj.b) } : null,
+                turno: v.turno === "b" ? "b" : "w", corre: !!v.corre, desde: v.corre && Number(v.desde) ? Math.round(Number(v.desde)) : null, final: ["1-0", "0-1", "1/2-1/2"].includes(v.resultado) ? v.resultado : "*" });
+        };
         for (const c of torneos || []) {
             const ult = rondaDe(c.tnr);
             if (!ult) continue;
@@ -37,12 +50,14 @@
                 rondas.push({
                     ronda: n, inicio: inicioDe(r.pareo) || null,
                     lichess: r.lichess && /^https:\/\/lichess\.org\//.test(r.lichess.url || "") ? r.lichess.url : null,
-                    mesas: (r.pareo.mesas || []).map((m) => ({ mesa: m.mesa, blancas: jugador(m.blancas), negras: jugador(m.negras), sinRival: m.negras ? "" : String(m.sinRival || "").slice(0, 40), resultado: String(m.resultado || "").slice(0, 12) })),
+                    mesas: (r.pareo.mesas || []).map((m) => conVivo(c.tnr, n, { mesa: m.mesa, blancas: jugador(m.blancas), negras: jugador(m.negras), sinRival: m.negras ? "" : String(m.sinRival || "").slice(0, 40), resultado: String(m.resultado || "").slice(0, 12) })),
                 });
             }
             if (rondas.length) categorias.push({ tnr: c.tnr, nombre: c.nombre, rondas });
         }
-        return { titulo: String(titulo || "").trim().slice(0, 120) || "Torneo", categorias };
+        const out = { titulo: String(titulo || "").trim().slice(0, 120) || "Torneo", categorias };
+        if (vivo) out.retrasoMin = Math.max(0, Math.round(Number(vivo.retrasoMin) || 0));
+        return out;
     }
 
     function slugNuevo() {
@@ -68,7 +83,8 @@
 
     function datosAhora() {
         const P = API();
-        return datosPublicos($("publico-titulo").value, P ? P.torneos() : [], (tnr, n) => P.ronda(tnr, n), (p) => PareoDGT.inicioRonda(p.fecha, p.hora));
+        const D = window.PareoDGTDirecto;
+        return datosPublicos($("publico-titulo").value, P ? P.torneos() : [], (tnr, n) => P.ronda(tnr, n), (p) => PareoDGT.inicioRonda(p.fecha, p.hora), D && D.publicoEnVivo ? D.publicoEnVivo() : null);
     }
 
     async function publicar(forzar) {

@@ -21927,6 +21927,82 @@ sigue la partida), el aviso sin red, el PGN de respaldo con la jugada hecha
 sin red, y que al volver Lichess la recibe. Si no se mueve la partida
 guardada, o si se quita la detección de la falta de red, la prueba falla.
 
+#### La novena tanda: mapa del salón, avisos por sector, jugadas para las familias, acta de incidentes y relojes en la entrada
+
+El dueño la pidió el 13/12/2026 («si todas»), después de la octava. Seis
+piezas; cinco van juntas, sin tocar la base. La sexta, «Avísame cuando
+termine» (un aviso al celular de la familia cuando termina la partida de su
+jugador), necesita tablas nuevas y va aparte, con su migración autorizada.
+
+- **Mapa del salón** (`js/pareo-dgt-mapa.js`). Un aviso dice «Tablero 37» y
+  había que buscar dónde estaba esa mesa. El mapa dibuja las mesas como están
+  en el salón, cada una con su estado (el mismo de la lista, con las mismas
+  clases ya medidas) ESCRITO además del color, y «⚠» si tiene aviso; tocarla
+  la abre en el panel de la mesa. El plano se escribe una vez, una fila del
+  salón por línea («Abierto 1-10», «Sub-12 1-6, Sub-14 1-4», «10-1» si la
+  fila va al revés), con el principio del nombre de la categoría sin importar
+  tildes ni mayúsculas; si el principio sirve para dos categorías, lo dice en
+  vez de adivinar. Sin plano, una fila por categoría de a 10. El plano no
+  viaja en la copia a otra computadora: son tres líneas.
+- **Los avisos, a la tablet del árbitro de cada sector**
+  (`js/pareo-dgt-sectores.js`). Los avisos de una mesa solo se veían en la
+  computadora de los tableros. Con la casilla, cada aviso NUEVO (pieza que no
+  cuadra, partida que no arrancó, tablero sin respuesta, bandera, reloj
+  detenido, resultado que no cuadra) le llega solo al árbitro que cubre esa
+  mesa con su enlace de la Mesa del árbitro: el mismo camino de «Llamar al
+  árbitro de esta mesa» (`llamarA` con `{ soloArbitro: true }`), con su
+  «Entendido» en la tablet. Tres cosas que se probaron y no servían así:
+  - Mandar el aviso apenas aparece: al asignar los tableros, uno pasa un
+    instante por la mesa 1 (al elegir la categoría) y el aviso de «no
+    arrancó» le llegaba al árbitro de la mesa 1. Ahora se manda solo si sigue
+    ahí, en la misma mesa, 15 s después (lo que se arregla en esos segundos
+    tampoco molesta a nadie). La clave para no repetir lleva la mesa.
+  - Mandar los que ya estaban al marcar la casilla: sería una ráfaga. Solo
+    los que aparecen después.
+  - Que una mesa sin árbitro con enlace fuera al reloj del principal, como la
+    llamada a mano: con avisos automáticos, el principal recibiría todo. Queda
+    en la pantalla, como siempre.
+  Los cortes de cadena (varias mesas) no se mandan: son del técnico.
+- **Las jugadas y el reloj en «Sigue a tu jugador»**. `PareoDGTDirecto.publicoEnVivo()`
+  arma, de cada mesa que se transmite, las jugadas y lo que le queda a cada
+  uno, CON EL RETRASO de la transmisión (`partidaHace`, el mismo de la sala y
+  de Lichess), y `js/pareo-dgt-publicar.js` lo sube con lo demás. Así la
+  página pública muestra la partida (un tablero en SVG desde el lado del
+  jugador, la última jugada y todas en letras españolas, y el reloj de cada
+  uno) sin adelantar nada: lo que no llegó a Lichess tampoco llega aquí. Del
+  reloj se sube lo que le quedó a cada uno en su última jugada y `desde`, la
+  hora en que empezó a pensar el que está en turno (ya corrida por el
+  retraso); cada pantalla le descuenta sola lo que lleva pensando
+  (`PareoDGTEntrada.relojesAhora`). Al principio se subía el reloj ya
+  descontado, y como cambiaba cada segundo, la fila se volvía a subir cada
+  30 s aunque nadie moviera: así solo cambia con una jugada. La hora es la de
+  la computadora de los tableros contra la del celular: si una está corrida
+  unos segundos, el reloj también; para la familia alcanza. Esto cambia lo que dice
+  el comentario de la migración `pareo_dgt_publico` («ni jugadas»): la tabla
+  es la misma y su `datos` admite cualquier objeto; las jugadas que van son
+  las que ya publica Lichess. La migración no se tocó (los comentarios van
+  antes de aplicar).
+- **Acta de incidentes en PDF** (`js/pareo-dgt-acta.js`). Para el informe a
+  la federación y para un reclamo: cada aviso (una vez por clave y lugar, con
+  la hora en que apareció y solo si siguió ahí 15 s, por lo mismo de los
+  sectores), cada llamada a un árbitro (a mano o automática) y cada cambio de
+  tablero de repuesto (el evento `pareo-dgt:incidente`). Se guarda en
+  `localStorage` «pareo-dgt-acta», que va en la copia a otra computadora; en
+  el ensayo de la sala no se anota nada. El PDF sale con `js/reporte-pdf.js`
+  y la marca de agua, con el resumen por tipo, la lista hora por hora en hora
+  de Costa Rica y el espacio para el nombre y la firma del principal. Dice
+  que un aviso es lo que vio el tablero y que la decisión es del árbitro.
+- **Relojes en la pantalla de la entrada**. Columna «Reloj» con lo de cada uno
+  y «▸» en el que piensa, en las mesas que se transmiten, con el retraso
+  (también es para el público). Antes de la primera jugada que ya ve el
+  público no hay nada que mostrar (el reloj vivo del tablero sería adelantar),
+  así que la columna sale solo si alguna mesa de esa pantalla tiene reloj. Lo
+  mismo en la entrada desde otra computadora (`transmision-dgt.html`).
+
+Verificador: `verificar-pareo-dgt-lector.js` (`pruebaNovenaLogica`,
+`pruebaOnce` y lo nuevo de `pruebaFamilias`). Se rompió a propósito cada
+pieza y saltó su prueba.
+
 #### La octava tanda: cámara automática, paquete del día, estadísticas, «Sigue a tu jugador», la partida que no arrancó y la entrada en otra computadora
 
 El dueño la pidió el 10/12/2026 («haz todas»), después de la séptima. Seis

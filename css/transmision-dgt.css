@@ -11,6 +11,19 @@
 .dark .td-tabla td { border-bottom-color: rgb(var(--c-brand-800, 36 59 83)); }
 .td-tabla .yo { font-weight: 700; }
 
+/* El tablero de «Su partida»: las casillas de siempre del sitio (#f0d9b5 y #b58863) y las
+ * piezas rellenas con un borde del color contrario, como en las imágenes para redes
+ * (js/pareo-dgt-imagenes.js): una pieza blanca (#fff con borde #111827) se distingue en las
+ * dos casillas por el borde (#111827 sobre #f0d9b5 12,9; sobre #b58863 5,6), y una negra
+ * (#111827) da 12,9 y 5,6. Es un objeto gráfico grande: basta 3 (WCAG 1.4.11), y el blanco
+ * sobre la casilla oscura da 3,2. La posición va también escrita para el lector de pantalla. */
+.td-tablero { width: min(100%, 22rem); aspect-ratio: 1; }
+.td-tablero svg { width: 100%; height: 100%; display: block; border-radius: .25rem; }
+.td-pieza { font-size: .82px; text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke-width: .05px; font-family: "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2", serif; }
+.td-blanca { fill: #fff; stroke: #111827; }
+.td-negra { fill: #111827; stroke: #f9fafb; }
+.tdp-tabla .c { width: 9em; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 /* La pantalla de la entrada: ocupa todo, encima de la página. */
 body.td-entrada { overflow: hidden; }
 body.td-entrada #td-pantalla { position: fixed; inset: 0; z-index: 200; background: #0b1a2b; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
