@@ -683,6 +683,7 @@
         const neutra = caraNeutra();
         if (neutra) document.documentElement.setAttribute("data-marca", "ajedrez-integral");
         else document.documentElement.removeAttribute("data-marca");
+        document.documentElement.removeAttribute("data-marca-pendiente");
         for (const o of document.querySelectorAll("#a-vence option[data-solo-marca]")) { o.hidden = neutra; o.disabled = neutra; }
         const vence = $("a-vence");
         if (!vence.dataset.tocado) { vence.value = neutra ? "fecha" : "torneo"; vence.dispatchEvent(new Event("cara")); }
@@ -697,7 +698,7 @@
 
     async function cargarTorneos() {
         const { data, error } = await sb.from("centroamericano_torneos").select("tnr, nombre, categoria, rama, orden, sid_en_boveda, clave_puesta, acceso_tnr, prueba, evento, archivado, ritmo, fuente, pareo_id").order("orden");
-        if (error) { avisar("No se pudieron leer los torneos: " + error.message, true); return; }
+        if (error) { document.documentElement.removeAttribute("data-marca-pendiente"); avisar("No se pudieron leer los torneos: " + error.message, true); return; }
         pruebas = new Set((data || []).filter((t) => t.prueba).map((t) => t.tnr));
         eventoDe = new Map((data || []).map((t) => [t.tnr, t.evento || EVENTO_VIEJO]));
         tnrsAbiertos = new Set((data || []).filter((t) => !t.archivado).map((t) => t.tnr));
