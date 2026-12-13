@@ -608,10 +608,21 @@
       th.className = "px-3 py-2 text-left text-sm font-bold bg-brand-100 text-brand-800 dark:bg-brand-800 dark:text-brand-100";
       th.textContent = sec.titulo + " (" + suyas.length + ")";
       cab.append(th); tb.append(cab);
+      // Los listos vienen escondidos (pedido del dueño, 12/12/2026): se muestran solo si se pide.
+      if (sec.k === "listos") {
+        const b = document.createElement("button"); b.type = "button";
+        b.className = "ml-3 text-xs font-semibold underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+        b.setAttribute("aria-expanded", verListos ? "true" : "false");
+        b.textContent = verListos ? "Ocultar" : "Mostrar";
+        b.addEventListener("click", () => { verListos = !verListos; pintar(); });
+        th.append(b);
+        if (!verListos) return;
+      }
       suyas.forEach((x) => filaDe(x, tb));
     });
   }
 
+  let verListos = false;
   const SECCIONES = [
     { k: "listos", titulo: "Jugadores verificados y aceptados" },
     { k: "pendientes", titulo: "Jugadores con algo pendiente" },
