@@ -972,7 +972,7 @@ const CONTRASTE = `(sel) => {
     await p.click('#mis-pareos [data-ronda="1"]');
     igual("una ronda anterior: los pareos de entonces con su resultado, en los dos torneos, y la pestaña elegida marcada", await p.evaluate(() => [[...document.querySelectorAll("#mis-pareos .cam-mp-torneo")].map((t) => [...t.querySelectorAll("tbody tr")].map((r) => r.dataset.mesa + ":" + r.children[1].textContent + " – " + r.children[2].textContent + " " + r.children[3].textContent)), document.querySelector('#mis-pareos [data-ronda="1"]').getAttribute("aria-pressed")]),
         [[["1:Pérez Mora, Ana – Rojas Vega, Lía 1-0", "2:Solís Arce, Eva – Mora Cruz, Isa ½-½", "3:Vargas Ríos, Zoe – Núñez Soto, Mía 0-1"], ["5:Castro Vega, Luis – Jiménez Mora, Sofía 0-1", "6:Solano Brenes, Diego – Mora Ugalde, Camila 1-0"]], "true"]);
-    igual("dice de cuándo son los datos y los pide a la función con el token, solo leyendo", await p.evaluate(() => [/^Actualizado hace \d+ s$/.test(document.getElementById("mp-estado").textContent), window.__llamadas.filter((l) => l.body.action === "mis_pareos").every((l) => /^[0-9a-f]{64}$/.test(l.body.token) && Object.keys(l.body).sort().join() === "action,token")]), [true, true]);
+    igual("dice de cuándo son los datos y los pide a la función con el token, solo leyendo", await p.evaluate(() => [/^Actualizado hace \d+ s$/.test(document.getElementById("mp-estado").textContent), window.__llamadas.filter((l) => l.body.action === "mis_pareos").every((l) => /^[0-9a-f]{64}$/.test(l.body.token) && Object.keys(l.body).filter((k) => k !== "bateria").sort().join() === "action,token")]), [true, true]);   // la batería de la tablet va en todo pedido (verificar-centroamericano-bateria.js)
 
     // La foto de las planillas de una ronda ANTERIOR, por si al árbitro se le pasó alguna.
     console.log("\n=== «Mis pareos»: la foto de las planillas de una ronda anterior ===");
@@ -1896,7 +1896,10 @@ const CONTRASTE = `(sel) => {
     await q.keyboard.press("ArrowLeft");
     igual("los enlaces salen en una tabla, agrupados por torneo y ordenados por mesa; el que no tiene nombre lo dice", await q.$$eval("#asignaciones tr:not(.cam-grupo-ritmo)", (l) => l.map((tr) => tr.classList.contains("cam-grupo-torneo") ? tr.textContent : [tr.children[0].textContent, tr.children[1].textContent, tr.dataset.nombrado])),
         ["Sub-10 Absoluto — 2 enlaces", ["Ana ÁrbitraK7M2-9QXA", "1 a 15", "si"], ["Árbitro 1N3P5-R7TWPor definir", "16 a 30", "no"]]);
-    igual("cada uno dice si está conectado ahora o que no ha abierto el enlace", await q.$$eval("#asignaciones .cam-conectado", (l) => l.map((x) => [x.dataset.enLinea, x.textContent.replace("🆘", "").trim().split("\n")[0].slice(0, 40)])), [["si", "● Conectado ahora"], ["no", "Todavía no ha abierto el enlace"]]);
+    igual("cada uno dice si está conectado ahora o que no ha abierto el enlace", await q.$$eval("#asignaciones .cam-conectado", (l) => l.map((x) => [x.dataset.enLinea, x.firstChild.textContent.trim()])), [["si", "● Conectado ahora"], ["no", "Todavía no ha abierto el enlace"]]);
+    igual("y la batería de la tablet que está conectada: con 15 % y sin cargador, en rojo y escrito (la otra no la mandó)",
+      await q.$$eval("#asignaciones .cam-bateria", (l) => l.map((x) => [x.closest("tr").dataset.id, x.dataset.bateria, x.textContent, x.checkVisibility()])),
+      [["asig-ana", "baja", "🔋 Tablet: 15 %, sin cargador: que la conecte ya.", true]]);
     await q.click('#asignaciones tr[data-id="asig-ana"] [data-accion="qr"]');
     await q.waitForSelector("dialog.cam-dialogo[open] svg");
     igual("«QR y enlace» abre el QR grande con la marca de Ajedrez Integral al centro, su WhatsApp y su enlace", await q.evaluate(() => { const d = document.querySelector("dialog.cam-dialogo"); return [!!d.querySelector('svg image[data-marca="ajedrez-integral"]'), /centroamericano-arbitro\.html#a{64}$/.test(d.querySelector('[data-accion="abrir"]').href), decodeURIComponent(d.querySelector('[data-accion="whatsapp"]').href).includes("tus mesas del Centroamericano (Sub-10 Absoluto, mesas 1 a 15)")]; }), [true, true, true]);

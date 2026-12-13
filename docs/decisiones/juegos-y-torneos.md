@@ -21959,10 +21959,8 @@ con los tableros de verdad y aguantar cinco días seguidos.
   del principal como un corte de cadena (`bateria-pc-baja`: si la
   computadora se apaga, se corta todo). Entra a la lista por
   `PareoDGTDirecto.agregarAlertas()`, para no meter la batería dentro de
-  `pareo-dgt-directo.js`. **La batería de las tablets de los árbitros no
-  está**: llegarle al principal necesita guardarla en la base (una columna
-  en `centroamericano_asignaciones` que escriba `centroamericano-mesa`), y
-  eso es una migración que autoriza el dueño.
+  `pareo-dgt-directo.js`. La de las tablets de los árbitros va aparte,
+  en la Mesa (abajo).
 - **Bitácora de cortes** (`js/pareo-dgt-cortes.js`). Cada corte de
   internet (`PareoDGTDirecto.sinRed()`), de una cadena (los avisos
   `corte-…`) o de un tablero (`sin-respuesta-…`), con su hora de inicio y
@@ -21976,6 +21974,35 @@ con los tableros de verdad y aguantar cinco días seguidos.
 Verificador: `verificar-pareo-dgt-lector.js` (`pruebaDecimaLogica` y
 `pruebaDoce`; `pruebaEnsayoYSala` apaga lo automático para probar lo que
 marca una persona). Se rompió a propósito cada pieza y saltó su prueba.
+
+#### La batería de las tablets de los árbitros
+
+Pedida el 13/12/2026 junto con la décima tanda; la migración
+`centroamericano_bateria_tablet` la autorizó el dueño ese día.
+
+- La tablet (`js/centroamericano-arbitro.js`) manda `{ nivel, cargando }`
+  de `navigator.getBattery()` **en cada pedido** a `centroamericano-mesa`.
+  No es un pedido aparte: con 15 tablets pidiendo `leer` cada pocos
+  segundos, uno más por tablet se nota. En Safari no hay `getBattery` y
+  no va nada.
+- La función la guarda en `centroamericano_asignaciones` (`bateria`,
+  `cargando`, `bateria_en`) **con la misma escritura de `ultimo_uso`**,
+  cada 20 s como mucho, salvo que sea urgente (`bateria.ts`, `urgente()`):
+  la primera vez, al desenchufar o enchufar, o al bajar a 20 % sin
+  cargador. Solo acepta un entero de 0 a 100 y un sí o no. Nadie más la
+  escribe (`authenticated` solo tiene SELECT) y no va a la auditoría:
+  `interno.auditar()` de esa tabla solo anota lo que reparte acceso.
+- La Mesa del principal (pestaña de los árbitros) la muestra debajo de
+  «● Conectado ahora», solo de la tablet conectada y si se leyó en los
+  últimos 5 min (`CentroamericanoMesas.bateriaTablet()`): una lectura
+  vieja no se muestra como si fuera de ahora. Baja (sin cargador y 20 % o
+  menos) va en rojo y escrita: «sin cargador: que la conecte ya».
+
+Verificador: `verificar-centroamericano-bateria.js` (lo de la función, la
+tablet, la Mesa y la base) y la celda en
+`verificar-centroamericano-mesas-pagina.js`. Las comprobaciones que exigían
+que un pedido llevara solo `action` y `token` ahora dejan pasar
+`bateria`.
 
 #### La novena tanda: mapa del salón, avisos por sector, jugadas para las familias, acta de incidentes y relojes en la entrada
 

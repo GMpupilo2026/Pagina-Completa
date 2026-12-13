@@ -112,6 +112,7 @@ import { conRival, fedDe, fedsDe, sinRival } from "./inscritos-fed.ts";
 import { A_PAREO, ARTICULO_PAREO, DE_PAREO, filaCola, leerPareo, type LecturaPareo } from "./fuente-pareo.ts";
 import { limpiarEnvio } from "./pareo-adjuntos.ts";
 import { tocar } from "./toque-vivo.ts";
+import { leerBateria, urgente } from "./bateria.ts";
 import { llamarAlPrincipal } from "./llamar-principal.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -203,7 +204,7 @@ Deno.serve(async (req) => {
   // La asignación: de quién es el token, qué torneo y qué mesas.
   const { data: a } = await servicio
     .from("centroamericano_asignaciones")
-    .select("id, tnr, arbitro, nombrado, persona, mesa_desde, mesa_hasta, vence, revocada, ultimo_uso, concluyo_en, concentracion, todas_las_mesas, centroamericano_torneos(nombre, categoria, rama, prueba, evento, fuente, pareo_id, centroamericano_eventos(marca))")
+    .select("id, tnr, arbitro, nombrado, persona, mesa_desde, mesa_hasta, vence, revocada, ultimo_uso, bateria, cargando, concluyo_en, concentracion, todas_las_mesas, centroamericano_torneos(nombre, categoria, rama, prueba, evento, fuente, pareo_id, centroamericano_eventos(marca))")
     .eq("token", token)
     .maybeSingle();
   if (!a) return json({ error: "Este enlace no es válido. Pídele a la organización que te mande el QR de nuevo." }, 404);
@@ -266,11 +267,16 @@ Deno.serve(async (req) => {
       abiertas: pedidos.filter((f) => f.estado === "abierto").map((f) => f.mesa),
     };
   };
-  // Cuándo se usó por última vez (para que la organización vea quién está conectado).
+  // Cuándo se usó por última vez (para que la organización vea quién está conectado), y la batería de la tablet si la
+  // mandó (ver bateria.ts): con la misma escritura cada 20 s, o enseguida si se desenchufó o bajó a 20 %.
+  const bateria = leerBateria(cuerpo.bateria);
   const visto = () => {
-    if (!a.ultimo_uso || Date.now() - new Date(a.ultimo_uso).getTime() > 20_000) {
-      servicio.from("centroamericano_asignaciones").update({ ultimo_uso: new Date().toISOString() }).eq("id", a.id).then(() => {});
-    }
+    const toca = !a.ultimo_uso || Date.now() - new Date(a.ultimo_uso).getTime() > 20_000;
+    if (!toca && !(bateria && urgente(a, bateria))) return;
+    const ahora = new Date().toISOString();
+    const cambio: Record<string, unknown> = { ultimo_uso: ahora };
+    if (bateria) Object.assign(cambio, { bateria: bateria.nivel, cargando: bateria.cargando, bateria_en: ahora });
+    servicio.from("centroamericano_asignaciones").update(cambio).eq("id", a.id).then(() => {});
   };
 
   // Las líneas del registro de una partida o de toda la ronda dentro del rango.

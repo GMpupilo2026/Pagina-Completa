@@ -115,11 +115,17 @@
     // estado) y `red` (si fue la señal). Un error del servidor SIN mensaje nuestro (la función no arrancó,
     // un 503…) nunca se toma por una respuesta buena. La función contesta con un error legible aun en
     // 4xx/5xx: se lee el cuerpo.
+    // La batería de la tablet va en cada pedido: la función la guarda y el principal la ve en la Mesa antes de que la
+    // tablet se apague a media ronda (supabase/functions/centroamericano-mesa/bateria.ts). Sin getBattery (Safari), no va.
+    let bateria = null;
+    if (navigator.getBattery) navigator.getBattery().then((b) => { bateria = b; }).catch(() => { /* sin batería */ });
+    const datosBateria = () => (bateria && typeof bateria.level === "number" ? { nivel: Math.round(bateria.level * 100), cargando: !!bateria.charging } : undefined);
+
     async function llamar(accion, cuerpo, ms) {
         let reloj;
         const espera = new Promise((_, no) => { reloj = setTimeout(() => no(Object.assign(new Error("La señal tardó demasiado en contestar."), { red: true })), ms); });
         let r;
-        try { r = await Promise.race([sb.functions.invoke("centroamericano-mesa", { body: Object.assign({ action: accion, token: token() }, cuerpo || {}) }), espera]); }
+        try { r = await Promise.race([sb.functions.invoke("centroamericano-mesa", { body: Object.assign({ action: accion, token: token(), bateria: datosBateria() }, cuerpo || {}) }), espera]); }
         finally { clearTimeout(reloj); }
         let { data, error } = r;
         const estadoHttp = error && error.context && error.context.status;

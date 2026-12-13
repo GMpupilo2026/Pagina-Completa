@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261213171545
+# al-dia-con: 20261213185217
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -781,6 +781,9 @@ columna  centroamericano_apoyo_llamadas.estado  text
 columna  centroamericano_apoyo_llamadas.id  uuid
 columna  centroamericano_apoyo_llamadas.texto  text
 columna  centroamericano_asignaciones.arbitro  text
+columna  centroamericano_asignaciones.bateria  smallint
+columna  centroamericano_asignaciones.bateria_en  timestamp with time zone
+columna  centroamericano_asignaciones.cargando  boolean
 columna  centroamericano_asignaciones.codigo  text
 columna  centroamericano_asignaciones.concentracion  boolean
 columna  centroamericano_asignaciones.concluyo_en  timestamp with time zone
