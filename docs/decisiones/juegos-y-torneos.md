@@ -12869,6 +12869,33 @@ los tableros (LiveChess Cloud, el mismo de «Los tableros por LiveChess, sin atr
 Probado contra la base y LiveChess de verdad (con un enlace de prueba de 2 horas): 220 partidas terminadas pendientes de
 las rondas 1 a 5, las primeras analizadas y guardadas en la pantalla real, y las dos copias encontradas así.
 
+#### La copia privada para Fair Play
+
+La mesa de árbitros ya lee la copia privada de Lichess de Pareo para DGT (la casilla «También una copia privada sin
+atraso», «La transmisión sin atraso para los árbitros»). Fair Play también la lee, para las mesas que no tienen
+LiveChess ni planilla: son las de los tableros DGT transmitidos con Pareo.
+
+- **El orden de las fuentes** lo decide un solo lugar, `leerJuego()` en `centroamericano-fair-play/index.ts`: LiveChess,
+  después la planilla leída, después la copia privada. La evaluación que manda la pantalla (`vivo_guardar`) vuelve a
+  leer con la MISMA función, así que una partida de Lichess se mide con la partida que se evaluó.
+- **`lichess-privada.ts`** lee la clave y el enlace de la bóveda (`centroamericano_vivo_leer`, solo `service_role`), las
+  rondas de cada torneo del enlace y el PGN de cada ronda (`/api/broadcast/round/<id>.pgn`). La partida se busca por los
+  dos nombres con la regla de siempre (`mismoJugador`) y solo si está terminada (`1-0`, `0-1`, `1/2-1/2`); una partida
+  que sigue (`*`) no se toma. Sin reloj, como la planilla.
+- **Pocas lecturas**: a lo sumo 6 rondas por pedido (`MAX_RONDAS_LICHESS`), la más nueva primero; cada PGN se guarda en
+  memoria 60 s. La clave nunca sale de la función.
+- **La fuente** queda como `lichess` (la base ya lo permitía en `centroamericano_fp_analisis.fuente`), y la pantalla lo
+  dice «Lichess».
+- **El tablero sin limpiar** se revisa igual que en LiveChess: la misma mesa de la ronda anterior (con la etiqueta
+  `Board` del PGN). Si Pareo no escribe `Board`, no hay con qué comparar y la guarda no se aplica; eso hay que mirarlo
+  con una transmisión real.
+- **Lo que falta probar**: no hay una transmisión privada real con la que correr esto, y el cableado de `vivoPendientes`
+  solo se comprobó por tipos (`deno check` marca errores que ya estaban en `analisis.ts`, no en lo nuevo). El analizador
+  de PGN y la búsqueda de partidas se prueban con un doble de Lichess en
+  `herramientas/verificar-centroamericano-fair-play-privada.js` (sin red ni navegador; rompiendo la regla de «*», salta).
+- **Deuda**: `centroamericano-mesas-vivo` tiene su propia copia de la lista de torneos (`torneos()`). Se dejó así para no
+  volver a desplegar la función de las tablets en pleno torneo; unificarlas es un cambio aparte.
+
 #### El detector de Fair Play, jugada por jugada
 
 El mismo 4/11 el dueño pidió «nuestro propio módulo de análisis de trampa», donde cada análisis venga **explicado de forma
