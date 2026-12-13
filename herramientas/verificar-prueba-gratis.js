@@ -1,4 +1,4 @@
-/* La prueba gratis de 3 días: que se pueda entrar sin correo y que se cierre
+/* La prueba gratis de 5 días: que se pueda entrar sin correo y que se cierre
  * sola.
  *
  * Lo que se rompe acá se rompe callado, y siempre hacia el mismo lado —acceso
@@ -12,7 +12,7 @@
  *  - La Edge Function crea la cuenta abierta y la activación falla: una cuenta
  *    sin fila de prueba es una cuenta normal. Por eso nace bloqueada.
  *  - La función deja de preguntar si quien llama administra: cualquiera con
- *    una sesión (o sin ella) se abre pruebas, y la de pedirla por WhatsApp
+ *    una sesión (o sin ella) se abre pruebas, y la de administración
  *    se vuelve decorativa.
  *
  * Esas cuatro se miran leyendo supabase/ (sin red ni base). Lo que decide la
@@ -83,7 +83,8 @@ function pruebaBase() {
   cierto("mi_acceso() sale de acceso_vigente() (no pueden contradecirse)", !!mi && /public\.acceso_vigente\(\)/.test(mi.cuerpo));
   cierto("y dice «prueba» y «prueba_vencida»", !!mi && /'prueba'/.test(mi.cuerpo) && /'prueba_vencida'/.test(mi.cuerpo));
 
-  for (const [fn, firma] of [["public.prueba_gratis_activar", "uuid, text, text, text, text"]]) {
+  for (const [fn, firma] of [["public.prueba_gratis_activar", "uuid, text, text, text, text"],
+      ["public.prueba_autoservicio_activar", "uuid, text, text, text, text"], ["public.prueba_autoservicio_frenar", "text"]]) {
     const d = ultimaDefinicion(fn);
     const revoca = d && new RegExp("revoke\\s+execute\\s+on\\s+function\\s+" + fn.replace(".", "\\.") +
       "\\(" + firma.replace(/, /g, ",\\s*") + "\\)\\s+from\\s+public,\\s*anon,\\s*authenticated", "i").test(d.sql);
@@ -92,6 +93,16 @@ function pruebaBase() {
   const act = ultimaDefinicion("public.prueba_gratis_activar");
   cierto("prueba_gratis_activar() exige la versión legal aceptada", !!act && /version_legal_valida/.test(act.cuerpo));
   cierto("y solo marca una cuenta recién creada (no le pone corte a un alumno viejo)", !!act && /created_at\s*>\s*now\(\)/.test(act.cuerpo));
+  // Los 5 días: la prueba de administración y la de autoservicio, las dos desde la base.
+  cierto("prueba_gratis_activar() da 5 días (no 3)", !!act && /interval\s*'5 days'/.test(act.cuerpo) && !/interval\s*'3 days'/.test(act.cuerpo));
+  const auto = ultimaDefinicion("public.prueba_autoservicio_activar");
+  cierto("prueba_autoservicio_activar() da 5 días y origen 'autoservicio'",
+    !!auto && /interval\s*'5 days'/.test(auto.cuerpo) && /'autoservicio'/.test(auto.cuerpo));
+  cierto("prueba_autoservicio_activar() exige la versión legal y una cuenta recién creada",
+    !!auto && /version_legal_valida/.test(auto.cuerpo) && /created_at\s*>\s*now\(\)/.test(auto.cuerpo));
+  const frenar = ultimaDefinicion("public.prueba_autoservicio_frenar");
+  cierto("prueba_autoservicio_frenar() pasa por el freno de envíos públicos (tipo 'prueba')",
+    !!frenar && /frenar_envio_publico\('prueba',\s*'autoservicio'/.test(frenar.cuerpo));
 }
 
 function pruebaFuncion() {
@@ -110,6 +121,21 @@ function pruebaFuncion() {
   cierto("usa el usuario sin buzón compartido (usuario-alumno.ts)", /from "\.\/usuario-alumno\.ts"/.test(ts));
   cierto("funciones-armar.js la arma con usuario-alumno.ts",
     /"prueba-gratis":\s*\["usuario-alumno\.ts"\]/.test(leer("herramientas/funciones-armar.js")));
+
+  // La de autoservicio: sin sesión (verify_jwt en false), sin fechas y con 5 días en la base.
+  const tsa = leer("supabase/functions/prueba-autoservicio/index.ts");
+  const posA = (re) => tsa.search(re);
+  const frenoA = posA(/rpc\("prueba_autoservicio_frenar"/), crearA = posA(/auth\.admin\.createUser\(/), activarA = posA(/rpc\("prueba_autoservicio_activar"/);
+  cierto("prueba-autoservicio: el freno va ANTES de crear la cuenta, y la activación DESPUÉS",
+    frenoA >= 0 && frenoA < crearA && crearA < activarA);
+  cierto("prueba-autoservicio: la cuenta nace bloqueada y se desbloquea solo después de guardar el vencimiento",
+    /createUser\(\{[\s\S]*?ban_duration:\s*"876000h"/.test(tsa) && activarA < posA(/ban_duration:\s*"none"/));
+  cierto("prueba-autoservicio: si la activación falla, la cuenta se borra", /activarError[\s\S]{0,160}deleteUser\(id\)/.test(tsa));
+  cierto("prueba-autoservicio: no tiene fechas (la prueba vale todos los días)", !/cuentas_invitado_abiertas|1 al 9|noviembre/.test(tsa));
+  cierto("funciones-armar.js arma prueba-autoservicio con usuario-alumno.ts",
+    /"prueba-autoservicio":\s*\["usuario-alumno\.ts"\]/.test(leer("herramientas/funciones-armar.js")));
+  cierto("funciones-desplegadas.txt la anota con verify_jwt en false",
+    /^prueba-autoservicio\s+false\b/m.test(leer("supabase/esquema/funciones-desplegadas.txt")));
 }
 
 /* ==================================================================
@@ -117,7 +143,7 @@ function pruebaFuncion() {
    ================================================================== */
 function clienteFalso(cfg) {
   return `
-window.__rpc = []; window.__login = [];
+window.__rpc = []; window.__login = []; window.__fn = [];
 window.SUPABASE_URL = "https://falso.supabase.co";
 window.SUPABASE_ANON_KEY = "anon-falsa";
 (function () {
@@ -146,7 +172,7 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
       getSession: () => Promise.resolve({ data: { session: CFG.yo ? { user: { id: CFG.yo }, access_token: "t" } : null } }),
       getUser: () => Promise.resolve({ data: { user: CFG.yo ? { id: CFG.yo } : null } }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
-      signInWithPassword: (c) => { window.__login.push(c); return Promise.resolve({ data: {}, error: CFG.loginFalla ? { message: "x" } : null }); },
+      signInWithPassword: (c) => { window.__login.push(c); if (window.__registrarEntrada) window.__registrarEntrada(c); return Promise.resolve({ data: {}, error: CFG.loginFalla ? { message: "x" } : null }); },
       signOut: () => Promise.resolve({}),
     },
     from: (t) => b(TABLAS[t] || []),
@@ -154,6 +180,17 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
       window.__rpc.push({ n, args: args || null });
       const r = (CFG.rpc || {})[n];
       return b(r === undefined ? null : r);
+    },
+    functions: {
+      invoke: (n, o) => {
+        window.__fn.push({ n, body: (o && o.body) || null });
+        const r = (CFG.funciones || {})[n];
+        if (!r) return Promise.resolve({ data: null, error: { context: { json: () => Promise.resolve({ error: "sin función" }) } } });
+        const [status, body] = r;
+        return Promise.resolve(status >= 400
+          ? { data: null, error: { context: { json: () => Promise.resolve(body) } } }
+          : { data: body, error: null });
+      },
     },
     channel: () => ({ on() { return this; }, subscribe() { return this; }, track() { return Promise.resolve(); }, presenceState: () => ({}) }),
     removeChannel: () => {},
@@ -186,17 +223,60 @@ async function pruebaPagina(browser) {
   const VENCE = "2026-09-28T02:23:54.354561+00:00";
   {
     const { page, errores, pedidos } = await abrir(browser, "prueba-gratis.html", {});
-    const pedir = await page.getAttribute("#prueba-pedir", "href");
-    cierto("sin sesión: el botón pide la prueba por WhatsApp, con el mensaje de interés",
-      await vis(page, "#prueba-pedir") && /^https:\/\/wa\.me\/506\d{8}\?text=/.test(pedir) &&
-        /prueba gratis de 3 días/.test(decodeURIComponent(pedir.split("?text=")[1])), pedir);
-    igual("y no hay formulario para crearla", await vis(page, "#prueba-form"), false);
+    igual("sin sesión: se ve el alta de autoservicio y NO el botón de WhatsApp ni el formulario de administración",
+      [await vis(page, "#auto-form"), await vis(page, "#prueba-form"), await vis(page, "#prueba-pedir")], [true, false, false]);
     cierto("sin errores en la página", errores.length === 0 && pedidos.length === 0, errores.join(" | "));
     await page.close();
   }
   {
+    const cfg = { funciones: { "prueba-autoservicio": [200, { ok: true, usuario: "ana.rojas", correo: "ana.rojas@alumno.ajedrez-integral.com", vence: VENCE }] } };
+    const { page, errores } = await abrir(browser, "prueba-gratis.html", cfg);
+    await page.click("#auto-enviar");
+    cierto("sin nombre no se llama a la función y se dice por qué", (await page.evaluate(() => window.__fn.length)) === 0 && await vis(page, "#auto-error"));
+    await page.fill("#auto-nombre", "Ana Rojas");
+    await page.fill("#auto-clave", "corta");
+    await page.check("#auto-acepto");
+    await page.click("#auto-enviar");
+    cierto("con la contraseña corta tampoco", /8 caracteres/.test(await page.textContent("#auto-error")));
+    await page.fill("#auto-clave", "torrealfil42");
+    await page.uncheck("#auto-acepto");
+    await page.click("#auto-enviar");
+    cierto("ni sin aceptar los Términos y la Política", /acepta/.test(await page.textContent("#auto-error")) && (await page.evaluate(() => window.__fn.length)) === 0);
+    await page.check("#auto-acepto");
+    await page.click("#auto-enviar");
+    await page.waitForSelector("#auto-lista:not(.hidden)");
+    const legal = await page.evaluate(() => window.LegalVersion);
+    const llamada = await page.evaluate(() => window.__fn[0]);
+    igual("llama a prueba-autoservicio con nombre, contraseña y las versiones legales", llamada,
+      { n: "prueba-autoservicio", body: { nombre: "Ana Rojas", contrasena: "torrealfil42", privacidad_version: legal.PRIVACIDAD, terminos_version: legal.TERMINOS } });
+    igual("enseña el usuario que devolvió el servidor y la contraseña",
+      [(await page.textContent("#auto-usuario")).trim(), (await page.textContent("#auto-clave-lista")).trim()], ["ana.rojas", "torrealfil42"]);
+    cierto("y hasta cuándo dura", (await page.textContent("#auto-vence")).trim().length > 0);
+    igual("el formulario se oculta al crearla", await vis(page, "#auto-form"), false);
+    const entradas = [];
+    await page.exposeFunction("__registrarEntrada", (c) => entradas.push(c));
+    await page.route("**/clases.html", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>clases</title>" }));
+    await page.click("#auto-entrar");
+    await page.waitForURL(/clases\.html/);
+    igual("«Entrar a la Academia» inicia sesión con el correo y la contraseña de la cuenta y va a las clases",
+      entradas[0], { email: "ana.rojas@alumno.ajedrez-integral.com", password: "torrealfil42" });
+    cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+    await page.close();
+  }
+  {
+    const cfg = { funciones: { "prueba-autoservicio": [429, { error: "Llegaron demasiados envíos seguidos desde tu conexión." }] } };
+    const { page } = await abrir(browser, "prueba-gratis.html", cfg);
+    await page.fill("#auto-nombre", "Ana Rojas");
+    await page.check("#auto-acepto");
+    await page.click("#auto-enviar");
+    await page.waitForFunction(() => !document.getElementById("auto-enviar").disabled);
+    cierto("el freno del servidor se enseña tal cual", /demasiados envíos/.test(await page.textContent("#auto-error")));
+    await page.close();
+  }
+  {
     const { page } = await abrir(browser, "prueba-gratis.html", { yo: "u-ana", rpc: { soy_admin: false } });
-    igual("con sesión de alumno tampoco se ve el formulario", [await vis(page, "#prueba-publico"), await vis(page, "#prueba-form")], [true, false]);
+    igual("con sesión de alumno se ve el alta de autoservicio (y no el formulario de administración)",
+      [await vis(page, "#prueba-publico"), await vis(page, "#auto-form"), await vis(page, "#prueba-form")], [true, true, false]);
     await page.close();
   }
   {
@@ -259,9 +339,8 @@ async function pruebaPagina(browser) {
       const a = document.getElementById(id);
       return a ? { href: a.getAttribute("href"), nueva: a.target } : null;
     }));
-    cierto("precios.html pide la prueba por WhatsApp en los cuatro lugares, con el mensaje de interés",
-      enlaces.every((e) => e && e.nueva === "_blank" && /^https:\/\/wa\.me\/506\d{8}\?text=/.test(e.href) &&
-        /prueba gratis de 3 días/.test(decodeURIComponent(e.href.split("?text=")[1]))), JSON.stringify(enlaces));
+    cierto("precios.html lleva a la prueba gratis (prueba-gratis.html) en los cuatro lugares, sin WhatsApp",
+      enlaces.every((e) => e && e.href === "prueba-gratis.html" && e.nueva !== "_blank"), JSON.stringify(enlaces));
     await page.close();
   }
 }

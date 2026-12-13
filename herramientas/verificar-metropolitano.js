@@ -2403,8 +2403,14 @@ const FILAS_FIDE = [
     await a.evaluate(() => document.documentElement.classList.remove("dark"));
     cierto("la etiqueta de la licencia se lee (4,5:1) y el borde se distingue (3:1), rojo y verde, en claro y en oscuro",
       [claro, oscuro].every((m) => [m.rojo, m.verde].every((x) => x.etiqueta >= 4.5 && x.borde >= 3)), JSON.stringify({ claro, oscuro }));
+    igual("los filtros vienen cerrados: el botón lo dice y el panel no se ve", await a.evaluate(() => [document.getElementById("filtros-boton").getAttribute("aria-expanded"), document.getElementById("filtros-caja").checkVisibility()]), ["false", false]);
+    if (await a.isHidden("#filtros-caja")) await a.click("#filtros-boton");
     await a.selectOption("#f-seguimiento", "sin_licencia");
     igual("el filtro «sin licencia FCA al día» la deja ver", await a.locator("#filas tr:has(td)").count(), 1);
+    igual("con un filtro puesto, el botón dice cuántos hay activos", await a.textContent("#filtros-cuenta"), "(1 activo)");
+    await a.click("#filtros-boton");
+    igual("al cerrarlo, el panel no se ve y el filtro sigue puesto", await a.evaluate(() => [document.getElementById("filtros-boton").getAttribute("aria-expanded"), document.getElementById("filtros-caja").checkVisibility(), document.getElementById("f-seguimiento").value]), ["false", false, "sin_licencia"]);
+    await a.click("#filtros-boton");
     await a.selectOption("#f-seguimiento", "");
     await a.waitForFunction(() => /se ofrece/.test(document.getElementById("menu-estado").textContent));
     // Las casillas de cada torneo: rojo hasta los jugadores que pagan sus
@@ -2557,6 +2563,7 @@ const FILAS_FIDE = [
       deSeccion({ id: "s5", numero: 55, rol: "delegado", es_delegado: true }), deSeccion({ id: "s6", numero: 56, estado: "anulada" })]) }));
     await a.reload();
     await a.waitForSelector("#filas tr[data-seccion]", { timeout: 15000 });
+    if (await a.isHidden("#filtros-caja")) await a.click("#filtros-boton");
     await a.check("#f-anuladas");
     const grupos = () => a.$$eval("#filas tr", (trs) => trs.map((tr) => tr.dataset.seccion ? "# " + tr.textContent : tr.querySelector("td").textContent.slice(0, 8)));
     igual("la lista va en grupos con su título y cuántos trae: listos, con algo pendiente (también el verificado sin aceptar y el de la licencia FCA), los que no juegan y las anuladas", await grupos(),

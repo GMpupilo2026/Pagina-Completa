@@ -192,6 +192,16 @@ pasa por el freno `pareo_frenar`. Con `verify_jwt` en true nadie podría
 publicar. Ver «Torneos en Pareo Integral: el espacio público» en
 `docs/decisiones/juegos-y-torneos.md`.
 
+## `prueba-autoservicio` va con `verify_jwt` en **false**
+
+La prueba gratis de 5 días que cualquiera se abre sola desde `prueba-gratis.html`
+(sin WhatsApp ni administración). La llama quien todavía no tiene cuenta, así
+que no pide sesión. Lo que la cuida está en la base: `prueba_autoservicio_frenar()`
+pasa por el freno de envíos públicos (tipo `prueba`) antes de crear nada, y
+`prueba_autoservicio_activar()` guarda los 5 días después. La cuenta nace
+bloqueada y se desbloquea solo cuando su vencimiento ya está guardado. Ver
+«La prueba gratis de 5 días» en `docs/decisiones/cobros-acceso-y-tienda.md`.
+
 ## `cuenta-invitado` va con `verify_jwt` en **false**
 
 La llama `centroamericano-2026.html` para que la persona se abra sola una
