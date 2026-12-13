@@ -84,6 +84,15 @@
 //
 // Ver «Torneos en Pareo Integral: el espacio público» en
 // docs/decisiones/juegos-y-torneos.md.
+//
+// «Avísame cuando termine» de la transmisión de los tableros DGT
+// (transmision-dgt.html, 13/12/2026): dgt_avisame guarda que este celular
+// sigue a un jugador de una transmisión publicada (pareo_dgt_avisame) y le
+// manda un aviso de prueba; dgt_avisame_baja lo quita; dgt_avisar lo llama la
+// computadora de los tableros después de cada publicación, y manda un aviso
+// por cada partida terminada que no se haya avisado. Lo terminado se lee de
+// pareo_dgt_publico, no de quien llama (dgt-avisame.ts). Ver «"Avísame cuando
+// termine"» en docs/decisiones/juegos-y-torneos.md.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { cabeceraCorreo } from "./marca-correo.ts";
@@ -96,6 +105,7 @@ import { esTorneoAviso, queAvisar, textoFin, textoRonda, type TorneoAviso } from
 import { type LlavesVapid, mandar as mandarPush } from "./webpush.ts";
 import { type Adjunto, limpiarAdjuntos, limpiarCodigo, limpiarEnvio } from "./pareo-adjuntos.ts";
 import { tocar } from "./toque-vivo.ts";
+import { claveAviso, deJugador, juega, terminadas, textoAviso } from "./dgt-avisame.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -473,6 +483,52 @@ async function avisarPush(pid: string, que: { ronda: number | null; fin: boolean
       }, llaves, CONTACTO_PUSH);
       if (!r.ok && r.caduca) await admin.from("pareo_suscripciones_push").delete().eq("endpoint", s.endpoint);
       mandados++;
+    }
+  }
+}
+
+// «Avísame cuando termine» (transmision-dgt.html): a cada celular que sigue a un jugador, un aviso por partida terminada.
+// Lo que vale es lo que está en pareo_dgt_publico (público), no lo que diga quien llama: llamar de más no adelanta ni
+// inventa nada, y lo ya avisado se anota ANTES de mandar (su clave primaria evita el doble). El freno por torneo solo
+// evita leer las suscripciones cada vez que alguien insiste.
+const SLUG_DGT = /^[a-z2-9]{12}$/;
+const TOPE_DGT = 500;
+const ultimoAvisoDgt = new Map<string, number>();
+type SusDgt = { id: string; tnr: string; jugador: string; endpoint: string; p256dh: string; auth: string };
+async function datosDgt(slug: string): Promise<{ titulo: string; datos: unknown } | null> {
+  const { data } = await admin.from("pareo_dgt_publico").select("datos").eq("slug", slug).maybeSingle();
+  if (!data) return null;
+  const d = data.datos as { titulo?: unknown } | null;
+  return { titulo: String(d?.titulo ?? "").slice(0, 120), datos: data.datos };
+}
+async function avisarDgt(slug: string) {
+  const llaves = await llavesPush();
+  if (!llaves) return;
+  const pub = await datosDgt(slug);
+  if (!pub) return;
+  const ts = terminadas(pub.datos);
+  if (!ts.length) return;
+  const { data: subs } = await admin.from("pareo_dgt_avisame").select("id, tnr, jugador, endpoint, p256dh, auth").eq("slug", slug).limit(5000);
+  let mandados = 0;
+  const caducas = new Set<string>();
+  for (const s of (subs ?? []) as SusDgt[]) {
+    if (caducas.has(s.endpoint)) continue;
+    for (const p of deJugador(ts, s.tnr, s.jugador)) {
+      if (mandados >= TOPE_DGT) return;
+      const { error } = await admin.from("pareo_dgt_avisos_enviados").insert({ avisame_id: s.id, que: claveAviso(p) });
+      if (error) continue; // ya salió (23505) o no se pudo anotar: no se manda
+      const t = textoAviso(p, s.jugador, pub.titulo);
+      const r = await mandarPush({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, {
+        titulo: t.titulo, cuerpo: t.cuerpo,
+        url: "/transmision-dgt.html?" + new URLSearchParams({ e: slug }).toString(),
+        etiqueta: "dgt-" + slug + "-" + p.ronda + "-" + p.mesa,
+      }, llaves, CONTACTO_PUSH);
+      mandados++;
+      if (!r.ok && r.caduca) {
+        caducas.add(s.endpoint);
+        await admin.from("pareo_dgt_avisame").delete().eq("endpoint", s.endpoint);
+        break;
+      }
     }
   }
 }
@@ -994,6 +1050,55 @@ Deno.serve(async (req) => {
     if (!SERVICIO_PUSH.test(endpoint)) return json({ ok: false, error: "Falta la dirección de este aparato." }, 400);
     // Con nombre, deja de seguir a ese; sin nombre, a todos en este aparato.
     await admin.rpc("pareo_baja_push", { p_endpoint: endpoint, p_nombre: texto(body.nombre, 100), p_ident: texto(body.ident, 40) });
+    return json({ ok: true });
+  }
+
+  if (accion === "dgt_avisame") {
+    const slug = texto(body.slug, 20), tnr = texto(body.tnr, 40), jugador = texto(body.jugador, 120);
+    const sus = (body.suscripcion ?? {}) as Obj, claves = (sus.keys ?? {}) as Obj;
+    const endpoint = texto(sus.endpoint, 1000), p256dh = texto(claves.p256dh, 200), auth = texto(claves.auth, 100);
+    if (!SLUG_DGT.test(slug) || !tnr || jugador.length < 2) return json({ ok: false, error: "Ese jugador no se reconoce." }, 400);
+    if (!SERVICIO_PUSH.test(endpoint) || !/^[A-Za-z0-9_-]{20,200}$/.test(p256dh) || !/^[A-Za-z0-9_-]{8,100}$/.test(auth)) {
+      return json({ ok: false, error: "Este navegador no dio una dirección de avisos válida." }, 400);
+    }
+    const llaves = await llavesPush();
+    if (!llaves) return json({ ok: false, error: "Los avisos en el celular no están listos todavía." }, 503);
+    const pub = await datosDgt(slug);
+    if (!pub) return json({ ok: false, error: "Esta transmisión ya no está publicada." }, 404);
+    if (!juega(pub.datos, tnr, jugador)) return json({ ok: false, error: "Ese jugador no está en la transmisión." }, 404);
+    const { data: r, error } = await admin.rpc("pareo_dgt_avisame_suscribir", { p_slug: slug, p_tnr: tnr, p_jugador: jugador, p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth });
+    if (error || typeof r !== "string" || r === "invalido" || r === "sin-torneo") return json({ ok: false, error: "No se pudo guardar. Intenta de nuevo." }, 502);
+    if (r === "tope") return json({ ok: false, error: "En este celular ya sigues a 10 jugadores de este torneo: deja de seguir a alguno para agregar otro." }, 409);
+    if (r === "lleno") return json({ ok: false, error: "Ya hay demasiados celulares siguiendo este torneo." }, 409);
+    // Lo que ya terminó no se avisa: solo lo que termine de aquí en adelante.
+    const viejas = deJugador(terminadas(pub.datos), tnr, jugador).map((p) => ({ avisame_id: r, que: claveAviso(p) }));
+    if (viejas.length) await admin.from("pareo_dgt_avisos_enviados").upsert(viejas, { onConflict: "avisame_id,que", ignoreDuplicates: true });
+    const prueba = await mandarPush({ endpoint, p256dh, auth }, {
+      titulo: "Listo: sigues a " + jugador,
+      cuerpo: "Te vamos a avisar acá cuando termine cada partida suya, con el resultado.",
+      url: "/transmision-dgt.html?" + new URLSearchParams({ e: slug }).toString(),
+      etiqueta: "dgt-" + slug + "-listo",
+    }, llaves, CONTACTO_PUSH);
+    if (!prueba.ok && prueba.caduca) {
+      await admin.from("pareo_dgt_avisame").delete().eq("id", r);
+      return json({ ok: false, error: "Este navegador no aceptó el aviso de prueba. Revisa el permiso de notificaciones e intenta de nuevo." }, 400);
+    }
+    return json({ ok: true });
+  }
+  if (accion === "dgt_avisame_baja") {
+    const slug = texto(body.slug, 20), tnr = texto(body.tnr, 40), jugador = texto(body.jugador, 120);
+    const endpoint = texto(((body.suscripcion ?? {}) as Obj).endpoint ?? body.endpoint, 1000);
+    if (!SLUG_DGT.test(slug) || !SERVICIO_PUSH.test(endpoint)) return json({ ok: false, error: "Falta la dirección de este celular." }, 400);
+    await admin.from("pareo_dgt_avisame").delete().eq("slug", slug).eq("tnr", tnr).eq("jugador", jugador).eq("endpoint", endpoint);
+    return json({ ok: true });
+  }
+  if (accion === "dgt_avisar") {
+    const slug = texto(body.slug, 20);
+    if (!SLUG_DGT.test(slug)) return json({ ok: false, error: "Falta la transmisión." }, 400);
+    const ahora = Date.now();
+    if (ahora - (ultimoAvisoDgt.get(slug) ?? 0) < 10_000) return json({ ok: true, freno: true });
+    ultimoAvisoDgt.set(slug, ahora);
+    enSegundoPlano(avisarDgt(slug));
     return json({ ok: true });
   }
 

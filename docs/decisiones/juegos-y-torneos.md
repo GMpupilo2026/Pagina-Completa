@@ -22003,6 +22003,59 @@ Verificador: `verificar-pareo-dgt-lector.js` (`pruebaNovenaLogica`,
 `pruebaOnce` y lo nuevo de `pruebaFamilias`). Se rompió a propósito cada
 pieza y saltó su prueba.
 
+#### «Avísame cuando termine»
+
+La sexta pieza de la novena tanda (13/12/2026), aparte porque necesitaba
+tablas: en «Sigue a tu jugador», la ficha del jugador trae el botón
+«Avísame cuando termine» y al celular le llega un aviso (Web Push) cuando
+termina cada partida suya, desde su lado: «Ganó: Ana Pérez · Ganó con negras
+contra Luis Mora (0 – 1), ronda 2, mesa 1, Sub-12 · Metropolitano 2026».
+
+- **Dónde vive.** En `pareo-publicar` (sin sesión, `verify_jwt` apagado),
+  no en `pareo-dgt`, que exige la licencia de la herramienta: las familias
+  no tienen cuenta. Las llaves de los avisos son las de «Avisarme en este
+  celular» de Pareo Integral (`push_llave`), y el aviso lo muestra el
+  mismo `sw.js`. El código de la página es `js/transmision-dgt-avisame.js`;
+  la ficha le avisa con el evento `transmision-dgt:ficha`.
+- **La base** (`20261213171545_pareo_dgt_avisame`, la autorizó el dueño):
+  `pareo_dgt_avisame` (slug, categoría, jugador y la dirección de avisos del
+  navegador con sus dos llaves; ni nombre ni correo de quien sigue) y
+  `pareo_dgt_avisos_enviados` (lo ya avisado, `ronda|mesa`, con clave
+  primaria). Las dos con RLS, sin políticas y sin permisos para el
+  navegador: solo la función, con la clave de servicio.
+  `pareo_dgt_avisame_suscribir()` pone los topes (10 jugadores por celular
+  y torneo, 5000 por torneo) bajo un candado por celular. Las suscripciones
+  se van solas cuando el torneo deja de publicarse (`on delete cascade`
+  desde `pareo_dgt_publico`). Sin freno por IP a propósito: en el salón
+  todas las familias salen por la misma red.
+- **Quién decide qué terminó.** Lo publicado en `pareo_dgt_publico`, leído
+  por la función, nunca lo que mande quien llama: una partida terminó si el
+  tablero la dio por terminada (`final`, que ya viene con el retraso de la
+  transmisión: nadie se entera antes que en Lichess) o si ya está el
+  resultado oficial. Por eso `dgt_avisar` puede ser público: llamarlo de
+  más no adelanta ni inventa nada. Lo llama la computadora de los tableros
+  después de cada publicación en la que cambió lo terminado
+  (`terminadas()` de `js/pareo-dgt-publicar.js`), contesta enseguida y
+  manda después (`waitUntil`), con un freno de 10 s por torneo.
+- **Un aviso por partida.** Se anota en `pareo_dgt_avisos_enviados` ANTES
+  de mandar: si ya estaba (dos llamadas juntas), no sale. Al suscribirse,
+  lo que ya había terminado queda anotado como avisado: si no, quien se
+  suscribe en la ronda 5 recibía cuatro avisos viejos de golpe. Una
+  dirección que el servicio de avisos ya no reconoce se borra.
+- **Dos copias de «qué terminó».** La función (TypeScript,
+  `pareo-publicar/dgt-avisame.ts`) no puede importar `js/`, así que lee el
+  resultado como `resultadoCR` de `js/pareo/dgt.js`; el verificador
+  comprueba que las dos cuenten las mismas partidas.
+- La Política de privacidad (sección «Torneos y resultados») dice qué se
+  guarda y cuándo se borra, y el botón lleva su enlace.
+
+Verificadores: `verificar-pareo-dgt-avisame.js` (qué terminó, el texto, la
+función, la base y la privacidad, sin red) y `verificar-pareo-dgt-lector.js`
+(el botón en `pruebaFamilias`, el pedido al publicar en `pruebaDiez`). Se
+rompió a propósito cada pieza y saltó su prueba. La prueba de punta a punta
+con un celular de verdad queda para el ensayo: la función se despliega al
+mergear.
+
 #### La octava tanda: cámara automática, paquete del día, estadísticas, «Sigue a tu jugador», la partida que no arrancó y la entrada en otra computadora
 
 El dueño la pidió el 10/12/2026 («haz todas»), después de la séptima. Seis

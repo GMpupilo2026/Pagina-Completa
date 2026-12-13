@@ -175,6 +175,7 @@
         }
         $("td-ficha-puntos").textContent = f.puntos != null ? "Lleva " + pts(f.puntos) + "." : "";
         pintarVivo(f);
+        document.dispatchEvent(new CustomEvent("transmision-dgt:ficha", { detail: { slug: SLUG, tnr: elegido.tnr, nombre: elegido.nombre } }));
     }
 
     // ------------------------------------------------------------ la partida, con el retraso
