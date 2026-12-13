@@ -2467,8 +2467,8 @@
       const ul = $("listo-codigos"); ul.textContent = "";
       if (varios) envio.personas.forEach((x) => { const li = document.createElement("li"); li.textContent = x.p.codigo + " — " + x.datos.nombre + " " + x.datos.apellidos; ul.append(li); });
       const correo = envio.personas[0].datos.correo;
-      // El correo de confirmación lo manda la organización cuando revisa la inscripción (desde el
-      // 10/12/2026 no sale solo: «✉️ Enviar correo» de la lista de inscritos).
+      // El correo de confirmación sale solo al inscribirse (desde el 12/12/2026; si no salió, lo manda
+      // la organización con «✉️ Enviar correo» de la lista de inscritos).
       // Quien compra solo el parqueo no lleva gafete: el espacio queda apartado cuando se verifica el pago.
       if (soloParqueo()) $("listo-pago").textContent = "La organización revisa el comprobante y te avisa cuando quede verificado: entonces tu espacio queda apartado esos días. La organización te manda a "
         + correo + " el correo de confirmación con tu código. En la entrada del parqueo se busca tu placa.";

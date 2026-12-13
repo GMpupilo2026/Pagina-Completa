@@ -16,12 +16,15 @@
 // - Quien administra, con su sesión (aal2 e is_admin), para «reenviar» el
 //   correo de una inscripción (y de su delegación) desde la lista de inscritos.
 //
-// DESDE EL 10/12/2026, NADA SALE SOLO
-// La base solo llama si el interruptor interno.metropolitano_correo_ajuste está
-// encendido, y está apagado (pedido del dueño: a veces se activa algo en el
-// sistema sin que la persona deba enterarse todavía). Los correos los manda
-// quien administra con «mandar» (qué correo, a quién o una vista previa a otra
-// dirección) desde «✉️ Enviar correo» de la lista de inscritos.
+// DESDE EL 12/12/2026, SOLO LA CONFIRMACIÓN SALE SOLA
+// La base llama con `solo: "confirmacion"` si el interruptor
+// interno.metropolitano_correo_ajuste.confirmacion_automatica está encendido: al
+// inscribirse, para que la persona pueda corregir algo. Con `automatico` (el
+// interruptor general) apagado, todo lo demás no sale solo (pedido del dueño: a
+// veces se activa algo en el sistema sin que la persona deba enterarse todavía).
+// Los demás correos los manda quien administra con «mandar» (qué correo, a quién
+// o una vista previa a otra dirección) desde «✉️ Enviar correo» de la lista de
+// inscritos, incluido «todo listo» (listo_en), que solo sale si ya no falta nada.
 //
 // LO PENDIENTE
 // Una inscripción activa sin `confirmacion_en`, con menos de 3 intentos. Antes
@@ -43,7 +46,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { envioFallido, motivoNoLlego } from "./envio-resend.ts";
-import { CONTACTO, correoEncuesta, correoEnlace, correoLicencia, correoPago, correoPendientes, correoPrevio, correosDeEnvio, porEnvio, type Correo, type Envio, type Fila } from "./correo.ts";
+import { CONTACTO, correoEncuesta, correoEnlace, correoListo, correoLicencia, correoPago, correoPendientes, correoPrevio, correosDeEnvio, porEnvio, type Correo, type Envio, type Fila } from "./correo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -274,6 +277,11 @@ Deno.serve(async (req) => {
         const nota = estadoPago === "rechazado" ? ((p as Fila & { nota_organizacion?: string | null }).nota_organizacion ?? null) : null;
         const c = correoPago(filasM, estadoPago, nota, token);
         if (c) correos = [c];
+      } else if (tipo === "listo") {
+        // «Todo listo» (desde el 12/12/2026): solo si ya no falta nada en ninguna persona del envío.
+        const c = correoListo(filasM, token);
+        if (c) correos = [c];
+        else return json({ ok: false, error: "Todavía falta algo en esta inscripción: no se puede mandar «todo listo»." }, 400);
       } else if (tipo === "pendientes") { const c = correoPendientes(filasM, token); if (c) correos = [c]; }
       else if (tipo === "enlace") { const c = token ? correoEnlace(filasM, token) : null; if (c) correos = [c]; }
       else if (tipo === "licencia") {
@@ -304,6 +312,7 @@ Deno.serve(async (req) => {
       if (tipo === "pendientes") await admin.from("metropolitano_inscripciones").update({ pendientes_aviso_en: ahora, pendientes_recordatorios: 0 }).eq("id", correos[0].ids[0]);
       if (tipo === "enlace") await admin.from("metropolitano_inscripciones").update({ enlace_enviado_en: ahora, enlace_error: null }).eq("id", correos[0].ids[0]);
       if (tipo === "licencia") await admin.from("metropolitano_inscripciones").update({ licencia_avisar: false }).in("id", ids);
+      if (tipo === "listo") await admin.from("metropolitano_inscripciones").update({ listo_en: ahora }).in("id", ids);
       return json({ ok: true, para });
     }
     if (accion !== "reenviar") return json({ error: "Acción desconocida." }, 400);
@@ -323,6 +332,8 @@ Deno.serve(async (req) => {
   }
 
   if (accion !== "enviar") return json({ error: "La base solo puede mandar lo pendiente." }, 403);
+  const solo = String(body.solo ?? "");
+  if (solo && solo !== "confirmacion") return json({ error: "Eso no se manda solo." }, 400);
   // Tomar lo pendiente en un solo update: dos llamadas a la vez no se reparten la misma fila.
   const ahora = new Date();
   const { data: tomadas, error } = await admin.from("metropolitano_inscripciones")
@@ -336,6 +347,9 @@ Deno.serve(async (req) => {
   for (const filas of envios) {
     if (await mandarEnvio(admin, apiKey, filas)) enviados++; else errores++;
   }
+  // Desde el 12/12/2026 la base puede pedir solo la confirmación (`solo: "confirmacion"`, el
+  // envío automático al inscribirse). Lo demás sale solo si el interruptor `automatico` está encendido.
+  if (solo === "confirmacion") return json({ ok: true, enviados, errores });
   const avisos = await mandarAvisos(admin, apiKey);
   const recordatorios = await mandarRecordatorios(admin, apiKey);
   // El correo del día antes y la invitación a la encuesta: la base decide cuándo (sus funciones *_tomar).

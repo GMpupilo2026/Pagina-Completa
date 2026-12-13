@@ -113,6 +113,15 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     && /hospedaje del 25 de diciembre al 31 de diciembre/.test(prev.texto) && /parqueo para la placa BCD123/.test(prev.texto) && /Lleva tu gafete/.test(prev.texto) && /Trae tu propia ropa de cama/.test(prev.texto), prev.texto);
   const enc = C.correoEncuesta([{ id: "e1", numero: 41, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", torneos: ["A"] }], "cd".repeat(32));
   cierto("correo de la encuesta: el botón lleva a «Mi inscripción» en la encuesta, y dice que ahí está el certificado", /#t=(cd){32}&encuesta/.test(enc.texto) && /certificado de participación/.test(enc.texto), enc.texto);
+  // «Todo listo» (desde el 12/12/2026): solo si toda la inscripción está aceptada y sin pendientes.
+  const listoOk = [Object.assign({}, del, { aceptada: true, pendientes: [], pago_estado: "verificado" }), Object.assign({}, ana, { aceptada: true, pendientes: [], pago_estado: "verificado" }), Object.assign({}, pedro, { aceptada: true, pendientes: [], pago_estado: "verificado" })];
+  const listo = C.correoListo(listoOk, "cd".repeat(32));
+  cierto("correo «todo listo»: a quien mandó el envío, con cada código, su ronda y el enlace para ver la inscripción",
+    !!listo && listo.para === "carlos@ejemplo.com" && /No falta nada: todo está listo/.test(listo.texto) && /MET-0014 · Ana Mora Solís/.test(listo.texto)
+    && /Mi ronda y mi mesa: https:\/\/ajedrez-integral\.com\/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana(&t=[A-Z]+)?/.test(listo.texto) && listo.texto.includes("#t=" + "cd".repeat(32)), listo && listo.texto);
+  igual("correo «todo listo»: no sale si alguien no está aceptado o le falta algo", C.correoListo([Object.assign({}, ana, { aceptada: true, pendientes: ["foto"] }), Object.assign({}, pedro, { aceptada: true })], "cd".repeat(32)), null);
+  igual("correo «todo listo»: no sale si una persona del envío no está aceptada", C.correoListo([Object.assign({}, ana, { aceptada: true }), Object.assign({}, pedro, { aceptada: false })], "cd".repeat(32)), null);
+  cierto("correo «todo listo»: el asunto lleva el nombre del envío y marca a todas las personas como enviadas", listo.asunto === "Todo listo para el Metropolitano 2026 · delegación Club Ajedrez Heredia" && listo.ids.length === 3, listo && listo.asunto);
   igual("correo: sin nada pendiente no se manda", C.correoPendientes([{ id: "p2", numero: 31, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", aceptada: true, pendientes: [], pago_estado: "verificado" }], null), null);
   cierto("correo: lo que escribe la persona va escapado en el HTML", sola[0].html.includes("Brenes &lt;b&gt;Arias&lt;/b&gt;") && !sola[0].html.includes("<b>Arias</b>"));
   cierto("correo: lleva la franja de Ajedrez Integral (dentro de su tabla) y a quién escribir para corregir", /logo-marca\.png/.test(sola[0].html) && /metropolitano@fcacostarica\.com/.test(sola[0].html)
