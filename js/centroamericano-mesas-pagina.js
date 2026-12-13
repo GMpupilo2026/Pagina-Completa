@@ -892,6 +892,16 @@
         for (const m of String(t || "").matchAll(/(\d{1,7}) \(([^()]{1,200})\)/g)) if (!vistos.has(m[1])) { vistos.add(m[1]); out.push({ tnr: m[1], nombre: m[2].trim() }); }
         return out;
     }
+    // La base guarda un nombre de hasta 80 caracteres: centroamericano_torneos_agregar descarta en silencio los que pasan
+    // (la cláusula «between 1 and 80»). chess-results trae a veces nombres más largos («…, en memoria Open 2026» son 81):
+    // se corta en el último espacio que quepa, para que el torneo entre a la tabla.
+    function nombreQueCabe(n) {
+        const s = String(n || "").replace(/\s+/g, " ").trim();
+        if (s.length <= 80) return s;
+        const corte = s.slice(0, 80);
+        const sp = corte.lastIndexOf(" ");
+        return (sp > 40 ? corte.slice(0, sp) : corte).trim();
+    }
     const adivinar = (nombre) => {
         const n = String(nombre || "");
         const sub = n.match(/sub[\s-]?(\d{1,2})\b/i) || n.match(/\bu-?(\d{1,2})\b/i);
@@ -927,7 +937,7 @@
             if (!nombreEvento) { estado.textContent = "✗ Ponle nombre al evento (así se juntan sus torneos y se archivan juntos)."; estado.className = "cam-fallo text-sm mt-2"; evento.focus(); return; }
             const lista = filas.filter((f) => f.querySelector("[data-campo='agregar']").checked).map((f) => {
                 const t = nuevos.find((x) => x.tnr === f.dataset.tnr), v = (c) => f.querySelector("[data-campo='" + c + "']");
-                return { tnr: t.tnr, nombre: t.nombre, categoria: v("categoria").value.trim() || "Abierto", rama: v("rama").value, ritmo: v("ritmo").value, menores: v("menores").checked };
+                return { tnr: t.tnr, nombre: nombreQueCabe(t.nombre), categoria: v("categoria").value.trim() || "Abierto", rama: v("rama").value, ritmo: v("ritmo").value, menores: v("menores").checked };
             });
             if (!lista.length) { estado.textContent = "✗ Marca al menos un torneo."; estado.className = "cam-fallo text-sm mt-2"; return; }
             boton.disabled = true;
