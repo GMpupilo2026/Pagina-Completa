@@ -61,6 +61,7 @@ import { ajustar, atraccionDe, casosDePrueba, centroYFactor, claveDe, combinada,
   PROFUNDIDAD_HONDA, puntosBlancas, rachas, rendimiento, RESULTADO_LC, resultadoDe, sanDe, sDeElo, segundosDe, spearman, sSinElJugador, sumar, tablerosDe,
   tendencia, terminadaLc, validar, VERSION_ANALISIS, zCruda, zsCrudas } from "./analisis.ts";
 import { esTnrPareo, partidasDePareo } from "./fuente-pareo.ts";
+import { buscarTerminada, juegosDeRonda, lichessPrivada, partidaPrivada, type PartidaPgn, tableroPrivada, type Privada } from "./lichess-privada.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -402,18 +403,35 @@ const CON_FILA = "tnr, ronda, mesa, blancas, negras, elo_b, elo_n, resultado, an
 const A_LC: Record<string, string> = { "1-0": "WHITEWIN", "0-1": "BLACKWIN", "1/2-1/2": "DRAW" };
 // La mesa es un tablero electrónico si su categoría tiene LiveChess y la mesa está entre sus tableros.
 const tableroDe = (lcs: Lc[], tnr: string, mesa: number) => lcs.find((l) => l.tnr === tnr && tablerosDe(l.tableros).includes(mesa)) || null;
-// La partida de una mesa, de donde salga: de LiveChess (con el reloj) o de la planilla leída (las jugadas y el
-// resultado de chess-results). Con la forma de una de LiveChess: { moves, result, live }.
+// La partida de una mesa, de donde salga: de LiveChess (con el reloj), de la planilla leída (las jugadas y el resultado
+// de chess-results) o de la copia privada de Lichess de Pareo para DGT (las jugadas y el resultado del PGN, sin reloj).
+// Con la forma de una de LiveChess: { moves, result, live }. Prioridad: LiveChess, planilla, Lichess privada.
+// Ver «La copia privada para Fair Play» en docs/decisiones/juegos-y-torneos.md.
+const MAX_RONDAS_LICHESS = 6;   // rondas de la copia privada que se miran por pedido (cada una, un PGN)
 // deno-lint-ignore no-explicit-any
-async function leerJuego(servicio: any, lc: Lc | null, f: { tnr: string; ronda: number; mesa: number; resultado?: string | null }): Promise<{ fuente: "livechess" | "planilla"; g: any; dudosas: number[] } | null> {
+async function leerJuego(servicio: any, lc: Lc | null, f: { tnr: string; ronda: number; mesa: number; blancas: string; negras: string; resultado?: string | null }, priv: Privada | null): Promise<{ fuente: "livechess" | "planilla" | "lichess"; g: any; dudosas: number[] } | null> {
   if (lc) {
     const g = await livechess(lc.torneo_id + "/round-" + f.ronda + "/game-" + f.mesa + ".json");
     return g ? { fuente: "livechess", g, dudosas: [] } : null;
   }
   const { data: pl } = await servicio.from("centroamericano_fp_planillas").select("jugadas, dudosas").eq("tnr", f.tnr).eq("ronda", f.ronda).eq("mesa", f.mesa).maybeSingle();
-  if (!pl) return null;
-  const r = resultadoDe(f.resultado);
-  return { fuente: "planilla", g: { moves: pl.jugadas || [], result: r ? A_LC[r] : null, live: false }, dudosas: pl.dudosas || [] };
+  if (pl) {
+    const r = resultadoDe(f.resultado);
+    return { fuente: "planilla", g: { moves: pl.jugadas || [], result: r ? A_LC[r] : null, live: false }, dudosas: pl.dudosas || [] };
+  }
+  if (!priv) return null;
+  const p = await partidaPrivada(priv, f.ronda, f.blancas, f.negras);
+  return p ? { fuente: "lichess", g: { moves: p.moves, result: A_LC[p.resultado], live: false }, dudosas: [] } : null;
+}
+
+// La partida de la ronda anterior en ese mismo tablero, de la misma fuente: para no medir la de antes con los nombres nuevos.
+// deno-lint-ignore no-explicit-any
+async function anteriorDe(lc: Lc | null, priv: Privada | null, ronda: number, mesa: number): Promise<{ moves: string[] } | null> {
+  if (ronda <= 1) return null;
+  if (lc) return await livechess(lc.torneo_id + "/round-" + (ronda - 1) + "/game-" + mesa + ".json");
+  if (!priv) return null;
+  const a = await tableroPrivada(priv, ronda - 1, mesa);
+  return a ? { moves: a.moves } : null;
 }
 
 // Las partidas terminadas que faltan: de cada categoría con tableros, cada ronda hasta la de ahora; la mesa de
@@ -430,8 +448,9 @@ async function vivoPendientes(servicio: any, rpc: Rpc) {
   ]);
   const conTableros = ((lcs ?? []) as Lc[]).filter((l) => activos.includes(l.tnr));
   const planillas = ((plans ?? []) as { tnr: string; ronda: number; mesa: number }[]).filter((p) => !tableroDe(conTableros, p.tnr, p.mesa));
-  if (!conTableros.length && !planillas.length) return { ok: true, partidas: [], quedan: 0, conectada: false };
-  const mirar = [...new Set([...conTableros.map((l) => l.tnr), ...planillas.map((p) => p.tnr)])];
+  const priv = await lichessPrivada(servicio);
+  if (!conTableros.length && !planillas.length && !priv) return { ok: true, partidas: [], quedan: 0, conectada: false };
+  const mirar = [...new Set([...conTableros.map((l) => l.tnr), ...planillas.map((p) => p.tnr), ...(priv ? activos : [])])];
   const { data: filas } = await servicio.from("centroamericano_fp_partidas").select(CON_FILA)
     .in("tnr", mirar).or("analizada_en.is.null,analisis_version.lt." + VERSION_ANALISIS).range(0, 4999);
   const reservada = (f: Fila) => f.en_analisis && Date.now() - new Date(f.en_analisis).getTime() < RESERVA_MS;
@@ -458,12 +477,28 @@ async function vivoPendientes(servicio: any, rpc: Rpc) {
     const f = ((filas ?? []) as Fila[]).find((x) => x.tnr === p.tnr && x.ronda === p.ronda && x.mesa === p.mesa);
     if (f && !reservada(f) && resultadoDe(f.resultado)) candidatas.push({ lc: null, f });
   }
+  // Las de la copia privada de Lichess: las mesas sin LiveChess ni planilla, de las rondas ya jugadas. Una ronda del
+  // PGN por vez (la más nueva primero, a lo sumo MAX_RONDAS_LICHESS por pedido) y solo las partidas terminadas.
+  if (priv) {
+    const sueltas = ((filas ?? []) as Fila[]).filter((f) => activos.includes(f.tnr) && !reservada(f) && !tableroDe(conTableros, f.tnr, f.mesa)
+      && !planillas.some((p) => p.tnr === f.tnr && p.ronda === f.ronda && p.mesa === f.mesa));
+    const rondasSueltas = [...new Set(sueltas.map((f) => f.ronda))].sort((a, b) => b - a).slice(0, MAX_RONDAS_LICHESS);
+    for (const n of rondasSueltas) {
+      // Una lectura por ronda (cacheada); si Lichess no contesta o no acepta la clave, se para aquí y no se pide mesa por mesa.
+      let juegos: PartidaPgn[] | null;
+      try { juegos = await juegosDeRonda(priv, n); }
+      catch (e) { errores.push("copia privada de Lichess, ronda " + n + ": " + (e as Error).message); break; }
+      for (const f of sueltas.filter((x) => x.ronda === n)) {
+        if (buscarTerminada(juegos, f.blancas, f.negras)) candidatas.push({ lc: null, f });
+      }
+    }
+  }
   // Primero lo más nuevo (la ronda de hoy), después lo de atrás.
   candidatas.sort((a, b) => (b.f.ronda - a.f.ronda) || a.f.tnr.localeCompare(b.f.tnr) || (a.f.mesa - b.f.mesa));
   // Después, las que salieron con alerta y todavía no se confirmaron con el análisis hondo (la segunda pasada).
   const hondas: { lc: Lc | null; f: Fila; honda: boolean }[] = [];
   if (candidatas.length < POR_VEZ) {
-    const { data: marcadas } = await servicio.from("centroamericano_fp_analisis").select("tnr, ronda, mesa").neq("nivel", "normal").in("fuente", ["livechess", "planilla"])
+    const { data: marcadas } = await servicio.from("centroamericano_fp_analisis").select("tnr, ronda, mesa").neq("nivel", "normal").in("fuente", ["livechess", "planilla", "lichess"])
       .in("tnr", mirar).range(0, 999);
     if (marcadas?.length) {
       const { data: sinHonda } = await servicio.from("centroamericano_fp_partidas").select(CON_FILA)
@@ -471,7 +506,7 @@ async function vivoPendientes(servicio: any, rpc: Rpc) {
       for (const f of (sinHonda ?? []) as Fila[]) {
         if (reservada(f) || !marcadas.some((m: { tnr: string; ronda: number; mesa: number }) => m.tnr === f.tnr && m.ronda === f.ronda && m.mesa === f.mesa)) continue;
         const lc = tableroDe(conTableros, f.tnr, f.mesa);
-        if (!lc && !planillas.some((p) => p.tnr === f.tnr && p.ronda === f.ronda && p.mesa === f.mesa)) continue;
+        if (!lc && !priv && !planillas.some((p) => p.tnr === f.tnr && p.ronda === f.ronda && p.mesa === f.mesa)) continue;
         if (hondas.length < POR_VEZ) hondas.push({ lc, f, honda: true });
       }
     }
@@ -480,13 +515,13 @@ async function vivoPendientes(servicio: any, rpc: Rpc) {
   const presupuesto = { pedidos: 20 };
   for (const { lc, f, honda } of [...candidatas.map((x) => ({ ...x, honda: false })), ...hondas].slice(0, POR_VEZ)) {
     try {
-      const j = await leerJuego(servicio, lc, f);
+      const j = await leerJuego(servicio, lc, f, priv);
       const g = j?.g;
       const posiciones = posicionesDe(g);
       // El tablero sin limpiar: la partida de la ronda anterior en el mismo tablero no es de estos jugadores.
-      const antes = lc && f.ronda > 1 && g ? await livechess(lc.torneo_id + "/round-" + (f.ronda - 1) + "/game-" + f.mesa + ".json") : null;
+      const antes = g && j!.fuente !== "planilla" ? await anteriorDe(lc, priv, f.ronda, f.mesa) : null;
       const copia = !!antes && copiaDeOtra(g.moves || [], antes.moves || []);
-      if (copia) errores.push(f.tnr + " ronda " + f.ronda + " mesa " + f.mesa + ": LiveChess trae la partida de la ronda anterior en ese tablero; no se mide.");
+      if (copia) errores.push(f.tnr + " ronda " + f.ronda + " mesa " + f.mesa + ": " + (j!.fuente === "lichess" ? "la copia privada de Lichess" : "LiveChess") + " trae la partida de la ronda anterior en ese tablero; no se mide.");
       if (!g || g.live || copia || !RESULTADO_LC[String(g.result)] || posiciones.length < (DESDE_POSICION + 2)) {
         // Sin jugadas que medir (muy corta, la partida no está o es la de la ronda anterior): queda como vista para no
         // volver a pedirla.
@@ -550,17 +585,18 @@ async function vivoGuardar(servicio: any, rpc: Rpc, cuerpo: Record<string, unkno
   if (!f) throw new Error("Esa partida no está entre las de los tableros electrónicos ni entre las planillas leídas.");
   // De un tablero electrónico (LiveChess) o, si la mesa no tiene, de la planilla leída.
   const lc = tableroDe((lcs ?? []) as Lc[], tnr, mesa);
-  const j = await leerJuego(servicio, lc, f);
-  if (!j) throw new Error("Esa partida no está entre las de los tableros electrónicos ni entre las planillas leídas.");
+  const priv = await lichessPrivada(servicio);
+  const j = await leerJuego(servicio, lc, f, priv);
+  if (!j) throw new Error("Esa partida no está entre las de los tableros electrónicos, las planillas leídas ni la copia privada de Lichess.");
   const g = j.g;
   const { posiciones, plies } = partidaDe(g);
   const evals = evalsValidas(cuerpo.evals, posiciones.length);
   const opciones = opcionesValidas(cuerpo.opciones, posiciones.length);
   const superficiales = superficialesValidas(cuerpo.superficiales, posiciones.length);
   if (!evals || !opciones || !superficiales) throw new Error("La evaluación no corresponde a esa partida (¿cambió mientras se analizaba?). Se vuelve a pedir.");
-  const antes = lc && ronda > 1 ? await livechess(lc.torneo_id + "/round-" + (ronda - 1) + "/game-" + mesa + ".json") : null;
+  const antes = j.fuente !== "planilla" ? await anteriorDe(lc, priv, ronda, mesa) : null;
   if (antes && copiaDeOtra(g.moves || [], antes.moves || [])) {
-    await sinMedir(servicio, tnr, ronda, mesa, "livechess");
+    await sinMedir(servicio, tnr, ronda, mesa, j.fuente);
     return { ok: true, medidas: [], copia: true };
   }
   // Cuándo anotó el árbitro que se levantó cada uno (sin lo anulado), para las jugadas de los 5 minutos siguientes.
