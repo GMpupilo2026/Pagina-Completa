@@ -80,6 +80,61 @@
     $("c-ritmo").textContent = "Ritmo: " + window.MesaArbitro.textoRitmo(r || window.MesaArbitro.RITMO_POR_DEFECTO) + (r ? "." : " (sin confirmar: toca «Cambiar el ritmo» si no es el de tu torneo).");
   }
 
+  // ------------------------------------------------------------- tus eventos
+
+  // Los eventos de esta cuenta (centroamericano_mis_eventos: los suyos y los de su equipo). Abrir uno lleva a la organización
+  // con ?evento=NOMBRE: esa ventana es SOLO de ese evento y no se cambia desde ella (para otro, se vuelve aquí). Así nada de
+  // un evento se mezcla con otro. Ver «Tus eventos» en docs/decisiones/juegos-y-torneos.md.
+  let eventos = [];
+  const destinoDe = (nombre) => "centroamericano-mesas.html?evento=" + encodeURIComponent(nombre) + "#claves";
+  const texto = (tag, clase, t) => { const n = document.createElement(tag); n.className = clase; n.textContent = t; return n; };
+
+  function pintarEventos() {
+    const verArchivados = $("me-archivados").checked;
+    const lista = eventos.filter((e) => verArchivados || !e.archivado);
+    $("me-vacio").hidden = lista.length > 0;
+    if (!lista.length) $("me-vacio").textContent = eventos.length
+      ? "No hay eventos sin archivar. Marca «Mostrar los archivados» para verlos."
+      : "Todavía no tienes ningún evento. Agrega uno abajo: su nombre y con qué torneos trabajas.";
+    $("me-lista").replaceChildren(...lista.map((e) => {
+      const partes = [e.torneos ? e.torneos + (e.torneos === 1 ? " torneo" : " torneos") : "sin torneos todavía"];
+      partes.push(e.soy_dueno ? "es tuyo" : "de tu equipo" + (e.dueno ? " (" + e.dueno + ")" : ""));
+      if (e.archivado) partes.push("archivado");
+      const abrir = document.createElement("a");
+      abrir.href = destinoDe(e.evento);
+      abrir.className = "bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-3 py-1.5 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+      abrir.textContent = "Abrir";
+      abrir.setAttribute("aria-label", "Abrir el evento " + e.evento);
+      const info = document.createElement("div");
+      info.className = "min-w-0";
+      info.append(texto("p", "font-semibold break-words", e.evento + (e.archivado ? " (archivado)" : "")), texto("p", "text-xs text-brand-500 dark:text-brand-300", partes.join(" · ")));
+      const li = document.createElement("li");
+      li.dataset.evento = e.evento;
+      li.className = "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-100 dark:border-brand-800 px-3 py-2";
+      li.append(info, abrir);
+      return li;
+    }));
+  }
+
+  async function cargarEventos() {
+    const { data, error } = await window.sb.rpc("centroamericano_mis_eventos");
+    if (error) { $("me-vacio").hidden = false; $("me-vacio").textContent = "No se pudieron leer tus eventos: " + error.message; return; }
+    eventos = data || [];
+    pintarEventos();
+  }
+
+  // Un evento nuevo: se abre vacío en la organización (pestaña Claves), donde se pega la clave o se vinculan los torneos.
+  // Si el nombre ya existe, no se crea otro: se manda a abrir el que está en la lista.
+  function nuevoEvento(ev) {
+    ev.preventDefault();
+    const estado = $("me-nuevo-estado"), campo = $("me-nombre");
+    const nombre = campo.value.replace(/\s+/g, " ").trim();
+    if (!nombre) { estado.textContent = "Ponle un nombre al evento (así se juntan sus torneos y se archivan juntos)."; campo.focus(); return; }
+    const igual = eventos.find((e) => e.evento.toLowerCase() === nombre.toLowerCase());
+    if (igual) { estado.textContent = "Ya tienes un evento que se llama «" + igual.evento + "». Ábrelo de la lista de arriba, para no mezclar sus torneos."; return; }
+    location.href = destinoDe(nombre);
+  }
+
   async function init() {
     const { data: { session } } = await window.sb.auth.getSession();
     $("loading").classList.add("hidden");
@@ -90,6 +145,9 @@
     const aviso = $("aviso-solo");
     if (aviso && /^#solo$/.test(location.hash)) { aviso.hidden = false; aviso.setAttribute("tabindex", "-1"); aviso.focus(); }
     $("mm-form").addEventListener("submit", abrirMisMesas);
+    $("me-archivados").addEventListener("change", pintarEventos);
+    $("me-nuevo-form").addEventListener("submit", nuevoEvento);
+    cargarEventos();
     if (window.MesaConsultas) {
       pintarRitmo();
       $("c-reloj").addEventListener("click", () => window.MesaConsultas.reloj({ ritmo: window.MesaConsultas.ritmo("general") }));

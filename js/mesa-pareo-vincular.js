@@ -57,8 +57,11 @@
       const locales = torneosLocales();
       const vinculados = new Map((o.torneos() || []).filter((t) => t.fuente === "pareo" && t.pareo_id).map((t) => [t.pareo_id, t]));
       const eventos = o.eventos() || [];
-      const evento = el("input", { id: "pv-evento", type: "text", maxlength: "80", class: "cam-campo", autocomplete: "off", list: "pv-eventos", "aria-describedby": "pv-evento-ayuda",
-        value: caja.__evento || eventos[0] || (locales.find((t) => t.evento) || {}).evento || "" });
+      // Con un evento fijo (la Mesa del árbitro lo abrió con «Tus eventos»), los torneos se vinculan a ESE y no se puede cambiar
+      // aquí: así un torneo de Pareo no cae en otro evento por el nombre que quedó escrito en el campo (ver «Tus eventos»).
+      const fijo = typeof o.evento === "function" ? String(o.evento() || "") : "";
+      const evento = el("input", { id: "pv-evento", type: "text", maxlength: "80", class: "cam-campo", autocomplete: "off", list: fijo ? null : "pv-eventos", "aria-describedby": "pv-evento-ayuda", readonly: !!fijo,
+        value: fijo || caja.__evento || eventos[0] || (locales.find((t) => t.evento) || {}).evento || "" });
       evento.addEventListener("input", () => { caja.__evento = evento.value; });
       const estado = el("p", { id: "pv-estado", class: "text-sm mt-2", role: "status" });
       const filas = locales.map((t) => {

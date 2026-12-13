@@ -98,6 +98,34 @@ const leer = (p) => p.evaluate(() => {
         igual("LiveChess trae los del Centroamericano (sin el de prueba)", v.livechess.some((t) => t.includes("Sub-8 Absoluto")) && !v.livechess.some((t) => t.includes("PRUEBA")), true);
         igual("la clave de chess-results se ve", v.claveCr, true);
         igual("sin errores de la página", errores, []);
+
+        // Desde «Tus eventos» de la Mesa del árbitro: ?evento= deja la ventana SOLO en ese evento, sin desplegable.
+        console.log("\nAbierta desde «Tus eventos» (?evento=):");
+        const p2 = await ctx.newPage();
+        const errores2 = [];
+        p2.on("pageerror", (e) => errores2.push(e.message));
+        await p2.goto(BASE + "/centroamericano-mesas.html?evento=" + encodeURIComponent(PZ) + "#claves", { waitUntil: "load" });
+        await p2.waitForFunction(() => !document.getElementById("app").hidden && document.querySelectorAll("#a-torneo option").length > 0, null, { timeout: 10000 }).catch(() => {});
+        const w = await leer(p2);
+        igual("la barra muestra el evento fijo como texto, sin desplegable, con el enlace para cambiarlo", await p2.evaluate(() => [
+            document.getElementById("evento-fijo").textContent, document.getElementById("evento-fijo").checkVisibility(),
+            document.getElementById("evento-elegido").checkVisibility(), document.getElementById("evento-cambiar").getAttribute("href")]),
+            [PZ, true, false, "mesa-arbitro.html"]);
+        igual("solo los torneos de ese evento, aunque el Centroamericano sea el primero de la lista", w.torneos, ["PZ U12", "PZ U20-U16"]);
+        igual("LiveChess no trae ningún torneo del Centroamericano", w.livechess.some((t) => t.includes("Sub-8")), false);
+        igual("el Pareo Integral se vincula a ese evento y su campo no se puede cambiar", await p2.evaluate(() => { const i = document.getElementById("pv-evento"); return i ? [i.value, i.readOnly] : null; }), [PZ, true]);
+        // Un evento nuevo (todavía sin torneos): se abre vacío, no con los de otro evento.
+        await p2.goto(BASE + "/centroamericano-mesas.html?evento=" + encodeURIComponent("Evento nuevo de prueba") + "#claves", { waitUntil: "load" });
+        await p2.waitForFunction(() => !document.getElementById("app").hidden, null, { timeout: 10000 }).catch(() => {});
+        const n = await leer(p2);
+        igual("un evento nuevo se abre vacío: ningún torneo de los demás, y la barra dice cuál es", [n.torneos, (await p2.textContent("#evento-fijo")).trim()], [[], "Evento nuevo de prueba"]);
+        // El Centroamericano va el último en la lista: abierto por ?evento= no puede colarse la eliminatoria.
+        await p2.goto(BASE + "/centroamericano-mesas.html?evento=" + encodeURIComponent("Centroamericano 2026") + "#claves", { waitUntil: "load" });
+        await p2.waitForFunction(() => !document.getElementById("app").hidden && document.querySelectorAll("#a-torneo option").length > 0, null, { timeout: 10000 }).catch(() => {});
+        const c = await leer(p2);
+        igual("abierto el Centroamericano, no aparece ningún torneo de la eliminatoria", [c.torneos.some((t) => t.startsWith("PZ")), c.livechess.some((t) => t.includes("PZ"))], [false, false]);
+        igual("sin errores en las páginas abiertas desde «Tus eventos»", errores2, []);
+        igual("sin errores de la página", errores, []);
         await ctx.close();
     } finally {
         await browser.close();
