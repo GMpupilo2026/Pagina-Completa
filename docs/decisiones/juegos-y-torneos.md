@@ -21927,6 +21927,56 @@ sigue la partida), el aviso sin red, el PGN de respaldo con la jugada hecha
 sin red, y que al volver Lichess la recibe. Si no se mueve la partida
 guardada, o si se quita la detección de la falta de red, la prueba falla.
 
+#### La décima tanda: el ensayo que se comprueba solo, el cambio de ronda, la batería y la bitácora de cortes
+
+Pedida el 13/12/2026, para lo que falta antes del Metropolitano: el ensayo
+con los tableros de verdad y aguantar cinco días seguidos.
+
+- **El ensayo** (`js/pareo-dgt-ensayo.js`) ya tenía su guion de 16 pasos.
+  Suma seis (el cargador, la tablet del árbitro, el cambio de ronda, las
+  familias con «Avísame cuando termine», la bitácora de cortes y el acta:
+  22) y **marca solo «Salió bien»** en los que la página puede comprobar
+  (`AUTO`): los tableros en sus puertos, las mesas asignadas, las jugadas
+  (de verdad: `filas()` con jugadas, no el estado «En juego», que solo dice
+  que las piezas están armadas; así lo marcaba al principio), el corte de
+  internet y el de una cadena, el cargador y el cambio de ronda. La nota dice
+  «Comprobado solo:» y cómo. **Nunca marca «Falló»** ni pisa lo que marcó
+  una persona, y en el ensayo de la sala no marca nada.
+- **Cambio de ronda** (`js/pareo-dgt-ronda.js`). Ya era automático (la
+  ronda nueva se crea en Lichess y cada tablero pasa solo); lo que faltaba
+  era saber sin recorrer el salón si pasaron todos.
+  `PareoDGTDirecto.cambioDeRonda()` da el estado de cada tablero (lista,
+  jugando, terminada, armando, terminando la anterior, sin partida en esta
+  ronda, sin señal) y el panel dice por categoría cuántos están listos y
+  por qué faltan los demás. Cuando una categoría queda completa (y su ronda
+  ya está en Lichess) se anota una vez y sale el evento
+  `pareo-dgt:ronda-lista`. Una categoría que ya estaba lista al abrir la
+  página no se anuncia: solo la que se vio incompleta en esta sesión, o una
+  ronda más nueva que la última anunciada.
+- **La batería de la computadora** (`js/pareo-dgt-bateria.js`, con
+  `navigator.getBattery` de Chrome y Edge, sin permiso). Sin cargador, un
+  aviso; con 20 % o menos y sin cargar, un problema que suena y va al reloj
+  del principal como un corte de cadena (`bateria-pc-baja`: si la
+  computadora se apaga, se corta todo). Entra a la lista por
+  `PareoDGTDirecto.agregarAlertas()`, para no meter la batería dentro de
+  `pareo-dgt-directo.js`. **La batería de las tablets de los árbitros no
+  está**: llegarle al principal necesita guardarla en la base (una columna
+  en `centroamericano_asignaciones` que escriba `centroamericano-mesa`), y
+  eso es una migración que autoriza el dueño.
+- **Bitácora de cortes** (`js/pareo-dgt-cortes.js`). Cada corte de
+  internet (`PareoDGTDirecto.sinRed()`), de una cadena (los avisos
+  `corte-…`) o de un tablero (`sin-respuesta-…`), con su hora de inicio y
+  de fin, lo que duró y las mesas que quedaron sin leer. Lo de menos de
+  10 s no se guarda. Un corte que quedó abierto al cerrar la página se
+  cierra a la última vez que se vio. El informe (del día o de todo el
+  torneo) dice cuánto de cada tipo, el más largo, las mesas que más lo
+  sufrieron y corte por corte; se baja en .txt. Va en la copia para otra
+  computadora (`pareo-dgt-otra.js`), como el acta.
+
+Verificador: `verificar-pareo-dgt-lector.js` (`pruebaDecimaLogica` y
+`pruebaDoce`; `pruebaEnsayoYSala` apaga lo automático para probar lo que
+marca una persona). Se rompió a propósito cada pieza y saltó su prueba.
+
 #### La novena tanda: mapa del salón, avisos por sector, jugadas para las familias, acta de incidentes y relojes en la entrada
 
 El dueño la pidió el 13/12/2026 («si todas»), después de la octava. Seis

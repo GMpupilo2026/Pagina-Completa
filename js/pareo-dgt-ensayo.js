@@ -7,7 +7,16 @@
    no depende de acordarse de todo, y al final queda un informe para bajar.
 
    Se guarda en esta computadora (localStorage), también si se recarga la
-   página. Ver «El guion del ensayo» en docs/decisiones/juegos-y-torneos.md. */
+   página. Ver «El guion del ensayo» en docs/decisiones/juegos-y-torneos.md.
+
+   Desde la décima tanda (13/12/2026) suma lo nuevo (el cambio de ronda, la
+   batería, los avisos al árbitro de cada sector, las familias con «Avísame
+   cuando termine», la bitácora de cortes y el acta) y marca solo «Salió
+   bien» en los pasos que la página puede comprobar (AUTO): los tableros en
+   sus puertos, las mesas asignadas, las jugadas, el corte de internet y el
+   de una cadena (con su duración), el cargador y el cambio de ronda. Lo
+   marcado solo dice «Comprobado solo» y cómo; los demás pasos los marca
+   quien prueba. Nunca marca «Falló»: eso lo decide una persona. */
 (function () {
     "use strict";
 
@@ -23,17 +32,61 @@
         { id: "jugadas", titulo: "Las jugadas llegan solas", como: "Juega unas jugadas en una mesa de cada cadena: se ven en la mesa del árbitro en pocos segundos, en la Mesa de árbitros y en Lichess." },
         { id: "reloj", titulo: "El reloj", como: "Echa a andar el reloj: el tiempo corre en el panel de la mesa. Al detenerlo después de la última jugada, pregunta si la partida terminó ahí." },
         { id: "retraso", titulo: "El retraso del público", como: "Pon 2 minutos de retraso en el paso 3. En Lichess, cada jugada aparece 2 minutos después; en la mesa del árbitro y en la Mesa de árbitros, al instante." },
+        { id: "bateria", titulo: "El cargador de la computadora", como: "Desenchufa el cargador de esta computadora: sale el aviso «sin cargador» (y con 20 % o menos, uno rojo que llega al reloj del principal). Vuelve a enchufarlo." },
         { id: "sin-red", titulo: "Sin internet un par de minutos", como: "Desconecta el wifi o el cable de red y sigue jugando: sale el aviso rojo y se puede bajar el PGN. Al volver, Lichess recibe todo lo que faltó." },
         { id: "corte", titulo: "Un cable de la cadena suelto", como: "Desconecta un cable en medio de una cadena: el aviso dice entre qué tableros se cortó. Al volver a conectarlo, los tableros vuelven solos." },
         { id: "reloj-principal", titulo: "Los avisos al reloj del principal", como: "Con el celular y el reloj del principal a mano: «Probar el reloj» (en «Al reloj del principal») tiene que vibrar en el reloj. Después desconecta un tablero: a los pocos segundos el reloj dice qué mesa." },
+        { id: "sectores", titulo: "Los avisos a la tablet del árbitro", como: "Con un árbitro con su enlace de la Mesa del árbitro y «Mandar los avisos al árbitro de cada mesa» encendido: desconecta un tablero de su sector; a los 15 s le suena en la tablet, hasta que toca «Entendido»." },
         { id: "pieza", titulo: "Una pieza caída", como: "Tumba o corre una pieza: a los pocos segundos el panel de la mesa muestra lo que tiene encima, cómo debería estar y las casillas que no cuadran. Al acomodarla, la partida sigue." },
         { id: "repuesto", titulo: "Pasar a un tablero de repuesto", como: "En el panel de una mesa con partida, «Pasar la partida a otro tablero» y elige el repuesto: sigue ahí con las mismas jugadas." },
         { id: "memoria", titulo: "La memoria del tablero", como: "Con un tablero desconectado de la página, juega dos partidas cortas. Después, en su panel, «Leer su memoria»: aparecen las dos." },
         { id: "recargar", titulo: "Recargar la página", como: "Toca F5: los puertos se conectan solos y los tableros vuelven en unos segundos (la bitácora dice en cuántos), con sus partidas." },
+        { id: "ronda", titulo: "El cambio de ronda, sin tocar nada", como: "Con un torneo de prueba en chess-results, empareja la ronda siguiente: en pocos segundos se crea en Lichess, cada tablero pasa solo a su partida nueva y «Cambio de ronda» dice cuáles faltan (sin armar, terminando la anterior) hasta «los N tableros listos»." },
         { id: "sala", titulo: "La sala en un televisor", como: "«Proyectar la sala» con un torneo y «Con el retraso de Lichess»: en pantalla completa se leen los nombres desde lejos y va con el mismo retraso." },
+        { id: "familias", titulo: "Las familias en el celular", como: "Con «Publicar los pareos y resultados» encendido, abre el QR en un celular: busca un jugador, toca «Avísame cuando termine» y termina su partida en el tablero. Al celular llega el aviso con el resultado (con el retraso elegido)." },
+        { id: "cortes", titulo: "La bitácora de cortes", como: "Abre «Bitácora de cortes»: están el corte de internet y el de la cadena de este ensayo, con su hora y lo que duraron, y las mesas que quedaron sin leer." },
         { id: "salud", titulo: "La salud de los tableros", como: "Al final, abre «Salud de los tableros»: anota los que fallaron o tardan, para cambiarles el cable antes del torneo." },
         { id: "pgn", titulo: "El PGN contra las planillas", como: "Baja el PGN de la ronda y compáralo con las planillas de dos o tres mesas: las mismas jugadas y el mismo resultado." },
+        { id: "acta", titulo: "El acta de incidentes", como: "Baja el acta en PDF del día: están los avisos del ensayo, hora por hora, con la marca de agua y el espacio para la firma del principal." },
     ];
+
+    // Lo que la página comprueba sola: cada función devuelve cómo se comprobó, o null.
+    const D = () => window.PareoDGTDirecto;
+    const CARGADA = Date.now();
+    let rondaLista = null;
+    const desdeEnsayo = () => estado.desde || CARGADA;
+    const cortesDe = (tipo) => (window.PareoDGTCortes ? PareoDGTCortes.entradas() : []).filter((x) => x.tipo === tipo && x.hasta && x.desde >= desdeEnsayo());
+    const AUTO = {
+        cadenas() { const n = D() ? D().dirs().length : 0; return D() && D().puertos() && n ? "se vieron " + n + " tablero" + (n === 1 ? "" : "s") + " en " + D().puertos() + " puerto" + (D().puertos() === 1 ? "" : "s") + "." : null; },
+        asignar() { const m = D() ? D().mapa() : []; return m.length && m.every((x) => x.mesa != null) ? "los " + m.length + " tableros tienen categoría y mesa." : null; },
+        jugadas() { const x = D() ? D().filas().find((f) => f.partida && f.partida.jugadas && f.partida.jugadas.length) : null; return x ? "llegaron jugadas del tablero " + x.tablero + " (" + x.categoria + ", mesa " + x.mesa + ")." : null; },
+        "sin-red"() { const x = cortesDe("internet").pop(); return x ? "sin internet de " + hora(x.desde) + " a " + hora(x.hasta) + "." : null; },
+        corte() { const x = cortesDe("cadena").pop(); return x ? "cadena cortada de " + hora(x.desde) + " a " + hora(x.hasta) + (x.mesas && x.mesas.length ? ", mesas " + x.mesas.map((m) => m.mesa).join(", ") : "") + "." : null; },
+        bateria() {
+            const h = window.PareoDGTBateria ? PareoDGTBateria.historial().filter((x) => x.hora >= desdeEnsayo()) : [];
+            const sin = h.find((x) => !x.cargando), con = sin && h.find((x) => x.cargando && x.hora > sin.hora);
+            return con ? "sin cargador de " + hora(sin.hora) + " a " + hora(con.hora) + "." : null;
+        },
+        ronda() { return rondaLista ? rondaLista.categoria + ", ronda " + rondaLista.ronda + ": " + (rondaLista.tableros === 1 ? "el tablero listo" : "los " + rondaLista.tableros + " tableros listos") + "." : null; },
+    };
+    function comprobar() {
+        if (window.PareoDGTSimulador && window.PareoDGTSimulador.activo()) return;
+        let cambio = false;
+        for (const p of PASOS) {
+            const e = estado.pasos[p.id] || {};
+            if (e.resultado || !AUTO[p.id]) continue;
+            let como = null;
+            try { como = AUTO[p.id](); } catch (_) { como = null; }
+            if (!como) continue;
+            Object.assign(e, { resultado: "bien", cuando: Date.now(), auto: true, nota: "Comprobado solo: " + como + (e.nota ? " " + e.nota : "") });
+            estado.pasos[p.id] = e;
+            if (!estado.desde) estado.desde = Date.now();
+            cambio = true;
+            if (API()) API().anotar("Ensayo, «" + p.titulo + "»: salió bien (comprobado solo: " + como + ")");
+        }
+        if (cambio) { guardar(); pintar(); }
+    }
+    document.addEventListener("pareo-dgt:ronda-lista", (ev) => { rondaLista = ev.detail || null; });
 
     function leer() {
         try {
@@ -173,9 +226,10 @@
         $("ensayo-pasos").addEventListener("change", anotarNota);
         $("ensayo-bajar").addEventListener("click", bajarInforme);
         $("ensayo-otro").addEventListener("click", otroEnsayo);
+        setInterval(comprobar, window.PAREO_DGT_ENSAYO_MS || 2000);
     });
 
-    window.PareoDGTEnsayo = { pasos: () => PASOS.map((p) => p.id), informe };
+    window.PareoDGTEnsayo = { pasos: () => PASOS.map((p) => p.id), auto: () => Object.keys(AUTO), informe, comprobar };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

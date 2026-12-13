@@ -46,6 +46,7 @@
     const REHACER_MS = window.PAREO_DGT_REHACER_MS || 5000;
     // Tableros que dejan de contestar con menos de esto entre uno y otro: un corte de la cadena.
     const CORTE_JUNTOS_MS = window.PAREO_DGT_CORTE_MS || 20000;
+    const alertasDeAfuera = [];   // PareoDGTDirecto.agregarAlertas
     let sinRedDesde = null;    // desde cuándo Lichess no contesta por falta de internet
     let memoriaLeida = null;   // las partidas leídas de la memoria del tablero elegido: { dir, partidas }
 
@@ -1083,6 +1084,8 @@
             const sinMesa = orden.filter((t) => !asignacion(t.dir)).map((t) => t.dir);
             if (sinMesa.length) out.push({ clave: "sin-mesa-" + sinMesa.join(","), tipo: "info", texto: "Sin categoría ni mesa: " + (sinMesa.length === 1 ? "el tablero " : "los tableros ") + lista(sinMesa) + "." });
         }
+        // Los de otras partes de la página (la batería de esta computadora, js/pareo-dgt-bateria.js).
+        for (const f of alertasDeAfuera) { try { for (const a of f() || []) out.push(a); } catch (_) { /* esa parte no frena las demás */ } }
         return out;
     }
 
@@ -2928,6 +2931,36 @@
         elegir(dir) { const t = tableros.get(Number(dir)); if (!t) return false; seleccionar(t); $("directo-detalle").scrollIntoView({ block: "nearest" }); $("directo-detalle-titulo").focus(); return true; },
         // La mesa de un tablero, para mandar sus avisos al árbitro de esa mesa (js/pareo-dgt-sectores.js).
         mesaDeDir: (dir) => mesaDe(tableros.get(Number(dir)) || null),
+        // Décima tanda (13/12/2026). Desde cuándo no hay internet (null si hay), para la bitácora de cortes (js/pareo-dgt-cortes.js).
+        sinRed: () => sinRedDesde,
+        // Otra parte de la página suma sus avisos a la lista (función que devuelve [{ clave, tipo, texto, donde }]).
+        agregarAlertas(f) { if (typeof f === "function") alertasDeAfuera.push(f); },
+        // «Cambio de ronda» (js/pareo-dgt-ronda.js): cada categoría con tableros, su ronda de ahora, si ya está en Lichess,
+        // y dónde va cada tablero: «lista» (en la ronda nueva, con las piezas armadas), «jugando», «terminada», «armando»
+        // (en la ronda nueva, sin armar), «terminando» (todavía con la partida de la anterior), «sin-partida» (su mesa no
+        // juega esta ronda) o «sin-senal».
+        cambioDeRonda() {
+            const porCat = new Map();
+            for (const t of tableros.values()) {
+                const a = asignacion(t.dir);
+                if (!a) continue;
+                const r = API() ? API().ronda(a.tnr) : null;
+                if (!porCat.has(a.tnr)) porCat.set(a.tnr, { tnr: a.tnr, categoria: nombreDe(a.tnr), ronda: r ? r.ronda : 0, lichess: !!(r && r.lichess), tableros: [] });
+                let e;
+                const p = t.juego && t.juego.partida;
+                const juega = r ? PareoDGT.partidas(r.pareo, { mesas: r.mesas }).some((m) => m.mesa === a.mesa) : false;
+                if (t.fallas >= 3) e = "sin-senal";
+                else if (!r || !juega) e = "sin-partida";
+                else if (!p || t.juego.tnr !== a.tnr || t.juego.ronda !== r.ronda) e = "terminando";
+                else if (p.resultado() !== "*" || resultadoDeMesa(r, a.mesa)) e = "terminada";
+                else if (p.jugadas().length) e = "jugando";
+                else e = [DgtLector.colocacion(p.casillas()), DgtLector.colocacion(p.casillas().reverse())].includes(DgtLector.INICIAL) ? "lista" : "armando";
+                porCat.get(a.tnr).tableros.push({ dir: t.dir, mesa: a.mesa, estado: e });
+            }
+            const out = [...porCat.values()];
+            for (const c of out) c.tableros.sort((x, y) => x.mesa - y.mesa || x.dir - y.dir);
+            return out.sort((x, y) => x.categoria.localeCompare(y.categoria, "es"));
+        },
         abrirPuerto: (serial) => abrir(serial),
         asignarVarios(lista) { for (const [dir, tnr, mesa] of lista) asignar(dir, tnr, mesa); despuesDeAsignar(); },
         filas() {

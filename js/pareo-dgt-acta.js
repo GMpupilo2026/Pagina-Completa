@@ -38,6 +38,7 @@
         [/^bandera-/, "bandera caída", "banderas caídas"],
         [/^parado-/, "reloj detenido", "relojes detenidos"],
         [/^no-cuadra-/, "resultado que no cuadraba con el tablero", "resultados que no cuadraban con el tablero"],
+        [/^bateria-pc-/, "vez sin cargador en la computadora de los tableros", "veces sin cargador en la computadora de los tableros"],
         [/^bateria-/, "reloj con la batería baja", "relojes con la batería baja"],
         [/^sin-red/, "corte de internet", "cortes de internet"],
         [/^llamada$/, "llamada a un árbitro", "llamadas a árbitros"],
