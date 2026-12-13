@@ -1093,6 +1093,12 @@ html.dark[data-marca="ajedrez-integral"] .cac {
 html[data-marca="ajedrez-integral"] .cac-hojas,
 html[data-marca="ajedrez-integral"] .cac-pildora,
 html[data-marca="ajedrez-integral"] .cam-portada .cam-mascota { display: none; }
+/* En la página de mesas, mientras no se sabe todavía de qué evento es (antes de cargar los torneos), no se pinta ni la
+ * mascota ni las hojas del Centroamericano: si no, se veían un momento y después desaparecían. La página quita
+ * data-marca-pendiente de <html> al decidir la cara (ponerCara). */
+html[data-marca-pendiente] .cac-hojas,
+html[data-marca-pendiente] .cac-pildora,
+html[data-marca-pendiente] .cam-portada .cam-mascota { visibility: hidden; }
 
 /* «Pareos de la ronda» (js/torneo-pareos.js): una mesa por renglón, que cabe
  * en el celular. El número en el color de la página con letra blanca (8,08 en
