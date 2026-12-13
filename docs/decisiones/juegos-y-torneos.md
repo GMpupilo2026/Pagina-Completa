@@ -21975,6 +21975,45 @@ Verificador: `verificar-pareo-dgt-lector.js` (`pruebaDecimaLogica` y
 `pruebaDoce`; `pruebaEnsayoYSala` apaga lo automático para probar lo que
 marca una persona). Se rompió a propósito cada pieza y saltó su prueba.
 
+#### La guía de bolsillo, la jugada corregida y el informe de cierre
+
+Pedidas el 13/12/2026 (las 4, 5 y 6 de la lista después de la décima
+tanda).
+
+- **Corregir una jugada** (panel de cada mesa; `crearPartida`,
+  `p.corregir(n, texto)` en `js/pareo/dgt-lector.js`). Ya estaba «Anotar a
+  mano», pero solo quitaba la ÚLTIMA jugada: una mal leída diez jugadas
+  atrás obligaba a quitar diez y volver a escribirlas. Ahora se elige cuál,
+  se escribe la buena y **las que seguían se vuelven a jugar mientras sigan
+  siendo legales**; desde la primera que ya no lo es, se quitan (quien
+  corrige las anota a mano o acomoda el tablero). Cada una conserva su hora
+  y su reloj, y la corregida queda con origen «c» («corregida a mano» en la
+  línea de tiempo). Un resultado que salía de la posición (mate, ahogado)
+  se vuelve a calcular; uno puesto a mano se respeta. **El porqué es
+  obligatorio** y quién corrige queda guardado: va a la bitácora y al acta
+  (`pareo-dgt:incidente`, tipo `correccion`), y la ronda se vuelve a
+  empujar entera a Lichess.
+- **Guía de bolsillo** (`js/pareo-dgt-guia.js`): un PDF por rol (quien
+  maneja los tableros, el principal, el árbitro de mesa, el personal de
+  sala) o uno con todos, con la marca de agua. Cada situación cita lo que
+  dice la pantalla con sus mismas palabras (`pantalla`), y el verificador
+  comprueba que esas palabras sigan escritas en el código que muestra el
+  aviso (sin contar la guía misma, que las contiene): si un aviso cambia de
+  texto, la prueba salta y la guía no queda diciendo otra cosa.
+- **Informe de cierre** (`js/pareo-dgt-cierre.js`, en la sección del acta).
+  Esta computadora guarda solo las últimas rondas de cada categoría
+  (`RONDAS_GUARDADAS`), así que el cierre lleva **su propio libro, chico**
+  (`pareo-dgt-cierre`, viaja en la copia a otra computadora): de cada
+  ronda, lo más alto que se vio de mesas con jugadas y terminadas
+  (`PareoDGTDirecto.rondasTransmitidas()`), y de cada día cuánto estuvo la
+  página leyendo tableros. El PDF junta eso con la bitácora de cortes (el
+  tiempo «en vivo» es el leído menos el que estuvo sin internet; un corte
+  abierto no cuenta), el acta de todos los días, las mesas que más se
+  repiten en el acta y en los cortes, y las estadísticas del torneo.
+
+Verificador: `verificar-pareo-dgt-lector.js` (`pruebaUndecimaLogica` y
+`pruebaTrece`). Se rompió a propósito cada pieza y saltó su prueba.
+
 #### La batería de las tablets de los árbitros
 
 Pedida el 13/12/2026 junto con la décima tanda; la migración

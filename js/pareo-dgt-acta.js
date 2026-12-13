@@ -15,8 +15,8 @@
      apareció y solo si sigue ahí unos segundos (ESPERA_MS: al asignar los
      tableros, uno pasa un instante por otra mesa);
    - cada llamada a un árbitro, a mano o automática por sector
-     (js/pareo-dgt-llamar.js), y cada cambio de tablero por uno de repuesto
-     (el evento «pareo-dgt:incidente»).
+     (js/pareo-dgt-llamar.js), cada cambio de tablero por uno de repuesto
+     y cada jugada corregida a mano (el evento «pareo-dgt:incidente»).
    En el ensayo de la sala no se anota nada.
 
    «Bajar el acta en PDF» arma el del día elegido con js/reporte-pdf.js y la
@@ -43,6 +43,7 @@
         [/^sin-red/, "corte de internet", "cortes de internet"],
         [/^llamada$/, "llamada a un árbitro", "llamadas a árbitros"],
         [/^repuesto$/, "cambio de tablero", "cambios de tablero"],
+        [/^correccion$/, "jugada corregida a mano", "jugadas corregidas a mano"],
     ];
     const tipoDe = (clave) => TIPOS.find(([re]) => re.test(clave || "")) || null;
 
