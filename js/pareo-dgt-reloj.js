@@ -34,7 +34,8 @@
     // De qué clase es cada aviso de la sala (por el comienzo de su clave).
     function claseDe(clave) {
         if (/^bandera-/.test(clave)) return "bandera";
-        if (/^(sin-respuesta|corte)-/.test(clave)) return "senal";
+        // La computadora de los tableros por apagarse (js/pareo-dgt-bateria.js): se corta todo, como una cadena.
+        if (/^(sin-respuesta|corte)-/.test(clave) || clave === "bateria-pc-baja") return "senal";
         if (/^trabada-/.test(clave)) return "pieza";
         if (/^no-cuadra-/.test(clave)) return "resultado";
         if (/^ronda-terminada-/.test(clave)) return "ronda";
@@ -62,6 +63,7 @@
         const donde = a.donde ? " · " + a.donde : "";
         if (/^bandera-/.test(a.clave)) return "Cayó una bandera" + donde;
         if (/^sin-respuesta-/.test(a.clave)) return "Tablero sin señal" + donde;
+        if (a.clave === "bateria-pc-baja") return "La computadora de los tableros se queda sin batería";
         if (/^corte-todo-/.test(a.clave)) return "Ningún tablero de la cadena contesta";
         if (/^corte-/.test(a.clave)) return "Se cortó la cadena de tableros";
         if (/^trabada-/.test(a.clave)) return "Una pieza no cuadra" + donde;

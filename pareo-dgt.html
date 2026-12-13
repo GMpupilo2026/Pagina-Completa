@@ -510,6 +510,30 @@
                             <p id="directo-nube-estado" role="status" class="mt-1"></p>
                             <p id="directo-otra-estado" role="status" class="mt-1"></p>
                         </details>
+                        <details id="directo-ronda" class="text-sm text-brand-800 dark:text-brand-100">
+                            <summary class="cursor-pointer font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Cambio de ronda</summary>
+                            <p class="mt-1 text-brand-600 dark:text-brand-300">Cuando sale la ronda nueva en chess-results, se crea sola en Lichess y cada tablero pasa solo a su partida nueva; el que todavía juega la anterior la termina primero. Aquí se ve, por categoría, cuántos tableros ya están listos y cuáles faltan, y por qué. Cuando están todos, se anota en la bitácora.</p>
+                            <p id="ronda-estado" role="status" class="mt-2 font-semibold"></p>
+                            <ul id="ronda-lista" class="mt-2 flex flex-col gap-1.5"></ul>
+                            <p id="ronda-vacio" class="mt-1 text-brand-600 dark:text-brand-300" hidden>Todavía no hay tableros con categoría y mesa.</p>
+                        </details>
+                        <details id="directo-cortes" class="text-sm text-brand-800 dark:text-brand-100">
+                            <summary class="cursor-pointer font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Bitácora de cortes</summary>
+                            <p class="mt-1 text-brand-600 dark:text-brand-300">Cada corte de internet, de una cadena de tableros o de un tablero que no contesta, con su hora, lo que duró y las mesas que quedaron sin leer. Se anota solo (lo de menos de 10 segundos no cuenta). Al final del torneo, el informe dice qué se cortó más, para arreglarlo en el salón.</p>
+                            <p id="bateria-pc" class="mt-2 font-semibold"></p>
+                            <div class="mt-2 flex flex-wrap items-end gap-3">
+                                <label class="text-brand-800 dark:text-brand-100">Día<select id="cortes-dia" class="mt-1 block rounded-lg border border-brand-300 dark:border-brand-600 bg-white dark:bg-brand-950 text-brand-900 dark:text-white px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></select></label>
+                                <button id="cortes-bajar" type="button" class="bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Bajar la bitácora</button>
+                            </div>
+                            <p id="cortes-resumen" class="mt-2"></p>
+                            <div class="mt-1 max-h-72 overflow-y-auto">
+                                <table class="w-full text-xs">
+                                    <thead><tr><th scope="col" class="text-left">Hora</th><th scope="col" class="text-left">Duró</th><th scope="col" class="text-left">Qué</th><th scope="col" class="text-left">Mesas</th></tr></thead>
+                                    <tbody id="cortes-filas"></tbody>
+                                </table>
+                            </div>
+                            <p id="cortes-msg" role="status" class="mt-1"></p>
+                        </details>
                         <details id="directo-mapa" class="text-sm text-brand-800 dark:text-brand-100">
                             <summary class="cursor-pointer font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Mapa del salón</summary>
                             <p class="mt-1 text-brand-600 dark:text-brand-300">Las mesas como están en el salón, cada una con su estado escrito. Toca una para abrirla en el panel de la mesa. Escribe el plano una vez: una fila del salón por línea, de adelante hacia atrás, con el principio del nombre de la categoría y sus mesas (por ejemplo «Abierto 1-10» o «Sub-12 1-6, Sub-14 1-4»; «10-1» si la fila va al revés). Sin plano, una fila por categoría.</p>
@@ -622,6 +646,9 @@
     <script src="js/pareo/dgt-camara.js"></script>
     <script src="js/pareo-dgt-directo.js"></script>
     <script src="js/pareo-dgt-ensayo.js"></script>
+    <script src="js/pareo-dgt-ronda.js"></script>
+    <script src="js/pareo-dgt-bateria.js"></script>
+    <script src="js/pareo-dgt-cortes.js"></script>
     <script src="js/pareo-dgt-reloj.js"></script>
     <script src="js/pareo-dgt-evaluacion.js"></script>
     <script src="js/tabla-imagen.js"></script>

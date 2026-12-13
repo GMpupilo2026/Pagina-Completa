@@ -1310,33 +1310,34 @@ async function pruebaEnsayoYSala(browser) {
   await p.route("https://lichess.org/**", (r) => /[/]api[/]account$/.test(r.request().url())
     ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "oscar", username: "Oscar" }) })
     : r.fulfill({ contentType: "application/json", body: "{}" }));
-  await p.addInitScript(() => { window.PAREO_DGT_REHACER_MS = 1000; });
+  // Lo que el ensayo comprueba solo se prueba en pruebaDoce: aquí, solo lo que marca quien prueba.
+  await p.addInitScript(() => { window.PAREO_DGT_REHACER_MS = 1000; window.PAREO_DGT_ENSAYO_MS = 1e9; });
   await p.addInitScript(preparar);
   await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
 
   // El ensayo: quince pasos, cada uno se marca y se anota; queda al recargar.
   await p.click("#ensayo summary");
   const pasos = await p.$$eval("#ensayo-pasos > li", (l) => l.length);
-  igual("el ensayo trae los dieciséis pasos, sin probar", [pasos, await p.textContent("#ensayo-resumen")], [16, "Ningún paso probado todavía."]);
+  igual("el ensayo trae los veintidós pasos, sin probar", [pasos, await p.textContent("#ensayo-resumen")], [22, "Ningún paso probado todavía."]);
   await p.click("#ensayo-pasos li[data-paso='cadenas'] button[data-resultado='bien']");
   await p.fill("#ensayo-nota-retraso", "Lichess tardó 3 min, no 2");
   await p.dispatchEvent("#ensayo-nota-retraso", "change");
   await p.click("#ensayo-pasos li[data-paso='retraso'] button[data-resultado='fallo']");
   const resumen = await p.textContent("#ensayo-resumen");
   cierto("cada paso queda marcado, con la hora, y el resumen cuenta",
-    /^2 de 16 probados: 1 salió bien y 1 falló; faltan 14[.] Ensayo empezado a las [0-9]{2}:[0-9]{2}[.]$/.test(resumen) &&
+    /^2 de 22 probados: 1 salió bien y 1 falló; faltan 20[.] Ensayo empezado a las [0-9]{2}:[0-9]{2}[.]$/.test(resumen) &&
       (await p.getAttribute("#ensayo-pasos li[data-paso='cadenas'] button[data-resultado='bien']", "aria-pressed")) === "true" &&
       /^Probado a las [0-9]{2}:[0-9]{2}: falló[.]$/.test(await p.textContent("#ensayo-pasos li[data-paso='retraso'] [data-estado]")), resumen);
   cierto("lo que falla queda en la bitácora", /Ensayo, «El retraso del público»: falló [(]Lichess tardó 3 min, no 2[)]/.test(await p.textContent("#bitacora")), "");
   await p.reload({ waitUntil: "networkidle" });
   await p.click("#ensayo summary");
   igual("al recargar la página, el ensayo sigue ahí", [await p.textContent("#ensayo-resumen").then((x) => x.slice(0, 40)), await p.inputValue("#ensayo-nota-retraso")],
-    ["2 de 16 probados: 1 salió bien y 1 falló", "Lichess tardó 3 min, no 2"]);
+    ["2 de 22 probados: 1 salió bien y 1 falló", "Lichess tardó 3 min, no 2"]);
   const [inf] = await Promise.all([p.waitForEvent("download"), p.click("#ensayo-bajar")]);
   const textoInf = fs.readFileSync(await inf.path(), "utf8");
   cierto("«Bajar el informe del ensayo»: cada paso con su resultado, su hora y su nota",
     /^ensayo-transmision-[0-9-]+[.]txt$/.test(inf.suggestedFilename()) && /^1[.] Cada cadena en su puerto: SALIÓ BIEN a las [0-9:]+[.]$/m.test(textoInf) &&
-      /^6[.] El retraso del público: FALLÓ a las [0-9:]+[.] Lichess tardó 3 min, no 2[.]$/m.test(textoInf) && /^16[.] El PGN contra las planillas: sin probar[.]$/m.test(textoInf), textoInf);
+      /^6[.] El retraso del público: FALLÓ a las [0-9:]+[.] Lichess tardó 3 min, no 2[.]$/m.test(textoInf) && /^21[.] El PGN contra las planillas: sin probar[.]$/m.test(textoInf) && /^22[.] El acta de incidentes: sin probar[.]$/m.test(textoInf), textoInf);
   await p.click("#ensayo-otro");
   await p.click("dialog[open] button:has-text('Borrar y empezar otro')");
   await p.waitForFunction(() => document.getElementById("ensayo-resumen").textContent === "Ningún paso probado todavía.", null, { timeout: 5000 });
@@ -1642,7 +1643,7 @@ async function pruebaSeis(browser) {
   const c = JSON.parse(textoCopia);
   igual("la copia trae lo de la transmisión y no la clave de Lichess",
     [c.tipo, Object.keys(c.claves).sort(), /lip_/.test(textoCopia), /^transmision-dgt-copia-[0-9-]+[.]json$/.test(copia.suggestedFilename())],
-    ["pareo-dgt-copia", ["pareo-dgt", "pareo-dgt-directo", "pareo-dgt-directo-archivo"], false, true]);
+    ["pareo-dgt-copia", ["pareo-dgt", "pareo-dgt-cortes", "pareo-dgt-directo", "pareo-dgt-directo-archivo"], false, true]);
   cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
   const copiaGuardada = rutaCopia + ".json";
   fs.copyFileSync(rutaCopia, copiaGuardada);
@@ -2005,7 +2006,7 @@ async function pruebaNube(browser) {
   const nube = await p.evaluate(() => JSON.parse(localStorage.getItem("prueba-nube")));
   igual("con los puertos conectados se guarda sola: la misma copia del .json, de su dueño, sin la clave de Lichess",
     [nube.dueno_id, nube.copia.tipo, Object.keys(nube.copia.claves).sort().join(","), JSON.stringify(nube).includes("lip_prueba")],
-    ["a", "pareo-dgt-copia", "pareo-dgt,pareo-dgt-directo", false]);
+    ["a", "pareo-dgt-copia", "pareo-dgt,pareo-dgt-cortes,pareo-dgt-directo", false]);
   cierto("y lo dice, con la hora", /^Respaldo en la nube guardado a las .+\. Se guarda solo cada poco si algo cambió\.$/.test(await p.textContent("#directo-nube-estado")), await p.textContent("#directo-nube-estado"));
   const antes = await p.evaluate(() => window.__subidasNube);
   await p.waitForTimeout(1500);
@@ -2221,6 +2222,50 @@ function pruebaOctavaLogica() {
 }
 
 // La octava tanda en la página: la cámara automática, la partida que no arrancó, las estadísticas, el paquete y publicar.
+function pruebaDecimaLogica() {
+  console.log("\n=== Décima tanda: cambio de ronda, batería y bitácora de cortes (lógica) ===");
+  const Ro = require("../js/pareo-dgt-ronda.js"), Ba = require("../js/pareo-dgt-bateria.js"), Co = require("../js/pareo-dgt-cortes.js"), Ac = require("../js/pareo-dgt-acta.js");
+  const cat = (ronda, lichess, estados) => ({ tnr: "1", categoria: "Sub-12", ronda, lichess, tableros: estados.map((e, i) => ({ dir: 10001 + i, mesa: i + 1, estado: e })) });
+  const r1 = Ro.resumen(cat(3, true, ["lista", "jugando", "terminando", "armando", "sin-senal", "sin-partida"]));
+  igual("cambio de ronda: cuántos listos de los que juegan, por qué faltan los demás, y las mesas que no juegan",
+    [r1.texto, r1.problemas, r1.completa],
+    ["Sub-12, ronda 3 (ya en Lichess): 2 de 5 tableros listos. La mesa 6 no juega esta ronda.",
+      ["Mesa 3 (tablero 10003): todavía termina la ronda anterior.", "Mesa 4 (tablero 10004): piezas sin armar.", "Mesa 5 (tablero 10005): sin señal."], false]);
+  igual("completa solo con todos listos (o jugando, o ya terminados) y la ronda en Lichess",
+    [Ro.resumen(cat(3, true, ["lista", "jugando", "terminada", "sin-partida"])).completa, Ro.resumen(cat(3, false, ["lista"])).completa, Ro.resumen(cat(0, true, ["lista"])).completa, Ro.resumen(cat(3, true, ["sin-partida"])).completa],
+    [true, false, false, false]);
+  igual("y lo dice", Ro.resumen(cat(2, false, ["lista"])).texto, "Sub-12, ronda 2 (todavía no está en Lichess): 1 de 1 tablero listo.");
+
+  igual("batería: enchufada, nada; sin cargador, un aviso; con 20 % o menos, un problema",
+    [Ba.alertas({ nivel: 10, cargando: true }), Ba.alertas({ nivel: 55, cargando: false }).map((a) => [a.clave, a.tipo]), Ba.alertas({ nivel: 20, cargando: false }).map((a) => [a.clave, a.tipo]), Ba.alertas(null)],
+    [[], [["bateria-pc-sin-cargador", "aviso"]], [["bateria-pc-baja", "error"]], []]);
+  cierto("con el porcentaje escrito", /le queda 20 % de batería/.test(Ba.alertas({ nivel: 20, cargando: false })[0].texto));
+  igual("en el acta, aparte de la batería de los relojes", [Ac.tipoDe("bateria-pc-baja")[1], Ac.tipoDe("bateria-10001")[1]], ["vez sin cargador en la computadora de los tableros", "reloj con la batería baja"]);
+
+  igual("cortes: qué aviso es qué corte, con sus tableros",
+    [Co.deAviso("corte-Cadena COM3-10002,10003"), Co.deAviso("corte-todo-COM-4-10001,10002"), Co.deAviso("sin-respuesta-10007"), Co.deAviso("bandera-10001-3")],
+    [{ tipo: "cadena", dirs: [10002, 10003] }, { tipo: "cadena", dirs: [10001, 10002] }, { tipo: "tablero", dirs: [10007] }, null]);
+  igual("la duración, escrita", [Co.duracion(9), Co.duracion(65), Co.duracion(120), Co.duracion(3725)], ["9 s", "1 min 5 s", "2 min", "1 h 2 min"]);
+  const t0 = Date.parse("2026-12-27T15:00:00Z"), min = 60000;   // 9:00 en Costa Rica
+  const ents = [
+    { tipo: "internet", desde: t0, hasta: t0 + 3 * min, que: "sin internet", mesas: [] },
+    { tipo: "cadena", desde: t0 + 10 * min, hasta: t0 + 12 * min, que: "cadena", mesas: [{ categoria: "Sub-12", mesa: 2 }, { categoria: "Sub-12", mesa: 3 }] },
+    { tipo: "tablero", desde: t0 + 20 * min, hasta: t0 + 20 * min + 4000, que: "un instante", mesas: [{ categoria: "Sub-12", mesa: 2 }] },
+    { tipo: "tablero", desde: t0 + 30 * min, hasta: t0 + 31 * min, que: "otra vez", mesas: [{ categoria: "Sub-12", mesa: 2 }] },
+    { tipo: "tablero", desde: t0 + 40 * min, hasta: null, que: "sigue", mesas: [{ categoria: "Abierto", mesa: 1 }] },
+    { tipo: "internet", desde: t0 + 24 * 60 * min, hasta: t0 + 24 * 60 * min + min, que: "otro día", mesas: [] },
+  ];
+  const inf = Co.informe(ents, "2026-12-27", t0 + 45 * min);
+  igual("el informe del día: lo de menos de 10 s no cuenta, los abiertos sí (hasta ahora), las mesas que más se cortaron",
+    [inf.cortes.length, inf.porTipo.map((t) => [t.tipo, t.veces, Math.round(t.segundos)]), inf.mesas.map((m) => [m.donde, m.veces]), inf.abiertos],
+    [4, [["internet", 1, 180], ["cadena", 1, 120], ["tablero", 2, 360]], [["Sub-12, mesa 2", 2], ["Abierto, mesa 1", 1], ["Sub-12, mesa 3", 1]], 1]);
+  igual("de todo el torneo, también el otro día", Co.informe(ents, "", t0 + 45 * min).cortes.length, 5);
+  const txt = Co.texto(inf, "Bitácora", (ms) => new Date(ms).toLocaleTimeString("es-CR", { timeZone: "America/Costa_Rica", hour: "2-digit", minute: "2-digit", hour12: false }));
+  cierto("el texto: resumen por tipo con el más largo, las mesas, y corte por corte con su hora en Costa Rica",
+    /- Internet: 1 vez, 3 min en total; el más largo, 3 min \(a las 09:00\)\./.test(txt) && /- Sub-12, mesa 2: 2 veces, 3 min\./.test(txt) && /- 09:10–09:12 \(2 min\): Cadena de tableros\. cadena Mesas: Sub-12 2, Sub-12 3\./.test(txt) && /09:40–sigue/.test(txt), txt);
+  igual("un día sin cortes", Co.texto(Co.informe([], "2026-12-27", t0), "B", String), "B\n\nNingún corte.\n");
+}
+
 function pruebaNovenaLogica() {
   console.log("\n=== Novena tanda: el plano del salón, los avisos por sector, el acta, los relojes de la entrada y las jugadas para las familias ===");
   const M = require("../js/pareo-dgt-mapa.js");
@@ -2393,6 +2438,99 @@ async function pruebaDiez(browser) {
 }
 
 // Novena tanda: el mapa, los avisos por sector, el acta, las jugadas con retraso y los relojes de la entrada.
+// Décima tanda: el cambio de ronda, la batería de la computadora, la bitácora de cortes y el ensayo que se marca solo.
+async function pruebaDoce(browser) {
+  console.log("\n=== pareo-dgt.html: cambio de ronda, batería, bitácora de cortes y el ensayo que se comprueba solo ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+  await ctx.route("https://lichess.org/**", (r) => r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" }));
+  await p.addInitScript(() => {
+    window.PAREO_DGT_RONDA_MS = 400; window.PAREO_DGT_ENSAYO_MS = 400; window.PAREO_DGT_CORTO_S = 1; window.PAREO_DGT_SIN_ARRANCAR_MS = 1e9;
+    // La batería de la computadora, que la prueba enchufa y desenchufa.
+    const oyentes = [];
+    window.__bateria = { level: 0.8, charging: true, addEventListener: (n, f) => oyentes.push(f) };
+    window.__cargador = (si, nivel) => { window.__bateria.charging = si; if (nivel != null) window.__bateria.level = nivel; oyentes.forEach((f) => f()); };
+    navigator.getBattery = () => Promise.resolve(window.__bateria);
+  });
+  await p.addInitScript(preparar);
+  await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+  const ensayo = (id) => p.evaluate((id) => { const e = (JSON.parse(localStorage.getItem("pareo-dgt-ensayo") || "{}").pasos || {})[id] || {}; return e.resultado ? e.resultado + " · " + e.nota : ""; }, id);
+
+  // 1. Los tableros en su puerto y en su mesa: el ensayo lo marca solo. El 10002 arranca con las piezas sin armar.
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  await p.evaluate(() => window.__tabs[1].ponerFen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR"));
+  await p.waitForFunction(() => /^ok/.test("ok") && (JSON.parse(localStorage.getItem("pareo-dgt-ensayo") || "{}").pasos || {}).cadenas, null, { timeout: 5000 });
+  igual("el ensayo marca solo «Cada cadena en su puerto», y dice cómo lo comprobó", await ensayo("cadenas"), "bien · Comprobado solo: se vieron 3 tableros en 1 puerto.");
+  for (const [dir, tnr, mesa] of [[10002, "111", 2], [10001, "111", 1], [10003, "222", 1]]) {
+    const fila = "#directo-tableros tr:has(th:has-text('" + dir + "')) ";
+    await p.selectOption(fila + "select[aria-label^='Categoría']", tnr);
+    await p.fill(fila + "input[aria-label^='Mesa']", String(mesa));
+    await p.dispatchEvent(fila + "input[aria-label^='Mesa']", "change");
+  }
+  await p.waitForFunction(() => (JSON.parse(localStorage.getItem("pareo-dgt-ensayo") || "{}").pasos || {}).asignar, null, { timeout: 5000 });
+  igual("y «Categoría y mesa»", await ensayo("asignar"), "bien · Comprobado solo: los 3 tableros tienen categoría y mesa.");
+
+  // 2. El cambio de ronda: la mesa 2 sin armar; al armarla, «los 2 tableros listos», una vez, y el ensayo lo marca.
+  await p.click("#directo-ronda summary");
+  await p.waitForFunction(() => /Mesa 2 \(tablero 10002\): piezas sin armar/.test(document.getElementById("ronda-lista").textContent), null, { timeout: 5000 });
+  igual("cada categoría con cuántos tableros están listos y por qué faltan los demás",
+    await p.$$eval("#ronda-lista > li", (l) => l.map((x) => x.innerText.replace(/\s+/g, " ").trim())),
+    ["✓ Abierto, ronda 1 (ya en Lichess): 1 de 1 tablero listo.", "Sub-12, ronda 1 (ya en Lichess): 1 de 2 tableros listos. Mesa 2 (tablero 10002): piezas sin armar."]);
+  igual("una categoría que ya estaba lista al abrir la página no se anuncia", await p.textContent("#ronda-estado"), "");
+  await p.evaluate(() => window.__armar(1));
+  await p.waitForFunction(() => /Sub-12, ronda 1/.test(document.getElementById("ronda-estado").textContent), null, { timeout: 10000 });
+  igual("al armarla: lo dice y queda en la bitácora", [await p.textContent("#ronda-estado"), /Sub-12, ronda 1: los 2 tableros listos/.test(await p.textContent("#bitacora"))],
+    ["Sub-12, ronda 1: los 2 tableros listos, y la ronda ya está en Lichess. Puede empezar.", true]);
+  await p.waitForFunction(() => (JSON.parse(localStorage.getItem("pareo-dgt-ensayo") || "{}").pasos || {}).ronda, null, { timeout: 5000 });
+  igual("el ensayo marca solo «El cambio de ronda»", await ensayo("ronda"), "bien · Comprobado solo: Sub-12, ronda 1: los 2 tableros listos.");
+  await p.waitForTimeout(1200);
+  igual("no se repite", await p.evaluate(() => (document.getElementById("bitacora").textContent.match(/los 2 tableros listos, y la ronda ya está en Lichess/g) || []).length), 1);
+
+  // 3. La batería: sin cargador, un aviso; con 15 %, un problema; al enchufarla, nada.
+  await p.click("#directo-cortes summary");
+  igual("enchufada: lo dice y no hay aviso", [await p.textContent("#bateria-pc"), await p.evaluate(() => /cargador/.test(document.getElementById("directo-alertas").textContent))], ["Batería de esta computadora: 80 %, enchufada.", false]);
+  await p.evaluate(() => window.__cargador(false, 0.5));
+  await p.waitForFunction(() => /sin cargador \(50 % de batería\)/.test(document.getElementById("directo-alertas").textContent), null, { timeout: 5000 });
+  igual("sin cargador: el aviso en la lista, el texto y la bitácora", [await p.textContent("#bateria-pc"), /se quedó sin cargador \(50 %\)/.test(await p.textContent("#bitacora"))], ["Batería de esta computadora: 50 %, SIN CARGADOR.", true]);
+  await p.evaluate(() => window.__cargador(false, 0.15));
+  await p.waitForFunction(() => [...document.querySelectorAll("#directo-alertas li")].some((li) => li.dataset.tipo === "error" && /le queda 15 % de batería/.test(li.textContent)), null, { timeout: 5000 });
+  cierto("con 15 %: un problema (rojo)", true);
+  await p.evaluate(() => window.__cargador(true));
+  await p.waitForFunction(() => !/batería/.test(document.getElementById("directo-alertas").textContent), null, { timeout: 5000 });
+  await p.waitForFunction(() => (JSON.parse(localStorage.getItem("pareo-dgt-ensayo") || "{}").pasos || {}).bateria, null, { timeout: 5000 });
+  cierto("al enchufarla se va el aviso, y el ensayo marca solo «El cargador»", /^bien · Comprobado solo: sin cargador de \d\d:\d\d a \d\d:\d\d\.$/.test(await ensayo("bateria")), await ensayo("bateria"));
+
+  // 4. Un corte de la cadena: el 10002 y el 10003 dejan de contestar y vuelven.
+  await p.evaluate(() => { window.__mudos = [10002, 10003]; });
+  await p.waitForFunction(() => (PareoDGTCortes.entradas() || []).some((e) => e.tipo === "cadena" && !e.hasta), null, { timeout: 20000 });
+  cierto("el corte queda anotado mientras dura", /Cortado ahora: 1\./.test(await p.textContent("#cortes-resumen")), await p.textContent("#cortes-resumen"));
+  await p.waitForTimeout(1500);
+  await p.evaluate(() => { window.__mudos = []; });
+  await p.waitForFunction(() => (PareoDGTCortes.entradas() || []).some((e) => e.tipo === "cadena" && e.hasta), null, { timeout: 20000 });
+  const corte = await p.evaluate(() => PareoDGTCortes.entradas().find((e) => e.tipo === "cadena"));
+  igual("al volver, con su duración y las mesas que quedaron sin leer", corte.mesas, [{ categoria: "Sub-12", mesa: 2 }, { categoria: "Abierto", mesa: 1 }]);
+  await p.waitForFunction(() => document.querySelectorAll("#cortes-filas tr").length > 0, null, { timeout: 5000 });
+  cierto("en la tabla: la hora, lo que duró, qué y las mesas", await p.$$eval("#cortes-filas tr", (l) => l.some((tr) => /^\d\d:\d\d–\d\d:\d\d.*Cadena de tableros.*Sub-12 2, Abierto 1$/.test(tr.innerText.replace(/\s+/g, " ")))),
+    await p.$$eval("#cortes-filas tr", (l) => l.map((tr) => tr.innerText).join(" | ")));
+  await p.waitForFunction(() => (JSON.parse(localStorage.getItem("pareo-dgt-ensayo") || "{}").pasos || {}).corte, null, { timeout: 5000 });
+  cierto("el ensayo marca solo «Un cable de la cadena suelto»", /^bien · Comprobado solo: cadena cortada de \d\d:\d\d a \d\d:\d\d, mesas 2, 1\.$/.test(await ensayo("corte")), await ensayo("corte"));
+  const [baj] = await Promise.all([p.waitForEvent("download"), p.click("#cortes-bajar")]);
+  const txt = fs.readFileSync(await baj.path(), "utf8");
+  cierto("«Bajar la bitácora»: el resumen y corte por corte", baj.suggestedFilename() === "bitacora-cortes-torneo.txt" && /^Bitácora de cortes de la transmisión · todo el torneo/.test(txt) && /- Cadena de tableros: 1 vez/.test(txt) && /Corte por corte:/.test(txt), txt.slice(0, 300));
+  // Lo que se anotó sigue al recargar la página.
+  await p.reload({ waitUntil: "networkidle" });
+  igual("la bitácora sigue al recargar", await p.evaluate(() => PareoDGTCortes.entradas().filter((e) => e.tipo === "cadena").length), 1);
+  cierto("lo que el ensayo marcó solo, también, y el resumen lo cuenta", /^5 de 22 probados: 5 salieron bien; faltan 17[.]/.test(await p.textContent("#ensayo-resumen")), await p.textContent("#ensayo-resumen"));
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
 async function pruebaOnce(browser) {
   console.log("\n=== pareo-dgt.html: mapa del salón, avisos por sector, acta en PDF, jugadas con retraso y relojes en la entrada ===");
   const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true });
@@ -2665,13 +2803,14 @@ async function pruebaSimulador(browser) {
   pruebaEntradaYLlamar();
   pruebaOctavaLogica();
   pruebaNovenaLogica();
+  pruebaDecimaLogica();
   pruebaDesorden();
   if (process.argv.includes("--sin-navegador")) return terminar();
   const browser = await chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined });
   try {
     // --solo=pruebaSeis corre solo esa (para ir más rápido al arreglar una).
     const solo = (process.argv.find((x) => x.startsWith("--solo=")) || "").slice(7);
-    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador, pruebaDiez, pruebaFamilias, pruebaOnce]) {
+    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador, pruebaDiez, pruebaFamilias, pruebaOnce, pruebaDoce]) {
       if (!solo || prueba.name === solo) await prueba(browser);
     }
   } finally {

@@ -98,8 +98,8 @@ ok(/comoQuienLlama\.from\("centroamericano_eventos"\)\.select\("evento"\)\.eq\("
 ok(dgt.indexOf("tengo_herramienta") < dgt.indexOf("body.accion === \"reloj\""), "y solo con la licencia de Pareo para DGT (se pregunta antes de mirar la acción)");
 ok(/async function traerDeLaMesa[\s\S]*?await eventoMio\(comoQuienLlama, body\)[\s\S]*?from\("centroamericano_dgt_usb"\)[\s\S]*?\.eq\("evento", mio\.evento\)/.test(dgt), "«traer» (otra computadora) lee la Mesa solo del evento comprobado con el token de quien llama");
 const reloj = leer("js/pareo-dgt-reloj.js");
-ok(/return "bandera"/.test(reloj) && /return "senal"/.test(reloj) && /return "pieza"/.test(reloj) && /return "resultado"/.test(reloj) && /return "ronda"/.test(reloj) && !/bateria|salud/.test(reloj.replace(/\/\*[\s\S]*?\*\//g, "")),
-  "al reloj van la bandera, la señal, la pieza, el resultado que no cuadra y la ronda terminada; la batería y la salud, no");
+ok(/return "bandera"/.test(reloj) && /return "senal"/.test(reloj) && /return "pieza"/.test(reloj) && /return "resultado"/.test(reloj) && /return "ronda"/.test(reloj) && !/bateria|salud/.test(reloj.replace(/\/\*[\s\S]*?\*\//g, "").replace(/"bateria-pc-baja"/g, "").replace(/\/\/.*$/gm, "")),
+  "al reloj van la bandera, la señal, la pieza, el resultado que no cuadra y la ronda terminada; la batería de los relojes y la salud, no (sí la computadora por apagarse, bateria-pc-baja)");
 ok(/REPETIR_MS/.test(reloj) && /JUNTAR_MS/.test(reloj), "lo que llega junto va en una sola, y un cable flojo no lo hace vibrar a cada rato");
 
 console.log("El service worker");
