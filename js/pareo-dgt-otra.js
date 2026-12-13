@@ -28,7 +28,7 @@
 
     const $ = (id) => document.getElementById(id);
     const EVENTO = (new URLSearchParams(location.search).get("evento") || "").trim().slice(0, 120);
-    const CLAVES = ["pareo-dgt", "pareo-dgt-directo", "pareo-dgt-directo-archivo", "pareo-dgt-reloj"];
+    const CLAVES = ["pareo-dgt", "pareo-dgt-directo", "pareo-dgt-directo-archivo", "pareo-dgt-reloj", "pareo-dgt-acta"];
     const TIPO = "pareo-dgt-copia";
     const API = () => window.PareoDGTPagina;
     const hora = (ms) => window.HoraCR ? HoraCR.hora(new Date(ms), { hour: "2-digit", minute: "2-digit", hour12: false }) : "";

@@ -510,9 +510,36 @@
                             <p id="directo-nube-estado" role="status" class="mt-1"></p>
                             <p id="directo-otra-estado" role="status" class="mt-1"></p>
                         </details>
+                        <details id="directo-mapa" class="text-sm text-brand-800 dark:text-brand-100">
+                            <summary class="cursor-pointer font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Mapa del salón</summary>
+                            <p class="mt-1 text-brand-600 dark:text-brand-300">Las mesas como están en el salón, cada una con su estado escrito. Toca una para abrirla en el panel de la mesa. Escribe el plano una vez: una fila del salón por línea, de adelante hacia atrás, con el principio del nombre de la categoría y sus mesas (por ejemplo «Abierto 1-10» o «Sub-12 1-6, Sub-14 1-4»; «10-1» si la fila va al revés). Sin plano, una fila por categoría.</p>
+                            <label class="mt-2 block text-brand-800 dark:text-brand-100">Plano del salón<textarea id="mapa-plano" rows="3" spellcheck="false" placeholder="Abierto 1-10&#10;Sub-12 1-6, Sub-14 1-4" class="mt-1 block rounded-lg border border-brand-300 dark:border-brand-600 bg-white dark:bg-brand-950 text-brand-900 dark:text-white px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 w-full max-w-xl font-mono"></textarea></label>
+                            <p id="mapa-errores" role="alert" class="mt-1 text-red-700 dark:text-red-300"></p>
+                            <p id="mapa-resumen" class="mt-2 font-semibold"></p>
+                            <div id="mapa-salon" class="mt-2 flex flex-col gap-1.5"></div>
+                            <p id="mapa-vacio" class="mt-1 text-brand-600 dark:text-brand-300" hidden>Todavía no hay tableros con mesa: asígnalas arriba.</p>
+                        </details>
+                        <details id="directo-sectores" class="text-sm text-brand-800 dark:text-brand-100">
+                            <summary class="cursor-pointer font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Los avisos, a la tablet del árbitro de cada sector</summary>
+                            <p class="mt-1 text-brand-600 dark:text-brand-300">Cada aviso nuevo de una mesa (jugada ilegal, partida que no arrancó, tablero sin respuesta, bandera, reloj detenido, resultado que no cuadra) le llega solo al árbitro que cubre esa mesa con su enlace de la Mesa del árbitro: le suena en el celular o la tablet hasta que toca «Entendido». Si la mesa no tiene árbitro con enlace, queda solo aquí.</p>
+                            <label class="mt-2 inline-flex items-center gap-2 cursor-pointer"><input id="sectores-si" type="checkbox" class="w-4 h-4 accent-brand-700"> Mandar los avisos al árbitro de cada mesa</label>
+                            <p id="sectores-estado" role="status" class="mt-1"></p>
+                            <ul id="sectores-lista" class="mt-1 list-disc pl-5"></ul>
+                        </details>
+                        <details id="directo-acta" class="text-sm text-brand-800 dark:text-brand-100">
+                            <summary class="cursor-pointer font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Acta de incidentes en PDF</summary>
+                            <p class="mt-1 text-brand-600 dark:text-brand-300">Todo lo que pasó en la jornada, con su hora: avisos de los tableros, llamadas a los árbitros y cambios de tablero. Se anota solo. El PDF lleva la marca de agua y el espacio para la firma del árbitro principal.</p>
+                            <div class="mt-2 flex flex-wrap items-end gap-3">
+                                <label class="text-brand-800 dark:text-brand-100">Día<select id="acta-dia" class="mt-1 block rounded-lg border border-brand-300 dark:border-brand-600 bg-white dark:bg-brand-950 text-brand-900 dark:text-white px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></select></label>
+                                <label class="text-brand-800 dark:text-brand-100">Árbitro principal<input id="acta-principal" type="text" maxlength="120" autocomplete="off" class="mt-1 block rounded-lg border border-brand-300 dark:border-brand-600 bg-white dark:bg-brand-950 text-brand-900 dark:text-white px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 w-64"></label>
+                                <button id="acta-bajar" type="button" class="bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Bajar el acta en PDF</button>
+                            </div>
+                            <p id="acta-resumen" class="mt-1"></p>
+                            <p id="acta-msg" role="status" class="mt-1"></p>
+                        </details>
                         <details id="directo-publico" class="text-sm text-brand-800 dark:text-brand-100">
                             <summary class="cursor-pointer font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Para las familias y la pantalla de la entrada (en internet)</summary>
-                            <p class="mt-1 text-brand-600 dark:text-brand-300">Publica en internet los pareos y los resultados oficiales de chess-results, con la hora de cada ronda y el enlace a Lichess: lo mismo que ya es público, sin jugadas. Con eso, las familias buscan a su jugador desde el celular (con el QR o el enlace) y el televisor de la entrada puede ir en otra computadora, sin cable desde esta. Se pone al día sola mientras esta página esté abierta.</p>
+                            <p class="mt-1 text-brand-600 dark:text-brand-300">Publica en internet los pareos y los resultados oficiales de chess-results, con la hora de cada ronda y el enlace a Lichess, y las jugadas y los relojes de las mesas que se transmiten, con el mismo retraso de Lichess: lo mismo que ya es público. Con eso, las familias buscan a su jugador desde el celular (con el QR o el enlace) y el televisor de la entrada puede ir en otra computadora, sin cable desde esta. Se pone al día sola mientras esta página esté abierta.</p>
                             <div class="mt-2 flex flex-wrap items-end gap-3">
                                 <label class="text-brand-800 dark:text-brand-100">Nombre del torneo<input id="publico-titulo" type="text" maxlength="120" placeholder="Metropolitano 2026" autocomplete="off" class="mt-1 block w-64 rounded-lg border border-brand-300 dark:border-brand-600 bg-white dark:bg-brand-950 text-brand-900 dark:text-white px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></label>
                                 <label class="inline-flex items-center gap-2 cursor-pointer"><input id="publico-si" type="checkbox" class="w-4 h-4 accent-brand-700"> Publicar los pareos y resultados</label>
@@ -609,6 +636,11 @@
     <script src="js/pareo-dgt-paquete.js"></script>
     <script src="js/qr-svg.js"></script>
     <script src="js/pareo-dgt-publicar.js"></script>
+    <script src="js/pareo-dgt-mapa.js"></script>
+    <script src="js/pareo-dgt-sectores.js"></script>
+    <script src="js/marca-agua.js"></script>
+    <script src="js/reporte-pdf.js"></script>
+    <script src="js/pareo-dgt-acta.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
 </html>
 

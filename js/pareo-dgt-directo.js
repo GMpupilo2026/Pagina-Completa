@@ -2252,6 +2252,8 @@
         t.rehechas = null;
         despuesDeAsignar();
         API() && API().anotar(nombreDe(tnr) + ", mesa " + a.mesa + ": la partida (" + n + " jugada" + (n === 1 ? "" : "s") + ") pasó del tablero " + t.dir + " al " + b.dir + ".");
+        // Para el acta de incidentes (js/pareo-dgt-acta.js).
+        document.dispatchEvent(new CustomEvent("pareo-dgt:incidente", { detail: { tipo: "repuesto", texto: "Se cambió el tablero: la partida (" + n + " jugada" + (n === 1 ? "" : "s") + ") pasó del tablero " + t.dir + " al " + b.dir + ".", donde: nombreDe(tnr) + ", mesa " + a.mesa } }));
         seleccionar(b);
         const msg = $("directo-cambiar-msg");
         msg.textContent = "Listo: la partida de la mesa " + a.mesa + " sigue en el tablero " + b.dir + "." +
@@ -2896,6 +2898,36 @@
             }
             return out.sort((a, b) => a.categoria.localeCompare(b.categoria, "es") || a.n - b.n);
         },
+        // Novena tanda (13/12/2026). Lo que ve el público de cada mesa que se
+        // juega, con el retraso de la transmisión (partidaHace): las jugadas y
+        // lo que le queda a cada uno en el reloj. Para «Sigue a tu jugador»
+        // (js/pareo-dgt-publicar.js) y los relojes de la pantalla de la
+        // entrada (js/pareo-dgt-entrada.js). Sin retraso, en vivo.
+        publicoEnVivo() {
+            const ret = minutosRetraso() * 60000, out = [];
+            for (const t of tableros.values()) {
+                const a = asignacion(t.dir);
+                if (!a || !t.juego || t.juego.tnr !== a.tnr || !t.juego.ronda) continue;
+                const p = t.juego.partida, v = partidaHace(t, ret), lin = p.linea();
+                const res = v.todas && p.resultado() !== "*" ? p.resultado() : "*";
+                const turno = v.k % 2 ? "b" : "w";
+                // El reloj de la última jugada que ve el público y desde cuándo (en la hora del público) piensa el que está en turno:
+                // cada pantalla descuenta sola (PareoDGTEntrada.relojesAhora) y lo publicado solo cambia con una jugada.
+                const corre = res === "*" && v.k > 0 && v.horaUltima != null;
+                out.push({ tnr: a.tnr, ronda: t.juego.ronda, mesa: a.mesa, jugadas: lin.slice(0, v.k).map((x) => x.san), resultado: res,
+                    reloj: { w: v.quedanS.w, b: v.quedanS.b }, turno, corre, desde: corre ? v.horaUltima + ret : null });
+            }
+            return { retrasoMin: minutosRetraso(), mesas: out };
+        },
+        // Para el mapa del salón (js/pareo-dgt-mapa.js): cada tablero con su
+        // mesa, su estado (el mismo de la lista, con su nombre escrito) y el aviso que tenga.
+        mapa: () => [...tableros.values()].map((t) => {
+            const a = asignacion(t.dir), e = estadoDe(t), av = avisosDe.get(t.dir);
+            return { dir: t.dir, tnr: a ? a.tnr : null, mesa: a ? a.mesa : null, estado: e, texto: ESTADOS[e].texto, clase: ESTADOS[e].clase, aviso: av ? av.texto : "" };
+        }),
+        elegir(dir) { const t = tableros.get(Number(dir)); if (!t) return false; seleccionar(t); $("directo-detalle").scrollIntoView({ block: "nearest" }); $("directo-detalle-titulo").focus(); return true; },
+        // La mesa de un tablero, para mandar sus avisos al árbitro de esa mesa (js/pareo-dgt-sectores.js).
+        mesaDeDir: (dir) => mesaDe(tableros.get(Number(dir)) || null),
         abrirPuerto: (serial) => abrir(serial),
         asignarVarios(lista) { for (const [dir, tnr, mesa] of lista) asignar(dir, tnr, mesa); despuesDeAsignar(); },
         filas() {
