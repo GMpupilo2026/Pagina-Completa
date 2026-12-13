@@ -212,7 +212,11 @@
     // los avisos, las planillas, Fair Play, Transmisión y LiveChess) muestran solo sus torneos. Nada del Centroamericano se
     // cuela en otro evento (ver «Cada evento de la Mesa, por separado» en docs/decisiones/juegos-y-torneos.md).
     const EVENTO_VIEJO = "Centroamericano 2026"; // un torneo sin evento es de antes de los eventos
-    let eventoElegido = "";
+    // Abierta desde «Tus eventos» de la Mesa del árbitro (?evento=NOMBRE): la ventana es SOLO de ese evento y no se cambia
+    // desde aquí (para otro evento se vuelve a la lista). Así nada de un evento se mezcla con otro. Ver «Tus eventos» en
+    // docs/decisiones/juegos-y-torneos.md. Puede no existir todavía (un evento nuevo: se crea al agregar su primer torneo).
+    const eventoFijo = (new URLSearchParams(location.search).get("evento") || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    let eventoElegido = eventoFijo;
     let eventoDe = new Map();   // tnr → evento, de todos los torneos que se ven (también los archivados)
     let todosAbiertos = [];     // los torneos abiertos de todos los eventos (para «Vincular», que dice en cuál está cada uno)
     // Solo los torneos ABIERTOS: uno archivado o que se quitó de la tabla deja sus enlaces, avisos y horas en la base, y sin esto
@@ -734,14 +738,21 @@
     function elegirEvento() {
         const viejo = (e) => (marcas.get(e) === "centroamericano" || e === EVENTO_VIEJO ? 1 : 0);
         const lista = [...new Set(todosAbiertos.map((t) => eventoDe.get(t.tnr)))].sort((a, b) => (viejo(a) - viejo(b)) || a.localeCompare(b, "es"));
-        if (!lista.includes(eventoElegido)) eventoElegido = lista[0] || "";
+        // Con un evento fijo (?evento=) no se elige otro: sea o no de la lista (uno nuevo todavía no tiene torneos).
+        if (eventoFijo) eventoElegido = eventoFijo;
+        else if (!lista.includes(eventoElegido)) eventoElegido = lista[0] || "";
         const sel = $("evento-elegido");
         sel.replaceChildren(...lista.map((e) => {
             const n = todosAbiertos.filter((t) => eventoDe.get(t.tnr) === e).length;
             return el("option", { value: e, texto: e + " (" + n + (n === 1 ? " torneo)" : " torneos)") });
         }));
         sel.value = eventoElegido;
-        $("evento-barra").hidden = lista.length < 2;
+        // Con evento fijo, el nombre se muestra como texto (y un enlace a «Tus eventos»), no como desplegable.
+        sel.hidden = !!eventoFijo;
+        $("evento-fijo").hidden = !eventoFijo;
+        $("evento-fijo").textContent = eventoFijo;
+        $("evento-cambiar").hidden = !eventoFijo;
+        $("evento-barra").hidden = !eventoFijo && lista.length < 2;
         const caja = $("pareo-vincular");
         if (caja && !caja.__evento && eventoElegido && !viejo(eventoElegido)) caja.__evento = eventoElegido;
     }
@@ -930,7 +941,8 @@
                 el("td", {}, sel("ritmo", [["clasico", "Clásico"], ["rapido", "Rápido"], ["blitz", "Blitz"]], g.ritmo)),
                 el("td", {}, el("input", { type: "checkbox", checked: g.menores ? true : null, "data-campo": "menores", "aria-label": t.nombre + " es de menores" })));
         });
-        const evento = el("input", { id: "gn-evento", type: "text", class: "cam-campo", maxlength: "80", value: "", placeholder: "Por ejemplo: Nacional Juvenil 2027", autocomplete: "off" });
+        // Con evento fijo, el nombre ya viene escrito: los torneos que se agreguen quedan en ESE evento.
+        const evento = el("input", { id: "gn-evento", type: "text", class: "cam-campo", maxlength: "80", value: eventoFijo, placeholder: "Por ejemplo: Nacional Juvenil 2027", autocomplete: "off" });
         const estado = el("p", { class: "text-sm mt-2", role: "status" });
         const boton = el("button", { type: "button", class: "cam-btn", "data-accion": "agregar-torneos", onclick: async () => {
             const nombreEvento = evento.value.trim();
@@ -2077,6 +2089,7 @@
         $("r-informe").addEventListener("click", informeFinalPdf);
         vincular = window.MesaPareoVincular ? window.MesaPareoVincular.iniciar({
             raiz: $("pareo-vincular"), sb, C, el, ensayo: () => ensayo, torneos: () => todosAbiertos,
+            evento: () => eventoFijo, // con evento fijo, los de Pareo se vinculan a ese (no se elige otro)
             eventos: () => [...new Set(todosAbiertos.map((t) => eventoDe.get(t.tnr)).filter((e) => marcas.get(e) !== "centroamericano" && e !== EVENTO_VIEJO))],
             // Al vincular, la ventana pasa al evento donde quedó el torneo.
             alVincular: async () => {

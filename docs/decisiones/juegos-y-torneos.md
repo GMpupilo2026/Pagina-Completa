@@ -23260,6 +23260,40 @@ dos códigos, las consultas sin anotar y que no quede nada de la mesa vieja) y `
 «En Word» con la marca y la firma; «Consultar»). Rotos a propósito el paso al código de Pareo y la redirección de
 `#adjunto=`, salta.
 
+### Tus eventos: cada evento aparte desde la entrada
+
+Pedido del dueño el 13/12/2026: al abrir la Mesa del árbitro, poder **elegir un evento ya cargado o agregar uno nuevo**, y
+que dentro nunca se mezcle la información de un evento con la de otro. La entrada tenía «¿Sobre qué vas a trabajar?»
+(Pareo Integral o chess-results) y mandaba a la organización **sin elegir evento**: la ventana abría con el primero de la
+lista, y el «Evento» del arriba era un desplegable que se podía cambiar en cualquier momento. Se cambió la entrada, no la
+separación que ya existía (ver «Cada evento de la Mesa, por separado»).
+
+- **La entrada lista «Tus eventos»** (`mesa-arbitro.html`, `js/mesa-arbitro-entrada.js`): los eventos que trae
+  `centroamericano_mis_eventos()` (los suyos y los de su equipo), con sus torneos y de quién son; los archivados se ven con
+  «Mostrar los archivados». **«Abrir»** lleva a `centroamericano-mesas.html?evento=NOMBRE`.
+- **Un evento abierto es solo ese evento.** Con `?evento=`, la organización (`js/centroamericano-mesas-pagina.js`) fija
+  `eventoElegido` a ese nombre, **sea o no de la lista** (uno nuevo todavía no tiene torneos), y esconde el desplegable: la
+  barra dice el nombre y tiene «Cambiar de evento», que vuelve a la lista. Lo que ya filtraba `dentro(tnr)` (la ronda, los
+  árbitros, los avisos, las planillas, Fair Play, la Transmisión y LiveChess) sale de ahí, sin cambios.
+- **Vincular un torneo de Pareo Integral** (`js/mesa-pareo-vincular.js`) usa ese evento fijo: el campo «Evento» sale con
+  su nombre y **no se puede cambiar** (antes se escribía cualquiera, y un torneo podía caer en otro evento).
+- **«Agregar un evento nuevo»**: el nombre no puede repetir uno de la lista (sin distinguir mayúsculas); si ya existe, se
+  manda a abrir ese. Con un nombre nuevo, la organización se abre vacía en la pestaña Claves, con el nombre ya
+  escrito en «Nombre del evento» de «Agregar al evento», y ahí se pega la clave o se vinculan los torneos de Pareo. El
+  evento se crea con su primer torneo (`centroamericano_torneos_agregar` o `mesa_pareo_vincular`), a nombre de quien lo
+  crea: no se escribe nada antes.
+- **La separación la pone la base, no la pantalla.** `centroamericano_mis_eventos()` y las políticas de cada tabla de un
+  evento (`interno.ca_mis_eventos()`) solo dejan ver los eventos propios o del equipo; la entrada y `?evento=` no agregan
+  ningún permiso. Un `?evento=` de otro evento ajeno no trae nada.
+- **Lo que se retiró**: el «¿Sobre qué vas a trabajar?» con sus dos tarjetas (`#entrada-pareo`, `#entrada-chess`) y los
+  enlaces `#torneos` / `#claves` sin evento para la entrada. `#claves` de la organización sigue existiendo para quien abre
+  la página directa.
+
+Lo prueban `verificar-mesa-arbitro-entrada.js` (la lista con sus archivados y el nombre como texto, «Abrir» con
+`?evento=`, el nombre repetido, el evento nuevo) y `verificar-centroamericano-mesas-eventos.js` (con `?evento=` de la
+eliminatoria, del Centroamericano y de uno nuevo: el desplegable no sale, los torneos y LiveChess son solo de ese evento,
+y el Pareo se vincula al fijo). Rompiendo a propósito la regla «el evento de la URL manda», saltan las del evento nuevo.
+
 ### Fair Play y Transmisión en cualquier evento
 
 Lo pidió el dueño el 14/11/2026, en pleno Tacho Chess 2: en la Mesa del árbitro de un evento que no es el

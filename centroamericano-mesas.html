@@ -70,8 +70,10 @@
 
             <!-- El evento sobre el que se trabaja: cada pestaña muestra solo sus torneos (ver «Cada evento de la Mesa, por separado»). Se esconde con un solo evento. -->
             <div id="evento-barra" class="cam-evento-barra cam-no-qr" hidden>
-                <label for="evento-elegido" class="font-bold">Evento</label>
+                <label for="evento-elegido" class="font-bold" id="evento-etiqueta">Evento</label>
                 <select id="evento-elegido" class="cam-select" aria-describedby="evento-nota"></select>
+                <span id="evento-fijo" class="font-bold" hidden></span>
+                <a id="evento-cambiar" href="mesa-arbitro.html" class="cam-btn cam-btn-chico" hidden>Cambiar de evento</a>
                 <span id="evento-nota" class="cam-herramientas-nota">Todo lo de esta ventana es solo de este evento: sus torneos, sus árbitros, sus avisos y sus tableros.</span>
             </div>
 

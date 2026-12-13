@@ -3,7 +3,10 @@
    La mesa aparte de «Dirijo solo» se retiró: quien dirige solo usa el mismo evento y su propia tablet («Soy el único
    árbitro», que prueba verificar-centroamericano-mesas-pagina.js). Este verificador comprueba la entrada:
 
-   - sin licencia, el candado; con licencia, «¿Sobre qué vas a trabajar?» y ya no queda nada de la mesa vieja;
+   - sin licencia, el candado; con licencia, «Tus eventos» y «Agregar un evento nuevo», y ya no queda nada de la mesa vieja;
+   - «Tus eventos»: cada evento de la cuenta sale con sus torneos; «Abrir» lleva a la organización con ?evento=NOMBRE (esa
+     ventana es solo de ese evento); los archivados se ven con su casilla; un evento nuevo no repite un nombre que ya
+     existe, y con un nombre nuevo lleva a la pestaña Claves de su evento vacío («Tus eventos», docs/decisiones);
    - los enlaces viejos siguen sirviendo: #adjunto=… y #codigo=… van a la vista del adjunto en Pareo, y #solo explica
      dónde quedó (sin pedir la licencia para los primeros: un adjunto no la tiene);
    - «¿Te dieron mesas?»: un enlace de la tablet, la puerta corta, un enlace de adjunto de Pareo y un código de 8 letras
@@ -43,7 +46,8 @@ igual("la página ya no carga la mesa vieja (ni su código ni sus secciones)",
   ["mesa-arbitro-pagina.js", "mesa-arbitro-pareo.js", 'id="solo"', 'id="zona-pareo"', 'id="m-leer"', 'id="b-pdf"'].filter((x) => pagina.includes(x)), []);
 
 const TOKEN_CANJE = "cd".repeat(32);
-function doble(licencia) {
+// `eventos`: lo que contesta centroamericano_mis_eventos (los eventos de la cuenta), como lo manda la base.
+function doble(licencia, eventos) {
   return `(function(){
   window.__pedidos = [];
   const R = (data, error) => Promise.resolve({ data, error: error || null });
@@ -54,7 +58,7 @@ function doble(licencia) {
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
       mfa: { getAuthenticatorAssuranceLevel: () => R({ currentLevel: "aal1", nextLevel: "aal1" }), listFactors: () => R({ all: [], totp: [] }) },
     },
-    rpc: (f, a) => { window.__pedidos.push("rpc " + f + " " + ((a && a.p_herramienta) || "")); return R(f === "tengo_herramienta" ? ${licencia ? "a.p_herramienta === 'mesa-arbitro'" : "false"} : null); },
+    rpc: (f, a) => { window.__pedidos.push("rpc " + f + " " + ((a && a.p_herramienta) || "")); if (f === "centroamericano_mis_eventos") return R(${JSON.stringify(eventos || [])}); return R(f === "tengo_herramienta" ? ${licencia ? "a.p_herramienta === 'mesa-arbitro'" : "false"} : null); },
     functions: { invoke: (f, o) => {
       window.__pedidos.push("invoke " + f + " " + JSON.stringify(o.body));
       if (f === "centroamericano-codigo") return o.body.codigo === "K7M29QXA" ? R({ ok: true, token: "${TOKEN_CANJE}" }) : R({ ok: false, error: "No existe" });
@@ -66,9 +70,11 @@ function doble(licencia) {
 })();`;
 }
 
-async function abrir(browser, licencia, hash) {
+async function abrir(browser, licencia, hash, eventos) {
   const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
-  await ctx.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: doble(licencia) }));
+  await ctx.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: doble(licencia, eventos) }));
+  // La organización: solo importa a dónde se llega (con ?evento=).
+  await ctx.route("**/centroamericano-mesas.html*", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Organización</title><p id=org>Organización</p>" }));
   await ctx.route("**/js/vendor/supabase.js", (r) => r.fulfill({ contentType: "application/javascript", body: "" }));
   await ctx.route(/supabase\.co|sentry|googletagmanager/, (r) => r.abort());
   // La vista del adjunto en Pareo: solo importa que se llegue ahí con lo de la dirección.
@@ -111,8 +117,47 @@ async function abrir(browser, licencia, hash) {
     igual("#solo dice dónde quedó la mesa de un solo árbitro («Soy el único árbitro») y lo enfoca", await p.evaluate(() => { const a = document.getElementById("aviso-solo"); return [a.checkVisibility(), /Soy el único árbitro/.test(a.textContent), document.activeElement === a]; }), [true, true, true]);
     igual("con licencia: la entrada, «¿Te dieron mesas?» y las consultas, sin nada de la mesa vieja", await p.evaluate(() => [
       document.getElementById("entrada").checkVisibility(), document.getElementById("mis-mesas").checkVisibility(), document.getElementById("consultas").checkVisibility(),
-      !!document.querySelector("#entrada-solo, #zona-pareo, #m-leer, #b-pdf")]), [true, true, true, false]);
+      !!document.querySelector("#entrada-solo, #zona-pareo, #m-leer, #b-pdf, #entrada-pareo, #entrada-chess")]), [true, true, true, false]);
     igual("sin errores en la página", errores, []);
+    await ctx.close();
+  }
+
+  console.log("\n=== Tus eventos ===");
+  // Un nombre con etiquetas: tiene que salir como texto, no como formato.
+  const EVENTOS = [
+    { evento: "Eliminatoria de prueba 2026", soy_dueno: true, dueno: "Yo", equipo: 1, torneos: 3, archivado: false },
+    { evento: "Nacional Juvenil 2025", soy_dueno: false, dueno: "Colega de prueba", equipo: 2, torneos: 0, archivado: false },
+    { evento: "<i>Etiquetas</i> de prueba", soy_dueno: true, dueno: "Yo", equipo: 1, torneos: 1, archivado: false },
+    { evento: "Evento viejo de prueba", soy_dueno: true, dueno: "Yo", equipo: 1, torneos: 4, archivado: true },
+  ];
+  {
+    const { ctx, p, errores } = await abrir(browser, true, "", EVENTOS);
+    await p.waitForFunction(() => document.querySelectorAll("#me-lista li").length > 0);
+    igual("«Tus eventos» lista los que no están archivados, con su nombre como texto (sin formato)", await p.evaluate(() => [
+      [...document.querySelectorAll("#me-lista li")].map((li) => li.dataset.evento),
+      document.querySelectorAll("#me-lista i").length]), [["Eliminatoria de prueba 2026", "Nacional Juvenil 2025", "<i>Etiquetas</i> de prueba"], 0]);
+    await p.check("#me-archivados");
+    igual("«Mostrar los archivados» suma el archivado, con su marca", await p.evaluate(() => [document.querySelectorAll("#me-lista li").length, /archivado/.test(document.querySelector('#me-lista li[data-evento="Evento viejo de prueba"]').textContent)]), [4, true]);
+    await p.uncheck("#me-archivados");
+    igual("«Abrir» lleva a la organización con ?evento= (solo ese evento), en pestaña Claves", await p.getAttribute('#me-lista li[data-evento="Nacional Juvenil 2025"] a', "href"), "centroamericano-mesas.html?evento=Nacional%20Juvenil%202025#claves");
+    await p.click('#me-lista li[data-evento="Nacional Juvenil 2025"] a');
+    await p.waitForURL(/centroamericano-mesas\.html/);
+    igual("al abrirlo se llega a la organización con ese evento y nada más", [new URL(p.url()).pathname, new URL(p.url()).search, new URL(p.url()).hash], ["/centroamericano-mesas.html", "?evento=Nacional%20Juvenil%202025", "#claves"]);
+    await p.goto(BASE + "/mesa-arbitro.html", { waitUntil: "load" });
+    await p.waitForFunction(() => document.querySelectorAll("#me-lista li").length > 0);
+    await p.fill("#me-nombre", "   ");
+    await p.click("#me-nuevo-abrir");
+    igual("un evento nuevo sin nombre se pide con un aviso, y no se va a ninguna parte", [/Ponle un nombre/.test(await p.textContent("#me-nuevo-estado")), new URL(p.url()).pathname], [true, "/mesa-arbitro.html"]);
+    await p.fill("#me-nombre", "NACIONAL juvenil  2025");
+    await p.click("#me-nuevo-abrir");
+    igual("un nombre que ya existe (sin importar mayúsculas) no crea otro: se manda a abrir el de la lista", [/Ya tienes un evento/.test(await p.textContent("#me-nuevo-estado")), new URL(p.url()).pathname], [true, "/mesa-arbitro.html"]);
+    await p.fill("#me-nombre", "Torneo nuevo 2027");
+    await p.click("#me-nuevo-abrir");
+    await p.waitForURL(/centroamericano-mesas\.html/);
+    igual("un evento nuevo se abre vacío en la pestaña Claves de SU evento", [new URL(p.url()).search, new URL(p.url()).hash], ["?evento=Torneo%20nuevo%202027", "#claves"]);
+    // La transición de una navegación que el destino de prueba (un stub, sin los scripts del sitio) no pide: la cancela el
+    // navegador y es lo que verificar-navegacion.js ya deja pasar. Se descarta solo esa, no otra.
+    igual("sin errores en la página (salvo la transición que el navegador cancela al navegar al stub)", errores.filter((e) => !/ViewTransition opt-in disabled/.test(e)), []);
     await ctx.close();
   }
 
