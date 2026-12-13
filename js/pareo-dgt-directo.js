@@ -1796,6 +1796,24 @@
         }
         return out;
     }
+    // De cada ronda guardada: cuántas mesas tuvieron jugadas y cuántas terminaron (para el informe de cierre, js/pareo-dgt-cierre.js).
+    function rondasTransmitidas() {
+        const out = [];
+        for (const [k, juegos] of Object.entries(estado.juegos)) {
+            const [tnr, n] = k.split("|");
+            const oficiales = new Map(mesasDeRonda(tnr, Number(n)).map((x) => [x.mesa, x.oficial]));
+            let con = 0, term = 0, primera = null;
+            for (const g of Object.values(juegos || {})) {
+                if (!g.jugadas || !g.jugadas.length) continue;
+                con += 1;
+                if (oficiales.get(g.mesa) || (g.resultado && g.resultado !== "*")) term += 1;
+                const h = (g.horas || []).find((x) => x != null);
+                if (h != null && (primera == null || h < primera)) primera = h;
+            }
+            if (con) out.push({ tnr, ronda: Number(n), categoria: nombreDe(tnr), conJugadas: con, terminadas: term, primera });
+        }
+        return out;
+    }
     function resumenRedes() {
         const ret = minutosRetraso() * 60000, hoy = diaCR(Date.now());
         const pts = (x) => x.toLocaleString("es-CR") + (x === 1 ? " punto" : " puntos");
@@ -2129,6 +2147,7 @@
             $("directo-amano-campos").disabled = !p.aMano() || p.resultado() !== "*" || p.cerrada();
             if (am.dataset.dir !== String(t.dir)) { am.dataset.dir = String(t.dir); $("directo-amano-msg").textContent = ""; }
         }
+        pintarCorregir(t);
         pintarLinea(t);
         pintarMemoria(t);
         pintarCambiar(t);
@@ -2146,7 +2165,7 @@
         if (!p || !det.open) return;
         const filas = p.linea().map((x) => [x.hora != null ? horaDe(x.hora) : "--:--:--", numeroDe(x.n) + espanol(x.san),
             x.penso != null ? "pensó " + reloj(x.penso) : "", x.reloj != null ? "le quedan " + reloj(x.reloj) : "",
-            x.origen === "m" ? "a mano" : x.origen === "r" ? "rehecha (el tablero no la vio)" : ""].filter(Boolean).join(" · "));
+            x.origen === "m" ? "a mano" : x.origen === "r" ? "rehecha (el tablero no la vio)" : x.origen === "c" ? "corregida a mano" : ""].filter(Boolean).join(" · "));
         const pa = p.parado();
         if (pa) filas.push(horaDe(pa.desde) + " · el reloj se detuvo");
         if (p.cerrada()) filas.push("Terminó en la jugada " + (p.jugadas().length ? numeroDe(p.jugadas().length).trim() : "inicial"));
@@ -2332,6 +2351,53 @@
         $("directo-amano-msg").textContent = san ? "Se quitó " + numeroDe(n) + espanol(san) + "." : "No hay jugadas para quitar.";
         if (san) trasCambio(t);
     }
+    // Corregir una jugada mal leída (ver crearPartida, p.corregir): la lista de jugadas de la mesa elegida, la buena, el
+    // motivo y quién. Queda en la bitácora y en el acta (el evento «pareo-dgt:incidente», tipo «correccion»), y la ronda
+    // se vuelve a empujar entera a Lichess.
+    const CLAVE_QUIEN = "pareo-dgt-corrige";
+    function pintarCorregir(t) {
+        const det = $("directo-corregir");
+        const p = t && t.juego && t.juego.partida;
+        const h = p ? p.jugadas() : [];
+        det.hidden = !p || !h.length;
+        if (det.hidden) return;
+        if (det.dataset.dir !== String(t.dir)) { det.dataset.dir = String(t.dir); $("directo-corregir-msg").textContent = ""; }
+        const sel = $("directo-corregir-n");
+        const firma = t.dir + "|" + h.join(" ");
+        if (sel.dataset.firma === firma) return;
+        const antes = sel.dataset.firma && sel.dataset.firma.split("|")[0] === String(t.dir) ? sel.value : "";
+        sel.dataset.firma = firma;
+        sel.textContent = "";
+        h.forEach((san, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = numeroDe(i + 1) + espanol(san); sel.append(o); });
+        sel.value = antes && Number(antes) < h.length ? antes : String(h.length - 1);
+    }
+    function corregirJugada(ev) {
+        ev.preventDefault();
+        const t = tableroElegido(), msg = $("directo-corregir-msg");
+        if (!t) return;
+        const p = t.juego.partida;
+        const n = Number($("directo-corregir-n").value);
+        const texto = $("directo-corregir-jugada").value.trim();
+        const motivo = $("directo-corregir-motivo").value.trim().slice(0, 200);
+        const quien = $("directo-corregir-quien").value.trim().slice(0, 80);
+        if (!texto) { msg.textContent = "Escribe la jugada buena."; $("directo-corregir-jugada").focus(); return; }
+        if (!motivo) { msg.textContent = "Escribe por qué se corrige: queda en el acta."; $("directo-corregir-motivo").focus(); return; }
+        const r = p.corregir(n, texto);
+        if (!r) { msg.textContent = "«" + texto + "» no es una jugada legal en ese momento de la partida (o es la misma que ya estaba). No se cambió nada."; $("directo-corregir-jugada").focus(); return; }
+        const num = numeroDe(n + 1);
+        const texto2 = "la jugada " + num + espanol(r.anterior) + " se corrigió a " + num + espanol(r.san) + " (" + motivo + ")" + (quien ? ", por " + quien : "") + ". " +
+            (r.quitadas ? (r.siguen ? "Siguieron " + r.siguen + " jugada" + (r.siguen === 1 ? "" : "s") + " y se quit" + (r.quitadas === 1 ? "ó 1 que ya no era legal" : "aron " + r.quitadas + " que ya no eran legales") : "Se quit" + (r.quitadas === 1 ? "ó la jugada que seguía: ya no era legal" : "aron las " + r.quitadas + " que seguían: ya no eran legales")) + "." :
+                r.siguen ? "Las " + r.siguen + " jugada" + (r.siguen === 1 ? "" : "s") + " que seguían quedaron igual." : "Era la última jugada.");
+        API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): " + texto2);
+        const a = asignacion(t.dir);
+        document.dispatchEvent(new CustomEvent("pareo-dgt:incidente", { detail: { tipo: "correccion", texto: "Tablero " + t.dir + ": " + texto2, donde: a ? nombreDe(a.tnr) + ", mesa " + a.mesa : "" } }));
+        msg.textContent = "Listo: " + texto2 + (r.quitadas ? " Anota a mano las que faltan o acomoda el tablero." : "") + " La ronda se vuelve a mandar a Lichess.";
+        $("directo-corregir-jugada").value = "";
+        $("directo-corregir-motivo").value = "";
+        try { localStorage.setItem(CLAVE_QUIEN, quien); } catch (_) { /* nada */ }
+        trasCambio(t);
+    }
+
     // Un comentario para la última jugada de la mesa elegida: va a Lichess
     // pegado a esa jugada (y, con retraso, sale cuando sale la jugada) y a la sala.
     function comentar(ev) {
@@ -2878,6 +2944,7 @@
         elegida: () => mesaDe(elegido !== null ? tableros.get(elegido) : null),
         // Para las estadísticas y el paquete del día (js/pareo-dgt-paquete.js).
         terminadas: () => partidasTerminadas(minutosRetraso() * 60000),
+        rondasTransmitidas,
         oficiales() {
             const out = [];
             for (const c of API() ? API().torneos() : []) {
@@ -3068,6 +3135,8 @@
         $("directo-amano-si").addEventListener("change", cambiarAMano);
         $("directo-amano-form").addEventListener("submit", anotarAMano);
         $("directo-amano-quitar").addEventListener("click", quitarAMano);
+        $("directo-corregir-form").addEventListener("submit", corregirJugada);
+        try { $("directo-corregir-quien").value = localStorage.getItem(CLAVE_QUIEN) || ""; } catch (_) { /* nada */ }
         $("directo-detalle-nota").addEventListener("change", guardarNota);
         $("directo-memoria-leer").addEventListener("click", leerMemoria);
         $("btn-directo-listo").addEventListener("click", revisarListo);

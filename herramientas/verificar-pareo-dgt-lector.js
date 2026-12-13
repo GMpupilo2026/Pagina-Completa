@@ -1643,7 +1643,7 @@ async function pruebaSeis(browser) {
   const c = JSON.parse(textoCopia);
   igual("la copia trae lo de la transmisión y no la clave de Lichess",
     [c.tipo, Object.keys(c.claves).sort(), /lip_/.test(textoCopia), /^transmision-dgt-copia-[0-9-]+[.]json$/.test(copia.suggestedFilename())],
-    ["pareo-dgt-copia", ["pareo-dgt", "pareo-dgt-cortes", "pareo-dgt-directo", "pareo-dgt-directo-archivo"], false, true]);
+    ["pareo-dgt-copia", ["pareo-dgt", "pareo-dgt-cierre", "pareo-dgt-cortes", "pareo-dgt-directo", "pareo-dgt-directo-archivo"], false, true]);
   cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
   const copiaGuardada = rutaCopia + ".json";
   fs.copyFileSync(rutaCopia, copiaGuardada);
@@ -1991,6 +1991,8 @@ async function pruebaNube(browser) {
   await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
   await ctx.route("https://lichess.org/**", (r) => r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" }));
   await p.addInitScript(() => { window.PAREO_DGT_NUBE_MS = 400; });
+  // El libro del informe de cierre se prueba en pruebaTrece: aquí, quieto, para que «si nada cambió» no dependa de su vuelta.
+  await p.addInitScript(() => { window.PAREO_DGT_CIERRE_MS = 1e9; });
   await p.addInitScript(preparar);
   await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
   await p.waitForTimeout(1500);
@@ -2222,6 +2224,64 @@ function pruebaOctavaLogica() {
 }
 
 // La octava tanda en la página: la cámara automática, la partida que no arrancó, las estadísticas, el paquete y publicar.
+function pruebaUndecimaLogica() {
+  console.log("\n=== La guía de bolsillo, la jugada corregida y el informe de cierre (lógica) ===");
+  const path = require("path");
+  const G = require("../js/pareo-dgt-guia.js"), Ci = require("../js/pareo-dgt-cierre.js"), Ac = require("../js/pareo-dgt-acta.js");
+  // Corregir una jugada mal leída.
+  const p = L.crearPartida(Chess, { guardada: { jugadas: ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6"], horas: [1, 2, 3, 4, 5, 6], tiempos: [300, 299, 298, 297, 296, 295] } });
+  igual("corregir la 2. Cf3 a 2. Cc3: las que seguían siguen, con su hora y su reloj, y la corregida se marca",
+    [p.corregir(2, "Cc3"), p.jugadas().join(" "), p.guardar().origenes, p.guardar().horas, p.tiempos()],
+    [{ san: "Nc3", anterior: "Nf3", siguen: 3, quitadas: 0 }, "e4 e5 Nc3 Nc6 Bb5 a6", ["t", "t", "c", "t", "t", "t"], [1, 2, 3, 4, 5, 6], [300, 299, 298, 297, 296, 295]]);
+  igual("corregir la primera a 1. d4: Ab5 ya no es legal y se quita con lo que sigue",
+    [p.corregir(0, "d4"), p.jugadas().join(" ")], [{ san: "d4", anterior: "e4", siguen: 3, quitadas: 2 }, "d4 e5 Nc3 Nc6"]);
+  igual("una que no es legal, la misma o fuera de la partida: no cambia nada",
+    [p.corregir(0, "Cz9"), p.corregir(1, "e5"), p.corregir(9, "e4"), p.corregir(-1, "e4"), p.jugadas().join(" ")], [null, null, null, null, "d4 e5 Nc3 Nc6"]);
+  const q = L.crearPartida(Chess, { guardada: { jugadas: ["f3", "e5", "g4", "Qh4#"], resultado: "0-1" } });
+  igual("un mate que deja de serlo vuelve la partida a «sin terminar»", [q.resultado(), q.corregir(3, "Qe7") && q.resultado()], ["0-1", "*"]);
+  const q2 = L.crearPartida(Chess, { guardada: { jugadas: ["e4", "e5"], resultado: "1-0" } });
+  igual("un resultado puesto (no de la posición) se respeta", [q2.corregir(1, "c5") && q2.resultado()], ["1-0"]);
+  igual("se restaura la marca «corregida» al recargar", L.crearPartida(Chess, { guardada: p.guardar() }).guardar().origenes, ["c", "t", "c", "t"]);
+  igual("en el acta, aparte", Ac.tipoDe("correccion")[1], "jugada corregida a mano");
+
+  // La guía: lo que dice la pantalla tiene que estar escrito, tal cual, en el código que lo muestra.
+  const fuentes = fs.readdirSync(path.join(__dirname, "../js")).filter((f) => /^(pareo-dgt|centroamericano-mesas)/.test(f) && f !== "pareo-dgt-guia.js").map((f) => fs.readFileSync(path.join(__dirname, "../js", f), "utf8")).join("\n") + fs.readFileSync(path.join(__dirname, "../pareo-dgt.html"), "utf8");
+  igual("la guía de bolsillo cita la pantalla con sus mismas palabras (si un aviso cambia, esto salta)", G.SITUACIONES.filter((s) => !fuentes.includes(s.pantalla)).map((s) => s.id), []);
+  igual("cada rol tiene lo suyo", Object.keys(G.ROLES).map((r) => G.deRol(r).length > 0), [true, true, true, true]);
+  const dm = G.documento("mesa", "Metropolitano 2026");
+  igual("la hoja de un rol: un título por situación, la pantalla y qué hacer",
+    [dm.titulo, dm.subtitulo, dm.bloques.filter((b) => b.tipo === "titulo").map((b) => b.texto).slice(0, 2), dm.bloques.find((b) => b.tipo === "parrafo" && /^La pantalla dice/.test(b.texto)).texto],
+    ["Guía de bolsillo: Árbitro de mesa (con la tablet)", "Metropolitano 2026 · Transmisión de los tableros · Ajedrez Integral", ["Una pieza no cuadra", "La pantalla muestra una jugada que no se hizo"],
+      "La pantalla dice: «…¿Una pieza mal puesta o una jugada ilegal?…» (en la lista de avisos y el reloj del principal)."]);
+  igual("la de todo el equipo, una sección por rol", G.documento("", "").bloques.filter((b) => b.tipo === "titulo").map((b) => b.texto), Object.values(G.ROLES));
+
+  // El informe de cierre.
+  const t0 = Date.parse("2026-12-27T15:00:00Z"), dia2 = t0 + 86400000;
+  let l = Ci.juntar(null, [{ tnr: "1", ronda: 1, categoria: "Sub-12", conJugadas: 10, terminadas: 4, primera: t0 }, { tnr: "2", ronda: 1, categoria: "Abierto", conJugadas: 5, terminadas: 5, primera: t0 }], t0);
+  l = Ci.juntar(l, [{ tnr: "1", ronda: 1, categoria: "Sub-12", conJugadas: 9, terminadas: 10 }, { tnr: "1", ronda: 2, categoria: "Sub-12", conJugadas: 8, terminadas: 8, primera: dia2 }], dia2);
+  l.encendida = { "2026-12-27": 7200, "2026-12-28": 3600 };
+  igual("el libro guarda lo más alto que vio de cada ronda (las partidas se van de esta computadora; el libro no)",
+    Ci.porCategoria(l), [{ categoria: "Abierto", rondas: 1, partidas: 5, terminadas: 5 }, { categoria: "Sub-12", rondas: 2, partidas: 18, terminadas: 18 }]);
+  const cortes = [
+    { tipo: "internet", desde: t0 + 3600000, hasta: t0 + 3600000 + 360000, mesas: [] },
+    { tipo: "cadena", desde: t0 + 7200000, hasta: t0 + 7200000 + 120000, mesas: [{ categoria: "Sub-12", mesa: 2 }, { categoria: "Sub-12", mesa: 3 }] },
+    { tipo: "tablero", desde: dia2, hasta: dia2 + 60000, mesas: [{ categoria: "Sub-12", mesa: 2 }] },
+    { tipo: "internet", desde: dia2, hasta: null, mesas: [] },
+  ];
+  igual("el tiempo en vivo de cada día: lo leído menos lo que estuvo sin internet (un corte abierto no cuenta)",
+    Ci.tiempos(l, cortes).map((t) => [t.dia, t.encendida, t.sinRed, t.cadena, t.enVivo]), [["2026-12-27", 7200, 360, 120, 95], ["2026-12-28", 3600, 0, 0, 100]]);
+  const actas = [{ hora: t0, clave: "trabada-10002-3", donde: "Sub-12, mesa 2" }, { hora: t0, clave: "llamada", donde: "Sub-12, mesa 2" }, { hora: dia2, clave: "correccion", donde: "Abierto, mesa 1" }, { hora: dia2, clave: "sin-red-1", donde: "" }];
+  igual("las mesas con más problemas: las del acta y las de los cortes juntas, y en un empate la que estuvo más tiempo cortada",
+    Ci.mesasProblema(actas, cortes).map((x) => [x.donde, x.incidentes, x.cortes, x.segundos]), [["Sub-12, mesa 2", 2, 2, 180], ["Sub-12, mesa 3", 0, 1, 120], ["Abierto, mesa 1", 1, 0, 0]]);   // empatadas: primero la que estuvo más tiempo cortada
+  const doc = Ci.documento({ torneo: "Metropolitano 2026", libro: l, actas, tipos: Ac.TIPOS, cortes, estadisticas: ["30 partidas jugadas."], principal: "Ana" });
+  const textoDoc = JSON.stringify(doc.bloques);
+  cierto("el documento: el resumen, las tablas y las estadísticas, de los dos días",
+    /23 partidas transmitidas en 2 días \(23 terminadas\); la transmisión estuvo en vivo el 96,7 % del tiempo/.test(doc.bloques[1].texto) &&
+      /"Sub-12","2","18","18"/.test(textoDoc) && /"1 h 54 min"|"6 min"/.test(textoDoc) && /1 jugada corregida a mano/.test(textoDoc) && /30 partidas jugadas\./.test(textoDoc) && /Nombre: Ana/.test(textoDoc) &&
+      /^Metropolitano 2026 · .*27 de diciembre al .*28 de diciembre · Ajedrez Integral$/.test(doc.subtitulo), doc.bloques[1].texto + " | " + doc.subtitulo);
+  igual("sin nada transmitido, lo dice", Ci.documento({ libro: Ci.vacio(), actas: [], cortes: [] }).bloques[1].texto, "Esta computadora no transmitió partidas.");
+}
+
 function pruebaDecimaLogica() {
   console.log("\n=== Décima tanda: cambio de ronda, batería y bitácora de cortes (lógica) ===");
   const Ro = require("../js/pareo-dgt-ronda.js"), Ba = require("../js/pareo-dgt-bateria.js"), Co = require("../js/pareo-dgt-cortes.js"), Ac = require("../js/pareo-dgt-acta.js");
@@ -2438,6 +2498,79 @@ async function pruebaDiez(browser) {
 }
 
 // Novena tanda: el mapa, los avisos por sector, el acta, las jugadas con retraso y los relojes de la entrada.
+// La guía de bolsillo, la jugada corregida y el informe de cierre.
+async function pruebaTrece(browser) {
+  console.log("\n=== pareo-dgt.html: corregir una jugada, la guía de bolsillo y el informe de cierre ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+  await ctx.route("https://lichess.org/**", (r) => r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" }));
+  await p.addInitScript(() => { window.PAREO_DGT_CIERRE_MS = 500; window.PAREO_DGT_TRABADA_MS = 1e9; window.PAREO_DGT_SIN_ARRANCAR_MS = 1e9; window.PAREO_DGT_ENSAYO_MS = 1e9; });
+  await p.addInitScript(preparar);
+  await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  const fila = "#directo-tableros tr:has(th:has-text('10001')) ";
+  await p.selectOption(fila + "select[aria-label^='Categoría']", "111");
+  await p.fill(fila + "input[aria-label^='Mesa']", "1");
+  await p.dispatchEvent(fila + "input[aria-label^='Mesa']", "change");
+  await p.evaluate(() => { for (const [san, s] of [["e4", 2], ["e5", 2], ["Nf3", 2], ["Nc6", 2], ["Bb5", 2], ["a6", 2]]) window.__jugar(0, san, s); });
+  await p.waitForFunction(() => /a6/.test(document.querySelector("#directo-tableros tr:nth-child(1) td:nth-child(5)").textContent), null, { timeout: 15000 });
+
+  // 1. Corregir una jugada.
+  await p.click(fila + "th button");
+  await p.click("#directo-corregir summary");
+  igual("la lista trae las jugadas, en español, con la última elegida",
+    [await p.$$eval("#directo-corregir-n option", (o) => o.map((x) => x.textContent)), await p.inputValue("#directo-corregir-n")], [["1. e4", "1… e5", "2. Cf3", "2… Cc6", "3. Ab5", "3… a6"], "5"]);
+  await p.selectOption("#directo-corregir-n", "2");
+  await p.fill("#directo-corregir-jugada", "Cc3");
+  await p.click("#directo-corregir-form button[type=submit]");
+  igual("sin el porqué no se corrige: queda en el acta", [await p.textContent("#directo-corregir-msg"), await p.evaluate(() => document.activeElement.id)], ["Escribe por qué se corrige: queda en el acta.", "directo-corregir-motivo"]);
+  await p.fill("#directo-corregir-motivo", "la planilla dice Cc3");
+  await p.fill("#directo-corregir-quien", "Ana Árbitra");
+  await p.fill("#directo-corregir-jugada", "Cd4");
+  await p.click("#directo-corregir-form button[type=submit]");
+  igual("una que no es legal en ese momento, no", await p.textContent("#directo-corregir-msg"), "«Cd4» no es una jugada legal en ese momento de la partida (o es la misma que ya estaba). No se cambió nada.");
+  await p.fill("#directo-corregir-jugada", "Cc3");
+  await p.click("#directo-corregir-form button[type=submit]");
+  igual("corregida: lo dice, la partida cambia y las que seguían siguen",
+    [await p.textContent("#directo-corregir-msg"), await p.textContent("#directo-detalle-jugadas")],
+    ["Listo: la jugada 2. Cf3 se corrigió a 2. Cc3 (la planilla dice Cc3), por Ana Árbitra. Las 3 jugadas que seguían quedaron igual. La ronda se vuelve a mandar a Lichess.", "1. e4 e5 2. Cc3 Cc6 3. Ab5 a6"]);
+  cierto("queda en la bitácora y en el acta, con la mesa", /Tablero 10001 \(Sub-12, mesa 1\): la jugada 2\. Cf3 se corrigió a 2\. Cc3/.test(await p.textContent("#bitacora")) &&
+    await p.evaluate(() => PareoDGTActa.entradas().some((e) => e.clave === "correccion" && e.donde === "Sub-12, mesa 1" && /por Ana Árbitra/.test(e.texto))), "");
+  await p.click("#directo-linea summary");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-linea-lista li").length >= 6, null, { timeout: 5000 });
+  cierto("en la línea de tiempo, «corregida a mano»", /2\. Cc3 .*corregida a mano$/.test((await p.$$eval("#directo-linea-lista li", (l) => l.map((x) => x.textContent)))[2]), "");
+  await p.reload({ waitUntil: "networkidle" });
+  cierto("al recargar, sigue corregida", await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("pareo-dgt-directo")).juegos).includes('"Nc3"')), "");
+  igual("y quién corrige queda puesto para la próxima", await p.inputValue("#directo-corregir-quien"), "Ana Árbitra");
+
+  // 2. La guía de bolsillo.
+  await p.click("#directo-guia summary");
+  igual("la guía: para todo el equipo o para cada rol", (await p.$$eval("#guia-rol option", (o) => o.map((x) => x.textContent))).length, 5);
+  await p.selectOption("#guia-rol", "mesa");
+  const [g] = await Promise.all([p.waitForEvent("download"), p.click("#guia-bajar")]);
+  const pdfG = fs.readFileSync(await g.path());
+  cierto("baja el PDF del rol", g.suggestedFilename() === "guia-de-bolsillo-mesa.pdf" && pdfG.slice(0, 5).toString() === "%PDF-" && pdfG.length > 2000, g.suggestedFilename() + " " + pdfG.length);
+  await p.waitForFunction(() => /^Listo: «guia-de-bolsillo-mesa\.pdf» quedó en Descargas\./.test(document.getElementById("guia-msg").textContent), null, { timeout: 10000 });
+
+  // 3. El informe de cierre: el libro se llena solo y el PDF baja.
+  await p.waitForFunction(() => { const l = PareoDGTCierre.libro(); return (l.rondas["111|1"] || {}).conJugadas === 1 && Object.values(l.encendida).some((x) => x > 0); }, null, { timeout: 10000 });
+  cierto("el libro del cierre anota la ronda y el tiempo leyendo tableros", true);
+  await p.click("#directo-acta summary");
+  await p.waitForFunction(() => /^1 partida transmitida en el torneo, en 1 categoría\.$/.test(document.getElementById("cierre-resumen").textContent), null, { timeout: 5000 });
+  const [c] = await Promise.all([p.waitForEvent("download"), p.click("#cierre-bajar")]);
+  const pdfC = fs.readFileSync(await c.path());
+  cierto("«Bajar el informe de cierre en PDF»", /^informe-cierre-transmision-\d{4}-\d\d-\d\d\.pdf$/.test(c.suggestedFilename()) && pdfC.slice(0, 5).toString() === "%PDF-", c.suggestedFilename());
+  cierto("el libro viaja en la copia a otra computadora", await p.evaluate(() => PareoDGTOtra.CLAVES.includes("pareo-dgt-cierre")), "");
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
 // Décima tanda: el cambio de ronda, la batería de la computadora, la bitácora de cortes y el ensayo que se marca solo.
 async function pruebaDoce(browser) {
   console.log("\n=== pareo-dgt.html: cambio de ronda, batería, bitácora de cortes y el ensayo que se comprueba solo ===");
@@ -2804,13 +2937,14 @@ async function pruebaSimulador(browser) {
   pruebaOctavaLogica();
   pruebaNovenaLogica();
   pruebaDecimaLogica();
+  pruebaUndecimaLogica();
   pruebaDesorden();
   if (process.argv.includes("--sin-navegador")) return terminar();
   const browser = await chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined });
   try {
     // --solo=pruebaSeis corre solo esa (para ir más rápido al arreglar una).
     const solo = (process.argv.find((x) => x.startsWith("--solo=")) || "").slice(7);
-    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador, pruebaDiez, pruebaFamilias, pruebaOnce, pruebaDoce]) {
+    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador, pruebaDiez, pruebaFamilias, pruebaOnce, pruebaDoce, pruebaTrece]) {
       if (!solo || prueba.name === solo) await prueba(browser);
     }
   } finally {

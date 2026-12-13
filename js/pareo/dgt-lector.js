@@ -589,17 +589,22 @@
       if (!si) { p.revisar(); anotarTrabada(); }
     };
     // «Cf3», «Nf3», «exd5», «O-O», «0-0», «e8=D»: en español o en inglés.
-    // Devuelve la jugada anotada (SAN) o null si no es legal.
-    p.jugarAMano = function (texto) {
-      if (!aMano || resultado !== "*" || cerrada) return null;
+    // La jugada legal en la posición de ahora (sin hacerla), o null.
+    function leerJugada(texto) {
       const t = String(texto || "").trim().replace(/0-0-0/g, "O-O-O").replace(/0-0/g, "O-O")
         .replace(/^[CATDR]/, (l) => ({ C: "N", A: "B", T: "R", D: "Q", R: "K" })[l])
         .replace(/=([CATD])/i, (_, l) => "=" + ({ C: "N", A: "B", T: "R", D: "Q" })[l.toUpperCase()]);
       if (!t) return null;
       let mv = null;
       try { mv = chess.move(t, { sloppy: true }); } catch (_) { mv = null; }
+      if (mv) chess.undo();
+      return mv;
+    }
+    // Devuelve la jugada anotada (SAN) o null si no es legal.
+    p.jugarAMano = function (texto) {
+      if (!aMano || resultado !== "*" || cerrada) return null;
+      const mv = leerJugada(texto);
       if (!mv) return null;
-      chess.undo();
       const [san] = anotar([mv], "m");
       ponerResultado();
       p.cambios += 1;
@@ -613,6 +618,43 @@
       if (resultado !== "*") resultado = "*";
       p.cambios += 1;
       return san;
+    };
+
+    // ---- Corregir una jugada mal leída (el tablero vio otra, o una pieza
+    // mal puesta la descuadró): la jugada n (0 = la primera de las blancas)
+    // pasa a ser `texto`, y las que seguían se vuelven a jugar mientras sigan
+    // siendo legales; las que ya no lo son se quitan (quien corrige las anota
+    // a mano o acomoda el tablero). Conserva la hora y el reloj de cada una;
+    // la corregida queda con origen «c». Un resultado que salía de la
+    // posición (mate, ahogado) se vuelve a calcular; uno puesto se respeta.
+    // Devuelve { san, anterior, siguen, quitadas } o null si no es legal.
+    p.corregir = function (n, texto) {
+      if (!Number.isInteger(n) || n < 0 || n >= sans.length) return null;
+      const de = (i) => ({ san: sans[i], reloj: relojes[i], hora: horas[i], origen: origenes[i] });
+      const antes = sans.map((_, i) => de(i));
+      const dePosicion = chess.in_checkmate() || chess.in_stalemate() || chess.insufficient_material();
+      const meter = (x, san, origen) => { sans.push(san); relojes.push(x.reloj); horas.push(x.hora); origenes.push(origen || x.origen); };
+      quitar(sans.length - n);
+      const mv = leerJugada(texto);
+      if (!mv || mv.san === antes[n].san) {
+        // No es legal (o es la misma): todo queda como estaba.
+        for (const x of antes.slice(n)) { chess.move(x.san); meter(x, x.san); }
+        return null;
+      }
+      chess.move(mv);
+      meter(antes[n], mv.san, "c");
+      let siguen = 0;
+      for (const x of antes.slice(n + 1)) {
+        let m = null;
+        try { m = chess.move(x.san); } catch (_) { m = null; }
+        if (!m) break;
+        meter(x, m.san);
+        siguen += 1;
+      }
+      if (dePosicion) { resultado = "*"; ponerResultado(); }
+      trabadaDesde = null;
+      p.cambios += 1;
+      return { san: mv.san, anterior: antes[n].san, siguen, quitadas: antes.length - n - 1 - siguen };
     };
 
     // ---- Jugadas rehechas: después de un corte (de luz o de señal) el
@@ -721,7 +763,7 @@
       }
       (g.tiempos || []).slice(0, sans.length).forEach((t, i) => { relojes[i] = t == null ? null : t; });
       (g.horas || []).slice(0, sans.length).forEach((h, i) => { horas[i] = h == null ? null : h; });
-      (g.origenes || []).slice(0, sans.length).forEach((x, i) => { if (x === "m" || x === "r") origenes[i] = x; });
+      (g.origenes || []).slice(0, sans.length).forEach((x, i) => { if (x === "m" || x === "r" || x === "c") origenes[i] = x; });
       if (g.aMano) aMano = true;
       if (g.resultado) resultado = g.resultado;
       if (typeof g.rotado === "boolean") rotado = g.rotado;

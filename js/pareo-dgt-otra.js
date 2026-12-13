@@ -28,7 +28,7 @@
 
     const $ = (id) => document.getElementById(id);
     const EVENTO = (new URLSearchParams(location.search).get("evento") || "").trim().slice(0, 120);
-    const CLAVES = ["pareo-dgt", "pareo-dgt-directo", "pareo-dgt-directo-archivo", "pareo-dgt-reloj", "pareo-dgt-acta", "pareo-dgt-cortes"];
+    const CLAVES = ["pareo-dgt", "pareo-dgt-directo", "pareo-dgt-directo-archivo", "pareo-dgt-reloj", "pareo-dgt-acta", "pareo-dgt-cortes", "pareo-dgt-cierre"];
     const TIPO = "pareo-dgt-copia";
     const API = () => window.PareoDGTPagina;
     const hora = (ms) => window.HoraCR ? HoraCR.hora(new Date(ms), { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
@@ -122,11 +122,18 @@
     }
     const computadora = () => String((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "").slice(0, 120);
     const cuandoTexto = (ms) => (window.HoraCR ? HoraCR.fecha(new Date(ms), { day: "numeric", month: "long" }) + " a las " : "") + hora(ms);
+    // Lo que cuenta como «algo cambió»: todo menos el tiempo leyendo tableros del informe de cierre (js/pareo-dgt-cierre.js), que sube
+    // solo cada pocos segundos mientras haya tableros: por él no se vuelve a subir el respaldo (sí va en la copia que se sube).
+    function firmaDe(claves) {
+        const c = Object.assign({}, claves);
+        try { if (c["pareo-dgt-cierre"]) c["pareo-dgt-cierre"] = JSON.stringify(Object.assign({}, JSON.parse(c["pareo-dgt-cierre"]), { encendida: null })); } catch (_) { /* tal cual */ }
+        return JSON.stringify(c);
+    }
     async function respaldar() {
         if (subiendo || !window.sb || !window.PareoDGTDirecto || !PareoDGTDirecto.puertos()) return;   // solo la computadora de los tableros
         if (window.PareoDGTSimulador && window.PareoDGTSimulador.activo()) return;   // el ensayo de la sala no se respalda
         const copia = copiaActual();
-        const firma = JSON.stringify(copia.claves);
+        const firma = firmaDe(copia.claves);
         if (firma === ultimaFirma) return;
         subiendo = true;
         try {
