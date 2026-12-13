@@ -856,7 +856,20 @@
       "Metropolitano 2026 - lista para gafetes y Pareo.csv");
   });
 
-  ["f-texto", "f-torneo", "f-pago", "f-seguimiento", "f-anuladas", "f-rol", "f-publicidad", "f-llegada"].forEach((id) => $(id).addEventListener("input", pintar));
+  /* Los filtros se pueden ocultar (cerrados por defecto). Un filtro cerrado sigue
+     aplicado, por eso el botón dice cuántos hay activos. */
+  const IDS_FILTROS = ["f-texto", "f-torneo", "f-pago", "f-seguimiento", "f-anuladas", "f-rol", "f-publicidad", "f-llegada"];
+  const cuentaFiltros = () => {
+    const n = IDS_FILTROS.filter((id) => (id === "f-anuladas" ? $(id).checked : $(id).value !== "")).length;
+    $("filtros-cuenta").textContent = n ? "(" + n + (n === 1 ? " activo)" : " activos)") : "";
+  };
+  const ponerFiltros = (abrir) => {
+    $("filtros-caja").classList.toggle("hidden", !abrir);
+    $("filtros-boton").setAttribute("aria-expanded", abrir ? "true" : "false");
+  };
+  $("filtros-boton").addEventListener("click", () => ponerFiltros($("filtros-caja").classList.contains("hidden")));
+  IDS_FILTROS.forEach((id) => $(id).addEventListener("input", () => { pintar(); cuentaFiltros(); }));
+  cuentaFiltros();
 
   /* ===================== Para Swiss-Manager / chess-results ===================== */
   // Un Excel con una hoja por torneo: lo que importa Swiss-Manager (nombre como

@@ -10,7 +10,7 @@
  *    (el panel se queda: es por donde se entra y se sale). En cualquier otra
  *    página, el contenido se tapa y se dice lo mismo.
  *
- * La prueba gratis de 3 días (prueba-gratis.html) usa la misma pregunta:
+ * La prueba gratis de 5 días (prueba-gratis.html) usa la misma pregunta:
  * `mi_acceso()` dice «prueba» mientras corre —el panel avisa cuánto le queda—
  * y «prueba_vencida» al terminar, y entonces se tapa igual que un acceso
  * vencido, con la salida a los precios. Esa se cierra aunque el interruptor

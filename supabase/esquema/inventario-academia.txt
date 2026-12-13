@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261211095610
+# al-dia-con: 20261212170000
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -222,6 +222,7 @@ tabla  metropolitano_embudo  rls=true
 tabla  metropolitano_encuesta  rls=true
 tabla  metropolitano_enlaces  rls=true
 tabla  metropolitano_equipo  rls=true
+tabla  metropolitano_equipo_checklist  rls=true
 tabla  metropolitano_guarda  rls=true
 tabla  metropolitano_hospedaje  rls=true
 tabla  metropolitano_inscripciones  rls=true
@@ -255,6 +256,7 @@ tabla  pareo_adjuntos  rls=true
 tabla  pareo_avisos_enviados  rls=true
 tabla  pareo_avisos_push_enviados  rls=true
 tabla  pareo_cola  rls=true
+tabla  pareo_dgt_publico  rls=true
 tabla  pareo_dgt_respaldo  rls=true
 tabla  pareo_moderaciones  rls=true
 tabla  pareo_nube_cuentas  rls=true
@@ -2279,6 +2281,13 @@ columna  metropolitano_equipo.agregado_en  timestamp with time zone
 columna  metropolitano_equipo.agregado_por  uuid
 columna  metropolitano_equipo.coordina  boolean
 columna  metropolitano_equipo.persona_id  uuid
+columna  metropolitano_equipo_checklist.cantidad  text
+columna  metropolitano_equipo_checklist.editado  timestamp with time zone
+columna  metropolitano_equipo_checklist.editado_por  uuid
+columna  metropolitano_equipo_checklist.id  bigint
+columna  metropolitano_equipo_checklist.listo  boolean
+columna  metropolitano_equipo_checklist.nombre  text
+columna  metropolitano_equipo_checklist.orden  integer
 columna  metropolitano_guarda.bolsa  integer
 columna  metropolitano_guarda.comprobo  text
 columna  metropolitano_guarda.devuelto  timestamp with time zone
@@ -2663,6 +2672,10 @@ columna  pareo_cola.nombre  text
 columna  pareo_cola.organizacion  uuid
 columna  pareo_cola.publicado_id  uuid
 columna  pareo_cola.ronda  smallint
+columna  pareo_dgt_publico.actualizado  timestamp with time zone
+columna  pareo_dgt_publico.datos  jsonb
+columna  pareo_dgt_publico.dueno_id  uuid
+columna  pareo_dgt_publico.slug  text
 columna  pareo_dgt_respaldo.actualizado  timestamp with time zone
 columna  pareo_dgt_respaldo.computadora  text
 columna  pareo_dgt_respaldo.copia  jsonb
@@ -4504,6 +4517,8 @@ funcion  proteger_tarea_items_alumno()  definer  anon=false  auth=false
 funcion  proteger_tareas_alumno()  definer  anon=false  auth=false
 funcion  proteger_tiempos_de_presencia()  definer  anon=false  auth=false
 funcion  proteger_torneo()  invoker  anon=false  auth=false
+funcion  prueba_autoservicio_activar(p_alumno uuid, p_nombre text, p_ip text, p_privacidad text, p_terminos text)  definer  anon=false  auth=false
+funcion  prueba_autoservicio_frenar(p_ip text)  definer  anon=false  auth=false
 funcion  prueba_gratis_activar(p_alumno uuid, p_nombre text, p_ip text, p_privacidad text, p_terminos text)  definer  anon=false  auth=false
 funcion  puede_bajar(p_producto text, p_basta_acceso boolean)  invoker  anon=false  auth=true
 funcion  puede_marcar_academia(p_nombre text)  definer  anon=true  auth=true
@@ -5028,6 +5043,10 @@ politica  metropolitano_agenda  metropolitano_agenda_ver  SELECT
 politica  metropolitano_codigos  metropolitano_codigos_ver  SELECT
 politica  metropolitano_dispositivos  metropolitano_dispositivos_ver  SELECT
 politica  metropolitano_equipo  metropolitano_equipo_ver  SELECT
+politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_agregar  INSERT
+politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_cambiar  UPDATE
+politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_quitar  DELETE
+politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_ver  SELECT
 politica  metropolitano_guarda  metropolitano_guarda_ver  SELECT
 politica  metropolitano_hospedaje  metropolitano_hospedaje_ver  SELECT
 politica  metropolitano_inscripciones  metropolitano_ver  SELECT
@@ -5069,6 +5088,10 @@ politica  pagos  pagos_select  SELECT
 politica  pagos_reportados  pagos_reportados_lee  SELECT
 politica  paquete_alumnos  paquete_alumnos_select  SELECT
 politica  paquetes_acceso  paquetes_acceso_select  SELECT
+politica  pareo_dgt_publico  pareo_dgt_publico_agregar  INSERT
+politica  pareo_dgt_publico  pareo_dgt_publico_borrar  DELETE
+politica  pareo_dgt_publico  pareo_dgt_publico_cambiar  UPDATE
+politica  pareo_dgt_publico  pareo_dgt_publico_ver  SELECT
 politica  pareo_dgt_respaldo  pareo_dgt_respaldo_agregar  INSERT
 politica  pareo_dgt_respaldo  pareo_dgt_respaldo_borrar  DELETE
 politica  pareo_dgt_respaldo  pareo_dgt_respaldo_cambiar  UPDATE
@@ -5446,6 +5469,7 @@ trigger  mensajes_casa  mensajes_casa_al_crear
 trigger  metropolitano_codigos  auditar
 trigger  metropolitano_dispositivos  auditar
 trigger  metropolitano_equipo  auditar
+trigger  metropolitano_equipo_checklist  sellar
 trigger  metropolitano_hospedaje  auditar
 trigger  metropolitano_inscripciones  auditar
 trigger  metropolitano_inscripciones  metropolitano_correo_avisa
@@ -5469,6 +5493,7 @@ trigger  pagos_reportados  auditar
 trigger  paquete_alumnos  auditar
 trigger  paquetes_acceso  auditar
 trigger  pareo_adjuntos  auditar
+trigger  pareo_dgt_publico  pareo_dgt_publico_hora
 trigger  pareo_dgt_respaldo  pareo_dgt_respaldo_hora
 trigger  pareo_organizadores  auditar
 trigger  pareo_publicados  auditar_oculto
@@ -6028,6 +6053,7 @@ indice  metropolitano_encuesta  metropolitano_encuesta_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_token_key
 indice  metropolitano_equipo  metropolitano_equipo_pkey
+indice  metropolitano_equipo_checklist  metropolitano_equipo_checklist_pkey
 indice  metropolitano_guarda  metropolitano_guarda_bolsa_ocupada
 indice  metropolitano_guarda  metropolitano_guarda_pkey
 indice  metropolitano_guarda  metropolitano_guarda_por_fecha
@@ -6108,6 +6134,8 @@ indice  pareo_cola  pareo_cola_organizacion_idx
 indice  pareo_cola  pareo_cola_partida_una
 indice  pareo_cola  pareo_cola_pkey
 indice  pareo_cola  pareo_cola_publicado_idx
+indice  pareo_dgt_publico  pareo_dgt_publico_dueno_idx
+indice  pareo_dgt_publico  pareo_dgt_publico_pkey
 indice  pareo_dgt_respaldo  pareo_dgt_respaldo_pkey
 indice  pareo_moderaciones  pareo_moderaciones_cuando_idx
 indice  pareo_moderaciones  pareo_moderaciones_pkey
@@ -7288,6 +7316,10 @@ grant  metas_tiempo_semanal  authenticated  SELECT
 grant  metropolitano_agenda  authenticated  SELECT
 grant  metropolitano_codigos  authenticated  SELECT
 grant  metropolitano_equipo  authenticated  SELECT
+grant  metropolitano_equipo_checklist  authenticated  DELETE
+grant  metropolitano_equipo_checklist  authenticated  INSERT
+grant  metropolitano_equipo_checklist  authenticated  SELECT
+grant  metropolitano_equipo_checklist  authenticated  UPDATE
 grant  metropolitano_guarda  authenticated  SELECT
 grant  metropolitano_hospedaje  authenticated  SELECT
 grant  metropolitano_inscripciones  authenticated  REFERENCES
@@ -7366,6 +7398,11 @@ grant  paquetes_acceso  authenticated  REFERENCES
 grant  paquetes_acceso  authenticated  SELECT
 grant  paquetes_acceso  authenticated  TRIGGER
 grant  paquetes_acceso  authenticated  TRUNCATE
+grant  pareo_dgt_publico  anon  SELECT
+grant  pareo_dgt_publico  authenticated  DELETE
+grant  pareo_dgt_publico  authenticated  INSERT
+grant  pareo_dgt_publico  authenticated  SELECT
+grant  pareo_dgt_publico  authenticated  UPDATE
 grant  pareo_dgt_respaldo  authenticated  DELETE
 grant  pareo_dgt_respaldo  authenticated  INSERT
 grant  pareo_dgt_respaldo  authenticated  SELECT

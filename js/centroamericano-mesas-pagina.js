@@ -889,7 +889,7 @@
     // Ver «Un torneo nuevo sin tocar código» en docs/decisiones/juegos-y-torneos.md.
     function torneosDeTexto(t) {
         const out = [], vistos = new Set();
-        for (const m of String(t || "").matchAll(/(\d{1,7}) \(([^()]{1,80})\)/g)) if (!vistos.has(m[1])) { vistos.add(m[1]); out.push({ tnr: m[1], nombre: m[2].trim() }); }
+        for (const m of String(t || "").matchAll(/(\d{1,7}) \(([^()]{1,200})\)/g)) if (!vistos.has(m[1])) { vistos.add(m[1]); out.push({ tnr: m[1], nombre: m[2].trim() }); }
         return out;
     }
     const adivinar = (nombre) => {
