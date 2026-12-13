@@ -1,0 +1,31 @@
+/* transmision-dgt.html: «Sigue a tu jugador» y la pantalla de la entrada (js/transmision-dgt.js).
+ *
+ * Contrastes medidos (WCAG AA) contra su fondo real:
+ *   - pantalla: blanco sobre #0b1a2b 17,6; #cbd5e1 sobre #0b1a2b 12,4 y sobre #102a43 10,6;
+ *     #facc15 sobre #0b1a2b 11,8 y sobre #102a43 10,0.
+ *   - tablas de la página: los colores de Tailwind de brand (los del resto del sitio).
+ * El resultado va siempre escrito («1 – 0», «Ganó»): el color nunca va solo. */
+.td-tabla th { text-align: left; font-weight: 600; padding: .35rem .5rem; border-bottom: 2px solid rgb(var(--c-brand-200, 188 204 220)); }
+.td-tabla td { padding: .35rem .5rem; border-bottom: 1px solid rgb(var(--c-brand-100, 217 226 236)); }
+.dark .td-tabla th { border-bottom-color: rgb(var(--c-brand-700, 51 78 104)); }
+.dark .td-tabla td { border-bottom-color: rgb(var(--c-brand-800, 36 59 83)); }
+.td-tabla .yo { font-weight: 700; }
+
+/* La pantalla de la entrada: ocupa todo, encima de la página. */
+body.td-entrada { overflow: hidden; }
+body.td-entrada #td-pantalla { position: fixed; inset: 0; z-index: 200; background: #0b1a2b; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
+.tdp-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; padding: .6em 1.2em; background: #102a43; font-size: 1.6em; font-weight: 700; }
+.tdp-cuenta { color: #facc15; }
+.tdp-h1 { margin: .5em 1em .2em; font-size: 2.4em; font-weight: 700; }
+.tdp-parte { margin: 0 1.6em; color: #cbd5e1; font-size: 1.2em; }
+.tdp-tabla { width: calc(100% - 2.4em - 15em); margin: .6em 1.2em; border-collapse: collapse; font-size: 1.7em; }
+.tdp-tabla th { text-align: left; color: #cbd5e1; font-weight: 600; padding: .2em .5em; border-bottom: 2px solid #334e68; }
+.tdp-tabla td { padding: .25em .5em; border-bottom: 1px solid #243b53; }
+.tdp-tabla .m { width: 4.5em; text-align: center; }
+.tdp-tabla .r { width: 5.5em; text-align: center; font-weight: 700; color: #facc15; }
+.tdp-tabla tr:nth-child(even) td { background: #102a43; }
+.tdp-qr { position: absolute; right: 1.2em; bottom: 1.2em; width: 13em; text-align: center; color: #cbd5e1; font-size: 1.1em; }
+.tdp-qr > div { width: 13em; height: 13em; background: #fff; }
+.tdp-qr p { margin: .4em 0 0; }
+
+/*! rev bfb5bbb0d2d82f9f */

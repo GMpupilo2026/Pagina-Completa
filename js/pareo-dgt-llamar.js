@@ -28,6 +28,7 @@
         reloj: "Algo raro con el reloj",
         tablero: "El tablero no transmite: revisa las piezas y el cable",
         resultado: "Parece que terminó: confirma el resultado",
+        arranque: "La partida no arrancó: revisa si falta un jugador o si el reloj está andando",
     };
 
     // El enlace vigente que cubre esa mesa de ese torneo (el más nuevo, si hay dos).
@@ -53,18 +54,12 @@
 
     function decir(t) { $("directo-llamar-msg").textContent = t; }
 
-    async function llamar(ev) {
-        ev.preventDefault();
-        if (ocupado) return;
-        const D = window.PareoDGTDirecto;
-        const m = D && D.elegida ? D.elegida() : null;
-        if (!m) { decir("Este tablero no tiene categoría ni mesa: asígnaselas primero."); return; }
-        if (window.PareoDGTSimulador && window.PareoDGTSimulador.activo()) { decir("Es el ensayo de la sala: no se llama a nadie."); return; }
-        if (!EVENTO || !window.sb) { decir("Para llamar a los árbitros, abre esta herramienta desde la Mesa del árbitro de tu evento."); return; }
-        const motivo = $("directo-llamar-motivo").value;
-        ocupado = true;
-        $("directo-llamar-boton").disabled = true;
-        decir("Llamando…");
+    // Llama al árbitro de la mesa m ({ tnr, mesa, categoria, blancas, negras }) y devuelve qué pasó, para decirlo.
+    // La usa también el aviso de la partida que no arrancó (js/pareo-dgt-directo.js).
+    async function llamarA(m, motivo) {
+        if (!m) return "Este tablero no tiene categoría ni mesa: asígnaselas primero.";
+        if (window.PareoDGTSimulador && window.PareoDGTSimulador.activo()) return "Es el ensayo de la sala: no se llama a nadie.";
+        if (!EVENTO || !window.sb) return "Para llamar a los árbitros, abre esta herramienta desde la Mesa del árbitro de tu evento.";
         try {
             const { data, error } = await sb.from("centroamericano_asignaciones")
                 .select("id, tnr, arbitro, mesa_desde, mesa_hasta, vence, revocada, creada")
@@ -75,21 +70,32 @@
             if (a) {
                 const { error: e } = await sb.from("centroamericano_avisos").insert({ de: "organizacion", asignacion_id: a.id, mesa: m.mesa, texto: t });
                 if (e) throw new Error(e.message);
-                decir("Listo: le llegó a " + (a.arbitro || "el árbitro") + " (mesas " + a.mesa_desde + " a " + a.mesa_hasta + " de " + m.categoria + "). Le suena en su tablet hasta que toque «Entendido»; en la Mesa del árbitro ves si lo leyó.");
+                const dicho = "Listo: le llegó a " + (a.arbitro || "el árbitro") + " (mesas " + a.mesa_desde + " a " + a.mesa_hasta + " de " + m.categoria + "). Le suena en su tablet hasta que toque «Entendido»; en la Mesa del árbitro ves si lo leyó.";
                 window.PareoDGTPagina && PareoDGTPagina.anotar("Se llamó a " + (a.arbitro || "el árbitro") + " a la mesa " + m.mesa + " de " + m.categoria + ": " + (MOTIVOS[motivo] || "") + ".");
+                return dicho;
             } else {
                 const r = await PareoDGTPagina.funcion({ accion: "reloj", evento: EVENTO, titulo: "Mesa " + m.mesa + " de " + m.categoria + ": sin árbitro", cuerpo: t, etiqueta: "llamar-" + m.tnr + "-" + m.mesa });
                 const n = Number(r && r.mandados) || 0;
-                decir("La mesa " + m.mesa + " de " + m.categoria + " no tiene un árbitro con enlace vigente en la Mesa del árbitro: " +
-                    (n ? "se le avisó al reloj del principal." : "tampoco hay un celular del principal que reciba las llamadas. Ve tú o manda a alguien."));
+                const dicho = "La mesa " + m.mesa + " de " + m.categoria + " no tiene un árbitro con enlace vigente en la Mesa del árbitro: " +
+                    (n ? "se le avisó al reloj del principal." : "tampoco hay un celular del principal que reciba las llamadas. Ve tú o manda a alguien.");
                 window.PareoDGTPagina && PareoDGTPagina.anotar("Mesa " + m.mesa + " de " + m.categoria + " sin árbitro con enlace: la llamada fue al principal (" + n + " aparato" + (n === 1 ? "" : "s") + ").", n ? {} : { error: true });
+                return dicho;
             }
         } catch (e) {
-            decir("No se pudo llamar: " + (e && e.message ? e.message : e) + ". Llama por radio o ve a la mesa.");
-        } finally {
-            ocupado = false;
-            $("directo-llamar-boton").disabled = false;
+            return "No se pudo llamar: " + (e && e.message ? e.message : e) + ". Llama por radio o ve a la mesa.";
         }
+    }
+
+    async function llamar(ev) {
+        ev.preventDefault();
+        if (ocupado) return;
+        const D = window.PareoDGTDirecto;
+        ocupado = true;
+        $("directo-llamar-boton").disabled = true;
+        decir("Llamando…");
+        decir(await llamarA(D && D.elegida ? D.elegida() : null, $("directo-llamar-motivo").value));
+        ocupado = false;
+        $("directo-llamar-boton").disabled = false;
     }
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -97,7 +103,7 @@
         $("directo-llamar").addEventListener("submit", llamar);
     });
 
-    raiz.PareoDGTLlamar = api;
+    raiz.PareoDGTLlamar = Object.assign({}, api, { llamarA });
 })(typeof window !== "undefined" ? window : globalThis);
 
 /*! rev bfb5bbb0d2d82f9f */

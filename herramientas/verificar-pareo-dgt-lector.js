@@ -545,7 +545,7 @@ function pruebaDesorden() {
 function clienteFalso() {
   return `window.SUPABASE_URL="https://falso.supabase.co";window.SUPABASE_ANON_KEY="x";
 window.sb={auth:{getSession:()=>Promise.resolve({data:{session:{user:{id:"a"},access_token:"t"}}}),getUser:()=>Promise.resolve({data:{user:{id:"a"}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
-from:(t)=>{let fila=null,nueva=null;const q={upsert(x){fila=x;return q},insert(x){nueva=x;return q},select(){return q},eq(){return q},lte(){return q},gte(){return q},maybeSingle(){return q},single(){return q},then(r){if(t==="centroamericano_asignaciones")return Promise.resolve({data:window.__asignaciones||[],error:null}).then(r);if(t==="centroamericano_avisos"){(window.__avisos=window.__avisos||[]).push(nueva);return Promise.resolve({data:null,error:null}).then(r)}if(t!=="pareo_dgt_respaldo")return Promise.resolve({data:null,error:null}).then(r);if(fila){if(window.__nubeFalla)return Promise.resolve({data:null,error:{message:"sin internet"}}).then(r);const g=Object.assign({},fila,{actualizado:new Date().toISOString()});localStorage.setItem("prueba-nube",JSON.stringify(g));window.__subidasNube=(window.__subidasNube||0)+1;return Promise.resolve({data:g,error:null}).then(r)}const g=localStorage.getItem("prueba-nube");return Promise.resolve({data:g?JSON.parse(g):null,error:null}).then(r)}};return q},
+from:(t)=>{let fila=null,nueva=null,borrar=false;const q={upsert(x){fila=x;return q},insert(x){nueva=x;return q},delete(){borrar=true;return q},select(){return q},eq(){return q},lte(){return q},gte(){return q},maybeSingle(){return q},single(){return q},then(r){if(t==="pareo_dgt_publico"){if(borrar){localStorage.removeItem("prueba-publico");window.__publicoBorrado=(window.__publicoBorrado||0)+1}else if(fila){localStorage.setItem("prueba-publico",JSON.stringify(Object.assign({},fila,{actualizado:new Date().toISOString()})));(window.__publico=window.__publico||[]).push(fila)}const g=localStorage.getItem("prueba-publico");return Promise.resolve({data:borrar||fila?null:(g?JSON.parse(g):null),error:null}).then(r)}if(t==="centroamericano_asignaciones")return Promise.resolve({data:window.__asignaciones||[],error:null}).then(r);if(t==="centroamericano_avisos"){(window.__avisos=window.__avisos||[]).push(nueva);return Promise.resolve({data:null,error:null}).then(r)}if(t!=="pareo_dgt_respaldo")return Promise.resolve({data:null,error:null}).then(r);if(fila){if(window.__nubeFalla)return Promise.resolve({data:null,error:{message:"sin internet"}}).then(r);const g=Object.assign({},fila,{actualizado:new Date().toISOString()});localStorage.setItem("prueba-nube",JSON.stringify(g));window.__subidasNube=(window.__subidasNube||0)+1;return Promise.resolve({data:g,error:null}).then(r)}const g=localStorage.getItem("prueba-nube");return Promise.resolve({data:g?JSON.parse(g):null,error:null}).then(r)}};return q},
 rpc:(n)=>({then(r){if(n!=="tengo_herramienta")(window.__rpcs=window.__rpcs||[]).push(n);return Promise.resolve({data:n==="tengo_herramienta"?true:null,error:null}).then(r)}}),
 channel:()=>({on(){return this},subscribe(){return this},track(){return Promise.resolve()},presenceState:()=>({})}),removeChannel(){}};`;
 }
@@ -1816,7 +1816,8 @@ async function pruebaSiete(browser) {
 
   // 6. Los códigos QR de la ronda.
   const [qr] = await Promise.all([p.waitForEvent("popup"), p.click("#directo-categorias button:has-text('Códigos QR de la ronda 1')")]);
-  await qr.waitForFunction(() => /código/.test((document.getElementById("estado") || {}).textContent || ""), null, { timeout: 15000 });
+  // «Preparando los códigos…» también dice «código»: se espera el final.
+  await qr.waitForFunction(() => /^\d+ código/.test((document.getElementById("estado") || {}).textContent || ""), null, { timeout: 15000 });
   igual("una hoja con un código por mesa: a su partida en Lichess si ya está, si no a la ronda; con el retraso escrito y la marca de agua",
     await qr.evaluate(() => [document.querySelector("h1").textContent, document.querySelector("header p").textContent, document.getElementById("estado").textContent,
       [...document.querySelectorAll("article")].map((a) => [a.querySelector("h2").textContent, a.querySelector("a").getAttribute("href"), !!a.querySelector("svg.qr path"), /marca-agua-ajedrez-integral/.test(a.querySelector("img.marca").src)])]),
@@ -2163,6 +2164,230 @@ async function pruebaNueve(browser) {
   await ctx.close();
 }
 
+function pruebaOctavaLogica() {
+  console.log("\n=== Cámara automática, estadísticas, lo publicado y «Sigue a tu jugador» (lógica) ===");
+  const C = require("../js/pareo/dgt-camara.js");
+  const m = (dir, mesa, destacar, terminada) => ({ dir, orden: 0, mesa, destacar: destacar || null, terminada: !!terminada });
+  const mesas = [m(1, 1), m(2, 2, { peso: 1, texto: "apuro", q: 20 }), m(3, 3), m(4, 4, null, true)];
+  const e = (o) => C.elegir(Object.assign({ mesas, cadaMs: 20000, minimoMs: 6000 }, o));
+  igual("la cámara: sin mesa, la más interesante; se queda su tiempo; después la siguiente para mirar o la que sigue en orden (sin las terminadas)",
+    [e({ actual: null, ahora: 0 }).dir, e({ actual: 2, desde: 0, ahora: 10000 }).dir, e({ actual: 2, desde: 0, ahora: 20000 }).dir, e({ actual: 3, desde: 0, ahora: 25000 }).dir, e({ actual: 1, desde: 0, ahora: 25000 }).dir],
+    [2, 2, 3, 2, 2]);
+  const mate = mesas.concat([m(5, 5, { peso: 3, texto: "mate", q: null })]);
+  igual("un mate a la vista la saca antes, pero no antes del mínimo", [C.elegir({ mesas: mate, actual: 2, desde: 0, ahora: 3000 }).dir, C.elegir({ mesas: mate, actual: 2, desde: 0, ahora: 7000 }).dir], [2, 5]);
+  igual("con todas terminadas, igual muestra alguna", C.elegir({ mesas: [m(4, 4, null, true)], actual: null, ahora: 0 }).dir, 4);
+
+  const K = require("../js/pareo-dgt-paquete.js");
+  const L = require("../js/aperturas-lineas.js").LINEAS;
+  const ruy = ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4"];
+  const nombreRuy = K.apertura(ruy, L);
+  cierto("la apertura sale del banco cuando la partida sigue una línea 6 medias jugadas o más", typeof nombreRuy === "string" && /Ruy L[oó]pez|Espa[ñn]ola/i.test(nombreRuy), nombreRuy);
+  igual("y no se le inventa nombre a una partida que no sigue ninguna", K.apertura(["a3", "h6", "Na2", "Nh7"], L), null);
+  const ps = [
+    { jugadas: ruy, res: "1-0", categoria: "Sub-12", n: 1, mesa: 1, blancas: "Ana", negras: "Luis" },
+    { jugadas: ["f3", "e5", "g4", "Qh4#"], res: "0-1", categoria: "Sub-12", n: 1, mesa: 2, blancas: "Eva", negras: "Juan" },
+    { jugadas: ["d4", "d5", "c4", "e6"].concat(Array(60).fill("x")), res: "1/2-1/2", categoria: "Abierto", n: 2, mesa: 1, blancas: "Rosa", negras: "Pedro" },
+    { jugadas: ["e4", "c5", "Nf3", "d6", "d4", "cxd4"], res: "1-0", categoria: "Abierto", n: 2, mesa: 3, blancas: "Sol", negras: "Mar" },
+  ];
+  const est = K.estadisticas({ oficiales: ["1-0", "1-0", "1/2-1/2", "0-1"], partidas: ps, lineas: L });
+  igual("las estadísticas: porcentajes con los resultados oficiales, primeras jugadas, respuestas, victoria más rápida y la más larga", [est[0], est[1], est[2], est[est.length - 2], est[est.length - 1]], [
+    "4 partidas jugadas: ganan las blancas 50 % (2), tablas 25 % (1) y ganan las negras 25 % (1).",
+    "La primera jugada más jugada: 1. e4 en 2 de 4 partidas (50 %); después 1. f3 (1) y 1. d4 (1).",
+    "Contra 1. e4, la respuesta más jugada: 1… e5 (1 de 2).",
+    "La victoria más rápida: 2 jugadas, en la mesa 2 de Sub-12, ronda 1: Eva – Juan (0–1).",
+    "La partida más larga: 32 jugadas, en la mesa 1 de Abierto, ronda 2: Rosa – Pedro (½–½).",
+  ]);
+  igual("sin nada terminado, lo dice", K.estadisticas({ oficiales: [], partidas: [] }), ["Todavía no hay partidas terminadas para contar."]);
+
+  const U = require("../js/pareo-dgt-publicar.js");
+  const P = require("../js/pareo/dgt.js");
+  const pareo = { fecha: "2026.12.27", hora: "9:00am", mesas: [{ mesa: 1, blancas: { no: 1, nombre: "Ana Pérez", elo: 1500, puntos: 1, ficha: "x" }, negras: { no: 2, nombre: "Luis Mora", elo: 1400, puntos: 0.5 }, resultado: "1 - 0" }, { mesa: 2, blancas: { no: 3, nombre: "Eva", elo: 0, puntos: 0 }, negras: null, sinRival: "bye", resultado: "+" }] };
+  const rondas = { 1: { ronda: 1, pareo, lichess: { url: "https://lichess.org/broadcast/x/r1/abc" } }, 2: { ronda: 2, pareo: Object.assign({}, pareo, { mesas: [{ mesa: 1, blancas: { nombre: "Luis Mora", elo: 1400, puntos: 0.5 }, negras: { nombre: "Ana Pérez", elo: 1500, puntos: 2 }, resultado: "" }] }), lichess: { url: "javascript:alert(1)" } } };
+  const d = U.datosPublicos("  Metro  ", [{ tnr: "9", nombre: "Sub-12" }, { tnr: "8", nombre: "Vacía" }], (tnr, n) => tnr === "9" ? rondas[n || 2] : null, (p) => P.inicioRonda(p.fecha, p.hora));
+  igual("lo publicado: las categorías con sus rondas, mesas y el enlace de Lichess (solo de lichess.org), sin nada más del jugador",
+    [d.titulo, d.categorias.length, d.categorias[0].rondas.map((r) => r.lichess), d.categorias[0].rondas[0].mesas[0].blancas, d.categorias[0].rondas[0].mesas[1].sinRival, typeof d.categorias[0].rondas[0].inicio],
+    ["Metro", 1, ["https://lichess.org/broadcast/x/r1/abc", null], { nombre: "Ana Pérez", elo: 1500, puntos: 1 }, "bye", "number"]);
+  cierto("el nombre del enlace: 12 letras y números al azar", /^[a-z0-9]{12}$/.test(U.slugNuevo()) && U.slugNuevo() !== U.slugNuevo());
+
+  const T = require("../js/transmision-dgt.js");
+  igual("buscar: sin tildes ni mayúsculas, cada palabra en el nombre, sin repetir", T.buscar(d, "perez ANA").map((j) => j.nombre + " · " + j.categoria), ["Ana Pérez · Sub-12"]);
+  igual("y con una letra no busca", T.buscar(d, "a"), []);
+  const f = T.ficha(d, "9", "Ana Pérez", P.resultadoCR);
+  igual("la ficha: cada ronda con su color, rival y resultado desde su lado; los puntos; y la ronda de ahora",
+    [f.partidas.map((p) => [p.ronda, p.color, p.rival, p.resultado]), f.puntos, f.actual.ronda, f.actual.jugada],
+    [[[1, "Blancas", "Luis Mora (1400)", "Ganó (1 – 0)"], [2, "Negras", "Luis Mora (1400)", "Por jugar"]], 2, 2, false]);
+  igual("quien descansa: «Sin rival», dicho", T.ficha(d, "9", "Eva", P.resultadoCR).partidas.map((p) => p.resultado), ["Sin rival (bye)"]);
+}
+
+// La octava tanda en la página: la cámara automática, la partida que no arrancó, las estadísticas, el paquete y publicar.
+async function pruebaDiez(browser) {
+  console.log("\n=== pareo-dgt.html: cámara automática, partida sin arrancar, estadísticas, paquete del día y publicar ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+  await ctx.route("https://lichess.org/**", (r) => r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" }));
+  await p.addInitScript(() => { window.PAREO_DGT_CAMARA_MS = 1500; window.PAREO_DGT_SIN_ARRANCAR_MS = 1000; window.PAREO_DGT_PUBLICO_MS = 500; });
+  await p.addInitScript(preparar);
+  // La ronda de Sub-12 empezó hace 10 minutos; la de Abierto ya tiene su resultado oficial.
+  await p.addInitScript(() => {
+    const e = JSON.parse(localStorage.getItem("pareo-dgt"));
+    if (e.listoDiez) return;
+    const d = new Date(Date.now() - 10 * 60000 - 6 * 3600000), dos = (x) => String(x).padStart(2, "0");
+    const r1 = e.torneos[0].rondas[1].pareo, r2 = e.torneos[1].rondas[1].pareo;
+    r1.fecha = d.getUTCFullYear() + "." + dos(d.getUTCMonth() + 1) + "." + dos(d.getUTCDate());
+    r1.hora = (d.getUTCHours() % 12 || 12) + ":" + dos(d.getUTCMinutes()) + (d.getUTCHours() >= 12 ? "pm" : "am");
+    r2.mesas[0].resultado = "1 - 0";
+    e.listoDiez = true;
+    localStorage.setItem("pareo-dgt", JSON.stringify(e));
+  });
+  await p.goto(BASE + "/pareo-dgt.html?evento=metro", { waitUntil: "networkidle" });
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  for (const [dir, tnr, mesa] of [[10002, "111", 2], [10001, "111", 1]]) {
+    const fila = "#directo-tableros tr:has(th:has-text('" + dir + "')) ";
+    await p.selectOption(fila + "select[aria-label^='Categoría']", tnr);
+    await p.fill(fila + "input[aria-label^='Mesa']", String(mesa));
+    await p.dispatchEvent(fila + "input[aria-label^='Mesa']", "change");
+  }
+
+  // 1. La partida que no arrancó: pasó la hora, sin jugadas y el reloj parado.
+  await p.waitForFunction(() => /10001.*no arrancó/.test(document.getElementById("directo-alertas").textContent), null, { timeout: 10000 });
+  const aviso = await p.$$eval("#directo-alertas li", (l) => l.map((x) => x.textContent).filter((t) => /10001/.test(t) && /no arrancó/.test(t))[0]);
+  cierto("pasada la hora, el aviso dice el tablero, la mesa, cuándo empezó y qué revisar", /^(Atención: )?Tablero 10001 \(Sub-12, mesa 1\): la ronda 1 empezó a las \d\d:\d\d \(hace 1\d min\) y la partida no arrancó/.test(aviso), aviso);
+  await p.evaluate((v) => { window.__asignaciones = [{ id: "as1", tnr: "111", arbitro: "Karla", mesa_desde: 1, mesa_hasta: 10, vence: v, revocada: false }]; }, new Date(Date.now() + 86400000).toISOString());
+  await p.click("#directo-alertas li:has-text('10001') button:has-text('Llamar al árbitro de la mesa')");
+  await p.waitForFunction(() => /^Listo: le llegó a Karla/.test(document.getElementById("directo-alertas-msg").textContent), null, { timeout: 5000 });
+  igual("«Llamar al árbitro de la mesa» le llega a su tablet, con el motivo", await p.evaluate(() => (window.__avisos || []).map((a) => a.texto)),
+    ["Mesa 1 · La partida no arrancó: revisa si falta un jugador o si el reloj está andando (Sub-12 R1 blancas 1 – Sub-12 R1 negras 1). Lo vio la transmisión de los tableros."]);
+  await p.click("#directo-alertas li:has-text('10001') button:has-text('Entendido')");
+  await p.waitForFunction(() => ![...document.querySelectorAll("#directo-alertas li")].some((x) => /10001/.test(x.textContent) && /no arrancó/.test(x.textContent)), null, { timeout: 3000 });
+  cierto("«Entendido» lo quita", true);
+  await p.evaluate(() => window.__jugar(1, "f3", 2));
+  await p.waitForFunction(() => ![...document.querySelectorAll("#directo-alertas li")].some((x) => /10002/.test(x.textContent) && /no arrancó/.test(x.textContent)), null, { timeout: 5000 });
+  cierto("con la primera jugada, el aviso se va solo", true);
+
+  // 2. La cámara automática: una mesa grande a la vez, y pasa sola a otra.
+  for (const san of ["e4", "e5"]) { await p.evaluate((x) => window.__jugar(0, x, 3), san); await p.waitForTimeout(300); }
+  await p.selectOption("#directo-sala-cat", "111");
+  await p.check("#directo-sala-camara");
+  const [sala] = await Promise.all([p.waitForEvent("popup"), p.click("#btn-directo-sala")]);
+  await sala.waitForFunction(() => document.querySelectorAll("article").length === 1, null, { timeout: 10000 });
+  const primera = await sala.textContent("article h2");
+  cierto("una sola mesa, grande", await sala.evaluate(() => document.body.classList.contains("camara") && document.querySelector("article").getBoundingClientRect().width > 300));
+  await sala.waitForFunction((a) => document.querySelectorAll("article").length === 1 && document.querySelector("article h2").textContent !== a, primera, { timeout: 6000 });
+  cierto("y pasa sola a la otra", true);
+  await sala.close();
+
+  // 3. Las estadísticas: la mesa 2 termina con mate.
+  for (const san of ["e5", "g4", "Qh4#"]) { await p.evaluate((s) => window.__jugar(1, s, 2), san); await p.waitForTimeout(500); }
+  await p.waitForFunction(() => [...document.querySelectorAll("#directo-tableros tr")].some((tr) => /10002/.test(tr.querySelector("th").textContent) && tr.querySelector("[data-estado]").dataset.estado === "terminada"), null, { timeout: 15000 });
+  await p.click("#btn-directo-estadisticas");
+  const est = await p.$$eval("#directo-estadisticas-lista li", (l) => l.map((x) => x.textContent));
+  igual("los porcentajes con lo oficial; lo demás, solo con las terminadas que ya ve el público", est, [
+    "1 partida jugada: ganan las blancas 100 % (1), tablas 0 % (0) y ganan las negras 0 % (0).",
+    "La primera jugada más jugada: 1. f3 en 1 de 1 partidas (100 %).",
+    "La victoria más rápida: 2 jugadas, en la mesa 2 de Sub-12, ronda 1: Sub-12 R1 blancas 2 – Sub-12 R1 negras 2 (0–1).",
+    "La partida más larga: 2 jugadas, en la mesa 2 de Sub-12, ronda 1: Sub-12 R1 blancas 2 – Sub-12 R1 negras 2 (0–1).",
+  ]);
+  cierto("con el foco en el título", await p.evaluate(() => document.activeElement.id === "t-directo-estadisticas"));
+  const [img] = await Promise.all([p.waitForEvent("download"), p.click("#directo-estadisticas-imagen")]);
+  cierto("la imagen se baja como PNG", /^estadisticas-\d{4}-\d\d-\d\d\.png$/.test(img.suggestedFilename()), img.suggestedFilename());
+
+  // 4. El paquete del día.
+  const [zip] = await Promise.all([p.waitForEvent("download"), p.click("#directo-paquete")]);
+  const buf = fs.readFileSync(await zip.path());
+  const nombres = [];
+  for (let i = 0; i + 46 < buf.length; i++) if (buf.readUInt32LE(i) === 0x02014b50) { const n = buf.readUInt16LE(i + 28); nombres.push(buf.slice(i + 46, i + 46 + n).toString("utf8")); }
+  const hoy = /^transmision-(\d{4}-\d\d-\d\d)\.zip$/.exec(zip.suggestedFilename());
+  igual("un .zip con el informe, el resumen, las estadísticas, el PGN de cada categoría transmitida y las imágenes de las terminadas de hoy", [!!hoy, nombres.sort()], [true, [
+    "estadisticas-" + (hoy && hoy[1]) + ".png", "estadisticas-" + (hoy && hoy[1]) + ".txt", "informe-transmision-" + (hoy && hoy[1]) + ".txt",
+    "resumen-para-redes-" + (hoy && hoy[1]) + ".txt", "sub-12/ronda-1/mesa-2.png", "sub-12/sub-12-todas-las-rondas.pgn"]]);
+  cierto("el PGN de Sub-12 trae la partida terminada", /Qh4#/.test(buf.toString("utf8")));
+  cierto("y lo dice", /^Listo: transmision-.+\.zip, .+ 1 PGN .+ 1 imagen /.test(await p.textContent("#directo-paquete-msg")), await p.textContent("#directo-paquete-msg"));
+
+  // 5. Publicar para las familias.
+  await p.click("#directo-publico summary");
+  await p.fill("#publico-titulo", "Metropolitano 2026");
+  await p.check("#publico-si");
+  await p.waitForFunction(() => (window.__publico || []).length > 0, null, { timeout: 5000 });
+  const pub = await p.evaluate(() => window.__publico[window.__publico.length - 1]);
+  igual("se sube lo de chess-results: las categorías, sus rondas y mesas, sin jugadas", [/^[a-z0-9]{12}$/.test(pub.slug), pub.datos.titulo, pub.datos.categorias.map((c) => c.nombre), /jugadas|Qh4/.test(JSON.stringify(pub.datos))], [true, "Metropolitano 2026", ["Sub-12", "Abierto"], false]);
+  await p.waitForFunction(() => !!document.querySelector("#publico-qr svg"), null, { timeout: 5000 }).catch(() => {});
+  igual("con los enlaces para las familias y la entrada, y su QR", [await p.getAttribute("#publico-familias", "href"), await p.getAttribute("#publico-entrada", "href"), await p.evaluate(() => !!document.querySelector("#publico-qr svg"))],
+    [BASE + "/transmision-dgt.html?e=" + pub.slug, BASE + "/transmision-dgt.html?e=" + pub.slug + "&pantalla=entrada", true]);
+  const n = await p.evaluate(() => window.__publico.length);
+  await p.waitForTimeout(1200);
+  igual("si nada cambió, no se vuelve a subir", await p.evaluate(() => window.__publico.length), n);
+  await p.evaluate(() => { localStorage.setItem("prueba-slug", JSON.parse(localStorage.getItem("pareo-dgt-publico")).slug); });
+  await p.uncheck("#publico-si");
+  await p.getByRole("button", { name: "Dejar de publicar", exact: true }).click();
+  await p.waitForFunction(() => window.__publicoBorrado === 1, null, { timeout: 5000 });
+  cierto("«Dejar de publicar» lo quita de internet", !(await p.evaluate(() => localStorage.getItem("prueba-publico"))));
+  await p.check("#publico-si");
+  await p.waitForFunction(() => !!localStorage.getItem("prueba-publico"), null, { timeout: 5000 });
+  igual("y al volver a publicar, el mismo enlace (el QR impreso sigue sirviendo)", await p.evaluate(() => JSON.parse(localStorage.getItem("prueba-publico")).slug), pub.slug);
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
+// transmision-dgt.html: lo que ven las familias y el televisor de la entrada.
+async function pruebaFamilias(browser) {
+  console.log("\n=== transmision-dgt.html: «Sigue a tu jugador» y la pantalla de la entrada ===");
+  const U = require("../js/pareo-dgt-publicar.js");
+  const P = require("../js/pareo/dgt.js");
+  const j = (nombre, elo, puntos) => ({ nombre, elo, puntos });
+  const r1 = { fecha: "2026.12.27", hora: "9:00am", mesas: [{ mesa: 1, blancas: j("Ana Pérez", 1500, 0), negras: j("Luis Mora", 1400, 0), resultado: "1 - 0" }, { mesa: 2, blancas: j("<img src=x onerror=alert(1)>", 1300, 0), negras: j("Eva Solís", 1200, 0), resultado: "½ - ½" }] };
+  const r2 = { fecha: "2026.12.27", hora: "11:00am", mesas: [{ mesa: 1, blancas: j("Eva Solís", 1200, 0.5), negras: j("Ana Pérez", 1500, 1), resultado: "" }, { mesa: 2, blancas: j("Luis Mora", 1400, 0), negras: null, sinRival: "bye", resultado: "+" }] };
+  const rondas = { 1: { ronda: 1, pareo: r1, lichess: { url: "https://lichess.org/broadcast/m/r1/a" } }, 2: { ronda: 2, pareo: r2, lichess: { url: "https://lichess.org/broadcast/m/r2/b" } } };
+  const datos = U.datosPublicos("Metropolitano 2026", [{ tnr: "9", nombre: "Sub-12" }], (tnr, n) => rondas[n || 2], (p) => P.inicioRonda(p.fecha, p.hora));
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  p.on("dialog", (d) => { errores.push("diálogo: " + d.message()); d.dismiss(); });
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.addInitScript((d) => { localStorage.setItem("prueba-publico", JSON.stringify({ slug: "abcdefghijkl", datos: d, actualizado: new Date().toISOString() })); }, datos);
+  await p.goto(BASE + "/transmision-dgt.html?e=abcdefghijkl", { waitUntil: "networkidle" });
+  await p.waitForFunction(() => document.getElementById("td-app").checkVisibility(), null, { timeout: 5000 });
+  igual("el título del torneo", await p.textContent("#td-titulo"), "Metropolitano 2026: sigue a tu jugador");
+  await p.fill("#td-buscar", "perez");
+  igual("buscar sin tildes encuentra a su jugador", await p.$$eval("#td-encontrados button", (l) => l.map((x) => x.textContent)), ["Ana Pérez (1500) · Sub-12"]);
+  await p.click("#td-encontrados button");
+  igual("su ficha: la ronda de ahora con mesa, color y rival; sus partidas con el resultado desde su lado; sus puntos; Lichess",
+    [await p.textContent("#td-ficha-ahora"), await p.$$eval("#td-ficha-partidas tr", (l) => l.map((tr) => [...tr.children].map((td) => td.textContent).join(" | "))), await p.textContent("#td-ficha-puntos"), await p.getAttribute("#td-ficha-lichess a", "href")],
+    ["Ronda 2: mesa 1, con negras, contra Eva Solís (1200).", ["1 | Blancas | Luis Mora (1400) | Ganó (1 – 0)", "2 | Negras | Eva Solís (1200) | Por jugar"], "Lleva 1 punto.", "https://lichess.org/broadcast/m/r2/b"]);
+  cierto("con el foco en su nombre", await p.evaluate(() => document.activeElement.id === "td-ficha-nombre"));
+  await p.fill("#td-buscar", "zzz");
+  cierto("si no hay nadie, lo dice", await p.evaluate(() => document.getElementById("td-ninguno").checkVisibility()));
+  await p.fill("#td-buscar", "img");
+  cierto("un nombre con HTML se muestra como texto", await p.evaluate(() => !document.querySelector("#td-encontrados img") && /<img/.test(document.getElementById("td-encontrados").textContent)));
+  igual("todos los pareos de la categoría, con lo de chess-results escrito", await p.$$eval("#td-cat-filas tr", (l) => l.map((tr) => [...tr.children].map((td) => td.textContent).join(" | "))),
+    ["1 | Eva Solís (1200) | Ana Pérez (1500) | ", "2 | Luis Mora (1400) | bye | +"]);
+  // Sin publicar: lo dice.
+  await p.evaluate(() => localStorage.removeItem("prueba-publico"));
+  const p2 = await ctx.newPage();
+  await p2.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p2.goto(BASE + "/transmision-dgt.html?e=noexisteeste", { waitUntil: "networkidle" });
+  await p2.waitForFunction(() => /no está publicado/.test(document.getElementById("td-estado").textContent), null, { timeout: 5000 });
+  cierto("un torneo que no está publicado: lo dice, sin buscador", !(await p2.evaluate(() => document.getElementById("td-app").checkVisibility())));
+  await p2.close();
+  // La pantalla de la entrada.
+  await p.evaluate((d) => localStorage.setItem("prueba-publico", JSON.stringify({ slug: "abcdefghijkl", datos: d, actualizado: new Date().toISOString() })), datos);
+  await p.goto(BASE + "/transmision-dgt.html?e=abcdefghijkl&pantalla=entrada", { waitUntil: "networkidle" });
+  await p.waitForFunction(() => document.getElementById("tdp-h1").textContent.length > 0, null, { timeout: 5000 });
+  igual("la pantalla de la entrada: el pareo de la ronda, a pantalla completa, con el QR para las familias",
+    [await p.textContent("#tdp-h1"), await p.$$eval("#tdp-filas tr", (l) => l.length), await p.evaluate(() => document.getElementById("td-pantalla").checkVisibility() && !document.getElementById("td-app").checkVisibility() && !!document.querySelector("#tdp-qr svg"))],
+    ["Sub-12 · Ronda 2: pareo", 2, true]);
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
+
 // El ensayo de la sala: tableros simulados que juegan solos, sin que salga nada, y al final todo vuelve.
 async function pruebaSimulador(browser) {
   console.log("\n=== pareo-dgt.html: ensayar la sala sin tableros ===");
@@ -2229,13 +2454,14 @@ async function pruebaSimulador(browser) {
   pruebaTablas();
   pruebaArmado();
   pruebaEntradaYLlamar();
+  pruebaOctavaLogica();
   pruebaDesorden();
   if (process.argv.includes("--sin-navegador")) return terminar();
   const browser = await chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined });
   try {
     // --solo=pruebaSeis corre solo esa (para ir más rápido al arreglar una).
     const solo = (process.argv.find((x) => x.startsWith("--solo=")) || "").slice(7);
-    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador]) {
+    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador, pruebaDiez, pruebaFamilias]) {
       if (!solo || prueba.name === solo) await prueba(browser);
     }
   } finally {
