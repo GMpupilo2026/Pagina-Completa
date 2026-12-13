@@ -2328,6 +2328,8 @@ const FILAS_FIDE = [
     await a.route("**/rest/v1/rpc/metropolitano_cocina_guardar", (r) => { menuGuardado.push(JSON.parse(r.request().postData()).p); r.fulfill({ contentType: "application/json", body: JSON.stringify(menuAdmin) }); });
     await a.goto(BASE + "/metropolitano-inscritos.html");
     await a.waitForSelector("#filas tr", { timeout: 15000 });
+    const abrirGrupos = async () => { for (let i = 0; i < 20; i++) { const b = a.locator('#filas button[aria-expanded="false"]').first(); if (!(await b.count())) return; await b.click(); } };
+    await abrirGrupos();
     await a.waitForSelector('#filas [data-licencia="no_activa"]', { timeout: 8000 });
     const filaLic = await a.$eval('#filas tr[data-licencia="no_activa"]', (tr) => ({ borde: getComputedStyle(tr.firstElementChild).borderLeftColor, ancho: getComputedStyle(tr.firstElementChild).borderLeftWidth,
       etiqueta: tr.querySelector('span[data-licencia="no_activa"]').textContent, ve: tr.querySelector('span[data-licencia="no_activa"]').checkVisibility(), fondo: getComputedStyle(tr.querySelector('span[data-licencia="no_activa"]')).backgroundColor }));
@@ -2378,6 +2380,8 @@ const FILAS_FIDE = [
       await a.unroute("**/rest/v1/rpc/metropolitano_cambiar_torneos");
       // La fila quedó cambiada: se vuelve a leer la de siempre para lo que sigue.
       await a.reload();
+      await a.waitForSelector("#filas tr", { timeout: 15000 });
+      await abrirGrupos();
       await a.waitForSelector('#filas [data-licencia="no_activa"]', { timeout: 8000 });
     }
     // El contraste, medido contra el fondo real (WCAG AA): la etiqueta 4,5:1 con su fondo y el borde 3:1
@@ -2563,16 +2567,18 @@ const FILAS_FIDE = [
       deSeccion({ id: "s5", numero: 55, rol: "delegado", es_delegado: true }), deSeccion({ id: "s6", numero: 56, estado: "anulada" })]) }));
     await a.reload();
     await a.waitForSelector("#filas tr[data-seccion]", { timeout: 15000 });
+    igual("por defecto, verificados, delegados y acompañantes vienen escondidos (y sus botones lo dicen)", await a.locator('#filas button[aria-expanded="false"]').count(), 3);
+    await abrirGrupos();
     if (await a.isHidden("#filtros-caja")) await a.click("#filtros-boton");
     await a.check("#f-anuladas");
-    const grupos = () => a.$$eval("#filas tr", (trs) => trs.map((tr) => tr.dataset.seccion ? "# " + tr.textContent : tr.querySelector("td").textContent.slice(0, 8)));
+    const grupos = () => a.$$eval("#filas tr", (trs) => trs.map((tr) => tr.dataset.seccion ? "# " + tr.querySelector("th").firstChild.textContent : tr.querySelector("td").textContent.slice(0, 8)));
     igual("la lista va en grupos con su título y cuántos trae: listos, con algo pendiente (también el verificado sin aceptar y el de la licencia FCA), los que no juegan y las anuladas", await grupos(),
       ["# Jugadores verificados y aceptados (1)", "MET-0053", "# Jugadores con algo pendiente (2)", "MET-0052", "MET-0054",
-        "# No juegan: delegados, entrenadores, acompañantes, árbitros y parqueo (2)", "MET-0051", "MET-0055", "# Anuladas (1)", "MET-0056"]);
+        "# Delegados (1)", "MET-0055", "# Acompañantes (1)", "MET-0051", "# Anuladas (1)", "MET-0056"]);
     cierto("y la de la licencia FCA dice lo que le falta", /Pendiente: licencia FCA/.test(await a.textContent("#filas")));
     igual("el título del grupo es un encabezado de la tabla que abarca las seis columnas", await a.$eval("#filas tr[data-seccion] th", (th) => [th.colSpan, th.scope, th.checkVisibility()]), [6, "colgroup", true]);
     await a.uncheck("#f-anuladas");
-    igual("sin «Ver anuladas», su grupo no sale", (await grupos()).filter((g) => g.startsWith("#")).length, 3);
+    igual("sin «Ver anuladas», su grupo no sale", (await grupos()).filter((g) => g.startsWith("#")).length, 4);
   } finally {
     await nav.close();
   }

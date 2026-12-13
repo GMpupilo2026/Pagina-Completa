@@ -610,21 +610,38 @@
       th.className = "px-3 py-2 text-left text-sm font-bold bg-brand-100 text-brand-800 dark:bg-brand-800 dark:text-brand-100";
       th.textContent = sec.titulo + " (" + suyas.length + ")";
       cab.append(th); tb.append(cab);
+      // Los grupos escondidos (pedido del dueño, 12/12/2026) se muestran solo si se piden.
+      if (sec.oculta) {
+        const abierta = abiertas.has(sec.k);
+        const b = document.createElement("button"); b.type = "button";
+        b.className = "ml-3 text-xs font-semibold underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+        b.setAttribute("aria-expanded", abierta ? "true" : "false");
+        b.setAttribute("aria-label", (abierta ? "Ocultar " : "Mostrar ") + sec.titulo.toLowerCase());
+        b.textContent = abierta ? "Ocultar" : "Mostrar";
+        b.addEventListener("click", () => { if (abiertas.has(sec.k)) abiertas.delete(sec.k); else abiertas.add(sec.k); pintar(); });
+        th.append(b);
+        if (!abierta) return;
+      }
       suyas.forEach((x) => filaDe(x, tb));
     });
   }
 
+  const abiertas = new Set();
   const SECCIONES = [
-    { k: "listos", titulo: "Jugadores verificados y aceptados" },
+    { k: "listos", titulo: "Jugadores verificados y aceptados", oculta: true },
     { k: "pendientes", titulo: "Jugadores con algo pendiente" },
-    { k: "no_juegan", titulo: "No juegan: delegados, entrenadores, acompañantes, árbitros y parqueo" },
+    { k: "arbitro", titulo: "Árbitros", oculta: true },
+    { k: "entrenador", titulo: "Entrenadores", oculta: true },
+    { k: "delegado", titulo: "Delegados", oculta: true },
+    { k: "acompanante", titulo: "Acompañantes", oculta: true },
+    { k: "parqueo", titulo: "Solo parqueo", oculta: true },
     { k: "anuladas", titulo: "Anuladas" },
   ];
   // Juega quien se inscribió como jugador (también el delegado que juega).
   // Listo es el aceptado sin nada pendiente (ni el pago).
   function seccionDe(x) {
     if (x.estado === "anulada") return "anuladas";
-    if (x.rol !== "jugador") return "no_juegan";
+    if (x.rol !== "jugador") return x.rol;
     return x.aceptada && !pendientesDe(x).length ? "listos" : "pendientes";
   }
 
