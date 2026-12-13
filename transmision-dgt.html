@@ -100,6 +100,11 @@
                     <tbody id="td-ficha-partidas"></tbody>
                 </table></div>
                 <p id="td-ficha-puntos" class="mt-2 font-semibold text-brand-800 dark:text-white"></p>
+                <div id="td-avisame" hidden class="mt-4">
+                    <button type="button" id="td-avisame-boton" aria-pressed="false" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-brand-700 text-white font-semibold hover:bg-brand-800 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></button>
+                    <p class="mt-1 text-xs text-brand-600 dark:text-brand-300">Te llega un aviso al celular cuando termina cada partida suya, con el mismo retraso de la transmisión. No se guarda tu nombre ni tu correo: solo la dirección de avisos de este navegador, como dice la <a href="privacidad.html#torneos" target="_blank" rel="noopener" class="underline">Política de privacidad</a>.</p>
+                    <p id="td-avisame-estado" role="status" class="mt-1 text-sm font-semibold text-brand-800 dark:text-white"></p>
+                </div>
             </section>
             <section aria-labelledby="td-cat-t" class="mt-5 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
                 <h2 id="td-cat-t" class="font-serif text-xl font-bold text-brand-800 dark:text-white">Todos los pareos de una categoría</h2>
@@ -143,6 +148,7 @@
     <script src="js/qr-svg.js"></script>
     <script src="js/vendor/chess.js"></script>
     <script src="js/transmision-dgt.js"></script>
+    <script src="js/transmision-dgt-avisame.js"></script>
 </body>
 </html>
 

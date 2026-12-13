@@ -21,6 +21,10 @@
    torneo. «Dejar de publicar» borra la fila: la página pública dice que ya no
    está. En el ensayo de la sala no se sube nada.
 
+   Cada vez que cambia lo terminado (una partida acaba en el tablero o llega
+   su resultado oficial), se le pide a pareo-publicar (dgt_avisar) que avise a
+   las familias que tocaron «Avísame cuando termine» (transmision-dgt-avisame.js).
+
    Ver «La octava tanda» en docs/decisiones/juegos-y-torneos.md. */
 (function (raiz) {
     "use strict";
@@ -60,20 +64,30 @@
         return out;
     }
 
+    // Las partidas que ya terminaron en lo publicado (por el tablero o por el resultado oficial): cuando cambian, se le pide
+    // a pareo-publicar que avise a las familias que siguen a esos jugadores («Avísame cuando termine»).
+    function terminadas(datos, resultadoCR) {
+        const out = [];
+        for (const c of (datos && datos.categorias) || []) for (const r of c.rondas || []) for (const m of r.mesas || []) {
+            if (m.negras && ((m.final && m.final !== "*") || resultadoCR(m.resultado))) out.push(c.tnr + "|" + r.ronda + "|" + m.mesa);
+        }
+        return out.join(",");
+    }
+
     function slugNuevo() {
         const abc = "abcdefghijkmnpqrstuvwxyz23456789", b = new Uint8Array(12);
         crypto.getRandomValues(b);
         return [...b].map((x) => abc[x % abc.length]).join("");
     }
 
-    const api = { datosPublicos, slugNuevo };
+    const api = { datosPublicos, terminadas, slugNuevo };
     if (typeof module === "object" && module.exports) { module.exports = api; return; }
 
     const $ = (id) => document.getElementById(id);
     const CLAVE = "pareo-dgt-publico";
     const PUBLICAR_MS = window.PAREO_DGT_PUBLICO_MS || 30000;
     const API = () => window.PareoDGTPagina;
-    let estado = leer(), ultimaFirma = "", subiendo = false;
+    let estado = leer(), ultimaFirma = "", ultimasTerminadas = null, subiendo = false;
 
     function leer() { try { const e = JSON.parse(localStorage.getItem(CLAVE) || "{}"); return e && typeof e === "object" ? e : {}; } catch (_) { return {}; } }
     function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(estado)); } catch (_) { /* nada */ } }
@@ -98,10 +112,19 @@
             const { error } = await sb.from("pareo_dgt_publico").upsert({ slug: estado.slug, datos }, { onConflict: "slug" });
             if (error) throw new Error(error.message);
             ultimaFirma = firma;
+            avisarFamilias(datos);
             decir("Publicado a las " + HoraCR.hora(new Date(), { hour: "numeric", minute: "2-digit" }) + ": " + datos.categorias.length + " categoría" + (datos.categorias.length === 1 ? "" : "s") + ". Se pone al día sola cada " + Math.round(PUBLICAR_MS / 1000) + " s si algo cambió.");
         } catch (e) {
             decir("No se pudo publicar (" + (e && e.message ? e.message : e) + "): se vuelve a intentar sola. Lo de los tableros y Lichess sigue igual.", true);
         } finally { subiendo = false; }
+    }
+
+    // Sin esperar ni avisar si falla: la función vuelve a mirar todo lo terminado en la próxima, y no manda dos veces.
+    function avisarFamilias(datos) {
+        const t = terminadas(datos, window.PareoDGT.resultadoCR);
+        if (!t || t === ultimasTerminadas) return;
+        ultimasTerminadas = t;
+        Promise.resolve().then(() => sb.functions.invoke("pareo-publicar", { body: { accion: "dgt_avisar", slug: estado.slug } })).catch(() => { ultimasTerminadas = null; });
     }
 
     function pintar() {

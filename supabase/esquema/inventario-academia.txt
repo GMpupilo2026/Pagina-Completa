@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261213152528
+# al-dia-con: 20261213171545
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -256,6 +256,8 @@ tabla  pareo_adjuntos  rls=true
 tabla  pareo_avisos_enviados  rls=true
 tabla  pareo_avisos_push_enviados  rls=true
 tabla  pareo_cola  rls=true
+tabla  pareo_dgt_avisame  rls=true
+tabla  pareo_dgt_avisos_enviados  rls=true
 tabla  pareo_dgt_publico  rls=true
 tabla  pareo_dgt_respaldo  rls=true
 tabla  pareo_moderaciones  rls=true
@@ -2674,6 +2676,17 @@ columna  pareo_cola.nombre  text
 columna  pareo_cola.organizacion  uuid
 columna  pareo_cola.publicado_id  uuid
 columna  pareo_cola.ronda  smallint
+columna  pareo_dgt_avisame.auth  text
+columna  pareo_dgt_avisame.creada  timestamp with time zone
+columna  pareo_dgt_avisame.endpoint  text
+columna  pareo_dgt_avisame.id  uuid
+columna  pareo_dgt_avisame.jugador  text
+columna  pareo_dgt_avisame.p256dh  text
+columna  pareo_dgt_avisame.slug  text
+columna  pareo_dgt_avisame.tnr  text
+columna  pareo_dgt_avisos_enviados.avisame_id  uuid
+columna  pareo_dgt_avisos_enviados.enviado  timestamp with time zone
+columna  pareo_dgt_avisos_enviados.que  text
 columna  pareo_dgt_publico.actualizado  timestamp with time zone
 columna  pareo_dgt_publico.datos  jsonb
 columna  pareo_dgt_publico.dueno_id  uuid
@@ -4455,6 +4468,7 @@ funcion  pareo_cifras()  definer  anon=false  auth=true
 funcion  pareo_clave(p text)  invoker  anon=true  auth=true
 funcion  pareo_contar_visita(p_torneo uuid, p_origen text, p_sitio text)  definer  anon=true  auth=true
 funcion  pareo_correo_frenar(p_ip text, p_ambito text)  definer  anon=false  auth=false
+funcion  pareo_dgt_avisame_suscribir(p_slug text, p_tnr text, p_jugador text, p_endpoint text, p_p256dh text, p_auth text)  definer  anon=false  auth=false
 funcion  pareo_elo_frenar(p_ip text)  definer  anon=false  auth=false
 funcion  pareo_fide_de_aceptados(p_publicado uuid)  definer  anon=false  auth=true
 funcion  pareo_frenar(p_ip text, p_crear boolean)  definer  anon=false  auth=false
@@ -6136,6 +6150,10 @@ indice  pareo_cola  pareo_cola_organizacion_idx
 indice  pareo_cola  pareo_cola_partida_una
 indice  pareo_cola  pareo_cola_pkey
 indice  pareo_cola  pareo_cola_publicado_idx
+indice  pareo_dgt_avisame  pareo_dgt_avisame_endpoint_slug_tnr_jugador_key
+indice  pareo_dgt_avisame  pareo_dgt_avisame_pkey
+indice  pareo_dgt_avisame  pareo_dgt_avisame_slug_idx
+indice  pareo_dgt_avisos_enviados  pareo_dgt_avisos_enviados_pkey
 indice  pareo_dgt_publico  pareo_dgt_publico_dueno_idx
 indice  pareo_dgt_publico  pareo_dgt_publico_pkey
 indice  pareo_dgt_respaldo  pareo_dgt_respaldo_pkey

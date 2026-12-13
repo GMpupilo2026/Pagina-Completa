@@ -546,6 +546,7 @@ function clienteFalso() {
   return `window.SUPABASE_URL="https://falso.supabase.co";window.SUPABASE_ANON_KEY="x";
 window.sb={auth:{getSession:()=>Promise.resolve({data:{session:{user:{id:"a"},access_token:"t"}}}),getUser:()=>Promise.resolve({data:{user:{id:"a"}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
 from:(t)=>{let fila=null,nueva=null,borrar=false;const q={upsert(x){fila=x;return q},insert(x){nueva=x;return q},delete(){borrar=true;return q},select(){return q},eq(){return q},lte(){return q},gte(){return q},maybeSingle(){return q},single(){return q},then(r){if(t==="pareo_dgt_publico"){if(borrar){localStorage.removeItem("prueba-publico");window.__publicoBorrado=(window.__publicoBorrado||0)+1}else if(fila){localStorage.setItem("prueba-publico",JSON.stringify(Object.assign({},fila,{actualizado:new Date().toISOString()})));(window.__publico=window.__publico||[]).push(fila)}const g=localStorage.getItem("prueba-publico");return Promise.resolve({data:borrar||fila?null:(g?JSON.parse(g):null),error:null}).then(r)}if(t==="centroamericano_asignaciones")return Promise.resolve({data:window.__asignaciones||[],error:null}).then(r);if(t==="centroamericano_avisos"){(window.__avisos=window.__avisos||[]).push(nueva);return Promise.resolve({data:null,error:null}).then(r)}if(t!=="pareo_dgt_respaldo")return Promise.resolve({data:null,error:null}).then(r);if(fila){if(window.__nubeFalla)return Promise.resolve({data:null,error:{message:"sin internet"}}).then(r);const g=Object.assign({},fila,{actualizado:new Date().toISOString()});localStorage.setItem("prueba-nube",JSON.stringify(g));window.__subidasNube=(window.__subidasNube||0)+1;return Promise.resolve({data:g,error:null}).then(r)}const g=localStorage.getItem("prueba-nube");return Promise.resolve({data:g?JSON.parse(g):null,error:null}).then(r)}};return q},
+functions:{invoke:(n,o)=>{(window.__invocar=window.__invocar||[]).push({n,body:o&&o.body});const e=window.__invocarError;if(e&&!(o&&o.body&&o.body.accion==="push_llave")){window.__invocarError=null;return Promise.resolve({data:null,error:{message:"409",context:{json:()=>Promise.resolve({ok:false,error:e})}}})}return Promise.resolve({data:o&&o.body&&o.body.accion==="push_llave"?{ok:true,llave:"AQIDBA"}:{ok:true},error:null})}},
 rpc:(n)=>({then(r){if(n!=="tengo_herramienta")(window.__rpcs=window.__rpcs||[]).push(n);return Promise.resolve({data:n==="tengo_herramienta"?true:null,error:null}).then(r)}}),
 channel:()=>({on(){return this},subscribe(){return this},track(){return Promise.resolve()},presenceState:()=>({})}),removeChannel(){}};`;
 }
@@ -2377,6 +2378,8 @@ async function pruebaDiez(browser) {
   const n = await p.evaluate(() => window.__publico.length);
   await p.waitForTimeout(1200);
   igual("si nada cambió, no se vuelve a subir", await p.evaluate(() => window.__publico.length), n);
+  igual("con una partida terminada, se pide UNA vez que se avise a las familias que la siguen («Avísame cuando termine»)",
+    await p.evaluate(() => (window.__invocar || []).filter((x) => x.body && x.body.accion === "dgt_avisar").map((x) => [x.n, x.body.slug])), [["pareo-publicar", pub.slug]]);
   await p.evaluate(() => { localStorage.setItem("prueba-slug", JSON.parse(localStorage.getItem("pareo-dgt-publico")).slug); });
   await p.uncheck("#publico-si");
   await p.getByRole("button", { name: "Dejar de publicar", exact: true }).click();
@@ -2513,6 +2516,14 @@ async function pruebaFamilias(browser) {
   await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
   await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
   await p.addInitScript((d) => { localStorage.setItem("prueba-publico", JSON.stringify({ slug: "abcdefghijkl", datos: d, actualizado: new Date().toISOString() })); }, datos);
+  // El celular: da el permiso y su dirección de avisos (con los service workers bloqueados, ready no llegaría nunca).
+  await p.addInitScript(() => {
+    const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/prueba", toJSON() { return { endpoint: this.endpoint, keys: { p256dh: "p".repeat(40), auth: "a".repeat(16) } }; } };
+    let suscrito = null;
+    const reg = { pushManager: { getSubscription: () => Promise.resolve(suscrito), subscribe: (o) => { window.__llavePush = Array.from(o.applicationServerKey); suscrito = sub; return Promise.resolve(sub); } } };
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { ready: Promise.resolve(reg), register: () => Promise.resolve(reg), addEventListener() {}, controller: null } });
+    window.Notification.requestPermission = () => Promise.resolve(window.__sinPermiso ? "denied" : "granted");
+  });
   await p.goto(BASE + "/transmision-dgt.html?e=abcdefghijkl", { waitUntil: "networkidle" });
   await p.waitForFunction(() => document.getElementById("td-app").checkVisibility(), null, { timeout: 5000 });
   igual("el título del torneo", await p.textContent("#td-titulo"), "Metropolitano 2026: sigue a tu jugador");
@@ -2533,6 +2544,31 @@ async function pruebaFamilias(browser) {
     [tab.piezas, tab.abajo.length, /^Tablero de la mesa 1, visto desde las negras\. 32 piezas/.test(tab.label), tab.ancho > 150],
     [32, 8, true, true]);
   cierto("las piezas de abajo son las negras (el borde claro)", await p.evaluate(() => [...document.querySelectorAll("#td-vivo-tablero text")].filter((t) => +t.getAttribute("y") > 7).every((t) => t.classList.contains("td-negra"))));
+  // «Avísame cuando termine».
+  const botonAv = async () => p.evaluate(() => { const b = document.getElementById("td-avisame-boton"); return [b.checkVisibility(), b.textContent, b.getAttribute("aria-pressed")]; });
+  igual("en su ficha, «Avísame cuando termine», sin encender", await botonAv(), [true, "🔔Avísame cuando termine", "false"]);
+  await p.evaluate(() => { window.__sinPermiso = true; });
+  await p.click("#td-avisame-boton");
+  await p.waitForFunction(() => /Sin el permiso/.test(document.getElementById("td-avisame-estado").textContent), null, { timeout: 5000 });
+  igual("sin el permiso del navegador: lo dice y no guarda nada", [await p.evaluate(() => (window.__invocar || []).length), (await botonAv())[2]], [0, "false"]);
+  await p.evaluate(() => { window.__sinPermiso = false; });
+  await p.click("#td-avisame-boton");
+  await p.waitForFunction(() => /^✓ Listo/.test(document.getElementById("td-avisame-estado").textContent), null, { timeout: 5000 });
+  const inv = await p.evaluate(() => window.__invocar.map((x) => x.body));
+  igual("con el permiso: pide la llave, el celular se suscribe con ella y se guarda el jugador de ESTA transmisión",
+    [inv.map((x) => x.accion), await p.evaluate(() => window.__llavePush), inv[1] && [inv[1].slug, inv[1].tnr, inv[1].jugador, inv[1].suscripcion.endpoint]],
+    [["push_llave", "dgt_avisame"], [1, 2, 3, 4], ["abcdefghijkl", "9", "Ana Pérez", "https://fcm.googleapis.com/fcm/send/prueba"]]);
+  igual("el botón queda encendido y lo dice", [await botonAv(), await p.textContent("#td-avisame-estado")],
+    [[true, "🔔Avisos de Ana Pérez: encendidos", "true"], "✓ Listo: te llegó un primer aviso de prueba. Te avisaremos cuando termine cada partida de Ana Pérez."]);
+  await p.click("#td-avisame-boton");
+  await p.waitForFunction(() => /ya no recibe/.test(document.getElementById("td-avisame-estado").textContent), null, { timeout: 5000 });
+  const baja = await p.evaluate(() => window.__invocar[window.__invocar.length - 1].body);
+  igual("tocarlo otra vez lo apaga, solo de ese jugador", [baja.accion, baja.slug, baja.tnr, baja.jugador, baja.suscripcion.endpoint, (await botonAv())[2]],
+    ["dgt_avisame_baja", "abcdefghijkl", "9", "Ana Pérez", "https://fcm.googleapis.com/fcm/send/prueba", "false"]);
+  await p.evaluate(() => { window.__invocarError = "En este celular ya sigues a 10 jugadores de este torneo: deja de seguir a alguno para agregar otro."; });
+  await p.click("#td-avisame-boton");
+  await p.waitForFunction(() => /10 jugadores/.test(document.getElementById("td-avisame-estado").textContent), null, { timeout: 5000 });
+  igual("si la función dice que no, se lee por qué y el botón sigue apagado", (await botonAv())[2], "false");
   await p.fill("#td-buscar", "zzz");
   cierto("si no hay nadie, lo dice", await p.evaluate(() => document.getElementById("td-ninguno").checkVisibility()));
   await p.fill("#td-buscar", "img");
