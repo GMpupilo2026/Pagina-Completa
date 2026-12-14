@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261213185217
+# al-dia-con: 20261214010936
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -223,6 +223,8 @@ tabla  metropolitano_encuesta  rls=true
 tabla  metropolitano_enlaces  rls=true
 tabla  metropolitano_equipo  rls=true
 tabla  metropolitano_equipo_checklist  rls=true
+tabla  metropolitano_fp_controles  rls=true
+tabla  metropolitano_fp_enlaces  rls=true
 tabla  metropolitano_guarda  rls=true
 tabla  metropolitano_hospedaje  rls=true
 tabla  metropolitano_inscripciones  rls=true
@@ -2294,6 +2296,26 @@ columna  metropolitano_equipo_checklist.id  bigint
 columna  metropolitano_equipo_checklist.listo  boolean
 columna  metropolitano_equipo_checklist.nombre  text
 columna  metropolitano_equipo_checklist.orden  integer
+columna  metropolitano_fp_controles.anulado_motivo  text
+columna  metropolitano_fp_controles.contactado  timestamp with time zone
+columna  metropolitano_fp_controles.contactado_por  text
+columna  metropolitano_fp_controles.enlace_id  uuid
+columna  metropolitano_fp_controles.estado  text
+columna  metropolitano_fp_controles.id  uuid
+columna  metropolitano_fp_controles.inscripcion_id  uuid
+columna  metropolitano_fp_controles.marcado  timestamp with time zone
+columna  metropolitano_fp_controles.marcado_por  uuid
+columna  metropolitano_fp_controles.motivo  text
+columna  metropolitano_fp_controles.nota  text
+columna  metropolitano_fp_controles.torneo  text
+columna  metropolitano_fp_enlaces.creada  timestamp with time zone
+columna  metropolitano_fp_enlaces.creada_por  uuid
+columna  metropolitano_fp_enlaces.id  uuid
+columna  metropolitano_fp_enlaces.nombre  text
+columna  metropolitano_fp_enlaces.revocada  boolean
+columna  metropolitano_fp_enlaces.token  text
+columna  metropolitano_fp_enlaces.ultimo_uso  timestamp with time zone
+columna  metropolitano_fp_enlaces.vence  timestamp with time zone
 columna  metropolitano_guarda.bolsa  integer
 columna  metropolitano_guarda.comprobo  text
 columna  metropolitano_guarda.devuelto  timestamp with time zone
@@ -4346,6 +4368,10 @@ funcion  metropolitano_equipo_buscar(p_texto text)  definer  anon=false  auth=tr
 funcion  metropolitano_equipo_fijar(p_persona uuid, p_coordina boolean)  definer  anon=false  auth=true
 funcion  metropolitano_equipo_quitar(p_persona uuid)  definer  anon=false  auth=true
 funcion  metropolitano_equipo_ver()  definer  anon=false  auth=true
+funcion  metropolitano_fp_anular(p_id uuid, p_motivo text)  definer  anon=false  auth=true
+funcion  metropolitano_fp_contactado(p_id uuid, p_quien text, p_nota text)  definer  anon=false  auth=false
+funcion  metropolitano_fp_marcar(p_inscripcion uuid, p_torneo text, p_motivo text)  definer  anon=false  auth=true
+funcion  metropolitano_fp_pendientes()  definer  anon=false  auth=false
 funcion  metropolitano_grabaciones()  definer  anon=false  auth=true
 funcion  metropolitano_guarda_deshacer(p_id uuid)  definer  anon=false  auth=true
 funcion  metropolitano_guarda_devolver(p_id uuid, p_comprobo text, p_retiro text, p_nota text)  definer  anon=false  auth=true
@@ -5066,6 +5092,10 @@ politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_agregar
 politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_cambiar  UPDATE
 politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_quitar  DELETE
 politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_ver  SELECT
+politica  metropolitano_fp_controles  metropolitano_fp_controles_ver  SELECT
+politica  metropolitano_fp_enlaces  metropolitano_fp_enlaces_cambiar  UPDATE
+politica  metropolitano_fp_enlaces  metropolitano_fp_enlaces_crear  INSERT
+politica  metropolitano_fp_enlaces  metropolitano_fp_enlaces_ver  SELECT
 politica  metropolitano_guarda  metropolitano_guarda_ver  SELECT
 politica  metropolitano_hospedaje  metropolitano_hospedaje_ver  SELECT
 politica  metropolitano_inscripciones  metropolitano_ver  SELECT
@@ -5489,6 +5519,8 @@ trigger  metropolitano_codigos  auditar
 trigger  metropolitano_dispositivos  auditar
 trigger  metropolitano_equipo  auditar
 trigger  metropolitano_equipo_checklist  sellar
+trigger  metropolitano_fp_controles  auditar
+trigger  metropolitano_fp_enlaces  auditar
 trigger  metropolitano_hospedaje  auditar
 trigger  metropolitano_inscripciones  auditar
 trigger  metropolitano_inscripciones  metropolitano_correo_avisa
@@ -6073,6 +6105,14 @@ indice  metropolitano_enlaces  metropolitano_enlaces_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_token_key
 indice  metropolitano_equipo  metropolitano_equipo_pkey
 indice  metropolitano_equipo_checklist  metropolitano_equipo_checklist_pkey
+indice  metropolitano_fp_controles  metropolitano_fp_controles_enlace_idx
+indice  metropolitano_fp_controles  metropolitano_fp_controles_inscripcion_idx
+indice  metropolitano_fp_controles  metropolitano_fp_controles_marcado_por_idx
+indice  metropolitano_fp_controles  metropolitano_fp_controles_pkey
+indice  metropolitano_fp_controles  metropolitano_fp_controles_uno_pendiente
+indice  metropolitano_fp_enlaces  metropolitano_fp_enlaces_creada_por_idx
+indice  metropolitano_fp_enlaces  metropolitano_fp_enlaces_pkey
+indice  metropolitano_fp_enlaces  metropolitano_fp_enlaces_token_key
 indice  metropolitano_guarda  metropolitano_guarda_bolsa_ocupada
 indice  metropolitano_guarda  metropolitano_guarda_pkey
 indice  metropolitano_guarda  metropolitano_guarda_por_fecha
@@ -7343,6 +7383,8 @@ grant  metropolitano_equipo_checklist  authenticated  DELETE
 grant  metropolitano_equipo_checklist  authenticated  INSERT
 grant  metropolitano_equipo_checklist  authenticated  SELECT
 grant  metropolitano_equipo_checklist  authenticated  UPDATE
+grant  metropolitano_fp_controles  authenticated  SELECT
+grant  metropolitano_fp_enlaces  authenticated  SELECT
 grant  metropolitano_guarda  authenticated  SELECT
 grant  metropolitano_hospedaje  authenticated  SELECT
 grant  metropolitano_inscripciones  authenticated  REFERENCES
