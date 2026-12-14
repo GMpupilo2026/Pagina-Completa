@@ -66,8 +66,10 @@
                 ultimaCategoria: typeof e.ultimaCategoria === "string" ? e.ultimaCategoria : "",
                 terminadas: e.terminadas && typeof e.terminadas === "object" ? e.terminadas : {},
                 incidentes: Array.isArray(e.incidentes) ? e.incidentes.filter((x) => x && x.hora && x.clave) : [],
-                notas: e.notas && typeof e.notas === "object" ? e.notas : {} };
-        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {}, incidentes: [] }; }
+                notas: e.notas && typeof e.notas === "object" ? e.notas : {},
+                // Control de tiempo por categoría: { tnr: { min, inc } }, p. ej. 15+5.
+                controles: e.controles && typeof e.controles === "object" ? e.controles : {} };
+        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {}, incidentes: [], controles: {} }; }
     }
     const estado = leer();
     function guardar() {
@@ -345,6 +347,7 @@
                 // el tiempo): el panel y la sala también, no solo con jugadas.
                 if (JSON.stringify([partida.ultimoReloj(), partida.blancasA()]) !== antes) {
                     if (elegido === t.dir) pintarDetalle();
+                    pintarRelojDeFila(t);
                     pintarSalaPronto();
                 }
             }
@@ -941,7 +944,11 @@
         else {
             const iz = rl.izquierda.segundos, de = rl.derecha.segundos;
             if (rl.corriendo && !n) out.push("el reloj ya está corriendo");
-            if (!n && ritmo != null && Math.max(iz, de) !== ritmo) out.push("el reloj tiene " + reloj(Math.max(iz, de)) + " y las demás mesas, " + reloj(ritmo));
+            if (!n && esperadoDe(t) != null) {
+                const esp = esperadoDe(t);
+                if (iz !== esp || de !== esp) out.push("el reloj tiene " + reloj(iz) + " y " + reloj(de) + ", y el control de la categoría es " + reloj(esp) + " por lado");
+            }
+            else if (!n && ritmo != null && Math.max(iz, de) !== ritmo) out.push("el reloj tiene " + reloj(Math.max(iz, de)) + " y las demás mesas, " + reloj(ritmo));
             else if (!n && iz !== de) out.push("los dos lados del reloj no tienen el mismo tiempo (" + reloj(iz) + " y " + reloj(de) + ")");
             if (rl.bateriaBaja) out.push("el reloj avisa batería baja");
         }
@@ -986,6 +993,12 @@
         for (const t of tableros.values()) { const a = asignacion(t.dir); if (a) porCat.set(a.tnr, (porCat.get(a.tnr) || []).concat([t])); }
         const resumen = [], filas = [];
         let listas = 0, total = 0;
+        // Los tableros sin categoría ni mesa cuentan como pendientes: antes no
+        // salían, y «Todo listo» podía decir la verdad solo sobre los demás.
+        const sinCat = [...tableros.values()].filter((t) => !asignacion(t.dir)).sort((a, b) => a.dir - b.dir);
+        for (const t of sinCat) filas.push("Tablero " + t.dir + ": sin categoría ni mesa. Asígnale una en la tabla.");
+        if (sinCat.length) resumen.push(sinCat.length + " tablero" + (sinCat.length === 1 ? "" : "s") + " sin categoría ni mesa");
+        total += sinCat.length;
         for (const c of (API() ? API().torneos() : []).filter((x) => porCat.has(x.tnr))) {
             const ts = porCat.get(c.tnr).sort(porMesa);
             const m = masRepetido(ts.filter((t) => !(t.juego && t.juego.partida.jugadas().length)).map(tiempoDe).filter((x) => x != null));
@@ -2057,7 +2070,9 @@
         if (avisosDe.has(t.dir)) return "revisar";
         if (!asignacion(t.dir)) return "sin-mesa";
         if (p && (p.resultado() !== "*" || p.cerrada())) return "terminada";
-        if (!p || p.rotado() === null) return "esperando";
+        // «En juego» solo cuando ya hay jugadas: con las piezas armadas y sin
+        // jugar, la partida todavía no empezó.
+        if (!p || p.rotado() === null || !p.jugadas().length) return "esperando";
         return "en-juego";
     }
     function chip(el, clave) {
@@ -2764,6 +2779,38 @@
     const espanol = (san) => san.replace(/[NBRQK]/g, (l) => ({ N: "C", B: "A", R: "T", Q: "D", K: "R" })[l]);
     const reloj = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 
+    // El control de tiempo de cada categoría («15+5»: 15 minutos por lado y 5
+    // segundos por jugada). De los minutos sale el reloj que debe marcar cada
+    // mesa antes de la primera jugada; el incremento no se ve hasta que se juega.
+    function controlDe(tnr) { const c = estado.controles[tnr]; return c && c.min ? c : null; }
+    function esperadoDe(t) { const a = asignacion(t.dir); const c = a ? controlDe(a.tnr) : null; return c ? c.min * 60 : null; }
+    function textoControl(c) { return c.min + "+" + c.inc; }
+    function leerControl(txt) {
+        const m = /^\s*(\d{1,3})\s*(?:\+\s*(\d{1,2}))?\s*$/.exec(String(txt));
+        return m && Number(m[1]) >= 1 ? { min: Number(m[1]), inc: Number(m[2] || 0) } : null;
+    }
+
+    // El reloj de la mesa en su celda. Antes de la primera jugada, si no marca
+    // el control de su categoría, sale en rojo con el tiempo escrito.
+    function pintarRelojDeFila(t) {
+        const td = t.celdas && t.celdas.reloj;
+        if (!td) return;
+        const p = t.juego && t.juego.partida;
+        const rl = p ? p.ultimoReloj() : null;
+        td.classList.remove("text-red-700", "dark:text-red-300", "font-semibold");
+        td.removeAttribute("title");
+        if (!rl || rl.sinReloj) { td.textContent = "—"; return; }
+        const iz = rl.izquierda.segundos, de = rl.derecha.segundos;
+        td.textContent = reloj(iz) + " · " + reloj(de);
+        td.title = "Izquierda · derecha del reloj";
+        const esp = esperadoDe(t);
+        if (esp != null && !p.jugadas().length && (iz !== esp || de !== esp)) {
+            td.classList.add("text-red-700", "dark:text-red-300", "font-semibold");
+            td.textContent += " · debería estar en " + reloj(esp);
+            td.title = "No coincide con el control de la categoría (" + reloj(esp) + " por lado). Ajústalo en el reloj.";
+        }
+    }
+
     // Lo que marca el reloj ahora: la última lectura, menos lo que corrió
     // desde entonces el lado que tiene el turno (el reloj se lee cada pocos
     // segundos; así corre de segundo en segundo, como el de la mesa). null
@@ -2797,6 +2844,7 @@
             " (ronda " + r.ronda + (actual.ronda !== t.juego.ronda ? "; termina y pasa a la " + actual.ronda : "") + ")";
         const h = partida.jugadas();
         t.celdas.jugadas.textContent = t.fallas >= 3 ? "Sin respuesta del tablero" : partida.rotado() === null ? "Esperando la posición inicial" : h.length ? h.length + " · " + Math.ceil(h.length / 2) + (h.length % 2 ? ". " : "… ") + espanol(h[h.length - 1]) : "Lista para empezar";
+        pintarRelojDeFila(t);
         if (document.activeElement !== t.celdas.resultado) t.celdas.resultado.value = partida.resultado();
         // El reloj va en el panel de la mesa: en la lista, el estado.
         pintarEstadoDe(t);
@@ -2900,6 +2948,8 @@
             t.celdas = { partida: td(), jugadas: td() };
             t.celdas.partida.classList.add("text-xs", "min-w-[9rem]");
             t.celdas.jugadas.classList.add("text-xs", "whitespace-nowrap");
+            t.celdas.reloj = td();
+            t.celdas.reloj.classList.add("text-xs", "whitespace-nowrap", "tabular-nums");
             t.celdas.estado = document.createElement("span");
             td().append(t.celdas.estado);
             const res = document.createElement("select");
@@ -2919,6 +2969,7 @@
             tb.append(tr);
             if (!t.juego) alDia(t);
             pintarFila(t);
+            pintarRelojDeFila(t);
         }
         // La tabla se rehace: quien estaba en un campo lo sigue estando.
         if (foco) { const el = tb.querySelector("[data-foco='" + foco + "']"); if (el) el.focus(); }
@@ -2927,7 +2978,50 @@
         seleccionar(elegido === null ? null : tableros.get(elegido));
         pintarFiltros();
         pintarCategorias();
+        pintarControles();
         pintarEstado();
+    }
+
+    // Un campo por categoría para su control de tiempo («15+5»). No se rehace
+    // mientras alguien escribe en uno.
+    function pintarControles() {
+        const box = $("directo-controles");
+        if (!box || box.contains(document.activeElement)) return;
+        box.textContent = "";
+        for (const c of API() ? API().torneos() : []) {
+            const lab = document.createElement("label");
+            lab.className = "inline-flex items-center gap-2";
+            const txt = document.createElement("span");
+            txt.className = "text-brand-700 dark:text-brand-200";
+            txt.textContent = "Control de «" + c.nombre + "»";
+            const campo = document.createElement("input");
+            campo.type = "text";
+            campo.maxLength = 10;
+            campo.autocomplete = "off";
+            campo.placeholder = "15+5";
+            campo.className = CLASE_CAMPO + " w-20";
+            campo.setAttribute("aria-label", "Control de tiempo de " + c.nombre + ", por ejemplo 15+5: minutos por lado y segundos por jugada");
+            campo.dataset.foco = "control-" + c.tnr;
+            const actual = controlDe(c.tnr);
+            campo.value = actual ? textoControl(actual) : "";
+            campo.addEventListener("change", () => {
+                const v = campo.value.trim();
+                if (!v) delete estado.controles[c.tnr];
+                else {
+                    const nuevo = leerControl(v);
+                    if (!nuevo) {
+                        campo.value = actual ? textoControl(actual) : "";
+                        $("directo-error").textContent = "El control se escribe así: minutos + segundos, por ejemplo 15+5.";
+                        return;
+                    }
+                    estado.controles[c.tnr] = nuevo;
+                }
+                guardar();
+                for (const t of tableros.values()) pintarRelojDeFila(t);
+            });
+            lab.append(txt, campo);
+            box.append(lab);
+        }
     }
 
     function pintarCategorias() {
