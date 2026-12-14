@@ -64,7 +64,7 @@
     const hecho = document.createElement("button");
     hecho.type = "button";
     hecho.className = "ml-2 mt-2 bg-white dark:bg-brand-950 border border-brand-300 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
-    hecho.textContent = "Ya la avisé";
+    hecho.textContent = "Ya se avisó";
     hecho.addEventListener("click", () => avisado(c, enlace, art));
     art.append(hecho);
     return art;
