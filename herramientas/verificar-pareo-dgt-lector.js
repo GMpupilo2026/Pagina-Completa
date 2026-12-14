@@ -896,7 +896,7 @@ async function pruebaSala(browser) {
       d4: !!tab.querySelector(".cine-sq[data-square='d4'] span"), aviso: $("directo-detalle-aviso").checkVisibility() ? $("directo-detalle-aviso").textContent : "",
       jugadas: $("directo-detalle-jugadas").textContent, visible: $("directo-detalle-cuerpo").checkVisibility() };
   });
-  const estados = () => p.$$eval("#directo-tableros tr", (l) => l.map((tr) => tr.querySelector("th").textContent + ":" + tr.querySelector("td:nth-child(6)").textContent));
+  const estados = () => p.$$eval("#directo-tableros tr", (l) => l.map((tr) => tr.querySelector("th").textContent + ":" + tr.querySelector("td:nth-child(7)").textContent));
   const visibles = () => p.$$eval("#directo-tableros tr", (l) => l.filter((tr) => tr.checkVisibility()).map((tr) => tr.querySelector("th").textContent));
   const cuentas = () => p.$$eval("[data-filtro]", (l) => l.map((b) => b.dataset.filtro + " " + b.querySelector("[data-cuenta]").textContent + (b.getAttribute("aria-pressed") === "true" ? "*" : "")));
   igual("el tablero que se encontró con «¿Cuál es este tablero?» quedó en el panel", (await detalle()).titulo, "Tablero 10002");
@@ -932,7 +932,7 @@ async function pruebaSala(browser) {
     const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
     const fondo = (el) => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) return c; } return [255, 255, 255]; };
     const razon = (el) => { const a = lum(rgb(getComputedStyle(el).color)), b = lum(fondo(el)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
-    const els = [...document.querySelectorAll("#directo-tableros td:nth-child(6) span, #directo-detalle-estado, #directo-detalle-blancas, #directo-detalle-reloj-b, #directo-detalle-aviso, #directo-detalle-jugadas, #directo-detalle-ronda, [data-filtro]")];
+    const els = [...document.querySelectorAll("#directo-tableros td:nth-child(7) span, #directo-detalle-estado, #directo-detalle-blancas, #directo-detalle-reloj-b, #directo-detalle-aviso, #directo-detalle-jugadas, #directo-detalle-ronda, [data-filtro]")];
     return els.filter((e) => e.checkVisibility()).map((e) => [e.id || e.dataset.filtro || e.textContent, Math.round(razon(e) * 10) / 10]).filter(([, r]) => r < 4.5);
   });
   igual("todo lo nuevo se lee bien en claro (4,5:1 o más)", await contrastes(), []);
@@ -2939,6 +2939,74 @@ async function pruebaSimulador(browser) {
   await ctx.close();
 }
 
+// El control de tiempo de cada categoría («15+5»): antes de la primera jugada,
+// un reloj que no marca el control sale en rojo con el tiempo escrito; el que
+// sí coincide, no. Y «¿Está todo listo?» cuenta los tableros sin categoría.
+async function pruebaControl(browser) {
+  console.log("\n=== pareo-dgt.html: el control de tiempo por categoría ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+  await p.route("https://lichess.org/**", (r) => /\/api\/account$/.test(r.request().url())
+    ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "oscar", username: "Oscar" }) })
+    : r.fulfill({ contentType: "application/json", body: "{}" }));
+  await p.addInitScript(() => { window.PAREO_DGT_TRABADA_MS = 1500; window.PAREO_DGT_REHACER_MS = 1000; });
+  await p.addInitScript(preparar);
+  // Los tres tableros asignados: 10001 y 10002 a Sub-12 (control 15+5), 10003 a Abierto (control 5+0).
+  await p.addInitScript(() => {
+    if (!sessionStorage.getItem("prueba-control-hecha")) {
+      sessionStorage.setItem("prueba-control-hecha", "1");
+      localStorage.setItem("pareo-dgt-directo", JSON.stringify({
+        asignadas: { 10001: { tnr: "111", mesa: 1 }, 10002: { tnr: "111", mesa: 2 }, 10003: { tnr: "222", mesa: 1 } },
+        controles: { 111: { min: 15, inc: 5 }, 222: { min: 5, inc: 0 } },
+      }));
+    }
+  });
+  await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+  await p.waitForFunction(() => /Conectado a Lichess/.test(document.getElementById("lichess-estado").textContent));
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 60000 });
+  const celdas = () => p.$$eval("#directo-tableros tr", (l) => l.map((tr) => {
+    const c = tr.querySelector("td:nth-child(6)");
+    return { tablero: tr.querySelector("th").textContent, reloj: c.textContent, rojo: c.classList.contains("text-red-700") };
+  }));
+  // La primera lectura del reloj llega poco después de conectar.
+  await p.waitForFunction(() => [...document.querySelectorAll("#directo-tableros td:nth-child(6)")].every((c) => /\d+:\d\d/.test(c.textContent)), null, { timeout: 30000 });
+  const relojes = await celdas();
+  const de = (n) => relojes.find((x) => x.tablero === String(n));
+  cierto("el reloj de cada tablero se ve en la tabla", relojes.every((x) => /\d+:\d\d/.test(x.reloj)), JSON.stringify(relojes));
+  cierto("un reloj que no marca el control (5:00 contra 15:00) sale en rojo, con el tiempo escrito",
+    de(10001).rojo && /debería estar en 15:00/.test(de(10001).reloj) && de(10002).rojo, JSON.stringify([de(10001), de(10002)]));
+  cierto("el que sí coincide con su control (5:00, control 5+0) no sale en rojo",
+    !de(10003).rojo && de(10003).reloj === "5:00 · 5:00", JSON.stringify(de(10003)));
+  // Se cambia el control de Sub-12 a 5+0: ahora sus tableros coinciden y dejan de salir en rojo.
+  await p.fill("#directo-controles input[data-foco='control-111']", "5+0");
+  await p.dispatchEvent("#directo-controles input[data-foco='control-111']", "change");
+  await p.waitForFunction(() => !document.querySelector("#directo-tableros td:nth-child(6)").classList.contains("text-red-700"), null, { timeout: 10000 });
+  const cambiado = await celdas();
+  cierto("al cambiar el control, la fila se corrige sola", cambiado.every((x) => !x.rojo), JSON.stringify(cambiado));
+  // «¿Está todo listo?» con un tablero sin categoría ni mesa: aparece, no se cuenta como listo.
+  await p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("pareo-dgt-directo"));
+    delete s.asignadas["10003"];
+    localStorage.setItem("pareo-dgt-directo", JSON.stringify(s));
+  });
+  await p.selectOption("#directo-tableros tr:nth-child(3) select[aria-label^='Categoría']", "");
+  await p.click("#btn-directo-listo");
+  await p.waitForFunction(() => /sin categoría ni mesa/.test(document.getElementById("directo-listo-resumen").textContent), null, { timeout: 15000 });
+  const resumen = await p.textContent("#directo-listo-resumen");
+  const filas = await p.$$eval("#directo-listo-lista li", (l) => l.map((x) => x.textContent));
+  cierto("«¿Está todo listo?» dice cuántos tableros no tienen categoría ni mesa, y no dice «Todo listo»",
+    /1 tablero sin categoría ni mesa/.test(resumen) && !/^Todo listo/.test(resumen), resumen);
+  cierto("y nombra el tablero que falta", filas.some((x) => /^Tablero 10003: sin categoría ni mesa/.test(x)), filas.join(" | "));
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
 // Un puerto que falla al leer antes de recibir nada (NetworkError, sin un byte):
 // la página lo vuelve a abrir una vez sin el búfer grande; si vuelve a fallar,
 // lo dice en pantalla y no se queda con tableros.
@@ -3016,7 +3084,7 @@ async function pruebaLecturaAlAbrir(browser) {
   try {
     // --solo=pruebaSeis corre solo esa (para ir más rápido al arreglar una).
     const solo = (process.argv.find((x) => x.startsWith("--solo=")) || "").slice(7);
-    for (const prueba of [pruebaPagina, pruebaLecturaAlAbrir, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador, pruebaDiez, pruebaFamilias, pruebaOnce, pruebaDoce, pruebaTrece]) {
+    for (const prueba of [pruebaPagina, pruebaLecturaAlAbrir, pruebaControl, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador, pruebaDiez, pruebaFamilias, pruebaOnce, pruebaDoce, pruebaTrece]) {
       if (!solo || prueba.name === solo) await prueba(browser);
     }
   } finally {
