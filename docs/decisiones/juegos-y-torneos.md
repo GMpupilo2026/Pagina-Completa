@@ -12593,7 +12593,7 @@ ensayo para practicar. Todo sale de las mismas jugadas de LiveChess de la secci�
 
 Pedido del dueño (13/12/2026): cuando se elige a un jugador para control, que el encargado de Fair Play le pueda escribir por WhatsApp a su persona responsable. La inscripción del Metropolitano recoge el número de emergencia de todos los jugadores, así que el aviso sale de ahí. El Metropolitano no tenía control de jugadores: el Fair Play del Centroamericano (sorteo, análisis, encargados) vive en tablas `centroamericano_*` de su propio torneo, y no se reutilizó. Las etapas 2 (sorteo y encargados) y 3 (análisis de partidas y informes) son aparte.
 
-- **Qué guarda** (migración `20261213190000_metropolitano_fair_play_control`):
+- **Qué guarda** (migración `20261214010936_metropolitano_fair_play_control`):
   - `metropolitano_fp_enlaces`: el enlace de cada encargado, sin cuenta (token al azar, nombre, vence, se apaga). Lo crea y lo apaga quien administra (`soy_admin()`), con auditoría.
   - `metropolitano_fp_controles`: un jugador marcado para control, con su motivo y su estado (`pendiente`, `contactado` o `anulado`). Solo un control pendiente por inscripción (índice único parcial). Nadie la escribe directo.
   - `metropolitano_fp_marcar` y `metropolitano_fp_anular`: solo quien administra. Marcar exige que el jugador juegue ese torneo y un motivo escrito.

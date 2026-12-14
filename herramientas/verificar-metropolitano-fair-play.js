@@ -23,7 +23,7 @@ function cierto(nombre, ok, detalle) {
 }
 
 // ---------- 1. la migración
-const MIG = leer("supabase/migraciones/20261213190000_metropolitano_fair_play_control.sql");
+const MIG = leer("supabase/migraciones/20261214010936_metropolitano_fair_play_control.sql");
 const sinComentarios = MIG.replace(/--[^\n]*/g, "");
 console.log("La migración del control:");
 cierto("las dos tablas tienen RLS", /enable row level security/.test(MIG) && (MIG.match(/enable row level security/g) || []).length >= 2);
