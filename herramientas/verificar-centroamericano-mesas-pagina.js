@@ -2503,7 +2503,7 @@ const CONTRASTE = `(sel) => {
     await q.click("[data-avisos-aceptar]");
     await q.waitForFunction(() => !document.querySelector('.cam-asignacion[data-id="asig-ensayo"]'));
     igual("al confirmar se borra y ya no aparece más (primero contó, después borró)", await q.evaluate(() => window.__llamadas.filter((l) => l.rpc === "centroamericano_quitar_enlace").length), 2);
-    igual("en ensayo, sin ningún enlace de prueba, la pestaña de la ronda no sale (no hay nada que ver)", await q.evaluate(() => document.getElementById("pest-ronda").checkVisibility()), false);
+    igual("en ensayo, sin ningún enlace de prueba, la pestaña de la ronda sigue viéndose (con su línea que explica el vacío)", await q.evaluate(() => [document.getElementById("pest-ronda").checkVisibility(), document.getElementById("pestanas-nota").checkVisibility()]), [true, true]);
     await q.uncheck("#modo-ensayo");
     await q.waitForFunction(() => document.getElementById("aviso-ensayo").hidden && [...document.querySelectorAll("#a-torneo option")].length === 3);
     await q.click("#pest-ronda"); // con los reales vuelve
@@ -2570,27 +2570,25 @@ const CONTRASTE = `(sel) => {
         await o3.ctx.close();
     }
 
-    console.log("\n=== La Mesa sin evento en curso: sin árbitros, las pestañas de la ronda no salen ===");
+    console.log("\n=== La Mesa sin evento en curso: todas las pestañas se ven, con la línea que explica los vacíos ===");
     {
-        // Como el 9/12: todo archivado salvo un torneo nuevo, sin un solo enlace. Las pestañas de la ronda eran cinco pantallas de tablas vacías.
+        // Como el 9/12: todo archivado salvo un torneo nuevo, sin un solo enlace. Las pestañas de la ronda se ven siempre (con su mensaje vacío).
         const os = await abrir(browser, "centroamericano-mesas.html?sinevento=1", dobleOrganizacion(true), { hash: "ronda", ancho: 1100 });
-        await os.p.waitForFunction(() => document.getElementById("pest-ronda").hidden);
-        igual("sin árbitros en el evento solo quedan las pestañas que sirven para prepararlo, y abre «Árbitros y mesas» aunque se pidiera #ronda",
-            await os.p.evaluate(() => [[...document.querySelectorAll('[role="tab"]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.panel), document.querySelector('[role="tab"][aria-selected="true"]').dataset.panel, document.getElementById("panel-arbitros").checkVisibility()]),
-            [["arbitros", "claves", "respaldo", "fairplay", "transmision", "plano"], "arbitros", true]);
-        igual("una línea dice dónde quedaron y cuándo vuelven; lo que actúa sobre las tablets tampoco sale",
-            await os.p.evaluate(() => [document.getElementById("pestanas-nota").checkVisibility(), /aparecen solas cuando crees el primer enlace/.test(document.getElementById("pestanas-nota").textContent),
+        await os.p.waitForFunction(() => document.getElementById("pestanas-nota").checkVisibility());
+        igual("sin árbitros en el evento se ven las once pestañas, y #ronda abre «Ronda en curso»",
+            await os.p.evaluate(() => [[...document.querySelectorAll('[role="tab"]')].filter((b) => b.checkVisibility()).length, document.querySelector('[role="tab"][aria-selected="true"]').dataset.panel]),
+            [11, "ronda"]);
+        igual("una línea dice dónde quedaron y cuándo se llenan; lo que actúa sobre las tablets tampoco sale",
+            await os.p.evaluate(() => [document.getElementById("pestanas-nota").checkVisibility(), /se llenan cuando crees el primer enlace/.test(document.getElementById("pestanas-nota").textContent),
                 ["codigos-arbitros", "concentracion-todas", "todas-mesas-admin"].map((id) => document.getElementById(id).checkVisibility())]),
             [true, true, [false, false, false]]);
         await os.p.focus("#pest-arbitros");
         await os.p.keyboard.press("ArrowRight");
         const conFlecha = await os.p.evaluate(() => document.activeElement.id);
-        await os.p.keyboard.press("ArrowLeft");
-        await os.p.keyboard.press("ArrowLeft");
-        igual("las flechas saltan las pestañas escondidas (de «Árbitros» a «Torneos», y para atrás da la vuelta a «Plano»)", [conFlecha, await os.p.evaluate(() => document.activeElement.id)], ["pest-claves", "pest-plano"]);
+        igual("las flechas recorren todas las pestañas (de «Árbitros» a «Control de tiempos»)", conFlecha, "pest-tiempos");
         igual("sin errores en la página", os.errores, []);
         await os.ctx.close();
-        // Con enlaces (la página de siempre) no se esconde nada.
+        // Con enlaces (la página de siempre) la línea no sale, y siguen las once.
         const oc = await abrir(browser, "centroamericano-mesas.html", dobleOrganizacion(true), { hash: "ronda", ancho: 1100 });
         await oc.p.waitForSelector("#asignaciones .cam-asignacion", { state: "attached" });
         igual("con árbitros están las once pestañas, sin la línea, y #ronda abre «Ronda en curso»",
