@@ -87,12 +87,13 @@
 
     // Lo que crearCadena necesita de un puerto: escribir y esperar el próximo
     // mensaje entero (con un tope de tiempo).
-    function puertoDe(serial) {
+    function puertoDe(serial, alFallar) {
         const flujo = DgtLector.crearFlujo();
         const cola = [];
         let avisar = null;
         const writer = serial.writable.getWriter();
         let ultimoByte = 0;
+        let recibidos = 0;
         // Lo último que fue y vino por el cable, en hexadecimal, para ver qué
         // contesta un tablero de verdad («Bajar el registro» de cada puerto).
         const registro = [];
@@ -103,6 +104,11 @@
         const p = {
             writer,
             registro,
+            // El último error de lectura (su nombre, p. ej. NetworkError) y
+            // cuántos bytes llegaron antes: lo mira abrir() para decidir si
+            // vuelve a abrir el puerto sin el búfer grande.
+            fallo: null,
+            get recibidos() { return recibidos; },
             async escribir(bytes) { anotarBytes("→", bytes); await writer.write(Uint8Array.from(bytes)); },
             vaciar() { flujo.vaciar(); cola.length = 0; },
             // ¿Siguen llegando bytes de un mensaje a medias? Un tablero con la
@@ -122,20 +128,30 @@
             // `readable` y se sigue leyendo. Antes la lectura se moría ahí y
             // ningún tablero volvía a contestar (la primera cadena de verdad).
             async leer() {
-                while (serial.readable) {
-                    p.reader = serial.readable.getReader();
+                // Si Chrome no da otro `readable` tras el error, el mismo (ya
+                // roto) no se vuelve a leer: sin esta comprobación, el bucle
+                // daría vueltas sin fin.
+                let anterior = null;
+                while (serial.readable && serial.readable !== anterior) {
+                    anterior = serial.readable;
+                    p.reader = anterior.getReader();
                     try {
                         for (;;) {
                             const { value, done } = await p.reader.read();
                             if (done) return;
                             ultimoByte = performance.now();
+                            recibidos += value.length;
+                            if (p.fallo) { p.fallo = null; quitarAvisoDeLectura(); }
                             anotarBytes("←", value);
                             for (const m of flujo.empujar(value)) cola.push(m);
                             if (cola.length && avisar) avisar();
                         }
                     } catch (e) {
-                        anotarBytes("! " + ((e && e.name) || "error") + " (se sigue leyendo)", []);
+                        const nombre = (e && e.name) || "error";
+                        p.fallo = nombre;
+                        anotarBytes("! " + nombre + " (se sigue leyendo)", []);
                         flujo.vaciar();
+                        if (alFallar) alFallar(nombre, recibidos);
                         if (!p.activo) return;
                     } finally { p.reader.releaseLock(); }
                 }
@@ -516,13 +532,29 @@
         "si es un puerto de com0com, que no sea la punta del tablero virtual (elige la otra del par); " +
         "y, si nada de eso, desconecta el cable USB, vuelve a conectarlo y toca otra vez «Conectar un puerto».";
 
-    async function abrir(serial) {
+    // Lo que se le dice a quien conecta cuando el puerto falla al leer. Es el
+    // mismo puerto que usa LiveChess: si LiveChess lo detecta, casi siempre es
+    // el cable, el tablero sin corriente o un programa que sigue abierto.
+    function ponerAvisoDeLectura(nombre, bytes) {
+        const el = $("directo-error");
+        el.textContent = "No se pudo leer el puerto (" + nombre + ", " + (bytes ? bytes + " bytes recibidos" : "ningún byte recibido") + "). " +
+            "Revisa: que el cable sea de datos y esté firme en el tablero y en la computadora; que el tablero tenga corriente; " +
+            "que LiveChess esté cerrado del todo; y toca «Conectar un puerto» otra vez. Si vuelve a pasar, baja el registro de ese puerto y mándalo.";
+        el.dataset.lectura = "1";
+    }
+    function quitarAvisoDeLectura() {
+        const el = $("directo-error");
+        if (el.dataset.lectura) { el.textContent = ""; delete el.dataset.lectura; }
+    }
+
+    async function abrir(serial, sinBuferGrande) {
         if (puertos.some((p) => p.serial === serial)) { $("directo-error").textContent = "Ese puerto ya está conectado aquí."; return; }
         const virtuales = window.PareoDGTVirtual ? window.PareoDGTVirtual.puertos() : [];
         if (virtuales.includes(serial)) { $("directo-error").textContent = "Ese es el puerto del tablero virtual (sección 6): aquí va la otra punta del par de com0com."; return; }
         // Con el búfer de lectura grande: el de Chrome es de 255 bytes, y el
-        // volcado de la memoria de un tablero puede pasar de 2000.
-        try { await serial.open({ baudRate: 9600, bufferSize: 65536 }); }
+        // volcado de la memoria de un tablero puede pasar de 2000. Si el puerto
+        // falla al leer antes de recibir nada, se vuelve a abrir sin él (ver abajo).
+        try { await serial.open(sinBuferGrande ? { baudRate: 9600 } : { baudRate: 9600, bufferSize: 65536 }); }
         catch (e) {
             $("directo-error").textContent = e && e.name === "InvalidStateError" ? "Ese puerto ya está abierto en esta página." :
                 "No se pudo abrir ese puerto: otro programa lo tiene abierto. " + OCUPADO + " (Detalle: " + (e && e.message) + ")";
@@ -531,28 +563,41 @@
         try { if (serial.setSignals) await serial.setSignals({ dataTerminalReady: true, requestToSend: true }); } catch (_) { /* no todos */ }
         const info = serial.getInfo ? serial.getInfo() : {};
         const p = { serial, dirs: [], activo: true, ocupado: Promise.resolve(), nombre: serial.simulado ? "Tableros simulados (ensayo)" : "Puerto " + (puertos.length + 1) + (info.usbProductId ? " (USB)" : "") };
-        p.io = puertoDe(serial);
+        p.io = puertoDe(serial, ponerAvisoDeLectura);
         p.cadena = DgtLector.crearCadena(p.io, { espera: ESPERA_MS });
         puertos.push(p);
         pintarPuertos();
         // Para que las rondas nuevas lleguen solas, chess-results se vigila.
         if (API() && !API().vigilando()) { API().vigilar(); API().anotar("Transmitir sin LiveChess: se empezó a vigilar chess-results, para que cada ronda nueva llegue sola a los tableros."); }
         await buscar(p);
+        // Un puerto que falla al leer antes de recibir nada no encuentra
+        // tableros, y suele ser el búfer grande: se vuelve a abrir una vez sin él.
+        if (!p.dirs.length && p.io.fallo && !p.io.recibidos && !sinBuferGrande) {
+            API() && API().anotar(p.nombre + ": falló al leer antes de recibir nada; se vuelve a abrir sin el búfer grande.", { error: true });
+            await soltar(p);
+            return abrir(serial, true);
+        }
+        if (p.dirs.length) quitarAvisoDeLectura();
         leerSiempre(p);
     }
 
-    async function desconectar(p) {
+    // Cierra el puerto y lo saca de la lista, sin quitarle el permiso.
+    async function soltar(p) {
         p.activo = false;
         p.io.activo = false;
         for (const d of p.dirs) tableros.delete(d);
         try { if (p.io.reader) await p.io.reader.cancel(); } catch (_) { /* cerrado */ }
         try { p.io.writer.releaseLock(); } catch (_) { /* nada */ }
         try { await p.serial.close(); } catch (_) { /* nada */ }
-        // Desconectado a propósito: que no se vuelva a abrir solo al recargar.
-        try { if (p.serial.forget) await p.serial.forget(); } catch (_) { /* nada */ }
         puertos.splice(puertos.indexOf(p), 1);
         pintarPuertos();
         pintarTableros();
+    }
+
+    async function desconectar(p) {
+        await soltar(p);
+        // Desconectado a propósito: que no se vuelva a abrir solo al recargar.
+        try { if (p.serial.forget) await p.serial.forget(); } catch (_) { /* nada */ }
     }
 
     // ------------------------------------------------------------ Lichess

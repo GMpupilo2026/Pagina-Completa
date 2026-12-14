@@ -583,7 +583,20 @@ function preparar() {
         for (const m of resp) setTimeout(() => ctl.enqueue(Uint8Array.from(m)), 2);
       } }),
       // Con __abrirFalla, lo que dice Windows cuando otro programa lo tiene.
-      open: () => window.__abrirFalla ? (window.__abrirFalla = false, Promise.reject(Object.assign(new Error("Failed to execute 'open' on 'SerialPort': Failed to open serial port."), { name: "NetworkError" }))) : Promise.resolve(),
+      // Registra cada apertura (con sus opciones). Con __fallaAntesDeLeer = n, las
+      // próximas n aperturas dan un `readable` que falla al leer, sin un byte
+      // (lo que pasó con el puerto de la página: NetworkError de entrada).
+      open: (opc) => {
+        (window.__aperturas = window.__aperturas || []).push(opc || null);
+        if (window.__abrirFalla) return (window.__abrirFalla = false, Promise.reject(Object.assign(new Error("Failed to execute 'open' on 'SerialPort': Failed to open serial port."), { name: "NetworkError" })));
+        if (window.__fallaAntesDeLeer > 0) {
+          window.__fallaAntesDeLeer -= 1;
+          puerto.readable = new ReadableStream({ start(c) { c.error(new DOMException("Fallo al leer", "NetworkError")); } });
+          return Promise.resolve();
+        }
+        puerto.readable = new ReadableStream({ start(c) { ctl = c; } });
+        return Promise.resolve();
+      },
       close: () => Promise.resolve(), setSignals: () => Promise.resolve(), getInfo: () => ({ usbProductId: 1 }),
     };
     // Como Chrome cuando se le llena el búfer de lectura: la lectura de ahora
@@ -2926,6 +2939,62 @@ async function pruebaSimulador(browser) {
   await ctx.close();
 }
 
+// Un puerto que falla al leer antes de recibir nada (NetworkError, sin un byte):
+// la página lo vuelve a abrir una vez sin el búfer grande; si vuelve a fallar,
+// lo dice en pantalla y no se queda con tableros.
+async function pruebaLecturaAlAbrir(browser) {
+  console.log("\n=== pareo-dgt.html: un puerto que falla al leer antes de recibir nada ===");
+  const abrirPagina = async () => {
+    const ctx = await browser.newContext({ serviceWorkers: "block" });
+    const p = await ctx.newPage();
+    const errores = [];
+    p.on("pageerror", (e) => errores.push(String(e)));
+    await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+    await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+    await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+    await p.route("https://lichess.org/**", (r) => /\/api\/account$/.test(r.request().url())
+      ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "oscar", username: "Oscar" }) })
+      : r.fulfill({ contentType: "application/json", body: "{}" }));
+    await p.addInitScript(() => { window.PAREO_DGT_TRABADA_MS = 1500; window.PAREO_DGT_REHACER_MS = 1000; });
+    await p.addInitScript(preparar);
+    await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+    await p.waitForFunction(() => /Conectado a Lichess/.test(document.getElementById("lichess-estado").textContent));
+    return { ctx, p, errores };
+  };
+
+  // 1) La primera apertura falla al leer; la segunda, sin búfer grande, conecta los tres.
+  {
+    const { ctx, p, errores } = await abrirPagina();
+    await p.evaluate(() => { window.__fallaAntesDeLeer = 1; });
+    await p.click("#btn-directo-puerto");
+    await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 60000 });
+    const aperturas = await p.evaluate(() => window.__aperturas);
+    cierto("el primer intento abre con el búfer grande y el segundo sin él",
+      aperturas.length === 2 && aperturas[0].bufferSize === 65536 && aperturas[1].bufferSize === undefined, JSON.stringify(aperturas));
+    igual("al conectar en el segundo intento, el aviso de lectura no queda", await p.textContent("#directo-error"), "");
+    cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+    await ctx.close();
+  }
+
+  // 2) Fallan los dos intentos: el aviso dice qué revisar y el puerto no tiene tableros.
+  {
+    const { ctx, p, errores } = await abrirPagina();
+    await p.evaluate(() => { window.__fallaAntesDeLeer = 2; });
+    await p.click("#btn-directo-puerto");
+    // Espera al final de los DOS intentos (el aviso aparece ya en el primero).
+    await p.waitForFunction(() => (window.__aperturas || []).length === 2 && /0 tableros/.test(document.getElementById("directo-puertos").textContent) && !/buscando/.test(document.getElementById("directo-puertos").textContent), null, { timeout: 60000 });
+    const aviso = await p.textContent("#directo-error");
+    cierto("si vuelve a fallar, dice qué puerto falló, cuántos bytes llegaron y qué revisar",
+      /^No se pudo leer el puerto \(NetworkError, ningún byte recibido\)\. Revisa: que el cable sea de datos .*«Conectar un puerto» otra vez\. Si vuelve a pasar, baja el registro/.test(aviso), aviso);
+    const aperturas = await p.evaluate(() => window.__aperturas);
+    cierto("y lo intentó dos veces: con el búfer grande y sin él", aperturas.length === 2 && aperturas[0].bufferSize === 65536 && aperturas[1].bufferSize === undefined, JSON.stringify(aperturas));
+    const puertosTxt = await p.textContent("#directo-puertos");
+    cierto("sin tableros conectados", /: 0 tableros/.test(puertosTxt) && !/[1-9]\d* tablero/.test(puertosTxt), puertosTxt);
+    cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+    await ctx.close();
+  }
+}
+
 (async () => {
   pruebaPiezas();
   await pruebaCadena();
@@ -2944,7 +3013,7 @@ async function pruebaSimulador(browser) {
   try {
     // --solo=pruebaSeis corre solo esa (para ir más rápido al arreglar una).
     const solo = (process.argv.find((x) => x.startsWith("--solo=")) || "").slice(7);
-    for (const prueba of [pruebaPagina, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador, pruebaDiez, pruebaFamilias, pruebaOnce, pruebaDoce, pruebaTrece]) {
+    for (const prueba of [pruebaPagina, pruebaLecturaAlAbrir, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador, pruebaDiez, pruebaFamilias, pruebaOnce, pruebaDoce, pruebaTrece]) {
       if (!solo || prueba.name === solo) await prueba(browser);
     }
   } finally {
