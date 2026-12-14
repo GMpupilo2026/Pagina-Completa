@@ -29,6 +29,7 @@
       ["metropolitano-inscritos.html", "📋", "Inscritos"],
       ["metropolitano-pareo.html", "♟️", "Inscritos para el pareo"],
       ["metropolitano-tesoreria.html", "💰", "Tesorería"],
+      ["metropolitano-control.html", "🛡️", "Control de Fair Play"],
     ]],
     ["El día del torneo", [
       ["metropolitano-acreditacion.html", "🎫", "Acreditación"],
