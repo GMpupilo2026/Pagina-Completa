@@ -45,7 +45,7 @@ create table public.metropolitano_fp_controles (
   torneo text not null check (length(torneo) between 1 and 40),
   motivo text not null check (length(btrim(motivo)) between 1 and 300),
   estado text not null default 'pendiente' check (estado in ('pendiente', 'contactado', 'anulado')),
-  marcado_por uuid not null default auth.uid() references public.profiles(id),
+  marcado_por uuid default auth.uid() references public.profiles(id) on delete set null,
   marcado timestamptz not null default now(),
   enlace_id uuid references public.metropolitano_fp_enlaces(id) on delete set null,
   contactado timestamptz,
