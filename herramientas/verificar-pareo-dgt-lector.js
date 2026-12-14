@@ -2965,6 +2965,9 @@ async function pruebaLecturaAlAbrir(browser) {
   // 1) La primera apertura falla al leer; la segunda, sin búfer grande, conecta los tres.
   {
     const { ctx, p, errores } = await abrirPagina();
+    // Un tablero asignado a un torneo que ya no está en la lista: la página no se cae.
+    const sinTorneo = await p.evaluate(() => { try { return window.PareoDGTPagina.ronda("999999", 3); } catch (e) { return "se cayó: " + e.message; } });
+    igual("preguntar por un torneo que no está en la lista no se cae (devuelve null)", sinTorneo, null);
     await p.evaluate(() => { window.__fallaAntesDeLeer = 1; });
     await p.click("#btn-directo-puerto");
     await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 60000 });
