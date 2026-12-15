@@ -2989,6 +2989,16 @@ async function pruebaControl(browser) {
   await p.waitForFunction(() => !document.querySelector("#directo-tableros td:nth-child(6)").classList.contains("text-red-700"), null, { timeout: 10000 });
   const cambiado = await celdas();
   cierto("al cambiar el control, la fila se corrige sola", cambiado.every((x) => !x.rojo), JSON.stringify(cambiado));
+  // ↑ y ↓: bajar el 10001 lo pone después del 10002; y se guarda.
+  const filasOrden = () => p.$$eval("#directo-tableros tr", (l) => l.map((tr) => tr.querySelector("th").textContent));
+  igual("al empezar, las filas van por número de tablero", await filasOrden(), ["10001", "10002", "10003"]);
+  await p.click("#directo-tableros button[data-foco='bajar-10001']");
+  await p.waitForFunction(() => document.querySelector("#directo-tableros tr:nth-child(2) th").textContent === "10001", null, { timeout: 10000 });
+  igual("«Bajar» mueve la fila y el orden se guarda", [await filasOrden(), await p.evaluate(() => JSON.parse(localStorage.getItem("pareo-dgt-directo")).orden)], [["10002", "10001", "10003"], [10002, 10001, 10003]]);
+  igual("el botón «Subir» de la primera fila queda apagado", await p.isDisabled("#directo-tableros tr:nth-child(1) button[data-foco='subir-10002']"), true);
+  await p.click("#directo-tableros button[data-foco='subir-10001']");
+  await p.waitForFunction(() => document.querySelector("#directo-tableros tr:nth-child(1) th").textContent === "10001", null, { timeout: 10000 });
+  igual("«Subir» la regresa", await filasOrden(), ["10001", "10002", "10003"]);
   // «¿Está todo listo?» con un tablero sin categoría ni mesa: aparece, no se cuenta como listo.
   await p.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("pareo-dgt-directo"));
