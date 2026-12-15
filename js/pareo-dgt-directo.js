@@ -68,8 +68,9 @@
                 incidentes: Array.isArray(e.incidentes) ? e.incidentes.filter((x) => x && x.hora && x.clave) : [],
                 notas: e.notas && typeof e.notas === "object" ? e.notas : {},
                 // Control de tiempo por categoría: { tnr: { min, inc } }, p. ej. 15+5.
-                controles: e.controles && typeof e.controles === "object" ? e.controles : {} };
-        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {}, incidentes: [], controles: {} }; }
+                controles: e.controles && typeof e.controles === "object" ? e.controles : {},
+                orden: Array.isArray(e.orden) ? e.orden.map(Number).filter(Boolean) : [] };
+        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {}, incidentes: [], controles: {}, orden: [] }; }
     }
     const estado = leer();
     function guardar() {
@@ -2883,12 +2884,42 @@
         empujar();
     }
 
+    // El orden de las filas: el que dejó el árbitro con ↑ y ↓; los tableros
+    // nuevos, al final y por número.
+    function ordenDe(ts) {
+        const pos = new Map(estado.orden.map((d, i) => [d, i]));
+        const clave = (t) => (pos.has(t.dir) ? pos.get(t.dir) : 1e9 + t.dir);
+        return ts.slice().sort((a, b) => clave(a) - clave(b));
+    }
+    function moverTablero(t, delta) {
+        const dirs = ordenDe([...tableros.values()]).map((x) => x.dir);
+        const i = dirs.indexOf(t.dir), j = i + delta;
+        if (i < 0 || j < 0 || j >= dirs.length) return;
+        [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+        estado.orden = dirs;
+        guardar();
+        pintarTableros();
+    }
+    function botonOrden(texto, aria, foco, deshabilitado, alPulsar) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = texto;
+        b.title = aria;
+        b.setAttribute("aria-label", aria);
+        b.dataset.foco = foco;
+        b.disabled = deshabilitado;
+        b.className = "ml-1 px-1.5 rounded border border-brand-200 dark:border-brand-700 text-xs font-semibold text-brand-700 dark:text-brand-200 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+        b.addEventListener("click", alPulsar);
+        return b;
+    }
+
     function pintarTableros() {
         const tb = $("directo-tableros");
         const foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.foco : null;
         ocultarVista();   // su botón se va con la tabla; si tenía el foco, lo vuelve a abrir abajo
         tb.textContent = "";
-        for (const t of [...tableros.values()].sort((a, b) => a.dir - b.dir)) {
+        const lista = ordenDe([...tableros.values()]);
+        for (const [idx, t] of lista.entries()) {
             const tr = document.createElement("tr");
             tr.className = "border-t border-brand-100 dark:border-brand-800 hover:bg-brand-50/60 dark:hover:bg-brand-950/60";
             const td = () => { const c = document.createElement("td"); c.className = "py-1.5 pr-2 align-middle"; tr.append(c); return c; };
@@ -2912,6 +2943,7 @@
             num.addEventListener("blur", ocultarVista);
             num.addEventListener("keydown", (ev) => { if (ev.key === "Escape") ocultarVista(); });
             th.append(num);
+            // Subir y bajar la fila (solo cambia cómo se ve la tabla): el orden se guarda.
             tr.append(th);
             t.boton = num;
             if (elegido === t.dir) th.classList.add("border-l-4");
@@ -2936,7 +2968,10 @@
             mesa.setAttribute("aria-label", "Mesa del tablero " + t.dir);
             mesa.dataset.foco = "mesa-" + t.dir;
             mesa.value = a ? String(a.mesa) : "";
-            td().append(mesa);
+            // Subir y bajar la fila (solo cambia cómo se ve la tabla): el orden se guarda.
+            td().append(mesa,
+                botonOrden("↑", "Subir el tablero " + t.dir, "subir-" + t.dir, idx === 0, () => moverTablero(t, -1)),
+                botonOrden("↓", "Bajar el tablero " + t.dir, "bajar-" + t.dir, idx === lista.length - 1, () => moverTablero(t, 1)));
             const cambiar = () => {
                 const n = Math.floor(Number(mesa.value));
                 asignar(t.dir, cat.value, cat.value && n >= 1 ? n : 0);
