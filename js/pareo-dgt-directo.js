@@ -2545,6 +2545,12 @@
         // El tablero de verdad (t.fisico): el de la partida empieza de cero
         // cuando el tablero cambia de categoría o de mesa.
         const p = t.juego && t.juego.partida;
+        // Anotando a mano, el tablero no cuenta: sus piezas se quedan donde
+        // estaban y la partida sigue en la pantalla. El rey que se anotó a
+        // mano lejos de esa casilla dejaba en el tablero un rey «que no está
+        // en la partida»: salía el panel, se llevaba el foco a mitad de anotar
+        // y el Enter de la jugada siguiente iba a dar al panel.
+        if (p && p.aMano()) return false;
         const cas = t.fisico || (p ? p.casillas() : null);
         if (!cas || cas.length !== 64) return false;
         const i = casillaDelRey();
