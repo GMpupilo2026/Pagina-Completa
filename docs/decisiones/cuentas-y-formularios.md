@@ -5867,7 +5867,9 @@ las bases las firma la coordinadora del proyecto). Verificador:
   apellidos, DR y colegio** (`js/campeones-cierre-lista.js`): la hoja trae
   también correos, cédulas, usuarios y contraseñas, y esta lista está en una
   página pública. Va en orden alfabético por nombre, con un buscador que no
-  mira tildes; elegirse llena la DR y el colegio (se pueden corregir), y «No
+  mira tildes y un filtro por Dirección Regional (solo las DR que tienen a
+  alguien en la lista; se combina con el buscador, y si la persona elegida
+  queda fuera del filtro su selección se quita). Elegirse llena la DR y el colegio (se pueden corregir), y «No
   estoy en la lista» pide el nombre y la DR de las 27 del MEP, o escrita.
 - **Pueden venir todos los inscritos, también los que se dieron de baja**: se
   pregunta si sigue en las clases y a quien se dio de baja se le dice que igual

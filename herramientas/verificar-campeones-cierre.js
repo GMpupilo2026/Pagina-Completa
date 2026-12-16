@@ -107,6 +107,35 @@ async function enviar(page) {
     await page.close();
   }
 
+  console.log("\n=== El filtro por Dirección Regional ===");
+  {
+    const { page, errores } = await abrir(ctx);
+    const drs = await page.$$eval("#filtro-dr option", (os) => os.map((o) => o.value));
+    const conAlguien = await page.evaluate(() => [...new Set(window.CampeonesCierreLista.ESTUDIANTES.map((e) => e.dr))]);
+    ok(drs[0] === "" && drs.slice(1).length === conAlguien.length && conAlguien.every((d) => drs.includes(d)),
+      "trae las DR que tienen a alguien, con «todas» primero", drs);
+    await page.selectOption("#filtro-dr", "Turrialba");
+    const esperados = await page.evaluate(() => window.CampeonesCierreLista.ESTUDIANTES.filter((e) => e.dr === "Turrialba").map((e) => e.nombre));
+    const enLista = await page.$$eval("#estudiante option", (os) => os.filter((o) => o.value !== "__otro__").map((o) => o.textContent));
+    ok(esperados.length > 0 && JSON.stringify(enLista) === JSON.stringify(esperados), "elegir una DR deja solo a sus estudiantes", enLista);
+    ok(/en Turrialba/.test(await page.textContent("#estudiante-cuantos")), "y el contador dice en qué DR");
+    ok(await page.$eval("#estudiante option[value='__otro__']", (o) => !!o), "«No estoy en la lista» sigue al final");
+    await page.fill("#buscar", "angel");
+    const combinada = await page.$$eval("#estudiante option", (os) => os.filter((o) => o.value !== "__otro__").map((o) => o.textContent));
+    ok(JSON.stringify(combinada) === JSON.stringify(["Ángel Cascante Araya"]), "se combina con el buscador", combinada);
+    await page.fill("#buscar", "");
+    await page.selectOption("#estudiante", { label: "Ángel Cascante Araya" });
+    ok(await visible(page, "caja-datos"), "elegir a alguien de esa DR abre sus datos");
+    await page.selectOption("#filtro-dr", "Coto");
+    ok(!(await visible(page, "caja-datos")) && (await page.inputValue("#estudiante")) === "",
+      "cambiar la DR a una que no es la suya quita la selección y esconde sus datos");
+    await page.selectOption("#filtro-dr", "");
+    const todos = await page.$$eval("#estudiante option", (os) => os.length);
+    ok(todos === 101, "«Todas» vuelve a traer la lista completa", todos);
+    ok(errores.length === 0, "sin errores en la página", errores);
+    await page.close();
+  }
+
   console.log("\n=== «Sí» ===");
   {
     const { page } = await abrir(ctx);
