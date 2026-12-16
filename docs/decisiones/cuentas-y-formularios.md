@@ -4967,7 +4967,7 @@ que las de limpieza sepan cuáles darles más prioridad».
   de `metropolitano_albergue` porque se marca aunque no tenga habitación). Sin
   políticas: la escribe `metropolitano_albergue_especial_poner` (solo
   administración) y `metropolitano_albergue_ver` devuelve `especial`
-  (migración `metropolitano_albergue_especiales`). No reparte permisos ni
+  (migración `20261216220957_metropolitano_albergue_especiales`). No reparte permisos ni
   dinero: no va en la auditoría.
 - **Los titulados lo son siempre**, por su título, sin casilla: las
   condiciones del hospedaje ya les dan ropa de cama. No se guardan en la tabla.
