@@ -21675,6 +21675,19 @@ creó la página (`/api/broadcast/round/{id}/push`, directo, como el pareo).
     misma casilla en la partida, dada vuelta si las blancas juegan del otro
     lado. Tampoco es una «partida trabada» en los avisos de la sala mientras
     el rey está puesto.
+  - **Anotando a mano, el rey no cuenta** (`reyPuesto` contesta que no si la
+    partida está `aMano()`). El tablero se queda con las piezas donde
+    estaban, así que un rey que se anota a mano fuera de la casilla (6. Rf4
+    con el rey de verdad en e4) dejaba en el tablero «un rey que no está en
+    la partida»: salía el panel, el foco se iba a su «Categoría» a mitad de
+    anotar y el Enter de la jugada siguiente caía en el panel, no en
+    «Anotar». En el CI del 16/12/2026 se vio como «Dh5» sin respuesta
+    («Anotada: 6. Rf4.» seguía en pantalla): pasaba solo cuando el panel se
+    abría justo entre el foco y el Enter de la prueba, por eso casi siempre
+    salía bien. Recorriendo la sala habría sido peor: ese rey asignaba el
+    tablero a la mesa que tocaba. `verificar-pareo-dgt-lector.js` espera
+    1,5 s después de anotar y comprueba que el panel no sale y el foco sigue
+    en la jugada.
   - Avisa una vez cada vez que se pone: quitarlo y volver a ponerlo avisa
     otra vez, también si pasa entre dos lecturas (el rey levantado de esa
     casilla en los cambios). Texto oscuro sobre el naranja: 6,5:1.
