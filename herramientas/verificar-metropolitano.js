@@ -401,7 +401,7 @@ const FILAS_FIDE = [
     igual("y solo acepta el número", await t1.locator("[data-buscar]").inputValue(), "6400000");
     await t1.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
     igual("se busca en la lista de FIDE con el número", anotado.buscado[0], { lista: "fide", q: "6400000" });
-    cierto("y primero en la región donde FIDE contestó la última medición (us-west-2)", /[?&]forceFunctionRegion=us-west-2(&|$)/.test(anotado.urls[0] || ""), anotado.urls);
+    cierto("y primero en la región donde FIDE contestó la última medición (ap-southeast-1)", /[?&]forceFunctionRegion=ap-southeast-1(&|$)/.test(anotado.urls[0] || ""), anotado.urls);
     igual("el nombre y los apellidos se llenan con los de FIDE", [await t1.locator('[data-c="nombre"]').inputValue(), await t1.locator('[data-c="apellidos"]').inputValue()], ["Ana", "Mora Solis"]);
     await t1.locator('[data-c="nombre"]').pressSequentially("X");
     cierto("y no se pueden cambiar", (await t1.locator('[data-c="nombre"]').inputValue()) === "Ana" && await t1.locator('[data-c="apellidos"]').evaluate((x) => x.readOnly)
