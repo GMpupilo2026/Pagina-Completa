@@ -42,6 +42,9 @@ window.MetroMiRonda = (function () {
       pqTitulo: "Parqueo", pqSi: "✓ SÍ TIENE PARQUEO", pqPlaca: (p) => "Placa " + p, pqPlacas: (a, b) => "Placas " + a + " o " + b, pqUno: "Un solo espacio: entra un vehículo a la vez.",
       pqDias: (d) => "Días: " + d, pqHoySi: "✓ Hoy es uno de sus días de parqueo.", pqHoyNo: "⚠ Hoy no es uno de sus días de parqueo.",
       pqNota: "La entrada se anota en la acreditación, con la lista de la organización.",
+      habTitulo: "Albergue", habCuarto: (n) => "Habitación " + n, habColch: (n) => "Colchoneta en el espacio " + n,
+      habPiso: (p) => (p === 3 ? "3.er" : "4.º") + " piso de la gradería este del Estadio Nacional",
+      habNota: "La asignó la organización. Si te cambian de habitación, vale lo que diga «Mi inscripción».",
     },
     en: {
       ficha: "My round and my board", fichaTexto: "The QR code on your badge brings you here: your board, your colour and your opponent each round, up to date with chess-results.", fichaAccion: "Find my board →",
@@ -58,6 +61,9 @@ window.MetroMiRonda = (function () {
       pqTitulo: "Parking", pqSi: "✓ PARKING: YES", pqPlaca: (p) => "Plate " + p, pqPlacas: (a, b) => "Plates " + a + " or " + b, pqUno: "One space only: one vehicle at a time.",
       pqDias: (d) => "Days: " + d, pqHoySi: "✓ Today is one of their parking days.", pqHoyNo: "⚠ Today is not one of their parking days.",
       pqNota: "The entry is recorded at accreditation, with the organisers’ list.",
+      habTitulo: "Lodging", habCuarto: (n) => "Room " + n, habColch: (n) => "Mattress in space " + n,
+      habPiso: (p) => (p === 3 ? "3rd" : "4th") + " floor of the east stand of the National Stadium",
+      habNota: "Assigned by the organisers. If your room changes, what “My registration” says is what counts.",
     },
     fr: {
       ficha: "Ma ronde et ma table", fichaTexto: "Le QR de votre badge vous amène ici : votre table, votre couleur et votre adversaire à chaque ronde, à jour avec chess-results.", fichaAccion: "Trouver ma table →",
@@ -74,6 +80,9 @@ window.MetroMiRonda = (function () {
       pqTitulo: "Parking", pqSi: "✓ PARKING : OUI", pqPlaca: (p) => "Plaque " + p, pqPlacas: (a, b) => "Plaques " + a + " ou " + b, pqUno: "Une seule place : un véhicule à la fois.",
       pqDias: (d) => "Jours : " + d, pqHoySi: "✓ Aujourd’hui est l’un de ses jours de parking.", pqHoyNo: "⚠ Aujourd’hui n’est pas l’un de ses jours de parking.",
       pqNota: "L’entrée est enregistrée à l’accréditation, avec la liste des organisateurs.",
+      habTitulo: "Hébergement", habCuarto: (n) => "Chambre " + n, habColch: (n) => "Matelas dans l’espace " + n,
+      habPiso: (p) => (p === 3 ? "3e" : "4e") + " étage de la tribune est du Stade national",
+      habNota: "Attribuée par les organisateurs. Si votre chambre change, c’est « Mon inscription » qui fait foi.",
     },
   };
 
@@ -85,6 +94,10 @@ window.MetroMiRonda = (function () {
   // El parqueo que trae el QR ({ placas, dias }), o null. No se guarda en el
   // aparato: lo dice el QR que se acaba de escanear, nada más.
   let parqueo = null;
+  // La habitación del albergue que trae el QR («310» o «C1»), o null. Igual que
+  // el parqueo: lo dice el QR, no se guarda. Ver «El QR del gafete dice en qué
+  // habitación duerme».
+  let habitacion = null;
   const CLAVES = ["A", "B", "U14", "BLITZ"];
   const soloClaves = (l) => [...new Set((Array.isArray(l) ? l : []).map((k) => String(k).toUpperCase()).filter((k) => CLAVES.includes(k)))];
   const t = () => TX[idioma] || TX.es;
@@ -159,7 +172,8 @@ window.MetroMiRonda = (function () {
     const res = el("div", "space-y-4"); res.id = "mi-ronda-resultado"; res.setAttribute("aria-live", "polite");
     const pie = el("p", "text-xs"); pie.id = "mi-ronda-pie";
     const pq = el("div"); pq.id = "mi-ronda-parqueo";
-    cu.append(pq, f, ayuda, res, pie);
+    const hb = el("div"); hb.id = "mi-ronda-habitacion";
+    cu.append(pq, hb, f, ayuda, res, pie);
     d.append(cab, cu);
     document.querySelector("main").append(d);
     f.addEventListener("submit", (ev) => { ev.preventDefault(); const otro = inp.value.trim(); if (clave(otro) !== clave(nombre)) suyos = []; nombre = otro; elegido = null; guardar(); consultar(); });
@@ -205,6 +219,49 @@ window.MetroMiRonda = (function () {
       if (parqueo) caja.append(cajaParqueo());
     }
   }
+  /* ---------- la habitación del QR ---------- */
+  function cajaHabitacion(conTitulo) {
+    const T = t();
+    const c = el("section", "metro-caja space-y-1"); c.setAttribute("role", "status"); c.dataset.habitacion = habitacion;
+    const zona = /^C/.test(habitacion);
+    if (conTitulo) c.append(el("p", "text-sm font-semibold", "🛏️ " + T.habTitulo));
+    c.append(el("p", "text-3xl font-bold", zona ? T.habColch(habitacion) : T.habCuarto(habitacion)));
+    const piso = zona ? null : Number(habitacion.charAt(0));
+    if (piso === 3 || piso === 4) c.append(el("p", "font-semibold", T.habPiso(piso)));
+    c.append(el("p", "text-sm", T.habNota));
+    return c;
+  }
+  function pintarHabitacion() {
+    for (const id of ["mi-ronda-habitacion", "mi-parqueo-habitacion", "mi-habitacion-cuerpo"]) {
+      const caja = $(id);
+      if (!caja) continue;
+      caja.textContent = "";
+      if (habitacion) caja.append(cajaHabitacion(id !== "mi-habitacion-cuerpo"));
+    }
+  }
+  const habitacionDe = (params) => { const h = String(params.h || "").toUpperCase(); return /^(\d{3}|C\d{1,3})$/.test(h) ? h : null; };
+  // La ventanita del QR de quien no juega ni tiene parqueo, pero duerme en el albergue (#gafete=<nombre>&h=…).
+  function abrirHabitacion(quien) {
+    if (!$("mi-habitacion")) {
+      const d = el("dialog", "metro-ventana"); d.id = "mi-habitacion"; d.setAttribute("aria-labelledby", "mi-habitacion-titulo"); d.setAttribute("data-no-traducir", "");
+      const cab = el("div", "metro-ventana-cabeza"); const h2 = el("h2"); h2.id = "mi-habitacion-titulo";
+      const b = el("button", "metro-boton"); b.type = "button"; b.dataset.cerrar = ""; b.id = "mi-habitacion-cerrar";
+      cab.append(h2, b);
+      const cu = el("div", "metro-ventana-cuerpo space-y-4");
+      const n = el("p", "text-xl font-bold"); n.id = "mi-habitacion-nombre";
+      const caja = el("div"); caja.id = "mi-habitacion-cuerpo";
+      cu.append(n, caja); d.append(cab, cu);
+      document.querySelector("main").append(d);
+    }
+    $("mi-habitacion-titulo").textContent = "🛏️ " + t().habTitulo;
+    $("mi-habitacion-cerrar").textContent = t().cerrar;
+    if (quien != null) $("mi-habitacion-nombre").textContent = quien;
+    pintarHabitacion();
+    const d = $("mi-habitacion");
+    if (!d.open) d.showModal();
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+
   // Lo que trae el QR: «&p=ABC123,MOT456» y «&d=26,27» (días de diciembre).
   function parqueoDe(params) {
     const placas = String(params.p || "").split(",").map((x) => x.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10)).filter(Boolean).slice(0, 2);
@@ -224,13 +281,15 @@ window.MetroMiRonda = (function () {
       const cu = el("div", "metro-ventana-cuerpo space-y-4");
       const n = el("p", "text-xl font-bold"); n.id = "mi-parqueo-nombre";
       const caja = el("div"); caja.id = "mi-parqueo-cuerpo";
-      cu.append(n, caja); d.append(cab, cu);
+      const hb = el("div"); hb.id = "mi-parqueo-habitacion";
+      cu.append(n, caja, hb); d.append(cab, cu);
       document.querySelector("main").append(d);
     }
     $("mi-parqueo-titulo").textContent = "🚗 " + t().pqTitulo;
     $("mi-parqueo-cerrar").textContent = t().cerrar;
     if (quien != null) $("mi-parqueo-nombre").textContent = quien;
     pintarParqueo();
+    pintarHabitacion();
     const d = $("mi-parqueo");
     if (!d.open) d.showModal();
     history.replaceState(null, "", location.pathname + location.search);
@@ -325,9 +384,10 @@ window.MetroMiRonda = (function () {
   function abrir(desdeQr, porDireccion, torneosQr, sigueQr) {
     armar();
     if (desdeQr != null) { nombre = desdeQr; elegido = null; suyos = soloClaves(torneosQr); sigue = !!sigueQr; guardar(); }
-    else { parqueo = null; sigue = false; }
+    else { parqueo = null; habitacion = null; sigue = false; }
     textosFijos();
     pintarParqueo();
+    pintarHabitacion();
     const d = $("mi-ronda");
     if (!d.open) d.showModal();
     if (porDireccion) history.replaceState(null, "", location.pathname + location.search + "#mi-ronda");
@@ -345,13 +405,17 @@ window.MetroMiRonda = (function () {
   // con parqueo, además «&p=ABC123,MOT456&d=26,27»; y quien no juega y tiene
   // parqueo, «parqueo=<nombre>&p=…&d=…».
   function deDireccion(id) {
-    const m = /^(mi-ronda|parqueo)(?:=([^&]*)((?:&[a-z]=[A-Za-z0-9,]*)*))?$/.exec(id || "");
+    const m = /^(mi-ronda|parqueo|gafete)(?:=([^&]*)((?:&[a-z]=[A-Za-z0-9,]*)*))?$/.exec(id || "");
     if (!m) return false;
     let n = null;
     if (m[2] != null) { try { n = decodeURIComponent(m[2]).slice(0, 80).trim(); } catch (e) { n = null; } }
     const params = {};
     (m[3] || "").split("&").filter(Boolean).forEach((kv) => { const [k, v] = kv.split("="); params[k] = v; });
     parqueo = parqueoDe(params);
+    habitacion = habitacionDe(params);
+    // Desde el 16/12/2026, «&h=310»: la habitación confirmada en el albergue. El
+    // QR de quien no juega ni tiene parqueo (#gafete=…) solo abre algo si la trae.
+    if (m[1] === "gafete") { if (!habitacion) return false; abrirHabitacion(n); return true; }
     if (m[1] === "parqueo") { if (!parqueo) return false; abrirParqueo(n); return true; }
     abrir(n, true, params.t ? params.t.split(",") : [], params.s === "1");
     return true;
@@ -370,7 +434,9 @@ window.MetroMiRonda = (function () {
     }
     if ($("mi-ronda")) { textosFijos(); if ($("mi-ronda").open) consultar(); }
     if ($("mi-parqueo")) { $("mi-parqueo-titulo").textContent = "🚗 " + t().pqTitulo; $("mi-parqueo-cerrar").textContent = t().cerrar; }
+    if ($("mi-habitacion")) { $("mi-habitacion-titulo").textContent = "🛏️ " + t().habTitulo; $("mi-habitacion-cerrar").textContent = t().cerrar; }
     pintarParqueo();
+    pintarHabitacion();
   }
 
   recordar();

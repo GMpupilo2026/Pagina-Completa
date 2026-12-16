@@ -43,6 +43,11 @@
   let abierto = null; // el número de la habitación abierta
   let propuesta = null; // la última propuesta automática, sin aplicar
   let fotosAbiertas = false; // el desplegable de las fotos del tipo de habitación
+  // La foto de la inscripción (la del gafete), por id de inscripción: un enlace
+  // firmado del bucket privado, o null si no tiene. Solo la tiene quien se
+  // inscribió (persona 0); sus acompañantes, no.
+  const BUCKET = "metropolitano-2026";
+  const fotos = new Map();
 
   const nochesDe = (p) => NOCHES.filter((n) => n >= p.desde && n < p.hasta);
   const duerme = (p, n) => n >= p.desde && n < p.hasta;
@@ -95,6 +100,40 @@
     const e = edad(p.nacimiento);
     return e != null && (e < EDAD_ABAJO.menor || e >= EDAD_ABAJO.mayor);
   }
+  // Quién queda a cargo de una habitación esa noche (pedido del dueño,
+  // 16/12/2026: «la persona encargada con una foto»). Lo calcula la pantalla con
+  // una regla fija, sin guardarlo: primero los adultos; entre ellos, quien viene
+  // a cargo de otros (entrenador, delegado, árbitro), después los acompañantes
+  // y por último los jugadores; a igual rol, quien tiene foto y luego el de más
+  // edad. Si solo hay menores, el mayor de ellos. Ver «Quién duerme en cada
+  // habitación y quién queda a cargo».
+  const RANGO_ENCARGADO = { entrenador: 0, delegado: 1, arbitro: 2, acompanante: 3, jugador: 4 };
+  function encargadoDe(num, n) {
+    const aqui = enCuarto(num).filter((p) => duerme(p, n));
+    if (!aqui.length) return null;
+    const e = (p) => edad(p.nacimiento);
+    // Sin fecha de nacimiento (un acompañante que no la puso) cuenta como adulto.
+    const adulto = (p) => e(p) == null || e(p) >= 18;
+    const rango = (p) => (adulto(p) ? 0 : 10) + (p.persona > 0 ? 3.5 : (RANGO_ENCARGADO[p.rol] ?? 4));
+    return aqui.slice().sort((a, b) => rango(a) - rango(b)
+      || (fotos.get(b.inscripcion) && b.persona === 0 ? 1 : 0) - (fotos.get(a.inscripcion) && a.persona === 0 ? 1 : 0)
+      || (a.nacimiento || "9999").localeCompare(b.nacimiento || "9999")
+      || a.nombre.localeCompare(b.nombre))[0];
+  }
+  // Por qué quedó a cargo, en pocas palabras.
+  function porQueEncargado(p, num, n) {
+    const e = edad(p.nacimiento);
+    if (e != null && e < 18) return "solo hay menores de edad: el de más edad";
+    if (p.persona === 0 && ["entrenador", "delegado", "arbitro"].includes(p.rol)) return "viene a cargo del grupo";
+    return enCuarto(num).filter((x) => duerme(x, n)).length === 1 ? "es la única persona esa noche" : "la persona adulta a cargo";
+  }
+  // Los invitados especiales (pedido del dueño, 16/12/2026): a ellos la
+  // organización les pone toda la ropa de cama, y limpieza les da prioridad. Los
+  // titulados lo son siempre (las condiciones del hospedaje ya les dan ropa de
+  // cama); a los demás los marca administración (metropolitano_albergue_especial).
+  // Ver «Los invitados especiales y la lista para limpieza».
+  const esEspecial = (p) => !!(p.especial || (p.persona === 0 && p.titulo));
+  const especialesLaNoche = (num, n) => enCuarto(num).filter((p) => duerme(p, n) && esEspecial(p));
   const necesitan = (n) => personas.filter((p) => duerme(p, n)).length;
   const asignadasLaNoche = (n) => personas.filter((p) => p.cuarto && duerme(p, n)).length;
 
@@ -112,7 +151,33 @@
     // Una propuesta a la vista se vuelve a armar con lo nuevo (alguien se asignó, se corrigió un sexo…).
     if (propuesta) propuesta = proponer();
     pintar();
+    cargarFotos();
     return "ok";
+  }
+
+  // Las fotos de quienes se inscribieron, para el encargado de cada habitación.
+  // Se piden una vez por inscripción (de cien en cien) y no detienen la página:
+  // sin foto, sale la inicial.
+  async function cargarFotos() {
+    const faltan = [...new Set(personas.filter((p) => p.persona === 0 && p.cuarto).map((p) => p.inscripcion))].filter((id) => !fotos.has(id));
+    if (!faltan.length) return;
+    try {
+      const rutas = new Map();
+      for (let i = 0; i < faltan.length; i += 100) {
+        const { data, error } = await window.sb.from("metropolitano_inscripciones").select("id,foto").in("id", faltan.slice(i, i + 100));
+        if (error) return;
+        (data || []).forEach((r) => { if (r.foto && faltan.includes(r.id)) rutas.set(r.id, r.foto); });
+      }
+      faltan.forEach((id) => fotos.set(id, null));
+      const lista = [...rutas.entries()];
+      for (let i = 0; i < lista.length; i += 100) {
+        const trozo = lista.slice(i, i + 100);
+        const { data, error } = await window.sb.storage.from(BUCKET).createSignedUrls(trozo.map(([, r]) => r), 3600);
+        if (error || !Array.isArray(data)) continue;
+        data.forEach((d, k) => { if (d && d.signedUrl) fotos.set(trozo[k][0], d.signedUrl); });
+      }
+      if (rutas.size) pintar();
+    } catch (e) { /* sin fotos: la inicial */ }
   }
 
   async function llamar(fn, args, hecho) {
@@ -139,7 +204,7 @@
 
   function pintar() {
     if (!NOCHES.includes(noche)) noche = NOCHES[0];
-    pintarSueltas(); pintarCifras(); pintarNoches(); pintarMapas(); pintarEspacios(); pintarCuarto(); pintarPropuesta(); pintarPendientes(); pintarAsignadas();
+    pintarSueltas(); pintarCifras(); pintarNoches(); pintarMapas(); pintarEspacios(); pintarLimpieza(); pintarCuarto(); pintarPropuesta(); pintarPendientes(); pintarAsignadas();
   }
 
   function pintarSueltas() {
@@ -282,7 +347,8 @@
       const sx = sexoDelCuarto(c.numero);
       const grupo = nodo("g", { role: "button", tabindex: "0", class: "albergue-cuarto", "data-cuarto": c.numero, "data-nivel": nivel(c), "aria-pressed": abierto === c.numero ? "true" : "false",
         "aria-label": "Habitación " + c.numero + ": " + (c.reservada_para ? "reservada para " + c.reservada_para : c.se_presta ? n + " de " + c.capacidad + " esta noche" + (sx ? ", " + sx : "") + (gente.length ? (todasConf ? ", todas confirmadas" : ", con asignaciones sin confirmar") : "") : "no se presta")
-          + (conBano(c.numero) ? ", comparte baño con la " + conBano(c.numero) + (banoMixto(c.numero) ? ": esa noche lo usan hombres y mujeres" : "") : "") });
+          + (conBano(c.numero) ? ", comparte baño con la " + conBano(c.numero) + (banoMixto(c.numero) ? ": esa noche lo usan hombres y mujeres" : "") : "")
+          + (especialesLaNoche(c.numero, noche).length ? ", con invitados especiales: lleva ropa de cama" : "") });
       grupo.append(nodo("polygon", { points: sector(cx, cy, RR - GROSOR, RR, a, a + g), fill: COLOR[nivel(c)], stroke: abierto === c.numero ? "#b45309" : "#333333", "stroke-width": abierto === c.numero ? 12 : 3 }));
       const am = (a + g / 2) * Math.PI / 180;
       const ancho = RR * g * Math.PI / 180;
@@ -290,6 +356,10 @@
       const t2 = nodo("text", { x: (cx + (RR - GROSOR * 0.72) * Math.cos(am)).toFixed(1), y: (cy + (RR - GROSOR * 0.72) * Math.sin(am)).toFixed(1), "font-size": 28, fill: "#1a1a1a", "text-anchor": "middle", "dominant-baseline": "middle" },
         c.reservada_para ? "reservada" : c.se_presta ? n + "/" + c.capacidad + (todasConf ? " ✓" : "") : "—");
       grupo.append(t1, t2);
+      // ★ dentro de la habitación, del lado del pasillo: hay un invitado especial esa noche.
+      if (especialesLaNoche(c.numero, noche).length) {
+        grupo.append(nodo("text", { x: (cx + (RR - GROSOR * 0.92) * Math.cos(am)).toFixed(1), y: (cy + (RR - GROSOR * 0.92) * Math.sin(am)).toFixed(1), "font-size": 30, "font-weight": 700, fill: "#7a3e00", "text-anchor": "middle", "dominant-baseline": "middle", "data-especial": c.numero }, "★"));
+      }
       if (sx) {
         const t3 = nodo("text", { x: (cx + (RR + 40) * Math.cos(am)).toFixed(1), y: (cy + (RR + 40) * Math.sin(am)).toFixed(1), "font-size": 28, "font-weight": 700, fill: sx === "mixta" ? "#6b21a8" : sx === "mujeres" ? "#9d174d" : "#1e40af", "text-anchor": "middle", "dominant-baseline": "middle" }, sx === "mixta" ? "X" : sx === "mujeres" ? "M" : "H");
         grupo.append(t3);
@@ -354,9 +424,90 @@
     return svg;
   }
 
+  // ---------------------------------------------------------------- quién duerme en cada habitación
+  // La foto del gafete (solo la tiene quien se inscribió) o, sin ella, la inicial.
+  function retrato(p, clase) {
+    const url = p.persona === 0 ? fotos.get(p.inscripcion) : null;
+    if (url) {
+      const im = el("img", clase + " object-cover rounded-full border-2 border-brand-700 bg-white");
+      im.src = url; im.alt = "Foto de " + p.nombre; im.loading = "lazy"; im.decoding = "async";
+      return im;
+    }
+    // Sin foto: la inicial sobre fondo claro (texto #1a1a1a sobre #e5e7eb, 15:1).
+    const s = el("span", clase + " inline-flex items-center justify-center rounded-full border-2 border-brand-700 font-bold", (p.nombre || "?").trim().charAt(0).toUpperCase());
+    s.style.background = "#e5e7eb"; s.style.color = "#1a1a1a";
+    s.setAttribute("aria-hidden", "true");
+    return s;
+  }
+  function bloqueEncargado(p, num, n, grande) {
+    const d = el("div", "flex items-center gap-3");
+    d.dataset.encargado = clave(p);
+    d.append(retrato(p, grande ? "w-16 h-16 text-2xl shrink-0" : "w-12 h-12 text-xl shrink-0"));
+    const t = el("div", "min-w-0");
+    t.append(el("p", "text-xs font-semibold uppercase tracking-wide text-amber-900 dark:text-amber-200", (sexoEf(p) === "f" ? "Encargada" : "Encargado") + " de la habitación"));
+    t.append(el("p", "font-semibold leading-tight break-words", (esEspecial(p) ? "★ " : "") + p.nombre));
+    t.append(el("p", "text-xs text-brand-600 dark:text-brand-300", rolTexto(p) + " · " + porQueEncargado(p, num, n)));
+    d.append(t);
+    return d;
+  }
+  // Debajo del mapa de cada piso: una tarjeta por habitación con gente esa noche,
+  // el encargado con su foto y la lista de los demás. Así se ve quién está dónde
+  // sin abrir una por una.
+  function ocupantesPiso(piso) {
+    const sec = el("section", "p-3 bg-brand-50 dark:bg-brand-950");
+    sec.dataset.ocupantesPiso = piso;
+    const lista = cuartos.filter((c) => c.piso === piso).sort((a, b) => a.orden - b.orden);
+    const conGente = lista.filter((c) => enCuarto(c.numero).some((p) => duerme(p, noche)));
+    const reservadas = lista.filter((c) => c.reservada_para);
+    const tit = el("h3", "font-semibold mb-2", "Quién duerme en cada habitación del " + (piso === 3 ? "3.er" : "4.º") + " piso la noche del " + nocheLarga(noche)
+      + " (" + conGente.length + (conGente.length === 1 ? " habitación con gente)" : " habitaciones con gente)"));
+    sec.append(tit);
+    if (!conGente.length && !reservadas.length) { sec.append(el("p", "text-sm text-brand-600 dark:text-brand-300", "Nadie asignado en este piso esa noche.")); return sec; }
+    const g = el("div", "grid gap-2 sm:grid-cols-2 xl:grid-cols-3");
+    lista.filter((c) => conGente.includes(c) || reservadas.includes(c)).forEach((c) => {
+      const card = el("article", "rounded-xl border-2 p-3 bg-white dark:bg-brand-900 " + (abierto === c.numero ? "border-accent-500" : "border-brand-200 dark:border-brand-700"));
+      card.dataset.ocupantesCuarto = c.numero;
+      const aqui = enCuarto(c.numero).filter((p) => duerme(p, noche)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+      const cab = el("div", "flex items-center justify-between gap-2 mb-2");
+      const todasConf = aqui.length > 0 && aqui.every((p) => p.confirmada_en);
+      const h = el("h4", "font-bold text-lg", "Habitación " + c.numero);
+      const info = el("span", "text-xs font-semibold", c.reservada_para ? "reservada" : aqui.length + " de " + c.capacidad + (todasConf ? " · ✓ confirmadas" : aqui.some((p) => !p.confirmada_en) ? " · sin confirmar" : ""));
+      cab.append(h, info);
+      card.append(cab);
+      const esp = especialesLaNoche(c.numero, noche);
+      if (esp.length) {
+        const b = el("p", "mb-2 inline-block rounded-full px-2 py-0.5 text-xs font-bold", "★ Ropa de cama: " + esp.length + (esp.length === 1 ? " invitado especial" : " invitados especiales"));
+        b.style.background = "#fff1d6"; b.style.color = "#7a3e00"; b.dataset.ropaDeCama = esp.length;
+        card.append(b);
+      }
+      if (c.reservada_para) {
+        card.append(el("p", "text-sm", "Reservada para " + c.reservada_para + "."));
+      } else {
+        const enc = encargadoDe(c.numero, noche);
+        card.append(bloqueEncargado(enc, c.numero, noche, false));
+        const otros = aqui.filter((p) => p !== enc);
+        if (otros.length) {
+          const ul = el("ul", "mt-2 text-sm space-y-0.5 border-t border-brand-200 dark:border-brand-700 pt-2");
+          otros.forEach((p) => {
+            const e = edad(p.nacimiento);
+            const li = el("li", "", (esEspecial(p) ? "★ " : "") + p.nombre + " · " + (p.persona > 0 ? "acompañante" : (R.rolDe(p.rol, p.sexo) || p.rol).toLowerCase()) + (e != null ? " · " + e + " años" : "") + (p.cama ? " · cama de " + p.cama : ""));
+            li.dataset.ocupante = clave(p);
+            ul.append(li);
+          });
+          card.append(ul);
+        }
+      }
+      card.append(boton(abierto === c.numero ? "Cerrar la habitación " + c.numero : "Abrir la habitación " + c.numero, BOTON_SUAVE + " mt-2 text-sm",
+        () => { abierto = abierto === c.numero ? null : c.numero; pintar(); if (abierto) $("cuarto").focus(); }, { abrirCuarto: c.numero }));
+      g.append(card);
+    });
+    sec.append(g);
+    return sec;
+  }
+
   function pintarMapas() {
     const caja = $("mapas"); caja.textContent = "";
-    [3, 4].forEach((p) => { const d = el("div", "rounded-xl overflow-hidden border border-brand-200 dark:border-brand-700"); d.append(mapaPiso(p)); caja.append(d); });
+    [3, 4].forEach((p) => { const d = el("div", "rounded-xl overflow-hidden border border-brand-200 dark:border-brand-700"); d.append(mapaPiso(p), ocupantesPiso(p)); caja.append(d); });
     const ley = $("leyenda"); ley.textContent = "";
     [["vacia", "Vacía"], ["parte", "Con gente"], ["llena", "Llena"], ["sobre", "Sobrecupo (alguien cambió sus fechas)"], ["cerrada", "No se presta"], ["reservada", "Reservada (organización)"]].forEach(([k, t]) => {
       const s = el("span", "inline-flex items-center gap-1");
@@ -364,6 +515,7 @@
       s.append(m, document.createTextNode(t)); ley.append(s);
     });
     ley.append(el("span", "", "M mujeres · H hombres · X mixta (esa noche)"));
+    ley.append(el("span", "", "★ invitado especial: lleva ropa de cama"));
     const raya = (color, punteada, texto) => {
       const s = el("span", "inline-flex items-center gap-1");
       const m = el("span", "inline-block w-8 rounded"); m.style.height = "5px";
@@ -404,18 +556,76 @@
   });
 
   // ---------------------------------------------------------------- una habitación
-  function filaPersona(p, extra) {
+  function filaPersona(p, extra, conHabitacion) {
     const li = el("li", "border border-brand-200 dark:border-brand-700 rounded-lg p-2 flex flex-wrap items-center gap-2");
     li.dataset.persona = clave(p);
     const e = edad(p.nacimiento);
     const info = el("div", "flex-1 min-w-[14rem]");
-    info.append(el("p", "font-semibold", p.nombre + " · " + p.codigo));
+    const nom = el("p", "font-semibold", p.nombre + " · " + p.codigo);
+    // La habitación que tiene, a la vista en su fila (pedido del dueño, 16/12/2026).
+    if (conHabitacion && p.cuarto) {
+      const c = cuartoDe(p.cuarto);
+      const chip = el("span", "ml-2 inline-block align-middle rounded-full border border-brand-700 px-2 py-0.5 text-xs font-bold",
+        "🛏️ " + (esZona(c) ? "Colchoneta: " + c.nombre : "Habitación " + p.cuarto + (c && c.piso ? " · " + (c.piso === 3 ? "3.er" : "4.º") + " piso" : "")));
+      chip.style.background = "#fff1d6"; chip.style.color = "#1a1a1a";
+      chip.dataset.habitacion = p.cuarto;
+      nom.append(chip);
+    }
+    info.append(nom);
     info.append(el("p", "text-xs text-brand-600 dark:text-brand-300",
       [rolTexto(p), sexoTexto(sexoEf(p)) + (PR.sexoDe(p).fuente === "parentesco" ? " (por el parentesco)" : ""), e != null ? (e < 18 ? "menor de edad (" + e + ")" : e + " años") : "", p.delegacion, "del " + diaCorto(p.desde) + " al " + diaCorto(p.hasta),
         p.pago_estado === "verificado" ? "" : "pago " + (p.pago_estado === "por_revisar" ? "por revisar" : p.pago_estado === "no_aplica" ? "no aplica" : p.pago_estado)].filter(Boolean).join(" · ")));
     li.append(info);
+    li.append(marcaEspecial(p));
     if (extra) extra(li);
     return li;
+  }
+  // La casilla de invitado especial; los titulados lo son por su título, sin casilla.
+  function marcaEspecial(p) {
+    if (p.persona === 0 && p.titulo) {
+      const s = el("span", "text-xs font-semibold text-amber-900 dark:text-amber-200", "★ Titulado (" + p.titulo + "): ropa de cama");
+      s.dataset.especialTitulado = clave(p);
+      return s;
+    }
+    const l = el("label", "flex items-center gap-1 text-xs font-semibold");
+    const c = el("input"); c.type = "checkbox"; c.checked = !!p.especial; c.dataset.especial = clave(p);
+    c.addEventListener("change", () => llamar("metropolitano_albergue_especial_poner", { p_inscripcion: p.inscripcion, p_persona: p.persona, p_si: c.checked },
+      c.checked ? p.nombre + " quedó como invitado especial: lleva ropa de cama." : p.nombre + " ya no es invitado especial."));
+    l.append(c, document.createTextNode("★ Invitado especial (ropa de cama)"));
+    return l;
+  }
+
+  // ---------------------------------------------------------------- la lista para limpieza
+  // Para la noche elegida: primero las habitaciones con invitados especiales
+  // (llevan toda la ropa de cama y van de primeras), después las demás con
+  // gente, cada una con cuántos juegos de ropa de cama y quién llega esa noche
+  // (lo que hay que tener listo antes de que entre). Solo nombres de los
+  // especiales: limpieza no necesita la lista de todos.
+  function pintarLimpieza() {
+    const caja = $("limpieza"); caja.textContent = "";
+    const t = el("h2", "font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1", "Para limpieza: la noche del " + nocheLarga(noche)); t.id = "limpieza-titulo";
+    caja.append(t);
+    const lista = cuartos.filter((c) => c.se_presta && enCuarto(c.numero).some((p) => duerme(p, noche)));
+    const con = lista.filter((c) => especialesLaNoche(c.numero, noche).length);
+    const sin = lista.filter((c) => !especialesLaNoche(c.numero, noche).length);
+    const juegos = con.reduce((a, c) => a + especialesLaNoche(c.numero, noche).length, 0);
+    caja.append(el("p", "text-sm mb-3", con.length
+      ? con.length + (con.length === 1 ? " habitación lleva" : " habitaciones llevan") + " ropa de cama (" + juegos + (juegos === 1 ? " juego" : " juegos") + "): van de primeras. Después, " + sin.length + (sin.length === 1 ? " habitación más con gente." : " habitaciones más con gente.")
+      : "Esa noche no hay invitados especiales. " + sin.length + (sin.length === 1 ? " habitación con gente." : " habitaciones con gente.")));
+    if (!lista.length) return;
+    const ol = el("ol", "space-y-1 text-sm list-decimal pl-6"); ol.id = "limpieza-lista";
+    con.concat(sin).forEach((c) => {
+      const esp = especialesLaNoche(c.numero, noche);
+      const aqui = enCuarto(c.numero).filter((p) => duerme(p, noche));
+      const llegan = aqui.filter((p) => p.desde === noche);
+      const li = el("li", esp.length ? "font-semibold" : "");
+      li.dataset.limpieza = c.numero;
+      li.textContent = (esZona(c) ? "Colchonetas en «" + c.nombre + "»" : "Habitación " + c.numero + " (" + (c.piso === 3 ? "3.er" : "4.º") + " piso)") + " · " + aqui.length + (aqui.length === 1 ? " persona" : " personas")
+        + (esp.length ? " · ★ ropa de cama: " + esp.length + (esp.length === 1 ? " juego" : " juegos") + " (" + esp.map((p) => p.nombre).join(", ") + ")" : "")
+        + (llegan.length ? " · " + (llegan.length === 1 ? "1 llega" : llegan.length + " llegan") + " esa noche" : "");
+      ol.append(li);
+    });
+    caja.append(ol);
   }
 
   // ---------------------------------------------------------------- las fotos de cada tipo de habitación
@@ -540,9 +750,17 @@
           "Hay más personas de las que caben " + (ab > ca ? "abajo" : "arriba") + " esta noche (bajó la capacidad): cambia a alguien de cama."));
       }
     }
+    const enc = encargadoDe(c.numero, noche);
+    if (enc) {
+      const be = el("div", "mb-3 rounded-xl border-2 border-amber-700 p-3");
+      be.id = "cuarto-encargado";
+      be.append(bloqueEncargado(enc, c.numero, noche, true));
+      caja.append(be);
+    }
     caja.append(el("h3", "font-semibold mb-1", gente.length ? "Asignadas aquí (" + gente.length + ")" : "Nadie asignado todavía"));
     const ul = el("ul", "space-y-2 mb-3");
     gente.forEach((p) => ul.append(filaPersona(p, (li) => {
+      if (enc && clave(enc) === clave(p)) li.append(el("span", "text-xs font-semibold text-amber-900 dark:text-amber-200", "★ " + (sexoEf(p) === "f" ? "Encargada" : "Encargado")));
       li.append(el("span", "text-xs font-semibold " + (p.confirmada_en ? "text-green-800 dark:text-green-300" : "text-amber-800 dark:text-amber-300"),
         p.confirmada_en ? "✓ Confirmada" : "Sin confirmar"));
       if (!duerme(p, noche)) li.append(el("span", "text-xs", "(no duerme esta noche)"));
@@ -565,7 +783,7 @@
         if (p.confirmada_en && !(await window.Avisos.confirmar(p.nombre + " ya tiene confirmado su lugar en " + lugar(c.numero) + " y lo ve en «Mi inscripción». ¿Sacarla de todos modos?", { aceptar: "Sacarla" }))) return;
         asignar(p, null, "Se sacó a " + p.nombre + " de " + lugar(c.numero) + ".");
       }));
-    })));
+    }, true)));
     caja.append(ul);
 
     // Agregar a alguien que quepa todas sus noches.
