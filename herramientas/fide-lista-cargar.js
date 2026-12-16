@@ -153,8 +153,10 @@ function insercion(lote) {
 
 /* Los caminos para llegar al archivo, en orden: directo a FIDE y, si FIDE no le
    contesta a esta máquina, por la Edge Function fide-lista-zip desde una región
-   donde sí contesta (la misma clave abre la función; ver su cabecera). */
-const FUENTES = [null, "us-west-2", "eu-central-2"];
+   donde sí contesta (la misma clave abre la función; ver su cabecera). Cuáles
+   contestan cambia: el 16/12/2026, ap-southeast-1 y ap-northeast-2 sí, y
+   us-west-2 y eu-central-2 (las del 5/12) ya no. */
+const FUENTES = [null, "ap-southeast-1", "ap-northeast-2", "us-west-2", "eu-central-2"];
 const urlDe = (region) => region ? "https://" + PROYECTO + ".supabase.co/functions/v1/fide-lista-zip?forceFunctionRegion=" + region : URL_LISTA;
 async function pedirLista(metodo, espera, fuentes = FUENTES, pausa = 15000) {
   let ultimo = null;

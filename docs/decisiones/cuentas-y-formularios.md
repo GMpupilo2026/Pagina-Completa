@@ -4929,6 +4929,83 @@ mapa sale de ahí.
 Verificador: `verificar-metropolitano-albergue.js` (y la habitación
 confirmada en «Mi inscripción», en `verificar-metropolitano.js`).
 
+#### Quién duerme en cada habitación y quién queda a cargo
+
+Pedido del dueño (16/12/2026), con una captura de la fila de una persona y otra
+del mapa: «que acá se vea qué habitación tiene y en la otra que se vea la
+lista de los que están en cada habitación, la persona encargada con una foto».
+
+- **La habitación en la fila.** En la habitación abierta, cada fila lleva un
+  rótulo «🛏️ Habitación 310 · 3.er piso» (o «Colchoneta: <espacio>») junto al
+  nombre. En «Asignadas» no hace falta: el número ya va grande a la izquierda.
+- **Debajo del mapa de cada piso**, una tarjeta por habitación con gente la
+  noche elegida (y las reservadas, con para quién): el encargado con su foto,
+  la lista de los demás (rol, edad y cama) y un botón para abrirla. Las
+  tarjetas usan `data-ocupantes-cuarto`, no `data-cuarto`: ese lo cuentan las
+  pruebas del mapa (58 habitaciones).
+- **El encargado lo calcula la pantalla, no se guarda** (`encargadoDe` en
+  `js/metropolitano-albergue.js`): primero los adultos (sin fecha de
+  nacimiento cuenta como adulto); entre ellos entrenador, delegado, árbitro,
+  quien se inscribió como acompañante, los acompañantes de otra inscripción y
+  por último los jugadores; a igual rol, el que tiene foto y luego el de más
+  edad. Si solo hay menores, el mayor de ellos. Cambia con la noche, porque
+  cambia quién duerme. Dice por qué quedó a cargo. **Elegirlo a mano** pediría
+  guardarlo en la base: no se hizo; si la regla no sirve, es lo siguiente.
+- **La foto** es la de la inscripción (la del gafete), que solo tiene quien se
+  inscribió (persona 0), nunca sus acompañantes. Se pide `id,foto` de
+  `metropolitano_inscripciones` (de cien en cien, solo de quienes tienen
+  habitación) y un enlace firmado de una hora del bucket privado
+  `metropolitano-2026` (`createSignedUrls`); no detiene la página y, sin foto,
+  sale la inicial (texto #1a1a1a sobre #e5e7eb).
+
+#### Los invitados especiales y la lista para limpieza
+
+Pedido del dueño (16/12/2026): «poder también marcar si son invitados
+especiales, a ellos nosotros les pondremos toda la ropa de cama entonces para
+que las de limpieza sepan cuáles darles más prioridad».
+
+- **La marca** vive en `metropolitano_albergue_especial` (una fila por
+  persona, inscripción y `persona`, como `metropolitano_albergue_sexo`; aparte
+  de `metropolitano_albergue` porque se marca aunque no tenga habitación). Sin
+  políticas: la escribe `metropolitano_albergue_especial_poner` (solo
+  administración) y `metropolitano_albergue_ver` devuelve `especial`
+  (migración `20261216220957_metropolitano_albergue_especiales`). No reparte permisos ni
+  dinero: no va en la auditoría.
+- **Los titulados lo son siempre**, por su título, sin casilla: las
+  condiciones del hospedaje ya les dan ropa de cama. No se guardan en la tabla.
+- Cada fila (por asignar, asignadas y la habitación abierta) lleva la casilla
+  «★ Invitado especial (ropa de cama)». El mapa pone una ★ dentro de la
+  habitación que esa noche tiene uno (y lo dice el `aria-label`), y la
+  tarjeta de ocupantes, «★ Ropa de cama: N».
+- **«Para limpieza»**, debajo del mapa: la noche elegida, primero las
+  habitaciones con invitados especiales (cuántos juegos de ropa de cama y para
+  quién) y después las demás con gente, con cuántas personas llegan esa noche
+  (lo que hay que dejar listo antes de que entren). Solo se nombran los
+  especiales.
+
+#### El QR del gafete dice en qué habitación duerme
+
+Pedido del dueño (16/12/2026): «y que sus gafetes, en el QR se le indique qué
+habitación están también».
+
+- `qrDe` (`js/metropolitano-gafete.js`) agrega `&h=310` (o `&h=C1`, un
+  espacio de colchonetas) si la fila trae `habitacion`. La pone la lista de
+  inscritos al armar el gafete o la hoja de gafetes, con
+  `metropolitano_albergue_ver` (solo administración; sin permiso, los gafetes
+  salen sin habitación) y **solo si la habitación está confirmada**: lo que no
+  se le ha dicho a la persona no se imprime. Es la de quien se inscribió
+  (persona 0), que es de quien es el gafete.
+- La página del torneo (`js/metropolitano-mi-ronda.js`) la enseña al abrir el
+  QR: arriba de su ronda (`#mi-ronda=…&h=`), en la ventanita del parqueo
+  (`#parqueo=…&h=`) y, para quien no juega ni tiene parqueo, en su propia
+  ventanita (`#gafete=…&h=`; sin `h` válido, `#gafete=` sigue sin abrir nada).
+  En español, inglés y francés. Dice que, si la cambian, vale «Mi
+  inscripción»: **el QR impreso no cambia**, así que un gafete impreso antes de
+  mover a alguien queda con la habitación vieja; hay que reimprimirlo.
+- Cualquiera que escanee el gafete ve la habitación (como ya ve el parqueo):
+  es lo que pidió el dueño. Los lectores de la entrada
+  (`js/metropolitano-lector-qr.js`) buscan por `&c=` y no se enteran de `h`.
+
 #### La factura de quien está exonerado del IVA
 
 Pedido del dueño (27/11/2026): «en la factura electrónica, agregar que si está

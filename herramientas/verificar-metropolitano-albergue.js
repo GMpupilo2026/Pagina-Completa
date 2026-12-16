@@ -44,6 +44,15 @@
  *   - la propuesta con baños compartidos (el `bano` de cada habitación, que
  *     también dibuja las rayas del mapa): no pone hombres en una y mujeres en
  *     la otra, y para habitación propia prefiere la de al lado vacía;
+ *   - quién duerme en cada habitación, debajo del mapa de cada piso: una
+ *     tarjeta por habitación con gente esa noche, el encargado (el adulto a
+ *     cargo; a igual rol, el de foto y luego el de más edad) con la foto de su
+ *     inscripción (o su inicial) y la lista de los demás; en la habitación
+ *     abierta, el encargado arriba y la habitación en la fila de cada persona;
+ *   - los invitados especiales (llevan ropa de cama): la casilla manda
+ *     metropolitano_albergue_especial_poner, los titulados lo son sin casilla,
+ *     la ★ en el mapa y en la tarjeta, y la lista para limpieza de la noche
+ *     con las habitaciones de ropa de cama primero;
  *   - lo escrito por la gente va como texto; en el celular, sin barra de lado.
  *
  * Ver «El albergue, habitación por habitación» en docs/decisiones/cuentas-y-formularios.md.
@@ -84,7 +93,7 @@ const PERSONAS = [
   // Dani: sin habitación, del 27 al 29 (la 315 está llena el 27: no se le ofrece).
   per({ inscripcion: "i4", codigo: "MET-0004", nombre: "Dani Solano", sexo: "m", desde: "2026-12-27", hasta: "2026-12-29" }),
   // Sobrecupo en la 316 (capacidad 2, tres personas la noche del 27).
-  per({ inscripcion: "i5", codigo: "MET-0005", nombre: "Eva Uno", sexo: "f", desde: "2026-12-27", hasta: "2026-12-28", cuarto: "316", confirmada_en: "2026-12-01T15:00:00Z" }),
+  per({ inscripcion: "i5", codigo: "MET-0005", nombre: "Eva Uno", sexo: "f", desde: "2026-12-27", hasta: "2026-12-28", cuarto: "316", confirmada_en: "2026-12-01T15:00:00Z", especial: true }),
   per({ inscripcion: "i6", codigo: "MET-0006", nombre: "Flor Dos", sexo: "f", desde: "2026-12-27", hasta: "2026-12-28", cuarto: "316", confirmada_en: "2026-12-01T15:00:00Z" }),
   per({ inscripcion: "i7", codigo: "MET-0007", nombre: "Gaby Tres", sexo: "f", desde: "2026-12-26", hasta: "2026-12-28", cuarto: "316", confirmada_en: "2026-12-01T15:00:00Z" }),
 ];
@@ -125,6 +134,14 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.route("**/rest/v1/rpc/metropolitano_albergue_asignar_varios", (r) => { const b = JSON.parse(r.request().postData()); llamadas.push(["varios", b]); json(r, { ok: true, asignadas: b.p_lista.length }); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_sexo_poner", (r) => { llamadas.push(["sexo", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_reservar", (r) => { llamadas.push(["reservar", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_especial_poner", (r) => { llamadas.push(["especial", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
+    // La foto de la inscripción de Beto (la del gafete), para el encargado de la 315.
+    const pedidasFotos = [];
+    await p.route("**/rest/v1/metropolitano_inscripciones*", (r) => { pedidasFotos.push(r.request().url()); json(r, [{ id: "i2", foto: "fotos/beto.jpg" }, { id: "i3", foto: null }]); });
+    const jpg = require("fs").readFileSync(require("path").join(__dirname, "..", "img", "albergue", "king-1.jpg"));
+    await p.route("**/storage/v1/object/sign/**", (r) => r.request().method() === "POST"
+      ? json(r, JSON.parse(r.request().postData()).paths.map((x) => ({ path: x, signedURL: "/object/sign/metropolitano-2026/" + x + "?token=prueba", error: null })))
+      : r.fulfill({ contentType: "image/jpeg", body: jpg }));
     await p.goto(BASE + "/metropolitano-albergue.html");
     await p.locator("#app").waitFor({ state: "visible", timeout: 10000 });
     await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
@@ -139,6 +156,32 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     igual("3 colchonetas en el espacio de afuera", await cifra("colchonetas"), "3");
 
     igual("el mapa trae las 58 habitaciones", await p.locator("#mapas [data-cuarto]").count(), 58);
+    // Quién duerme en cada habitación, debajo de cada piso (la noche del 27).
+    igual("debajo del 3.er piso, una tarjeta por habitación con gente esa noche", await p.locator('[data-ocupantes-piso="3"] [data-ocupantes-cuarto]').evaluateAll((xs) => xs.map((x) => x.dataset.ocupantesCuarto)), ["315", "316"]);
+    igual("el 4.º piso, sin nadie esa noche", await p.locator('[data-ocupantes-piso="4"] [data-ocupantes-cuarto]').count(), 0);
+    {
+      const t315o = p.locator('[data-ocupantes-cuarto="315"]');
+      igual("en la 315, el encargado es Beto y en la lista queda Caro", [await t315o.locator("[data-encargado]").getAttribute("data-encargado"), await t315o.locator("[data-ocupante]").allTextContents()], ["i2:0", ["Caro Vega · jugadora · 15 años"]]);
+      await p.waitForFunction(() => { const i = document.querySelector('[data-ocupantes-cuarto="315"] [data-encargado] img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(() => {});
+      cierto("con la foto de su inscripción (enlace firmado del bucket), que carga y dice de quién es",
+        await t315o.locator("[data-encargado] img").evaluate((i) => i.naturalWidth > 0 && /\/storage\/v1\/object\/sign\/metropolitano-2026\/fotos\/beto\.jpg/.test(i.src) && i.alt === "Foto de Beto Rojas").catch(() => false));
+      cierto("las fotos se piden solo de quienes se inscribieron y tienen habitación", pedidasFotos.length === 1 && /select=id%2Cfoto/.test(pedidasFotos[0]) && /i2/.test(pedidasFotos[0]) && !/i1/.test(pedidasFotos[0]), pedidasFotos);
+      const t316o = p.locator('[data-ocupantes-cuarto="316"]');
+      cierto("en la 316, tres adultas de la misma edad y sin foto: la primera por nombre, con su inicial", (await t316o.locator("[data-encargado]").getAttribute("data-encargado")) === "i5:0"
+        && (await t316o.locator("[data-encargado] img").count()) === 0 && (await t316o.locator("[data-encargado] span[aria-hidden]").textContent()) === "E" && /3 de 2/.test(await t316o.textContent()), await t316o.textContent());
+      // Eva es invitada especial: la ★ en su tarjeta, en el mapa y en la lista para limpieza.
+      cierto("la 316 dice que lleva ropa de cama (1 invitado especial) y Eva lleva la ★", (await t316o.locator("[data-ropa-de-cama]").textContent()) === "★ Ropa de cama: 1 invitado especial" && /★ Eva Uno/.test(await t316o.textContent()));
+      cierto("en el mapa, la ★ solo en la 316, y lo dice al lector de pantalla", (await p.locator("#mapas [data-especial]").evaluateAll((xs) => xs.map((x) => x.dataset.especial)).then((l) => l.join())) === "316"
+        && /con invitados especiales: lleva ropa de cama/.test(await p.locator('[data-cuarto="316"]').getAttribute("aria-label")));
+      igual("la lista para limpieza: primero la de ropa de cama, después las demás con gente", await p.locator("#limpieza-lista [data-limpieza]").allTextContents(),
+        ["Habitación 316 (3.er piso) · 3 personas · ★ ropa de cama: 1 juego (Eva Uno) · 2 llegan esa noche", "Habitación 315 (3.er piso) · 2 personas · 1 llega esa noche"]);
+      cierto("y dice cuántas habitaciones y juegos", /1 habitación lleva ropa de cama \(1 juego\): van de primeras/.test(await p.textContent("#limpieza")));
+      // Marcar a Dani (por asignar) como invitado especial.
+      llamadas.length = 0;
+      await p.check('#pendientes [data-especial="i4:0"]');
+      await p.waitForFunction(() => /Dani Solano quedó como invitado especial/.test(document.getElementById("estado").textContent));
+      igual("la casilla de invitado especial manda la persona a la base", llamadas, [["especial", { p_inscripcion: "i4", p_persona: 0, p_si: true }]]);
+    }
     const zona = p.locator('#espacios [data-cuarto="C1"]');
     cierto("el espacio con colchonetas sale aparte, con su cuenta y su nombre como texto", /Salón de <i>prensa<\/i>/.test(await zona.textContent()) && /0\/3 esta noche/.test(await zona.textContent()) && (await zona.locator("i").count()) === 0,
       await zona.textContent());
@@ -180,6 +223,11 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.locator("#cuarto").waitFor({ state: "visible", timeout: 5000 });
     const caja = await p.locator("#cuarto").textContent();
     cierto("la habitación abierta dice quién está y su estado", /Beto Rojas/.test(caja) && /Caro Vega/.test(caja) && /✓ Confirmada/.test(caja) && /Sin confirmar/.test(caja) && /menor de edad \(15\)/.test(caja) && /pago por revisar/.test(caja), caja.slice(0, 400));
+    // La habitación en la fila de cada persona, y el encargado arriba (Beto: el adulto; Caro es menor).
+    igual("cada fila de la 315 dice su habitación", await p.locator("#cuarto [data-persona] [data-habitacion]").allTextContents(), ["🛏️ Habitación 315 · 3.er piso", "🛏️ Habitación 315 · 3.er piso"]);
+    cierto("arriba, el encargado de la 315: Beto, el adulto (Caro es menor)", /Encargado de la habitación/.test(await p.textContent("#cuarto-encargado")) && (await p.locator("#cuarto-encargado [data-encargado]").getAttribute("data-encargado")) === "i2:0",
+      await p.textContent("#cuarto-encargado"));
+    cierto("y en su fila, la estrella de encargado", /★ Encargado/.test(await p.locator('#cuarto [data-persona="i2:0"]').textContent()));
     igual("la 315 llena el 27: a nadie por asignar se le ofrece", await p.locator("#cuarto-agregar option").allTextContents(), ["Nadie por asignar cabe aquí"]);
     // Las fotos de su tipo (2 matrimoniales y el baño propio), cerradas hasta que se abren.
     igual("las fotos del tipo, cerradas y diciendo cuántas", [await p.locator("#cuarto-fotos").evaluate((d) => d.open), (await p.textContent("#cuarto-fotos summary")).trim()], [false, "Fotos de este tipo de habitación (3)"]);
@@ -328,6 +376,8 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.reload();
     await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
     igual("la reservada no cuenta en las camas (276 − 2)", await cifra("camas"), "274");
+    igual("los titulados son invitados especiales por su título, sin casilla", [await p.locator('#pendientes [data-especial-titulado="g1:0"]').textContent(), await p.locator('#pendientes [data-especial="g1:0"]').count(), await p.locator('#pendientes [data-especial="g4:0"]').count()],
+      ["★ Titulado (GM): ropa de cama", 0, 1]);
     igual("la 321 sale reservada en el mapa", await nivel("321"), "reservada");
     cierto("y lo dice escrito y al lector de pantalla", /reservada/.test(await p.locator('[data-cuarto="321"]').textContent()) && /Habitación 321: reservada para Oscar <b>Angulo<\/b>, organizador/.test(await p.locator('[data-cuarto="321"]').getAttribute("aria-label")));
     await p.locator('[data-cuarto="321"] text').first().click();

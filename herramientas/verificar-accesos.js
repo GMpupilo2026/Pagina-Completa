@@ -453,6 +453,52 @@ async function pruebaControl(browser) {
     await page.waitForTimeout(400);
     const wa = await page.getAttribute("#acceso-aviso a[href*='wa.me']", "href");
     cierto("con número de su academia, se escribe a ese y no al general", !!wa && wa.startsWith("https://wa.me/50684554870"), wa);
+    const t = await page.textContent("#acceso-aviso");
+    cierto("y fuera de los paquetes con costo no sale el costo ni el SINPE", !t.includes("SINPE") && !t.includes("₡"), t);
+    await page.close();
+  }
+  {
+    /* El 16/12 se vencieron los 51 de CCDR San José (y UNED, Campeones
+       Colegiales, particulares) y cada uno tenía que preguntar cuánto era y
+       cómo pagar: el aviso lo dice, solo a los de PAQUETES_CON_COSTO. El
+       comprobante va al número del SINPE aunque su academia tenga otro. */
+    const cfg = base({ vigente: false, motivo: "vencido", exigido: true, hasta: "2026-12-15", paquete: "UNED 2026" });
+    cfg.rpc.mi_whatsapp_de_contacto = "50687253635";
+    const { page } = await abrir(browser, "logros.html", cfg);
+    await page.waitForTimeout(400);
+    const t = await page.textContent("#acceso-aviso");
+    cierto("a un paquete con costo el aviso le dice el costo al año y por mes", t.includes("₡20.000 al año") && t.includes("₡3.000 por mes"), t);
+    cierto("adónde pagar por SINPE Móvil", t.includes("SINPE Móvil al 8309-2291"), t);
+    cierto("y que el comprobante va a ese mismo número", t.includes("envía el comprobante por WhatsApp a ese mismo número") && t.includes("habilitar tu cuenta"), t);
+    const wa = await page.getAttribute("#acceso-aviso a[href*='wa.me']", "href");
+    cierto("con el enlace al WhatsApp del comprobante", !!wa && wa.startsWith("https://wa.me/50683092291?text=") && decodeURIComponent(wa).includes("comprobante"), wa);
+    await page.close();
+  }
+  {
+    // La franja del panel, ya vencido y cuando está por vencer: lo mismo.
+    const cfg = base({ vigente: false, motivo: "vencido", exigido: true, hasta: "2026-12-15", paquete: "CCDR San José 2026" });
+    const { page } = await abrir(browser, "clases.html", cfg);
+    await page.waitForTimeout(600);
+    const t = (await page.textContent("#acceso-franja").catch(() => "")) || "";
+    cierto("en el panel, la franja de vencido dice el costo y el SINPE", t.includes("₡20.000") && t.includes("8309-2291"), t);
+    await page.close();
+  }
+  {
+    const cfg = base({ vigente: true, motivo: "paquete", exigido: true, hasta: "2099-01-01", dias: 3, paquete: "Campeones Colegiales Finales 2026" });
+    const { page } = await abrir(browser, "clases.html", cfg);
+    await page.waitForTimeout(600);
+    const t = (await page.textContent("#acceso-franja").catch(() => "")) || "";
+    cierto("y la de «vence pronto» también", t.includes("vence") && t.includes("₡3.000 por mes"), t);
+    await page.close();
+  }
+  {
+    // Otro paquete (aunque sea de San José, como la extensión) no lo ve.
+    const cfg = base({ vigente: true, motivo: "paquete", exigido: true, hasta: "2099-01-01", dias: 3, paquete: "CCDR San José 2026 · extensión" });
+    cfg.rpc.mi_whatsapp_de_contacto = "50683092291";
+    const { page } = await abrir(browser, "clases.html", cfg);
+    await page.waitForTimeout(600);
+    const t = (await page.textContent("#acceso-franja").catch(() => "")) || "";
+    cierto("un paquete que no está en la lista se queda con el «escríbenos»", t.includes("vence") && !t.includes("₡") && !t.includes("SINPE"), t);
     await page.close();
   }
   {

@@ -5230,6 +5230,28 @@ romperse callado el día que FIDE la bloquee, así que:
   `…/functions/v1/pareo-listas-elo?forceFunctionRegion=<región>` y reordenar
   `REGIONES_FIDE`.
 
+**Y otra vez el 16/12/2026.** Un jugador de El Salvador (ID 6701590) no se
+podía inscribir al Metropolitano: «FIDE no contestó». Medido ese día:
+us-west-2, eu-central-2, us-west-1, us-east-1, ca-central-1 y ap-northeast-1
+fallaban a los ~9 s; **ap-southeast-1 y ap-northeast-2 contestaban**. La
+inscripción (`buscarFide`) prueba solo **dos** regiones, así que con las dos
+primeras mudas nunca llegaba a la tercera, que sí servía; y la lista nacional
+no la salvaba, porque quien viene de otro país no está en ella. Además, la
+lista de FIDE de la base (abajo) **seguía vacía**: «Lista de FIDE» no había
+vuelto a correr desde las tres corridas fallidas del 5/12, así que todo
+dependía de las regiones.
+
+- `REGIONES_FIDE` pasa a ap-southeast-1, ap-northeast-2, us-west-2,
+  eu-central-2, y `FUENTES` de `fide-lista-cargar.js` prueba las mismas antes
+  de rendirse. Los verificadores (`verificar-fide-regiones.js`,
+  `verificar-fide-lista.js`, `verificar-metropolitano.js`) siguen el orden
+  nuevo; con el orden viejo `verificar-fide-regiones.js` falló 6.
+- Lo que de verdad lo saca de la ruleta es **cargar la lista de FIDE en la
+  base** (correr «Lista de FIDE» con «Run workflow»): con ella la inscripción
+  ni le pregunta a ratings.fide.com. Desde la base, con pg_net, FIDE sí
+  contestó ese día (200 en menos de 4 s), por si algún día conviene que las
+  funciones le pidan las páginas a FIDE a través de la base.
+
 #### La lista de FIDE en la base
 
 Pedido del dueño (5/12/2026): «podemos bajar la lista de fide actualizada y
@@ -21675,6 +21697,19 @@ creó la página (`/api/broadcast/round/{id}/push`, directo, como el pareo).
     misma casilla en la partida, dada vuelta si las blancas juegan del otro
     lado. Tampoco es una «partida trabada» en los avisos de la sala mientras
     el rey está puesto.
+  - **Anotando a mano, el rey no cuenta** (`reyPuesto` contesta que no si la
+    partida está `aMano()`). El tablero se queda con las piezas donde
+    estaban, así que un rey que se anota a mano fuera de la casilla (6. Rf4
+    con el rey de verdad en e4) dejaba en el tablero «un rey que no está en
+    la partida»: salía el panel, el foco se iba a su «Categoría» a mitad de
+    anotar y el Enter de la jugada siguiente caía en el panel, no en
+    «Anotar». En el CI del 16/12/2026 se vio como «Dh5» sin respuesta
+    («Anotada: 6. Rf4.» seguía en pantalla): pasaba solo cuando el panel se
+    abría justo entre el foco y el Enter de la prueba, por eso casi siempre
+    salía bien. Recorriendo la sala habría sido peor: ese rey asignaba el
+    tablero a la mesa que tocaba. `verificar-pareo-dgt-lector.js` espera
+    1,5 s después de anotar y comprueba que el panel no sale y el foco sigue
+    en la jugada.
   - Avisa una vez cada vez que se pone: quitarlo y volver a ponerlo avisa
     otra vez, también si pasa entre dos lecturas (el rey levantado de esa
     casilla en los cambios). Texto oscuro sobre el naranja: 6,5:1.
