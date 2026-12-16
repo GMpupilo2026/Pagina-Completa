@@ -834,8 +834,14 @@ const FILAS_FIDE = [
     const pInv = R.precio({ rol: "jugador", titulo: "GM", torneos: ["A"], hoy: "2026-11-28", parqueo: 6.52, parqueoDias: 2, parqueoCrc: 3000, placa: "ABC123" });
     cierto("al invitado (GM, IM o WGM) el parqueo no se le cobra, tampoco en colones, y la línea lo dice", pInv.usd === 0 && pInv.crc === 0
       && pInv.lineas.some((l) => /^Parqueo, 2 días \(placa ABC123\) \(sin costo por título GM\)$/.test(l.texto) && l.usd === 0), pInv);
-    const pArb = R.precio({ rol: "arbitro", titulo: "IM", torneos: [], hoy: "2026-11-28", parqueo: 6.52, parqueoDias: 2, parqueoCrc: 3000 });
-    cierto("pero el IM que viene de árbitro sí paga su parqueo", pArb.usd === 6.52 && pArb.crc === 3000, pArb);
+    // Al árbitro tampoco (pedido del dueño, 16/12/2026), tenga o no título: la línea dice por qué.
+    const pArb = R.precio({ rol: "arbitro", titulo: "IM", torneos: [], hoy: "2026-11-28", parqueo: 6.52, parqueoDias: 2, parqueoCrc: 3000, placa: "ARB111" });
+    cierto("al árbitro (aunque sea IM) el parqueo no se le cobra, y la línea dice «sin costo para árbitros»", pArb.usd === 0 && pArb.crc === 0
+      && pArb.lineas.some((l) => l.texto === "Parqueo, 2 días (placa ARB111) (sin costo para árbitros)" && l.usd === 0 && l.crc === 0), pArb);
+    const pArb2 = R.precio({ rol: "arbitro", torneos: [], hoy: "2026-12-05", metodo: "sinpe", parqueo: 16.3, parqueoDias: 5, parqueoCrc: 7500, descuento: 50, descuentoAplica: ["parqueo"] });
+    cierto("ni al árbitro sin título, tampoco con un código del parqueo de por medio", pArb2.usd === 0 && pArb2.crc === 0, pArb2);
+    const pEnt = R.precio({ rol: "entrenador", torneos: [], hoy: "2026-11-28", parqueo: 6.52, parqueoDias: 2, parqueoCrc: 3000 });
+    cierto("pero al entrenador sí: la exención es del árbitro", pEnt.usd === 6.52 && pEnt.crc === 3000, pEnt);
     // El tipo de cambio de venta del BCCR (5/12/2026): los torneos pasan a colones a ese tipo, y la
     // licencia (₡5 000) y el parqueo (₡1 500 por día) van exactos; las líneas suman justo el total.
     R.fijarTipoCambio(445.26, "2026-12-05");

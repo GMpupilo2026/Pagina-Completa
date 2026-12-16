@@ -3950,7 +3950,9 @@ desaparezca.
   parqueo) y antes del IVA, en `MetropolitanoReglas.precio()` (`parqueo`,
   `placa`) y en `metropolitano_inscribir()` con las mismas cuentas. Lo puede
   pedir cualquiera: jugador, entrenador, acompañante o delegado; a un titulado
-  que no paga la inscripción, el parqueo sí se le cobra.
+  que no paga la inscripción, el parqueo sí se le cobra. Salvo al jugador GM,
+  IM o WGM invitado y, desde el 16/12/2026, al árbitro (ver «El parqueo del
+  árbitro, sin costo»).
 - **Una placa es un espacio**: no puede ir dos veces en un envío (la página
   y la base lo dicen) ni en dos inscripciones activas
   (`metropolitano_una_placa`, índice único; anular la inscripción libera la
@@ -5182,6 +5184,34 @@ pagado con solo el Blitz, el error. `verificar-metropolitano.js` lo prueba en
 las reglas y en el navegador (suma el Blitz y aparecen los $12 y el pago). Se
 rompió a propósito la cuenta, y saltó.
 
+#### El parqueo del árbitro, sin costo
+
+Pedido del dueño (16/12/2026): «que el parqueo sea gratis para los árbitros».
+Antes el árbitro no pagaba inscripción pero sí el parqueo.
+
+- **El árbitro aparta su espacio como cualquiera** (sus días, su placa, el
+  cupo de cada día), pero no lo paga: `monto`, `parqueo_usd` y
+  `parqueo_crc` en cero, como los del jugador GM, IM o WGM invitado. Vale
+  también para «Delegado y árbitro», que va con `rol = 'arbitro'`, y para el
+  árbitro con título.
+- **Las mismas cuentas en los dos lados**: `MetropolitanoReglas.precio()`
+  (`sinCostoParqueo`) y `metropolitano_inscribir()` (migración
+  `metropolitano_parqueo_arbitro_gratis`, que cambia solo el bloque del
+  parqueo y se detiene si no lo encuentra una vez; `v_tit` no se toca porque
+  la alimentación lo vuelve a calcular a su manera). En el total sale
+  «Parqueo, N días (placa …) (sin costo para árbitros)», y la casilla dice
+  «(sin costo para árbitros)» en vez del precio por día. En inglés y francés,
+  «free for arbiters» y «gratuit pour les arbitres».
+- **Los que ya estaban inscritos**: había 3 árbitros con parqueo, con el total
+  ya en cero y el pago verificado, pero con `parqueo_usd` guardado. Tesorería
+  y Delegaciones suman `parqueo_usd` como ingreso, así que contaban dinero que
+  nadie pagó; `metropolitano_parqueo_arbitro_inscritos` lo pone en cero
+  (solo a los que tienen el total en cero).
+- Probado en la base dentro de una transacción deshecha (el bloque se
+  encuentra una vez y la función compila) antes de aplicar.
+  `verificar-metropolitano.js` revisa el precio del árbitro (con y sin
+  título) y la línea del total.
+
 #### Las condiciones del parqueo y los invitados que no se hospedan
 
 Tres pedidos del dueño del 28/11/2026, en la misma tanda (migración
@@ -5216,13 +5246,14 @@ Tres pedidos del dueño del 28/11/2026, en la misma tanda (migración
   el correo (por `acepta_hospedaje`) y «Mi inscripción». El parqueo del invitado
   aparta su espacio (cuenta en el cupo del día) con `parqueo_usd` y
   `parqueo_crc` en cero; en el total sale «(sin costo por título GM)». El IM que
-  viene de árbitro sí lo paga: el invitado es el jugador.
+  viene de árbitro tampoco lo paga desde el 16/12/2026, pero por ser árbitro,
+  no por su título (ver «El parqueo del árbitro, sin costo»).
 
 `verificar-metropolitano.js` lo cubre: las dos casillas de quien solo parquea
 (y que sin la nueva no avanza), la emergencia del grupo con los datos del
 delegado, el GM de afuera que responde «Sí», el IM de Costa Rica que responde
 «No» y se inscribe sin días ni condiciones, el parqueo del invitado en cero y
-el del árbitro cobrado, y el correo de los dos invitados. La prueba del parqueo
+el del árbitro sin costo, y el correo de los dos invitados. La prueba del parqueo
 con inscripción ahora la hace un entrenador (al IM ya no se le cobra). La
 migración se probó en la base dentro de una transacción deshecha: el parqueo
 sin la casilla (rechazado) y con ella, el GM sin hospedaje (inscrito en cero,

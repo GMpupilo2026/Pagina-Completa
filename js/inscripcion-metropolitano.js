@@ -1234,7 +1234,8 @@
       q("[data-caja-tel-pais]").classList.toggle("hidden", !conCodigoTel());
       if (conCodigoTel() && !v("tel_pais") && !deAfuera()) c("tel_pais").value = textoCR();
       q("[data-parqueo-precio]").textContent = PARQUEO.disponible
-        ? "(" + (Number(PARQUEO.precio_crc_dia) > 0 ? R.colones(Number(PARQUEO.precio_crc_dia)) + " por día" : "sin costo") + ")" : "";
+        ? (rol === "arbitro" ? "(sin costo para árbitros)" // el árbitro no lo paga (16/12/2026), como en R.precio()
+          : "(" + (Number(PARQUEO.precio_crc_dia) > 0 ? R.colones(Number(PARQUEO.precio_crc_dia)) + " por día" : "sin costo") + ")") : "";
       q("[data-caja-placa]").classList.toggle("hidden", !parquea());
       pintarDiasParqueo();
       // Las condiciones del hospedaje: a quien lo pide y al titulado invitado

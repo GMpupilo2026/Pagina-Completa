@@ -242,12 +242,16 @@
     const inscripcion = cubiertos ? redondear(lineas.filter((l) => cubiertos.includes(l.torneo)).reduce((s, l) => s + l.usd, 0)) : total;
     // El parqueo (lo ofrece administración con su precio por día): se suma
     // antes del IVA. Las mismas cuentas que metropolitano_inscribir() en la base.
-    // Al invitado (el jugador GM, IM o WGM) el parqueo no se le cobra (pedido del dueño, 28/11/2026).
+    // Al invitado (el jugador GM, IM o WGM) el parqueo no se le cobra (pedido del dueño, 28/11/2026),
+    // ni al árbitro, tenga o no título (pedido del dueño, 16/12/2026). Igual en metropolitano_inscribir().
     const invitado = titulado && (!o.rol || o.rol === "jugador");
-    const parqueo = invitado ? 0 : redondear(Number(o.parqueo) || 0);
+    const arbitro = o.rol === "arbitro";
+    const sinCostoParqueo = invitado || arbitro;
+    const parqueo = sinCostoParqueo ? 0 : redondear(Number(o.parqueo) || 0);
     const nd = Number(o.parqueoDias) || 0;
     const textoParqueo = "Parqueo" + (nd ? ", " + nd + (nd === 1 ? " día" : " días") : "") + (o.placa ? " (placa " + o.placa + ")" : "");
-    if (invitado && Number(o.parqueo) > 0) lineas.push({ torneo: "PARQUEO", texto: textoParqueo + " (sin costo por título " + String(o.titulo).toUpperCase() + ")", usd: 0 });
+    if (sinCostoParqueo && Number(o.parqueo) > 0) lineas.push({ torneo: "PARQUEO", usd: 0,
+      texto: textoParqueo + (invitado ? " (sin costo por título " + String(o.titulo).toUpperCase() + ")" : " (sin costo para árbitros)") });
     if (parqueo > 0) {
       lineas.push({ torneo: "PARQUEO", texto: textoParqueo, usd: parqueo });
       total = redondear(total + parqueo);
@@ -270,7 +274,7 @@
     // mismas cuentas que metropolitano_inscribir() en la base.
     const descuento = Number(o.descuento) || 0;
     const aplica = Array.isArray(o.descuentoAplica) && o.descuentoAplica.length ? o.descuentoAplica : ["inscripcion"];
-    let descuentoUsd = 0, parqueoNeto = parqueo, parqueoCrcNeto = invitado ? 0 : Number(o.parqueoCrc) || 0;
+    let descuentoUsd = 0, parqueoNeto = parqueo, parqueoCrcNeto = sinCostoParqueo ? 0 : Number(o.parqueoCrc) || 0;
     if (descuento > 0) {
       const de = (x) => redondear(x * descuento / 100);
       const menosParqueo = aplica.includes("parqueo") ? de(parqueo) : 0;
@@ -316,7 +320,7 @@
        dólares; lo que está en dólares (torneos, comidas, el código y el IVA), al tipo
        de cambio. Los redondeos se reparten para que las líneas sumen justo `crc`,
        el mismo total que guarda la base. */
-    const parqueoCrcBruto = invitado ? 0 : Math.round(Number(o.parqueoCrc) || 0);
+    const parqueoCrcBruto = sinCostoParqueo ? 0 : Math.round(Number(o.parqueoCrc) || 0);
     const descParqueoCrc = parqueoCrcBruto - parqueoCrcNeto;
     const descParqueoUsd = redondear(parqueo - parqueoNeto);
     let ivaCrc = Math.round(iva * TIPO_CAMBIO);
