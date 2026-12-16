@@ -16340,6 +16340,7 @@ El dueño lo pidió así: «volver a actualizar la lista de 2027 confirmados tod
   - Un error o un informe corto escriben solo en la revisión de las 5 p. m. (`aviso(r, ultima)`), para que una caída del ICODER no mande diez correos al día.
   - Lo arma `aviso()` en `cambios.ts`, que se prueba sin red. Un correo que no sale no deshace la puesta al día: se anota en la respuesta de la función.
 - **La bitácora `jdn_actualizaciones`** guarda una fila por corrida: cuántos atletas trajo el informe, quién entró, a quién le cambió algo, a quién se le quitó, o el error. La escribe solo la función con la service role; la leen quienes tienen la licencia. La página la muestra arriba: «Confirmados 2027 puestos al día el 26 de noviembre, 5:00 p. m. (34 atletas…): entró…».
+- **El 15/12 el ICODER cambió el visor.** Desde las 9 a. m. de ese día, la primera pregunta de parámetros (`PSportsGroupId: ""`) contestó 500, «Conversion failed when converting from a character string to uniqueidentifier»: ese parámetro pasó a ser un id. Fallaron todas las revisiones hasta el 16/12 a las 5 p. m., y llegó el correo de error. La primera pregunta va ahora sin valores (`{}`), y el resto del camino sigue igual: se comprobó contra el visor de verdad, que devolvió el CSV completo.
 - Lo comprueban `verificar-jdn-2027-diario.js` (el CSV y el plan) y `verificar-jdn-proyeccion.js` (la línea de la página). Para probar el primero se quitó la regla del 80 %, y saltó.
 
 ## Juegos Estudiantiles MEP, modo árbitro
