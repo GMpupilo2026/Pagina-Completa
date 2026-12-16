@@ -62,13 +62,33 @@
 
     const sinTildes = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+    // El filtro por DR trae solo las DR que tienen a alguien en la lista (no
+    // las 27 del MEP: una DR sin nadie daría un filtro vacío).
+    function pintarFiltroDr() {
+        const sel = $("filtro-dr");
+        const todas = document.createElement("option");
+        todas.value = "";
+        todas.textContent = "Todas las Direcciones Regionales";
+        sel.appendChild(todas);
+        [...new Set(ESTUDIANTES.map((e) => e.dr))]
+            .sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }))
+            .forEach((dr) => {
+                const op = document.createElement("option");
+                op.value = dr;
+                op.textContent = dr;
+                sel.appendChild(op);
+            });
+    }
+
     function pintarLista() {
         const sel = $("estudiante");
         const previo = sel.value;
         const q = sinTildes($("buscar").value.trim());
+        const dr = $("filtro-dr").value;
         sel.textContent = "";
         let n = 0;
         ESTUDIANTES.forEach((e, i) => {
+            if (dr && e.dr !== dr) return;
             if (q && !sinTildes(e.nombre).includes(q)) return;
             const op = document.createElement("option");
             op.value = String(i);
@@ -80,10 +100,21 @@
         otro.value = OTRO;
         otro.textContent = "No estoy en la lista (escribir mis datos)";
         sel.appendChild(otro);
-        if ([...sel.options].some((o) => o.value === previo)) sel.value = previo;
-        $("estudiante-cuantos").textContent = q
-            ? (n === 1 ? "1 estudiante coincide." : n + " estudiantes coinciden.") + " Si no te encuentras, elige «No estoy en la lista»."
-            : ESTUDIANTES.length + " estudiantes. Si no te encuentras, elige «No estoy en la lista» (al final).";
+        if ([...sel.options].some((o) => o.value === previo)) {
+            sel.value = previo;
+        } else if (previo) {
+            // A quien estaba elegida la filtró: sus datos ya no corresponden a
+            // ninguna selección visible, así que se esconden hasta elegir otra.
+            $("caja-manual").hidden = true;
+            $("caja-datos").hidden = true;
+            $("caja-asistencia").hidden = true;
+        }
+        if (q || dr) {
+            $("estudiante-cuantos").textContent = (n === 1 ? "1 estudiante coincide" : n + " estudiantes coinciden")
+                + (dr ? " en " + dr : "") + ". Si no te encuentras, elige «No estoy en la lista».";
+        } else {
+            $("estudiante-cuantos").textContent = ESTUDIANTES.length + " estudiantes. Si no te encuentras, elige «No estoy en la lista» (al final).";
+        }
     }
 
     function pintarDirecciones() {
@@ -319,8 +350,10 @@
     NECESIDADES.forEach((t) => $("lista-necesita").appendChild(opcion("checkbox", "necesita", t)));
     RAZONES.forEach((x) => $("lista-razones").appendChild(opcion("radio", "razon_no", x.texto)));
     pintarDirecciones();
+    pintarFiltroDr();
     pintarLista();
     $("buscar").addEventListener("input", pintarLista);
+    $("filtro-dr").addEventListener("change", pintarLista);
     $("estudiante").addEventListener("change", alElegirEstudiante);
     $("dr").addEventListener("change", alCambiarDr);
     $("formulario").addEventListener("change", actualizar);

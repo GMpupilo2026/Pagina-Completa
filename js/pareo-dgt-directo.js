@@ -66,8 +66,11 @@
                 ultimaCategoria: typeof e.ultimaCategoria === "string" ? e.ultimaCategoria : "",
                 terminadas: e.terminadas && typeof e.terminadas === "object" ? e.terminadas : {},
                 incidentes: Array.isArray(e.incidentes) ? e.incidentes.filter((x) => x && x.hora && x.clave) : [],
-                notas: e.notas && typeof e.notas === "object" ? e.notas : {} };
-        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {}, incidentes: [] }; }
+                notas: e.notas && typeof e.notas === "object" ? e.notas : {},
+                // Control de tiempo por categoría: { tnr: { min, inc } }, p. ej. 15+5.
+                controles: e.controles && typeof e.controles === "object" ? e.controles : {},
+                orden: Array.isArray(e.orden) ? e.orden.map(Number).filter(Boolean) : [] };
+        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {}, incidentes: [], controles: {}, orden: [] }; }
     }
     const estado = leer();
     function guardar() {
@@ -87,12 +90,13 @@
 
     // Lo que crearCadena necesita de un puerto: escribir y esperar el próximo
     // mensaje entero (con un tope de tiempo).
-    function puertoDe(serial) {
+    function puertoDe(serial, alFallar) {
         const flujo = DgtLector.crearFlujo();
         const cola = [];
         let avisar = null;
         const writer = serial.writable.getWriter();
         let ultimoByte = 0;
+        let recibidos = 0;
         // Lo último que fue y vino por el cable, en hexadecimal, para ver qué
         // contesta un tablero de verdad («Bajar el registro» de cada puerto).
         const registro = [];
@@ -103,6 +107,11 @@
         const p = {
             writer,
             registro,
+            // El último error de lectura (su nombre, p. ej. NetworkError) y
+            // cuántos bytes llegaron antes: lo mira abrir() para decidir si
+            // vuelve a abrir el puerto sin el búfer grande.
+            fallo: null,
+            get recibidos() { return recibidos; },
             async escribir(bytes) { anotarBytes("→", bytes); await writer.write(Uint8Array.from(bytes)); },
             vaciar() { flujo.vaciar(); cola.length = 0; },
             // ¿Siguen llegando bytes de un mensaje a medias? Un tablero con la
@@ -122,20 +131,30 @@
             // `readable` y se sigue leyendo. Antes la lectura se moría ahí y
             // ningún tablero volvía a contestar (la primera cadena de verdad).
             async leer() {
-                while (serial.readable) {
-                    p.reader = serial.readable.getReader();
+                // Si Chrome no da otro `readable` tras el error, el mismo (ya
+                // roto) no se vuelve a leer: sin esta comprobación, el bucle
+                // daría vueltas sin fin.
+                let anterior = null;
+                while (serial.readable && serial.readable !== anterior) {
+                    anterior = serial.readable;
+                    p.reader = anterior.getReader();
                     try {
                         for (;;) {
                             const { value, done } = await p.reader.read();
                             if (done) return;
                             ultimoByte = performance.now();
+                            recibidos += value.length;
+                            if (p.fallo) { p.fallo = null; quitarAvisoDeLectura(); }
                             anotarBytes("←", value);
                             for (const m of flujo.empujar(value)) cola.push(m);
                             if (cola.length && avisar) avisar();
                         }
                     } catch (e) {
-                        anotarBytes("! " + ((e && e.name) || "error") + " (se sigue leyendo)", []);
+                        const nombre = (e && e.name) || "error";
+                        p.fallo = nombre;
+                        anotarBytes("! " + nombre + " (se sigue leyendo)", []);
                         flujo.vaciar();
+                        if (alFallar) alFallar(nombre, recibidos);
                         if (!p.activo) return;
                     } finally { p.reader.releaseLock(); }
                 }
@@ -329,6 +348,7 @@
                 // el tiempo): el panel y la sala también, no solo con jugadas.
                 if (JSON.stringify([partida.ultimoReloj(), partida.blancasA()]) !== antes) {
                     if (elegido === t.dir) pintarDetalle();
+                    pintarRelojDeFila(t);
                     pintarSalaPronto();
                 }
             }
@@ -516,13 +536,29 @@
         "si es un puerto de com0com, que no sea la punta del tablero virtual (elige la otra del par); " +
         "y, si nada de eso, desconecta el cable USB, vuelve a conectarlo y toca otra vez «Conectar un puerto».";
 
-    async function abrir(serial) {
+    // Lo que se le dice a quien conecta cuando el puerto falla al leer. Es el
+    // mismo puerto que usa LiveChess: si LiveChess lo detecta, casi siempre es
+    // el cable, el tablero sin corriente o un programa que sigue abierto.
+    function ponerAvisoDeLectura(nombre, bytes) {
+        const el = $("directo-error");
+        el.textContent = "No se pudo leer el puerto (" + nombre + ", " + (bytes ? bytes + " bytes recibidos" : "ningún byte recibido") + "). " +
+            "Revisa: que el cable sea de datos y esté firme en el tablero y en la computadora; que el tablero tenga corriente; " +
+            "que LiveChess esté cerrado del todo; y toca «Conectar un puerto» otra vez. Si vuelve a pasar, baja el registro de ese puerto y mándalo.";
+        el.dataset.lectura = "1";
+    }
+    function quitarAvisoDeLectura() {
+        const el = $("directo-error");
+        if (el.dataset.lectura) { el.textContent = ""; delete el.dataset.lectura; }
+    }
+
+    async function abrir(serial, sinBuferGrande) {
         if (puertos.some((p) => p.serial === serial)) { $("directo-error").textContent = "Ese puerto ya está conectado aquí."; return; }
         const virtuales = window.PareoDGTVirtual ? window.PareoDGTVirtual.puertos() : [];
         if (virtuales.includes(serial)) { $("directo-error").textContent = "Ese es el puerto del tablero virtual (sección 6): aquí va la otra punta del par de com0com."; return; }
         // Con el búfer de lectura grande: el de Chrome es de 255 bytes, y el
-        // volcado de la memoria de un tablero puede pasar de 2000.
-        try { await serial.open({ baudRate: 9600, bufferSize: 65536 }); }
+        // volcado de la memoria de un tablero puede pasar de 2000. Si el puerto
+        // falla al leer antes de recibir nada, se vuelve a abrir sin él (ver abajo).
+        try { await serial.open(sinBuferGrande ? { baudRate: 9600 } : { baudRate: 9600, bufferSize: 65536 }); }
         catch (e) {
             $("directo-error").textContent = e && e.name === "InvalidStateError" ? "Ese puerto ya está abierto en esta página." :
                 "No se pudo abrir ese puerto: otro programa lo tiene abierto. " + OCUPADO + " (Detalle: " + (e && e.message) + ")";
@@ -531,28 +567,41 @@
         try { if (serial.setSignals) await serial.setSignals({ dataTerminalReady: true, requestToSend: true }); } catch (_) { /* no todos */ }
         const info = serial.getInfo ? serial.getInfo() : {};
         const p = { serial, dirs: [], activo: true, ocupado: Promise.resolve(), nombre: serial.simulado ? "Tableros simulados (ensayo)" : "Puerto " + (puertos.length + 1) + (info.usbProductId ? " (USB)" : "") };
-        p.io = puertoDe(serial);
+        p.io = puertoDe(serial, ponerAvisoDeLectura);
         p.cadena = DgtLector.crearCadena(p.io, { espera: ESPERA_MS });
         puertos.push(p);
         pintarPuertos();
         // Para que las rondas nuevas lleguen solas, chess-results se vigila.
         if (API() && !API().vigilando()) { API().vigilar(); API().anotar("Transmitir sin LiveChess: se empezó a vigilar chess-results, para que cada ronda nueva llegue sola a los tableros."); }
         await buscar(p);
+        // Un puerto que falla al leer antes de recibir nada no encuentra
+        // tableros, y suele ser el búfer grande: se vuelve a abrir una vez sin él.
+        if (!p.dirs.length && p.io.fallo && !p.io.recibidos && !sinBuferGrande) {
+            API() && API().anotar(p.nombre + ": falló al leer antes de recibir nada; se vuelve a abrir sin el búfer grande.", { error: true });
+            await soltar(p);
+            return abrir(serial, true);
+        }
+        if (p.dirs.length) quitarAvisoDeLectura();
         leerSiempre(p);
     }
 
-    async function desconectar(p) {
+    // Cierra el puerto y lo saca de la lista, sin quitarle el permiso.
+    async function soltar(p) {
         p.activo = false;
         p.io.activo = false;
         for (const d of p.dirs) tableros.delete(d);
         try { if (p.io.reader) await p.io.reader.cancel(); } catch (_) { /* cerrado */ }
         try { p.io.writer.releaseLock(); } catch (_) { /* nada */ }
         try { await p.serial.close(); } catch (_) { /* nada */ }
-        // Desconectado a propósito: que no se vuelva a abrir solo al recargar.
-        try { if (p.serial.forget) await p.serial.forget(); } catch (_) { /* nada */ }
         puertos.splice(puertos.indexOf(p), 1);
         pintarPuertos();
         pintarTableros();
+    }
+
+    async function desconectar(p) {
+        await soltar(p);
+        // Desconectado a propósito: que no se vuelva a abrir solo al recargar.
+        try { if (p.serial.forget) await p.serial.forget(); } catch (_) { /* nada */ }
     }
 
     // ------------------------------------------------------------ Lichess
@@ -896,7 +945,11 @@
         else {
             const iz = rl.izquierda.segundos, de = rl.derecha.segundos;
             if (rl.corriendo && !n) out.push("el reloj ya está corriendo");
-            if (!n && ritmo != null && Math.max(iz, de) !== ritmo) out.push("el reloj tiene " + reloj(Math.max(iz, de)) + " y las demás mesas, " + reloj(ritmo));
+            if (!n && esperadoDe(t) != null) {
+                const esp = esperadoDe(t);
+                if (iz !== esp || de !== esp) out.push("el reloj tiene " + reloj(iz) + " y " + reloj(de) + ", y el control de la categoría es " + reloj(esp) + " por lado");
+            }
+            else if (!n && ritmo != null && Math.max(iz, de) !== ritmo) out.push("el reloj tiene " + reloj(Math.max(iz, de)) + " y las demás mesas, " + reloj(ritmo));
             else if (!n && iz !== de) out.push("los dos lados del reloj no tienen el mismo tiempo (" + reloj(iz) + " y " + reloj(de) + ")");
             if (rl.bateriaBaja) out.push("el reloj avisa batería baja");
         }
@@ -941,6 +994,12 @@
         for (const t of tableros.values()) { const a = asignacion(t.dir); if (a) porCat.set(a.tnr, (porCat.get(a.tnr) || []).concat([t])); }
         const resumen = [], filas = [];
         let listas = 0, total = 0;
+        // Los tableros sin categoría ni mesa cuentan como pendientes: antes no
+        // salían, y «Todo listo» podía decir la verdad solo sobre los demás.
+        const sinCat = [...tableros.values()].filter((t) => !asignacion(t.dir)).sort((a, b) => a.dir - b.dir);
+        for (const t of sinCat) filas.push("Tablero " + t.dir + ": sin categoría ni mesa. Asígnale una en la tabla.");
+        if (sinCat.length) resumen.push(sinCat.length + " tablero" + (sinCat.length === 1 ? "" : "s") + " sin categoría ni mesa");
+        total += sinCat.length;
         for (const c of (API() ? API().torneos() : []).filter((x) => porCat.has(x.tnr))) {
             const ts = porCat.get(c.tnr).sort(porMesa);
             const m = masRepetido(ts.filter((t) => !(t.juego && t.juego.partida.jugadas().length)).map(tiempoDe).filter((x) => x != null));
@@ -2012,7 +2071,9 @@
         if (avisosDe.has(t.dir)) return "revisar";
         if (!asignacion(t.dir)) return "sin-mesa";
         if (p && (p.resultado() !== "*" || p.cerrada())) return "terminada";
-        if (!p || p.rotado() === null) return "esperando";
+        // «En juego» solo cuando ya hay jugadas: con las piezas armadas y sin
+        // jugar, la partida todavía no empezó.
+        if (!p || p.rotado() === null || !p.jugadas().length) return "esperando";
         return "en-juego";
     }
     function chip(el, clave) {
@@ -2484,6 +2545,12 @@
         // El tablero de verdad (t.fisico): el de la partida empieza de cero
         // cuando el tablero cambia de categoría o de mesa.
         const p = t.juego && t.juego.partida;
+        // Anotando a mano, el tablero no cuenta: sus piezas se quedan donde
+        // estaban y la partida sigue en la pantalla. El rey que se anotó a
+        // mano lejos de esa casilla dejaba en el tablero un rey «que no está
+        // en la partida»: salía el panel, se llevaba el foco a mitad de anotar
+        // y el Enter de la jugada siguiente iba a dar al panel.
+        if (p && p.aMano()) return false;
         const cas = t.fisico || (p ? p.casillas() : null);
         if (!cas || cas.length !== 64) return false;
         const i = casillaDelRey();
@@ -2719,6 +2786,38 @@
     const espanol = (san) => san.replace(/[NBRQK]/g, (l) => ({ N: "C", B: "A", R: "T", Q: "D", K: "R" })[l]);
     const reloj = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 
+    // El control de tiempo de cada categoría («15+5»: 15 minutos por lado y 5
+    // segundos por jugada). De los minutos sale el reloj que debe marcar cada
+    // mesa antes de la primera jugada; el incremento no se ve hasta que se juega.
+    function controlDe(tnr) { const c = estado.controles[tnr]; return c && c.min ? c : null; }
+    function esperadoDe(t) { const a = asignacion(t.dir); const c = a ? controlDe(a.tnr) : null; return c ? c.min * 60 : null; }
+    function textoControl(c) { return c.min + "+" + c.inc; }
+    function leerControl(txt) {
+        const m = /^\s*(\d{1,3})\s*(?:\+\s*(\d{1,2}))?\s*$/.exec(String(txt));
+        return m && Number(m[1]) >= 1 ? { min: Number(m[1]), inc: Number(m[2] || 0) } : null;
+    }
+
+    // El reloj de la mesa en su celda. Antes de la primera jugada, si no marca
+    // el control de su categoría, sale en rojo con el tiempo escrito.
+    function pintarRelojDeFila(t) {
+        const td = t.celdas && t.celdas.reloj;
+        if (!td) return;
+        const p = t.juego && t.juego.partida;
+        const rl = p ? p.ultimoReloj() : null;
+        td.classList.remove("text-red-700", "dark:text-red-300", "font-semibold");
+        td.removeAttribute("title");
+        if (!rl || rl.sinReloj) { td.textContent = "—"; return; }
+        const iz = rl.izquierda.segundos, de = rl.derecha.segundos;
+        td.textContent = reloj(iz) + " · " + reloj(de);
+        td.title = "Izquierda · derecha del reloj";
+        const esp = esperadoDe(t);
+        if (esp != null && !p.jugadas().length && (iz !== esp || de !== esp)) {
+            td.classList.add("text-red-700", "dark:text-red-300", "font-semibold");
+            td.textContent += " · debería estar en " + reloj(esp);
+            td.title = "No coincide con el control de la categoría (" + reloj(esp) + " por lado). Ajústalo en el reloj.";
+        }
+    }
+
     // Lo que marca el reloj ahora: la última lectura, menos lo que corrió
     // desde entonces el lado que tiene el turno (el reloj se lee cada pocos
     // segundos; así corre de segundo en segundo, como el de la mesa). null
@@ -2752,6 +2851,7 @@
             " (ronda " + r.ronda + (actual.ronda !== t.juego.ronda ? "; termina y pasa a la " + actual.ronda : "") + ")";
         const h = partida.jugadas();
         t.celdas.jugadas.textContent = t.fallas >= 3 ? "Sin respuesta del tablero" : partida.rotado() === null ? "Esperando la posición inicial" : h.length ? h.length + " · " + Math.ceil(h.length / 2) + (h.length % 2 ? ". " : "… ") + espanol(h[h.length - 1]) : "Lista para empezar";
+        pintarRelojDeFila(t);
         if (document.activeElement !== t.celdas.resultado) t.celdas.resultado.value = partida.resultado();
         // El reloj va en el panel de la mesa: en la lista, el estado.
         pintarEstadoDe(t);
@@ -2790,12 +2890,42 @@
         empujar();
     }
 
+    // El orden de las filas: el que dejó el árbitro con ↑ y ↓; los tableros
+    // nuevos, al final y por número.
+    function ordenDe(ts) {
+        const pos = new Map(estado.orden.map((d, i) => [d, i]));
+        const clave = (t) => (pos.has(t.dir) ? pos.get(t.dir) : 1e9 + t.dir);
+        return ts.slice().sort((a, b) => clave(a) - clave(b));
+    }
+    function moverTablero(t, delta) {
+        const dirs = ordenDe([...tableros.values()]).map((x) => x.dir);
+        const i = dirs.indexOf(t.dir), j = i + delta;
+        if (i < 0 || j < 0 || j >= dirs.length) return;
+        [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+        estado.orden = dirs;
+        guardar();
+        pintarTableros();
+    }
+    function botonOrden(texto, aria, foco, deshabilitado, alPulsar) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = texto;
+        b.title = aria;
+        b.setAttribute("aria-label", aria);
+        b.dataset.foco = foco;
+        b.disabled = deshabilitado;
+        b.className = "ml-1 px-1.5 rounded border border-brand-200 dark:border-brand-700 text-xs font-semibold text-brand-700 dark:text-brand-200 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+        b.addEventListener("click", alPulsar);
+        return b;
+    }
+
     function pintarTableros() {
         const tb = $("directo-tableros");
         const foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.foco : null;
         ocultarVista();   // su botón se va con la tabla; si tenía el foco, lo vuelve a abrir abajo
         tb.textContent = "";
-        for (const t of [...tableros.values()].sort((a, b) => a.dir - b.dir)) {
+        const lista = ordenDe([...tableros.values()]);
+        for (const [idx, t] of lista.entries()) {
             const tr = document.createElement("tr");
             tr.className = "border-t border-brand-100 dark:border-brand-800 hover:bg-brand-50/60 dark:hover:bg-brand-950/60";
             const td = () => { const c = document.createElement("td"); c.className = "py-1.5 pr-2 align-middle"; tr.append(c); return c; };
@@ -2819,6 +2949,7 @@
             num.addEventListener("blur", ocultarVista);
             num.addEventListener("keydown", (ev) => { if (ev.key === "Escape") ocultarVista(); });
             th.append(num);
+            // Subir y bajar la fila (solo cambia cómo se ve la tabla): el orden se guarda.
             tr.append(th);
             t.boton = num;
             if (elegido === t.dir) th.classList.add("border-l-4");
@@ -2843,7 +2974,10 @@
             mesa.setAttribute("aria-label", "Mesa del tablero " + t.dir);
             mesa.dataset.foco = "mesa-" + t.dir;
             mesa.value = a ? String(a.mesa) : "";
-            td().append(mesa);
+            // Subir y bajar la fila (solo cambia cómo se ve la tabla): el orden se guarda.
+            td().append(mesa,
+                botonOrden("↑", "Subir el tablero " + t.dir, "subir-" + t.dir, idx === 0, () => moverTablero(t, -1)),
+                botonOrden("↓", "Bajar el tablero " + t.dir, "bajar-" + t.dir, idx === lista.length - 1, () => moverTablero(t, 1)));
             const cambiar = () => {
                 const n = Math.floor(Number(mesa.value));
                 asignar(t.dir, cat.value, cat.value && n >= 1 ? n : 0);
@@ -2855,6 +2989,8 @@
             t.celdas = { partida: td(), jugadas: td() };
             t.celdas.partida.classList.add("text-xs", "min-w-[9rem]");
             t.celdas.jugadas.classList.add("text-xs", "whitespace-nowrap");
+            t.celdas.reloj = td();
+            t.celdas.reloj.classList.add("text-xs", "whitespace-nowrap", "tabular-nums");
             t.celdas.estado = document.createElement("span");
             td().append(t.celdas.estado);
             const res = document.createElement("select");
@@ -2874,6 +3010,7 @@
             tb.append(tr);
             if (!t.juego) alDia(t);
             pintarFila(t);
+            pintarRelojDeFila(t);
         }
         // La tabla se rehace: quien estaba en un campo lo sigue estando.
         if (foco) { const el = tb.querySelector("[data-foco='" + foco + "']"); if (el) el.focus(); }
@@ -2882,7 +3019,50 @@
         seleccionar(elegido === null ? null : tableros.get(elegido));
         pintarFiltros();
         pintarCategorias();
+        pintarControles();
         pintarEstado();
+    }
+
+    // Un campo por categoría para su control de tiempo («15+5»). No se rehace
+    // mientras alguien escribe en uno.
+    function pintarControles() {
+        const box = $("directo-controles");
+        if (!box || box.contains(document.activeElement)) return;
+        box.textContent = "";
+        for (const c of API() ? API().torneos() : []) {
+            const lab = document.createElement("label");
+            lab.className = "inline-flex items-center gap-2";
+            const txt = document.createElement("span");
+            txt.className = "text-brand-700 dark:text-brand-200";
+            txt.textContent = "Control de «" + c.nombre + "»";
+            const campo = document.createElement("input");
+            campo.type = "text";
+            campo.maxLength = 10;
+            campo.autocomplete = "off";
+            campo.placeholder = "15+5";
+            campo.className = CLASE_CAMPO + " w-20";
+            campo.setAttribute("aria-label", "Control de tiempo de " + c.nombre + ", por ejemplo 15+5: minutos por lado y segundos por jugada");
+            campo.dataset.foco = "control-" + c.tnr;
+            const actual = controlDe(c.tnr);
+            campo.value = actual ? textoControl(actual) : "";
+            campo.addEventListener("change", () => {
+                const v = campo.value.trim();
+                if (!v) delete estado.controles[c.tnr];
+                else {
+                    const nuevo = leerControl(v);
+                    if (!nuevo) {
+                        campo.value = actual ? textoControl(actual) : "";
+                        $("directo-error").textContent = "El control se escribe así: minutos + segundos, por ejemplo 15+5.";
+                        return;
+                    }
+                    estado.controles[c.tnr] = nuevo;
+                }
+                guardar();
+                for (const t of tableros.values()) pintarRelojDeFila(t);
+            });
+            lab.append(txt, campo);
+            box.append(lab);
+        }
     }
 
     function pintarCategorias() {

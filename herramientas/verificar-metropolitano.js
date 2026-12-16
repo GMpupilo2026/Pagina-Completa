@@ -110,7 +110,7 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", parqueo: true, placa: "BCD123", parqueo_dias: ["2026-12-26"] }], "cd".repeat(32));
   cierto("correo del día antes: la primera ronda de cada torneo con su día y su hora, el hospedaje, el parqueo y lo que hay que llevar",
     /Nos vemos en el Metropolitano 2026/.test(prev.asunto) && /Metropolitano A: ronda 1 el sábado,? 26 de diciembre a las 9:00/.test(prev.texto) && /Metropolitano Blitz: blitz el miércoles,? 30 de diciembre a las 16:00/.test(prev.texto)
-    && /hospedaje del 25 de diciembre al 31 de diciembre/.test(prev.texto) && /parqueo para la placa BCD123/.test(prev.texto) && /Lleva tu gafete/.test(prev.texto) && /Trae tu propia ropa de cama/.test(prev.texto), prev.texto);
+    && /hospedaje del 25 de diciembre al 31 de diciembre/.test(prev.texto) && /parqueo para la placa BCD123/.test(prev.texto) && /Llega al menos 30 minutos antes de tu primera ronda: en la mesa de acreditación te entregamos tu credencial/.test(prev.texto) && /Parqueo: llega todavía más temprano/.test(prev.texto) && /Trae tu propia ropa de cama/.test(prev.texto), prev.texto);
   const enc = C.correoEncuesta([{ id: "e1", numero: 41, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", torneos: ["A"] }], "cd".repeat(32));
   cierto("correo de la encuesta: el botón lleva a «Mi inscripción» en la encuesta, y dice que ahí está el certificado", /#t=(cd){32}&encuesta/.test(enc.texto) && /certificado de participación/.test(enc.texto), enc.texto);
   // «Todo listo» (desde el 12/12/2026): solo si toda la inscripción está aceptada y sin pendientes.
@@ -119,6 +119,12 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   cierto("correo «todo listo»: a quien mandó el envío, con cada código, su ronda y el enlace para ver la inscripción",
     !!listo && listo.para === "carlos@ejemplo.com" && /No falta nada: todo está listo/.test(listo.texto) && /MET-0014 · Ana Mora Solís/.test(listo.texto)
     && /Mi ronda y mi mesa: https:\/\/ajedrez-integral\.com\/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana(&t=[A-Z]+)?/.test(listo.texto) && listo.texto.includes("#t=" + "cd".repeat(32)), listo && listo.texto);
+  // El gafete no se imprime ni se lleva en el celular: se entrega en la mesa de acreditación (pedido del dueño, 16/12/2026).
+  const correosLlegada = [listo, ...cs, C.correoPago([Object.assign({}, del, { pago_estado: "verificado" }), ana], "verificado", null, "cd".repeat(32)), prev].filter(Boolean);
+  cierto("correos: ninguno pide imprimir el gafete o llevarlo en el celular, y todos dicen llegar 30 minutos antes a la mesa de acreditación",
+    correosLlegada.every((c) => !/impreso o en el celular|Lleva tu gafete/.test(c.texto + c.html) && /al menos 30 minutos antes de tu primera ronda: en la mesa de acreditación te entregamos tu credencial/.test(c.texto + c.html)),
+    correosLlegada.map((c) => c.asunto));
+  cierto("correo «todo listo»: con parqueo, pide llegar todavía más temprano por la entrada de vehículos", /Si vienes con parqueo, llega todavía más temprano/.test(listo.texto), listo.texto);
   igual("correo «todo listo»: no sale si alguien no está aceptado o le falta algo", C.correoListo([Object.assign({}, ana, { aceptada: true, pendientes: ["foto"] }), Object.assign({}, pedro, { aceptada: true })], "cd".repeat(32)), null);
   igual("correo «todo listo»: no sale si una persona del envío no está aceptada", C.correoListo([Object.assign({}, ana, { aceptada: true }), Object.assign({}, pedro, { aceptada: false })], "cd".repeat(32)), null);
   cierto("correo «todo listo»: el asunto lleva el nombre del envío y marca a todas las personas como enviadas", listo.asunto === "Todo listo para el Metropolitano 2026 · delegación Club Ajedrez Heredia" && listo.ids.length === 3, listo && listo.asunto);
@@ -395,7 +401,7 @@ const FILAS_FIDE = [
     igual("y solo acepta el número", await t1.locator("[data-buscar]").inputValue(), "6400000");
     await t1.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
     igual("se busca en la lista de FIDE con el número", anotado.buscado[0], { lista: "fide", q: "6400000" });
-    cierto("y primero en la región donde FIDE contestó la última medición (us-west-2)", /[?&]forceFunctionRegion=us-west-2(&|$)/.test(anotado.urls[0] || ""), anotado.urls);
+    cierto("y primero en la región donde FIDE contestó la última medición (ap-southeast-1)", /[?&]forceFunctionRegion=ap-southeast-1(&|$)/.test(anotado.urls[0] || ""), anotado.urls);
     igual("el nombre y los apellidos se llenan con los de FIDE", [await t1.locator('[data-c="nombre"]').inputValue(), await t1.locator('[data-c="apellidos"]').inputValue()], ["Ana", "Mora Solis"]);
     await t1.locator('[data-c="nombre"]').pressSequentially("X");
     cierto("y no se pueden cambiar", (await t1.locator('[data-c="nombre"]').inputValue()) === "Ana" && await t1.locator('[data-c="apellidos"]').evaluate((x) => x.readOnly)
@@ -2195,8 +2201,28 @@ const FILAS_FIDE = [
     await pqSolo.reload();
     await pqSolo.waitForTimeout(1500);
     cierto("un #parqueo= sin placas no abre nada", !(await pqSolo.evaluate(() => (document.getElementById("mi-parqueo") || {}).open)));
+    // La habitación del albergue en el QR (&h=, solo si está confirmada): arriba de su ronda,
+    // en la ventanita del parqueo y, para quien no juega ni tiene parqueo (#gafete=), en la suya.
+    await pqSolo.goto(BASE + "/metropolitano-2026.html#gafete=" + encodeURIComponent("Ruiz, Ana") + "&h=310&c=8");
+    await pqSolo.reload();
+    await pqSolo.waitForFunction(() => { const d = document.getElementById("mi-habitacion"); return d && d.open; }, null, { timeout: 15000 });
+    const vHab = await pqSolo.textContent("#mi-habitacion");
+    cierto("el QR con habitación de quien no juega abre su ventanita: nombre, la habitación en grande y el piso", /Ruiz, Ana/.test(vHab) && /Habitación 310/.test(vHab) && /3\.er piso de la gradería este/.test(vHab) && /Mi inscripción/.test(vHab)
+      && await pqSolo.locator("#mi-habitacion [data-habitacion] .text-3xl").evaluate((e) => e.checkVisibility() && parseFloat(getComputedStyle(e).fontSize) >= 28), vHab);
+    await pqSolo.goto(BASE + "/metropolitano-2026.html#parqueo=" + encodeURIComponent("Rios, Eva") + "&p=QRS555&d=30&h=C2&c=9");
+    await pqSolo.reload();
+    await pqSolo.waitForFunction(() => { const d = document.getElementById("mi-parqueo"); return d && d.open; }, null, { timeout: 15000 });
+    cierto("con parqueo y colchoneta, la ventanita del parqueo dice los dos", /Placa QRS555/.test(await pqSolo.textContent("#mi-parqueo")) && /Colchoneta en el espacio C2/.test(await pqSolo.textContent("#mi-parqueo")));
+    await pqSolo.goto(BASE + "/metropolitano-2026.html#gafete=" + encodeURIComponent("Ruiz, Ana") + "&h=31%3Cb%3E&c=8");
+    await pqSolo.reload();
+    await pqSolo.waitForTimeout(1500);
+    cierto("un #gafete= sin habitación válida no abre nada", !(await pqSolo.evaluate(() => (document.getElementById("mi-habitacion") || {}).open)));
     igual("sin errores en el parqueo del QR", errsPq, []);
     await pqSolo.close();
+    await conA.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Mora Solis, Ana") + "&t=A&h=405&c=12");
+    await conA.reload();
+    await conA.waitForFunction(() => { const e = document.querySelector("#mi-ronda-habitacion [data-habitacion]"); return e && e.checkVisibility(); }, null, { timeout: 15000 });
+    cierto("el QR de un jugador con habitación la dice arriba de su ronda", /Habitación 405/.test(await conA.textContent("#mi-ronda-habitacion")) && /4\.º piso/.test(await conA.textContent("#mi-ronda-habitacion")));
     await conA.close();
     // La inscripción: la privacidad y las bases encima, sin perder lo escrito.
     const ins = await ctx.newPage();
@@ -2233,12 +2259,13 @@ const FILAS_FIDE = [
         ];
         const qa1 = G.qrDe(Object.assign({}, filas[2], { seguido: G.seguidoDe(filas[2], filas) }));
         const qa2 = G.qrDe(Object.assign({}, filas[3], { seguido: G.seguidoDe(filas[3], filas) }));
-        return [G.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", numero: 12 }), qa1, qa2,
+        return [G.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", numero: 12, habitacion: "310" }), qa1, qa2, G.qrDe(Object.assign({}, filas[3], { habitacion: "c1" })),
           [window.MetroLectorQr.buscar(qa1, filas), window.MetroLectorQr.buscar(qa1, [{ id: "g", codigo: "MET-0007", rol: "acompanante" }]), window.MetroLectorQr.buscar(qa1, filas.filter((x) => x.id !== "a1"))]];
       }),
-      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&c=12",
+      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&h=310&c=12",
         "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Segura%20Mora%2C%20Santiago&t=B&s=1&c=7",
         "https://ajedrez-integral.com/metropolitano-2026#gafete=Ruiz%2C%20Ana&c=8",
+        "https://ajedrez-integral.com/metropolitano-2026#gafete=Ruiz%2C%20Ana&h=C1&c=8",
         [["a1"], ["g"], []]]);
     // Y se lee de verdad: el dorso dibujado, leído con un lector de QR (jsQR).
     await ins.addScriptTag({ path: path.join(RAIZ, "node_modules", "jsqr", "dist", "jsQR.js") });

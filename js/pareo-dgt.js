@@ -934,7 +934,9 @@
         ronda(tnr, numero) {
             const t = estado.torneos.find((x) => x.tnr === tnr);
             const n = numero || (t && t.ultima && t.ultima.ronda);
-            const r = n && t.rondas && t.rondas[String(n)];
+            // Con un tnr que ya no está en la lista (un tablero asignado a un
+            // torneo quitado), t no existe: sin esto, la página se cae al pintar.
+            const r = n && t && t.rondas && t.rondas[String(n)];
             if (!r || !r.pareo) return null;
             return { ronda: Number(n), pareo: r.pareo, mesas: t.mesas || "", lichess: r.lichess || null, privada: r.privada || null, nombre: t.nombre };
         },

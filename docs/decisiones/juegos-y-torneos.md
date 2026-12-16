@@ -5171,6 +5171,13 @@ el sexo.
   sexo, el «Ya está», el texto corto que no viaja y el aviso del freno.
   Se rompió a propósito (el Elo siempre del Estándar; el sexo dado vuelta) y
   saltó.
+- **El título general y el femenino vienen juntos** (16/12/2026): a la
+  jugadora que tiene los dos, FIDE le escribe «WGM WGM» o «IM WGM» en la
+  celda del título, y el lector solo reconocía un título suelto: la dejaba
+  sin título. En el Metropolitano, Maritza Arribas (WGM, que no paga) salía
+  cobrando la inscripción. Ahora se parte la celda en palabras y se queda el
+  título más alto, en el orden de `TITULOS`. Se rompió a propósito (volver a
+  pedir la celda entera) y saltó.
 
 
 #### El buscador de FIDE prueba varias regiones
@@ -5222,6 +5229,28 @@ romperse callado el día que FIDE la bloquee, así que:
 - Si vuelve a fallar: medir con `curl` a
   `…/functions/v1/pareo-listas-elo?forceFunctionRegion=<región>` y reordenar
   `REGIONES_FIDE`.
+
+**Y otra vez el 16/12/2026.** Un jugador de El Salvador (ID 6701590) no se
+podía inscribir al Metropolitano: «FIDE no contestó». Medido ese día:
+us-west-2, eu-central-2, us-west-1, us-east-1, ca-central-1 y ap-northeast-1
+fallaban a los ~9 s; **ap-southeast-1 y ap-northeast-2 contestaban**. La
+inscripción (`buscarFide`) prueba solo **dos** regiones, así que con las dos
+primeras mudas nunca llegaba a la tercera, que sí servía; y la lista nacional
+no la salvaba, porque quien viene de otro país no está en ella. Además, la
+lista de FIDE de la base (abajo) **seguía vacía**: «Lista de FIDE» no había
+vuelto a correr desde las tres corridas fallidas del 5/12, así que todo
+dependía de las regiones.
+
+- `REGIONES_FIDE` pasa a ap-southeast-1, ap-northeast-2, us-west-2,
+  eu-central-2, y `FUENTES` de `fide-lista-cargar.js` prueba las mismas antes
+  de rendirse. Los verificadores (`verificar-fide-regiones.js`,
+  `verificar-fide-lista.js`, `verificar-metropolitano.js`) siguen el orden
+  nuevo; con el orden viejo `verificar-fide-regiones.js` falló 6.
+- Lo que de verdad lo saca de la ruleta es **cargar la lista de FIDE en la
+  base** (correr «Lista de FIDE» con «Run workflow»): con ella la inscripción
+  ni le pregunta a ratings.fide.com. Desde la base, con pg_net, FIDE sí
+  contestó ese día (200 en menos de 4 s), por si algún día conviene que las
+  funciones le pidan las páginas a FIDE a través de la base.
 
 #### La lista de FIDE en la base
 
@@ -11539,18 +11568,14 @@ resultado).
   recarga de cada minuto no la vuelve a cerrar: solo se abre o cierra sola cuando cambia el estado.
   `C.hace()` pasa a días después de 24 h. Lo revisan `verificar-centroamericano-mesas-pagina.js`
   (envejece las copias del doble con `window.__copias`) y `verificar-centroamericano-mesas.js`.
-- **La Mesa sin evento en curso: sin árbitros, las pestañas de la ronda no salen.** El 9/12, con todo
-  archivado salvo «Prueba - Electronicos» (un torneo sin un solo enlace), «Ronda en curso», «Avisos»,
-  «Control de tiempos», «Planillas y Drive» y «Lo que anotan» eran cinco pantallas de tablas vacías.
-  Todo lo que muestran sale de los árbitros, así que sin ningún enlace en el evento (`asignaciones`
-  vacío, ya acotado por `dentro()`) se esconden (`DE_LA_RONDA`, `ponerPestanasDeLaRonda()`), la
-  página abre «Árbitros y mesas» aunque se pida `#ronda`, y una línea (`#pestanas-nota`) dice que
-  vuelven solas con el primer enlace. En «Árbitros y mesas» se esconde también lo que actúa sobre las
-  tablets (códigos en papel, modo concentración, «¿Dónde juega?»). Se quedan Torneos, Respaldo, Fair
-  Play, Transmisión y Plano: ahí se prepara el próximo evento (encargados, tableros, plano). Las
-  flechas del teclado saltan las pestañas escondidas, y mientras no se lean los torneos
-  (`tnrsAbiertos` nulo) no se esconde nada. Vale igual en «Modo ensayo»: sin enlaces de prueba, la
-  ronda no sale. El doble arma ese estado con `?sinevento=1`, y lo revisa
+- **La Mesa sin evento en curso: todas las pestañas se ven siempre.** Antes (9/12) las de la ronda
+  («Ronda en curso», «Avisos», «Control de tiempos», «Planillas y Drive», «Lo que anotan») se
+  escondían sin ningún enlace en el evento, porque eran tablas vacías. Por pedido del dueño ya no se
+  esconden: se ven siempre, con su mensaje vacío, y la línea `#pestanas-nota` explica que se llenan
+  con el primer enlace de «Árbitros y mesas». Lo que actúa sobre las tablets (códigos en papel, modo
+  concentración, «¿Dónde juega?») sí se esconde mientras no haya enlaces (`ponerPestanasDeLaRonda()`).
+  Las flechas del teclado recorren las once pestañas. El doble arma el estado sin enlaces con
+  `?sinevento=1`, y lo revisa
   `verificar-centroamericano-mesas-pagina.js`.
 - **Los QR llevan la marca de Ajedrez Integral** (`QrSvg.dibujar(texto, etiqueta, { marca: true })`:
   corrección de errores H y el caballo al centro, 22 % del lado). La hoja «Imprimir los QR» arma
@@ -21687,6 +21712,19 @@ creó la página (`/api/broadcast/round/{id}/push`, directo, como el pareo).
     misma casilla en la partida, dada vuelta si las blancas juegan del otro
     lado. Tampoco es una «partida trabada» en los avisos de la sala mientras
     el rey está puesto.
+  - **Anotando a mano, el rey no cuenta** (`reyPuesto` contesta que no si la
+    partida está `aMano()`). El tablero se queda con las piezas donde
+    estaban, así que un rey que se anota a mano fuera de la casilla (6. Rf4
+    con el rey de verdad en e4) dejaba en el tablero «un rey que no está en
+    la partida»: salía el panel, el foco se iba a su «Categoría» a mitad de
+    anotar y el Enter de la jugada siguiente caía en el panel, no en
+    «Anotar». En el CI del 16/12/2026 se vio como «Dh5» sin respuesta
+    («Anotada: 6. Rf4.» seguía en pantalla): pasaba solo cuando el panel se
+    abría justo entre el foco y el Enter de la prueba, por eso casi siempre
+    salía bien. Recorriendo la sala habría sido peor: ese rey asignaba el
+    tablero a la mesa que tocaba. `verificar-pareo-dgt-lector.js` espera
+    1,5 s después de anotar y comprueba que el panel no sale y el foco sigue
+    en la jugada.
   - Avisa una vez cada vez que se pone: quitarlo y volver a ponerlo avisa
     otra vez, también si pasa entre dos lecturas (el rey levantado de esa
     casilla en los cambios). Texto oscuro sobre el naranja: 6,5:1.
