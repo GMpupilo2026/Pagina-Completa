@@ -55,6 +55,23 @@
   const DIAS_AVISO = 7;
   const FRESCO_MS = 5 * 60 * 1000;
   const CLAVE = "acceso_vigente_v1";
+  // Lo que cuesta renovar y adónde se paga: el SINPE Móvil y el WhatsApp del
+  // comprobante son el mismo número. Sale SOLO a los alumnos de estos
+  // paquetes (los seis que vencieron el 15/12/2026 y se alargaron al 20/12):
+  // MEP, ADAPZ, POCOCI… tienen otro precio y otro contacto, y no deben ver
+  // este SINPE. mi_acceso() trae el nombre del paquete (vigente o vencido).
+  const PAGO = { anual: "₡20.000", mensual: "₡3.000", sinpe: "83092291", sinpeVisible: "8309-2291" };
+  const PAQUETES_CON_COSTO = new Set([
+    "CCDR San José 2026",
+    "UNED 2026",
+    "Campeones Colegiales Medio Juego 2026",
+    "Campeones Colegiales Finales 2026",
+    "Campeones Colegiales Aperturas 2026",
+    "Alumnos particulares 2026",
+  ]);
+  function conCosto(a) {
+    return !!a && PAQUETES_CON_COSTO.has(a.paquete);
+  }
 
   function recordado(uid) {
     try {
@@ -164,6 +181,17 @@
       p.append(". Tu progreso no se pierde: queda guardado en tu cuenta.");
       return p;
     }
+    if (modo === "renovar") {
+      // El costo y adónde pagar, para el alumno de uno de PAQUETES_CON_COSTO
+      // que se venció o está por vencer: sin esto la franja solo decía
+      // «escríbenos», y cada uno tenía que preguntar cuánto era y cómo se
+      // pagaba. Los demás paquetes siguen con el «escríbenos» de siempre.
+      const waPago = waDe(PAGO.sinpe);
+      p.append("El costo es de " + PAGO.anual + " al año o " + PAGO.mensual + " por mes. Puedes pagarlo por SINPE Móvil al " + PAGO.sinpeVisible + " y, cuando pagues, ");
+      p.append(enlace(waPago + "?text=" + encodeURIComponent("Hola, ya pagué el acceso a la Academia. Les envío el comprobante para habilitar mi cuenta."), "envía el comprobante por WhatsApp a ese mismo número", true));
+      p.append(" para habilitar tu cuenta. Tu progreso no se pierde: queda guardado en tu cuenta.");
+      return p;
+    }
     if (wa) {
       p.append("Para renovarlo, ");
       const a = document.createElement("a");
@@ -199,7 +227,10 @@
   }
 
   function modoDe(a) {
-    return a.motivo === "prueba_vencida" ? "prueba" : a.motivo === "temporal_vencida" ? "temporal" : "";
+    if (a.motivo === "prueba_vencida") return "prueba";
+    if (a.motivo === "temporal_vencida") return "temporal";
+    if (a.motivo === "vencido" && conCosto(a)) return "renovar";
+    return "";
   }
 
   function tapar(a, wa) {
@@ -617,7 +648,7 @@
       }
       if (enPanel() && a.exigido && a.motivo === "paquete" && typeof a.dias === "number" && a.dias <= DIAS_AVISO) {
         const cuando = a.dias === 0 ? "hoy" : a.dias === 1 ? "mañana" : "en " + a.dias + " días (el " + fecha(a.hasta) + ")";
-        franja("Tu acceso a la Academia vence " + cuando + ".", await whatsapp(sb), false);
+        franja("Tu acceso a la Academia vence " + cuando + ".", await whatsapp(sb), false, conCosto(a) ? "renovar" : "");
       }
       return;
     }
