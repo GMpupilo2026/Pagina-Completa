@@ -3287,6 +3287,40 @@ apagado con su porqué, un solo clásico, el motivo obligatorio, lo que se
 manda a cada función, el aviso de cuánto cambió el monto (y el de SICOP, sin
 pedir comprobante) y que después del 20 los clásicos ya no se agregan.
 
+#### Las delegaciones, juntas y con su resumen (16/12/2026)
+
+Pedido del dueño: «a todos los que se inscriben por delegación, hacerlos en
+grupos para poder identificarlos más fácil y hacerme un resumen total por
+delegación con montos, hospedajes, parqueos». En `metropolitano-inscritos.html`;
+la cuenta es una sola, `js/metropolitano-delegaciones.js`.
+
+- **Una delegación es su envío y los que se le agregaron después**: la clave es
+  `agregado_a || grupo`, la misma de la cifra «Delegaciones». Cuentan las
+  inscripciones activas. El nombre y el delegado salen del envío original.
+- **«Resumen por delegación»** (la sección `#delegaciones`, debajo de las
+  normas): una fila por delegación, por nombre, con el delegado (código y
+  teléfono), las personas por rol y por torneo, el total en dólares y colones
+  (el `monto_usd`/`monto_crc` que ya quedó en cada fila: con la licencia, el
+  parqueo, la alimentación, el IVA y cualquier corrección a mano de tesorería),
+  lo verificado, lo por revisar y lo rechazado, si tesorería dio el visto bueno,
+  las licencias FCA (`licencia_crc`), el hospedaje en camas y noches-cama (cada
+  persona más sus `acompanantes`, por las noches entre `hospedaje_desde` y
+  `hospedaje_hasta`), la alimentación y el parqueo (vehículos, días, colones y
+  placas), y una fila de totales. **Nada se vuelve a calcular**: solo se suma
+  lo de las filas. El parqueo en colones es `parqueo_usd × tipo_cambio` de la
+  fila redondeado a ₡50 (se cobró exacto en colones, de ₡50 en ₡50; sin
+  redondear, la ida y vuelta por dólares daba ₡7 498 en vez de ₡7 500). «⬇ Resumen por delegación
+  (CSV)» trae lo mismo, cada cifra en su columna.
+- **«Agrupar la lista: Por delegación»**, al lado del conteo de la lista: un
+  título por delegación con sus personas, el delegado, el total y cómo va el
+  pago (de la delegación entera; si un filtro esconde a alguien, lo dice); el
+  delegado primero y después por rol y apellidos. Las inscripciones sueltas van
+  al final, plegadas. «Ver en la lista», en el resumen, agrupa y lleva el foco
+  al título de esa delegación.
+- Verificador: `verificar-metropolitano-delegaciones.js` (con un doble: una
+  delegación con un agregado y una anulada, otra con un delegado que no juega
+  y una suelta). Se rompió a propósito contando las anuladas, y saltó.
+
 #### ¿Quién viene?
 
 - Una ficha en la página del torneo con los jugadores de cada torneo, por Elo,

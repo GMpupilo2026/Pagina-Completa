@@ -42,6 +42,9 @@
 
             <section id="normas" class="mb-6" aria-label="Titulados y normas"></section>
 
+            <!-- Las delegaciones juntas, con su resumen: js/metropolitano-delegaciones.js. -->
+            <section id="delegaciones" class="mb-6" aria-label="Resumen por delegación"></section>
+
             <div class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 flex flex-wrap items-end gap-3">
                 <button type="button" id="filtros-boton" aria-expanded="false" aria-controls="filtros-caja" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Filtros <span id="filtros-cuenta" class="font-normal"></span> <span aria-hidden="true">▾</span></button>
                 <div id="filtros-caja" class="hidden w-full flex flex-wrap items-end gap-3">
@@ -60,7 +63,10 @@
                 <button type="button" id="imprimir-gafetes" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🖨️</span> Gafetes para imprimir (PDF, hoja carta)</button>
                 <button type="button" id="bajar-chess-results" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇ Jugadores para Swiss-Manager (Excel, una hoja por torneo)</button>
             </div>
-            <p id="estado" class="text-sm text-brand-500 dark:text-brand-300 mb-2" role="status" aria-live="polite"></p>
+            <div class="flex flex-wrap items-end justify-between gap-3 mb-2">
+                <p id="estado" class="text-sm text-brand-500 dark:text-brand-300" role="status" aria-live="polite"></p>
+                <div><label for="f-vista" class="block text-xs font-semibold mb-1">Agrupar la lista</label><select id="f-vista" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="">Por sección (jugadores, entrenadores…)</option><option value="delegacion">Por delegación</option></select></div>
+            </div>
             <div class="overflow-x-auto bg-white dark:bg-brand-900 rounded-2xl shadow-md">
                 <table class="w-full text-sm">
                     <caption class="sr-only">Inscripciones al Metropolitano 2026</caption>
@@ -253,6 +259,7 @@
     <script src="js/metropolitano-torneos-cambio.js"></script>
     <script src="js/metropolitano-alimentacion.js"></script>
     <script src="js/metropolitano-balance.js"></script>
+    <script src="js/metropolitano-delegaciones.js"></script>
     <script src="js/metropolitano-inscritos.js"></script>
     <script src="js/metropolitano-menu-admin.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>

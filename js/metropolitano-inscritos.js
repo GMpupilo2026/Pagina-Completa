@@ -596,10 +596,13 @@
 
   function pintar() {
     cifras();
+    window.MetropolitanoDelegaciones.pintar($("delegaciones"), filas, { csv, verEnLista: verDelegacionEnLista });
     const lista = visibles();
     const n = (k) => (k === 1 ? "1 inscripción" : k + " inscripciones");
     $("estado").textContent = lista.length === filas.length ? n(lista.length) + "." : lista.length + " de " + n(filas.length) + ".";
     const tb = $("filas"); tb.textContent = "";
+    // Con «Agrupar la lista: Por delegación», cada delegación junta bajo su título.
+    if ($("f-vista").value === "delegacion") { pintarPorDelegacion(lista, tb); return; }
     // Separadas en grupos, cada uno con su título (pedido del dueño, 5/12/2026):
     // los jugadores listos, los que tienen algo pendiente y los que no juegan.
     SECCIONES.forEach((sec) => {
@@ -624,6 +627,61 @@
       }
       suyas.forEach((x) => filaDe(x, tb));
     });
+  }
+
+  /* La lista por delegación (pedido del dueño, 16/12/2026: «hacerlos en grupos
+     para poder identificarlos más fácil»). Cada delegación lleva un título con
+     sus personas, su delegado, su total y cómo va su pago (de la delegación
+     entera, aunque un filtro esconda a alguien); adentro, el delegado primero y
+     después por rol y apellidos. Las inscripciones sueltas van al final,
+     plegadas. La cuenta es la de js/metropolitano-delegaciones.js. */
+  const ORDEN_ROL = ["jugador", "entrenador", "delegado", "arbitro", "acompanante"];
+  function pintarPorDelegacion(lista, tb) {
+    const D = window.MetropolitanoDelegaciones;
+    const resumen = new Map(D.resumir(filas).map((r) => [r.clave, r]));
+    const grupos = new Map();
+    lista.forEach((x) => { const k = D.clave(x) || ""; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(x); });
+    const nombre = (k) => (resumen.get(k) || {}).nombre || (grupos.get(k).find((x) => x.delegacion) || {}).delegacion || "Sin nombre";
+    const claves = [...grupos.keys()].filter(Boolean).sort((a, b) => nombre(a).localeCompare(nombre(b), "es", { sensitivity: "base" }));
+    const orden = (x) => (x.es_delegado ? "0" : "1") + String(ORDEN_ROL.indexOf(x.rol) + 1) + (x.apellidos || "") + " " + (x.nombre || "");
+    const titulo = (texto, datos, clase) => {
+      const cab = document.createElement("tr"); Object.assign(cab.dataset, datos);
+      const th = document.createElement("th"); th.colSpan = 6; th.scope = "colgroup"; th.tabIndex = -1;
+      th.className = "px-3 py-2 text-left text-sm font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 " + clase;
+      th.textContent = texto; cab.append(th); tb.append(cab); return th;
+    };
+    claves.forEach((k) => {
+      const r = resumen.get(k), suyas = grupos.get(k).slice().sort((a, b) => orden(a).localeCompare(orden(b), "es"));
+      const th = titulo(r ? D.tituloLista(r) : nombre(k) + " (" + suyas.length + ")", { delegacion: k },
+        "bg-brand-100 text-brand-800 dark:bg-brand-800 dark:text-brand-100 border-t-4 border-brand-300 dark:border-brand-600");
+      th.id = "delegacion-" + k;
+      if (r && suyas.length < r.personas) {
+        const s = document.createElement("span"); s.className = "block text-xs font-normal";
+        s.textContent = "Se ven " + suyas.length + " de " + r.personas + " por los filtros."; th.append(s);
+      }
+      suyas.forEach((x) => filaDe(x, tb));
+    });
+    const sueltas = grupos.get("") || [];
+    if (sueltas.length) {
+      const abierta = abiertas.has("sueltas");
+      const th = titulo("Inscripciones sueltas, sin delegación (" + sueltas.length + ")", { seccion: "sueltas" }, "bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-100");
+      const b = document.createElement("button"); b.type = "button";
+      b.className = "ml-3 text-xs font-semibold underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+      b.setAttribute("aria-expanded", abierta ? "true" : "false");
+      b.setAttribute("aria-label", (abierta ? "Ocultar" : "Mostrar") + " las inscripciones sueltas");
+      b.textContent = abierta ? "Ocultar" : "Mostrar";
+      b.addEventListener("click", () => { if (abiertas.has("sueltas")) abiertas.delete("sueltas"); else abiertas.add("sueltas"); pintar(); });
+      th.append(b);
+      if (abierta) sueltas.slice().sort((a, b) => a.numero - b.numero).forEach((x) => filaDe(x, tb));
+    }
+  }
+  // «Ver en la lista», desde el resumen: agrupa por delegación y lleva a su título.
+  function verDelegacionEnLista(r) {
+    $("f-vista").value = "delegacion";
+    pintar();
+    const th = document.getElementById("delegacion-" + r.clave);
+    if (!th) { window.Avisos.avisar("Los filtros de la lista esconden a toda la delegación " + r.nombre + "."); return; }
+    th.scrollIntoView({ block: "center" }); th.focus({ preventScroll: true });
   }
 
   const abiertas = new Set();
@@ -888,6 +946,7 @@
   };
   $("filtros-boton").addEventListener("click", () => ponerFiltros($("filtros-caja").classList.contains("hidden")));
   IDS_FILTROS.forEach((id) => $(id).addEventListener("input", () => { pintar(); cuentaFiltros(); }));
+  $("f-vista").addEventListener("input", () => pintar());
   cuentaFiltros();
 
   /* ===================== Para Swiss-Manager / chess-results ===================== */
