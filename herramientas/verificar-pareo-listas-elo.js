@@ -50,6 +50,10 @@ const busquedaFide = `<div id="tabs" class="ui-tabs ui-corner-all ui-widget ui-w
   fideFila("6539645", "Angulo Cubero, Jovel Javier", " ", "", "", "", "1999") +
   fideFila("6501435", "Angulo Cubero, Oscar", "FM", "2152", "2095", "2154", "1989") +
   `</tbody></table></div></div>`;
+// Una jugadora con el título general y el femenino: FIDE los escribe juntos.
+const busquedaDosTitulos = `<table id="table_results"><tbody>` +
+  fideFila("3501418", "Arribas Robaina, Maritza", "WGM WGM", "2254", "2148", "2199", "1971") +
+  fideFila("99000002", "Prueba Dostitulos, Eva", "IM WGM", "2400", "", "", "1990") + `</tbody></table>`;
 // Lo que contesta cuando no encuentra a nadie.
 const fideNadie = `<div id="tabs"><div>\r\n\t\t\t\t\t&nbsp;&nbsp;&nbsp;0 record(s) found. \r\n\t\t</div></div>`;
 
@@ -74,11 +78,12 @@ const r = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warni
   process.stdout.write(JSON.stringify({
     fide: m.leerBusquedaFide(casos.busquedaFide),
     fideNadie: m.leerBusquedaFide(casos.fideNadie),
+    dosTitulos: m.leerBusquedaFide(casos.busquedaDosTitulos),
     fideRaro: m.leerBusquedaFide("<html><body>Service unavailable</body></html>"),
     nacional: m.leerListaNacionalCompleta(casos.listaNacional),
     nacionalVacia: m.leerListaNacionalCompleta("<html><body><p>0 jugadores</p></body></html>"),
   }));
-`, JSON.stringify({ busquedaFide, fideNadie, listaNacional })], { cwd: RAIZ, encoding: "utf8" });
+`, JSON.stringify({ busquedaFide, busquedaDosTitulos, fideNadie, listaNacional })], { cwd: RAIZ, encoding: "utf8" });
 if (r.status !== 0) {
   console.error("No se pudo cargar leer-listas.ts:\n" + (r.stderr || r.stdout));
   process.exit(1);
@@ -95,6 +100,8 @@ ok(oscarF.sexo === "" && oscarF.nacional === null, "lo que FIDE no dice (sexo, E
 const jovel = x.fide.filas.find((f) => f.fideId === "6539645") || {};
 ok(jovel.estandar === null && jovel.rapido === null && jovel.blitz === null, "una celda sin rating es null, no 0: " + JSON.stringify(jovel));
 ok(jovel.titulo === "", "sin título es vacío: " + JSON.stringify(jovel));
+const maritza = x.dosTitulos.filas.find((f) => f.fideId === "3501418") || {}, eva = x.dosTitulos.filas.find((f) => f.fideId === "99000002") || {};
+ok(maritza.titulo === "WGM" && eva.titulo === "IM", "con el título general y el femenino juntos («WGM WGM», «IM WGM») queda el más alto: " + JSON.stringify([maritza, eva]));
 ok(x.fideNadie.total === 0 && x.fideNadie.filas.length === 0, "«0 record(s) found» es una lista vacía: " + JSON.stringify(x.fideNadie));
 ok(x.fideRaro.filas.length === 0 && x.fideRaro.total === null, "una página que no es la búsqueda no da filas ni un total inventado: " + JSON.stringify(x.fideRaro));
 
