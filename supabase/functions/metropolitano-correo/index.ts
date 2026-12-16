@@ -46,7 +46,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { envioFallido, motivoNoLlego } from "./envio-resend.ts";
-import { CONTACTO, correoEncuesta, correoEnlace, correoListo, correoLicencia, correoPago, correoPendientes, correoPrevio, correosDeEnvio, porEnvio, type Correo, type Envio, type Fila } from "./correo.ts";
+import { CONTACTO, codigoDe, correoEncuesta, correoEnlace, correoListo, correoLicencia, correoPago, correoPendientes, correoPrevio, correosDeEnvio, porEnvio, type Correo, type Envio, type Fila } from "./correo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -87,7 +87,7 @@ async function mandar(apiKey: string, c: Correo): Promise<string | null> {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: DE, to: [c.para], reply_to: CONTACTO, subject: c.asunto, html: c.html, text: c.texto }),
+      body: JSON.stringify({ from: DE, to: [c.para], reply_to: CONTACTO, subject: c.asunto, html: c.html, text: c.texto, ...(c.adjuntos && c.adjuntos.length ? { attachments: c.adjuntos } : {}) }),
     });
     const r = await res.json().catch(() => ({}));
     if (!res.ok) return "Resend no lo aceptó (" + res.status + "): " + String(r?.message ?? "").slice(0, 160);
@@ -279,8 +279,22 @@ Deno.serve(async (req) => {
         if (c) correos = [c];
       } else if (tipo === "listo") {
         // «Todo listo» (desde el 12/12/2026): solo si ya no falta nada en ninguna persona del envío.
-        const c = correoListo(filasM, token);
-        if (c) correos = [c];
+        // Los gafetes digitales (desde el 16/12/2026): los arma la lista de inscritos y llegan en
+        // base64, uno por persona del envío. Solo se aceptan PDF de personas de ESTE envío.
+        const gaf = Array.isArray(body.gafetes) ? body.gafetes.slice(0, 80) : [];
+        const adjuntos: { filename: string; content: string }[] = [];
+        let total = 0;
+        for (const g of gaf) {
+          const x = filasM.find((y) => y.id === String(g?.id ?? ""));
+          const pdf = String(g?.pdf ?? "");
+          if (!x || !pdf.startsWith("JVBER") || !/^[A-Za-z0-9+/]+=*$/.test(pdf)) return json({ ok: false, error: "Un gafete adjunto no es válido." }, 400);
+          total += pdf.length;
+          if (total > 35_000_000) return json({ ok: false, error: "Los gafetes pesan demasiado para un solo correo." }, 400);
+          const nombre = (x.nombre + " " + x.apellidos).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 .-]+/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+          adjuntos.push({ filename: "Gafete " + codigoDe(x) + " - " + nombre + ".pdf", content: pdf });
+        }
+        const c = correoListo(filasM, token, adjuntos.length);
+        if (c) correos = [{ ...c, adjuntos }];
         else return json({ ok: false, error: "Todavía falta algo en esta inscripción: no se puede mandar «todo listo»." }, 400);
       } else if (tipo === "pendientes") { const c = correoPendientes(filasM, token); if (c) correos = [c]; }
       else if (tipo === "enlace") { const c = token ? correoEnlace(filasM, token) : null; if (c) correos = [c]; }

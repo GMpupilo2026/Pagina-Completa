@@ -124,6 +124,8 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   cierto("correos: ninguno pide imprimir el gafete o llevarlo en el celular, y todos dicen llegar 30 minutos antes a la mesa de acreditación",
     correosLlegada.every((c) => !/impreso o en el celular|Lleva tu gafete/.test(c.texto + c.html) && /al menos 30 minutos antes de tu primera ronda: en la mesa de acreditación te entregamos tu credencial/.test(c.texto + c.html)),
     correosLlegada.map((c) => c.asunto));
+  cierto("correo «todo listo»: con gafetes adjuntos lo dice, y sin ellos no", /Van adjuntos los 3 gafetes digitales/.test(C.correoListo(listoOk, "cd".repeat(32), 3).html)
+    && /Va adjunto tu gafete digital/.test(C.correoListo(listoOk, null, 1).texto) && !/adjunto/i.test(listo.texto), listo.texto);
   cierto("correo «todo listo»: con parqueo, pide llegar todavía más temprano por la entrada de vehículos", /Si vienes con parqueo, llega todavía más temprano/.test(listo.texto), listo.texto);
   igual("correo «todo listo»: no sale si alguien no está aceptado o le falta algo", C.correoListo([Object.assign({}, ana, { aceptada: true, pendientes: ["foto"] }), Object.assign({}, pedro, { aceptada: true })], "cd".repeat(32)), null);
   igual("correo «todo listo»: no sale si una persona del envío no está aceptada", C.correoListo([Object.assign({}, ana, { aceptada: true }), Object.assign({}, pedro, { aceptada: false })], "cd".repeat(32)), null);
@@ -2501,7 +2503,18 @@ const FILAS_FIDE = [
     await a.locator("#filas details button", { hasText: "✉️ Enviar correo" }).first().click();
     await a.getByRole("button", { name: "Enviar el correo", exact: true }).click();
     await a.waitForFunction(() => /le llegó a ana@ejemplo\.com/.test(document.body.textContent));
-    igual("«✉️ Enviar correo» le pide a la función la confirmación de esa inscripción, solo a quien la mandó", reenvio, { accion: "mandar", id: "11111111-1111-1111-1111-111111111111", tipo: "confirmacion", a: "envio", otro: "" });
+    igual("«✉️ Enviar correo» le pide a la función la confirmación de esa inscripción, solo a quien la mandó", reenvio, { accion: "mandar", id: "11111111-1111-1111-1111-111111111111", tipo: "confirmacion", a: "envio", otro: "", gafetes: [] });
+    // «Todo listo» lleva el gafete digital de cada persona, armado acá en PDF (pedido del dueño, 16/12/2026).
+    reenvio = null;
+    // La lista se vuelve a pintar después de mandar: la ficha se cierra.
+    if (!(await a.locator("#filas details").first().evaluate((d) => d.open))) await a.locator("#filas details summary").first().click();
+    await a.locator("#filas details button", { hasText: "✉️ Enviar correo" }).first().click();
+    await a.locator("select").filter({ has: a.locator('option[value="listo"]') }).selectOption("listo");
+    await a.getByRole("button", { name: "Enviar el correo", exact: true }).click();
+    for (let i = 0; i < 100 && !reenvio; i++) await a.waitForTimeout(100);
+    cierto("«Todo listo» manda el gafete digital de la persona, en PDF, para adjuntarlo",
+      !!reenvio && reenvio.tipo === "listo" && reenvio.gafetes.length === 1 && reenvio.gafetes[0].id === "11111111-1111-1111-1111-111111111111"
+      && Buffer.from(reenvio.gafetes[0].pdf, "base64").subarray(0, 5).toString() === "%PDF-", reenvio && Object.assign({}, reenvio, { gafetes: (reenvio.gafetes || []).map((g) => ({ id: g.id, largo: g.pdf.length })) }));
     await a.waitForFunction(() => document.querySelectorAll("#parq-dias li").length === 5);
     cierto("el parqueo dice su precio por día en colones y cuántos espacios hay apartados cada día", /₡1\s?500 por día \(\$3\.26\), carro o moto; 1 espacios por día/.test(await a.textContent("#parq-estado"))
       && (await a.locator("#parq-dias li").allTextContents()).map((t) => /1 de 1 · lleno/.test(t) ? "lleno" : /0 de 1 · quedan 1/.test(t) ? "libre" : t).join() === "lleno,libre,lleno,libre,libre",
