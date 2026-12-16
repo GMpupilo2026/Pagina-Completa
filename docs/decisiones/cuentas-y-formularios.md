@@ -3382,6 +3382,14 @@ detalle línea por línea y el formulario para anotar.
   (inscripción n.º 155) entra sin cobrar: está en `SIN_HONORARIO`, por el id
   de su inscripción, y solo se le cuentan las comidas; la línea «Sin cobrar»
   lo dice con su nombre.
+- **El árbitro principal es distinto** (pedido del dueño, 16/12/2026: «al ser
+  el principal es diferente»): Oscar Angulo Cubero cobra **₡800 000**, que le
+  paga la federación, y la organización le da **las tres comidas de cada
+  día**, como a un extranjero. Va en `ARBITRO_PRINCIPAL` **por su ID FIDE**
+  (6501435) y no por el id de su inscripción, porque se escribió antes de
+  inscribirlo. Sale en su propia línea («Árbitro principal (…) × ₡800 000»),
+  no se cuenta entre los nacionales de ₡180 000, y entra en la línea de
+  desayunos y cenas («… y el árbitro principal»).
 - **Los pagos por revisar no cuentan en el saldo** hasta verificarlos: se dice
   aparte cuánto quedaría si se verifican (sin su IVA).
 - **Lo demás se anota a mano** en `public.metropolitano_movimientos`

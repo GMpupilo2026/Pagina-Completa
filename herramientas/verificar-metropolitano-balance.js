@@ -9,7 +9,8 @@
  *     torneos y el IVA salen; los árbitros salen con sus honorarios (₡180 000
  *     el nacional, $250 el extranjero) y las comidas de Angie (el almuerzo a
  *     todos; desayuno y cena a los extranjeros), Jean Quesada sin honorario
- *     pero con su almuerzo, y el que no dice de dónde
+ *     pero con su almuerzo, el árbitro principal (por su ID FIDE) con sus
+ *     ₡800 000 y las tres comidas, y el que no dice de dónde
  *     viene se juzga por el país donde vive; lo por revisar no cuenta en el saldo, solo en la
  *     línea de «si se verifican»;
  *   - el saldo en rojo con «Faltan $X» escrito, y en verde con «Cubierto»;
@@ -43,11 +44,13 @@ const INSCRIPCIONES = [
   ins({ id: "i6", numero: 6, nombre: "Iris", rol: "arbitro", torneos: [], clasico: null, pais_residencia: "Panamá" }),
   // Jean Carlo Quesada entra sin cobrar: sin honorario, con el almuerzo.
   ins({ id: "8a92d189-a688-41a8-846d-342fdf1131e4", numero: 7, nombre: "Jean Carlo", apellidos: "Quesada Arauz", rol: "arbitro", torneos: [], clasico: null, origen: "cr" }),
+  // El árbitro principal (por su ID FIDE): ₡800 000 y las tres comidas de cada día.
+  ins({ id: "i8", numero: 8, nombre: "Oscar", apellidos: "Angulo Cubero", rol: "arbitro", torneos: [], clasico: null, origen: "cr", fide_id: "6501435", sin_fide: false }),
 ];
 // Los árbitros a ₡500 el dólar: 1 nacional que cobra (₡180 000 = $360), 1 que
-// no cobra (Jean) y 2 extranjeros ($500); 4 × 5 almuerzos × ₡3000 = $120; a los 2 extranjeros, 5 desayunos ×
-// ₡2500 y 4 cenas × ₡3000 = $98.
-const ARBITROS = 360 + 500 + 120 + 98;
+// no cobra (Jean), 2 extranjeros ($500) y el principal (₡800 000 = $1600); 5 × 5 almuerzos × ₡3000 = $150;
+// a los 2 extranjeros y al principal, 5 desayunos × ₡2500 y 4 cenas × ₡3000 = $147.
+const ARBITROS = 360 + 500 + 1600 + 150 + 147;
 // Los premios de las bases: A 2200, B 1350, U14 610, Blitz 900.
 const PREMIOS = 2200 + 1350 + 610 + 900;
 const FIJOS = PREMIOS + ARBITROS;
@@ -87,9 +90,10 @@ const FIJOS = PREMIOS + ARBITROS;
     cierto("ingresos: lo cobrado y verificado ($213.00), sin lo por revisar", /Ingresos\$213\.00/.test(t), t);
     cierto("gastos: los premios, los árbitros y el IVA ($" + (FIJOS + 13) + ".00)", t.includes("Gastos$" + (FIJOS + 13) + ".00"), t);
     cierto("los honorarios de los árbitros, cada uno en su moneda", t.includes("1 árbitro nacional × ₡180") && t.includes("$360.00") && t.includes("2 árbitros extranjeros × $250.00") && t.includes("$500.00"), t);
-    cierto("los almuerzos de Angie para todos los árbitros", t.includes("Almuerzos de Angie para 4 árbitros: 5 días × ₡3") && t.includes("$120.00"), t);
+    cierto("los almuerzos de Angie para todos los árbitros", t.includes("Almuerzos de Angie para 5 árbitros: 5 días × ₡3") && t.includes("$150.00"), t);
     cierto("Jean Quesada no cobra honorario y se dice", t.includes("Sin cobrar (solo las comidas): Jean Carlo Quesada Arauz"), t);
-    cierto("desayunos y cenas solo para los extranjeros", t.includes("Desayunos y cenas de Angie para 2 árbitros extranjeros: 5 desayunos × ₡2") && t.includes("4 cenas") && t.includes("$98.00"), t);
+    cierto("el árbitro principal, con su honorario propio y no como nacional", t.includes("Árbitro principal (Oscar Angulo Cubero) × ₡800") && t.includes("$1600.00") && t.includes("1 árbitro nacional ×"), t);
+    cierto("desayunos y cenas para los extranjeros y el principal", t.includes("Desayunos y cenas de Angie para 2 árbitros extranjeros y el árbitro principal: 5 desayunos × ₡2") && t.includes("4 cenas") && t.includes("$147.00"), t);
     const falta = FIJOS + 13 - 213;
     igual("el saldo, en rojo", await saldo().getAttribute("data-balance"), "faltan");
     cierto("y dice cuánto falta, escrito", t.includes("Faltan $" + falta + ".00 para cubrirlo todo"), t);
