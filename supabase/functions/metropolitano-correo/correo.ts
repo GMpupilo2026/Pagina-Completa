@@ -52,6 +52,12 @@ const PAGINA = "https://ajedrez-integral.com/metropolitano-2026";
 export const enlaceCorregir = (token?: string | null) => (token ? "https://ajedrez-integral.com/metropolitano-mi-inscripcion.html#t=" + token : "");
 export const CONTACTO = "metropolitano@fcacostarica.com";
 const WHATSAPP = "https://chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV";
+// La llegada (pedido del dueño, 16/12/2026): el gafete no se imprime ni se lleva en el celular,
+// la organización lo entrega en la mesa de acreditación; por eso hay que llegar antes. Y quien
+// trae parqueo, todavía antes: la fila para entrar al Estadio puede atrasarse.
+const LLEGADA = "Llega al menos 30 minutos antes de tu primera ronda: en la mesa de acreditación te entregamos tu credencial.";
+const LLEGADA_PARQUEO = "Si vienes con parqueo, llega todavía más temprano: la entrada de vehículos al Estadio puede atrasarse y así no te afecta.";
+const llegadaDe = (filas: Fila[]) => filas.some((x) => x.parqueo) ? " " + LLEGADA_PARQUEO : "";
 const TORNEOS: Record<string, string> = { A: "Metropolitano A", B: "Metropolitano B", U14: "Metropolitano U14", BLITZ: "Metropolitano Blitz" };
 const ROLES: Record<string, [string, string]> = {
   jugador: ["Jugador", "Jugadora"], entrenador: ["Entrenador", "Entrenadora"],
@@ -176,8 +182,8 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
     + avisoHosp
     // Quien compra solo el parqueo no lleva gafete: entra con la placa.
     + (filas.every((x) => x.rol === "parqueo")
-      ? `<p style="margin:0 0 6px;font-size:14px;color:#243b53">El espacio queda apartado esos días cuando la organización verifica el pago. En la entrada del parqueo del Estadio Nacional se busca tu placa.</p>`
-      : `<p style="margin:0 0 6px;font-size:14px;color:#243b53">Lleva tu gafete, impreso o en el celular, el día del torneo: del 26 al 30 de diciembre en el Estadio Nacional, La Sabana.</p>`)
+      ? `<p style="margin:0 0 6px;font-size:14px;color:#243b53">El espacio queda apartado esos días cuando la organización verifica el pago. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse.</p>`
+      : `<p style="margin:0 0 6px;font-size:14px;color:#243b53">El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. ${esc(LLEGADA + llegadaDe(filas))}</p>`)
     + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
     + (enlace ? `<p style="margin:14px 0 6px;font-size:14px;color:#243b53">¿Algún dato está mal? Con este enlace corriges el teléfono, el correo, la emergencia, el viaje, las fechas del hospedaje y la alimentación, la foto o la placa, y subes otro comprobante. Guárdalo: es solo tuyo.</p>` + botonCorregir(enlace, "Corregir mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Si algún dato está mal o quieres corregir algo, responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
@@ -246,8 +252,8 @@ export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", no
   if (estado === "verificado") {
     asunto = "Pago verificado: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización verificó el pago " + quien + " (" + dinero(total) + "). La inscripción quedó lista.";
-    mas = filas.every((x) => x.rol === "parqueo") ? "Tu espacio de parqueo quedó apartado. En la entrada del parqueo del Estadio Nacional se busca tu placa."
-      : "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. Lleva tu gafete, impreso o en el celular.";
+    mas = filas.every((x) => x.rol === "parqueo") ? "Tu espacio de parqueo quedó apartado. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse."
+      : "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. " + LLEGADA + llegadaDe(filas);
   } else {
     asunto = "No pudimos verificar el pago: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización no pudo verificar el comprobante de pago " + quien + " (" + dinero(total) + ").";
@@ -322,10 +328,10 @@ export function correoPrevio(filas: Fila[], token?: string | null): Correo | nul
   const asunto = "Nos vemos en el Metropolitano 2026: lo que necesitas saber" + (p.delegacion ? " (delegación " + p.delegacion + ")" : "");
   const intro = "Hola, " + p.nombre + ": ya casi empieza el XLVII Torneo Internacional Metropolitano 2026, del 26 al 30 de diciembre en el Estadio Nacional (La Sabana, San José). Esto es lo de la inscripción" + (quien ? " " + quien : "") + ":";
   const llevar = [
-    "Lleva tu gafete, impreso o en el celular: con él entras y encuentras tu mesa.",
-    "Llega con tiempo: el tiempo de espera es de 30 minutos en los torneos clásicos y de 3 minutos en el blitz; después se pierde la partida.",
+    ...(act.every((x) => x.rol === "parqueo") ? [] : [LLEGADA]),
+    "El tiempo de espera es de 30 minutos en los torneos clásicos y de 3 minutos en el blitz; después se pierde la partida.",
     ...(hosp ? ["Hospedaje: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. Trae tu propia ropa de cama: sábanas, almohada, cobija o saco de dormir y toalla."] : []),
-    ...(parq ? ["Parqueo: en la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez."] : []),
+    ...(parq ? ["Parqueo: llega todavía más temprano, porque la entrada de vehículos al Estadio puede atrasarse. En la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez."] : []),
   ];
   const ul = (xs: string[]) => '<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">' + xs.map((c) => "<li>" + esc(c) + "</li>").join("") + "</ul>";
   const html = marco("Nos vemos en el Metropolitano 2026",
@@ -416,8 +422,8 @@ export function correoListo(filas: Fila[], token?: string | null): Correo | null
   const intro = "Hola, " + p.nombre + ": la organización revisó la inscripción " + quien + " y ya está completa. No falta nada: todo está listo para el torneo.";
   // Quien compra solo el parqueo no lleva gafete: entra con la placa (igual que en la confirmación).
   const mas = filas.every((x) => x.rol === "parqueo")
-    ? "Guarda este correo. El espacio queda apartado esos días. En la entrada del parqueo del Estadio Nacional se busca tu placa."
-    : "Guarda este correo. Lleva tu gafete (impreso o en el celular) el día del torneo: del 26 al 30 de diciembre en el Estadio Nacional, La Sabana.";
+    ? "Guarda este correo. El espacio queda apartado esos días. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse."
+    : "Guarda este correo. El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. " + LLEGADA + llegadaDe(filas);
   const html = marco("Todo listo · Metropolitano 2026",
     `<p style="margin:0 0 12px;font-size:15px;color:#243b53">${esc(intro)}</p>`
     + bloques.map((b) => `<div style="border:1px solid #d9e2ec;border-radius:12px;padding:12px 14px;margin:0 0 10px">`
