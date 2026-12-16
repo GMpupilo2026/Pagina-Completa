@@ -122,29 +122,20 @@
     // ------------------------------------------------------------- pestañas
 
     const PANELES = ["ronda", "avisos", "arbitros", "tiempos", "planillas", "claves", "respaldo", "registro", "fairplay", "transmision", "plano"];
-    // Las pestañas de la ronda solo sirven con árbitros: sin ningún enlace en el evento (antes de crearlos, o después de
-    // archivar los torneos) eran cinco pantallas de tablas vacías. Se esconden, y vuelven solas con el primer enlace
-    // (ver «La Mesa sin evento en curso»). Mientras no se lean los torneos (null) no se esconde nada.
-    const DE_LA_RONDA = ["ronda", "avisos", "tiempos", "planillas", "registro"];
+    // Todas las pestañas se ven siempre, también sin árbitros: sin enlaces en el evento, las de la ronda quedan con su
+    // mensaje vacío y una línea (#pestanas-nota) explica que se llenan con el primer enlace. Lo que actúa sobre las
+    // tablets (códigos en papel, modo concentración, «¿Dónde juega?») sí se esconde mientras no haya tablets.
     const sinArbitros = () => tnrsAbiertos !== null && !asignaciones.length;
-    const pestanaVisible = (p) => !(DE_LA_RONDA.includes(p) && sinArbitros());
     function ponerPestanasDeLaRonda() {
         const sin = sinArbitros();
-        DE_LA_RONDA.forEach((p) => { $("pest-" + p).hidden = sin; });
-        // Y en «Árbitros y mesas», lo que actúa sobre las tablets (códigos en papel, modo concentración, «¿Dónde juega?»).
         ["codigos-arbitros", "concentracion-todas", "todas-mesas-admin"].forEach((id) => { $(id).hidden = sin; });
         $("pestanas-nota").hidden = !sin;
-        // Solo si la página ya abrió una pestaña: al arrancar, la de la ronda viene abierta en el HTML, y saltar desde ahí
-        // reescribía el «#fairplay» de la dirección antes de que init() lo leyera (lo vio verificar-centroamericano-fair-play.js).
-        const abierta = panelAbierto && PANELES.find((p) => !$("panel-" + p).hidden);
-        if (abierta && !pestanaVisible(abierta)) abrirPanel("arbitros");
     }
 
     let panelAbierto = false;
     function abrirPanel(nombre, enfocar) {
         panelAbierto = true;
         if (!PANELES.includes(nombre)) nombre = "ronda";
-        if (!pestanaVisible(nombre)) nombre = "arbitros";
         for (const p of PANELES) {
             const sel = p === nombre;
             const b = $("pest-" + p);
@@ -162,7 +153,7 @@
         if (nombre === "transmision") window.CentroamericanoTransmision.cargar();
     }
     function teclaPestana(ev) {
-        const visibles = PANELES.filter(pestanaVisible); // las flechas saltan las pestañas escondidas
+        const visibles = PANELES; // las flechas recorren todas las pestañas
         const i = visibles.indexOf(ev.currentTarget.dataset.panel);
         const salto = { ArrowRight: 1, ArrowLeft: -1 }[ev.key];
         const j = salto ? (i + salto + visibles.length) % visibles.length : ev.key === "Home" ? 0 : ev.key === "End" ? visibles.length - 1 : null;

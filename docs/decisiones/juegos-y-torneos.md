@@ -11539,18 +11539,14 @@ resultado).
   recarga de cada minuto no la vuelve a cerrar: solo se abre o cierra sola cuando cambia el estado.
   `C.hace()` pasa a días después de 24 h. Lo revisan `verificar-centroamericano-mesas-pagina.js`
   (envejece las copias del doble con `window.__copias`) y `verificar-centroamericano-mesas.js`.
-- **La Mesa sin evento en curso: sin árbitros, las pestañas de la ronda no salen.** El 9/12, con todo
-  archivado salvo «Prueba - Electronicos» (un torneo sin un solo enlace), «Ronda en curso», «Avisos»,
-  «Control de tiempos», «Planillas y Drive» y «Lo que anotan» eran cinco pantallas de tablas vacías.
-  Todo lo que muestran sale de los árbitros, así que sin ningún enlace en el evento (`asignaciones`
-  vacío, ya acotado por `dentro()`) se esconden (`DE_LA_RONDA`, `ponerPestanasDeLaRonda()`), la
-  página abre «Árbitros y mesas» aunque se pida `#ronda`, y una línea (`#pestanas-nota`) dice que
-  vuelven solas con el primer enlace. En «Árbitros y mesas» se esconde también lo que actúa sobre las
-  tablets (códigos en papel, modo concentración, «¿Dónde juega?»). Se quedan Torneos, Respaldo, Fair
-  Play, Transmisión y Plano: ahí se prepara el próximo evento (encargados, tableros, plano). Las
-  flechas del teclado saltan las pestañas escondidas, y mientras no se lean los torneos
-  (`tnrsAbiertos` nulo) no se esconde nada. Vale igual en «Modo ensayo»: sin enlaces de prueba, la
-  ronda no sale. El doble arma ese estado con `?sinevento=1`, y lo revisa
+- **La Mesa sin evento en curso: todas las pestañas se ven siempre.** Antes (9/12) las de la ronda
+  («Ronda en curso», «Avisos», «Control de tiempos», «Planillas y Drive», «Lo que anotan») se
+  escondían sin ningún enlace en el evento, porque eran tablas vacías. Por pedido del dueño ya no se
+  esconden: se ven siempre, con su mensaje vacío, y la línea `#pestanas-nota` explica que se llenan
+  con el primer enlace de «Árbitros y mesas». Lo que actúa sobre las tablets (códigos en papel, modo
+  concentración, «¿Dónde juega?») sí se esconde mientras no haya enlaces (`ponerPestanasDeLaRonda()`).
+  Las flechas del teclado recorren las once pestañas. El doble arma el estado sin enlaces con
+  `?sinevento=1`, y lo revisa
   `verificar-centroamericano-mesas-pagina.js`.
 - **Los QR llevan la marca de Ajedrez Integral** (`QrSvg.dibujar(texto, etiqueta, { marca: true })`:
   corrección de errores H y el caballo al centro, 22 % del lado). La hoja «Imprimir los QR» arma
