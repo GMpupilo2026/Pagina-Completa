@@ -16,7 +16,10 @@
  *     los extranjeros además el desayuno y la cena. Los precios salen del menú
  *     (MetropolitanoAlimentacion); del desayuno, la opción más cara. Lo que va
  *     en colones se pasa a dólares al tipo de cambio de hoy, porque la cuenta
- *     cambia con cada árbitro que se inscribe.
+ *     cambia con cada árbitro que se inscribe. El árbitro principal, Oscar
+ *     Angulo Cubero (pedido del dueño, 16/12/2026), es distinto: la
+ *     federación le paga ₡800 000 y la organización le da las tres comidas
+ *     de cada día, como a un extranjero (ARBITRO_PRINCIPAL, por su ID FIDE).
  * Lo demás (el albergue, la comida del resto, un patrocinio) se anota a
  * mano en public.metropolitano_movimientos (solo administración; cada cambio
  * queda en la bitácora). Un monto en colones se pasa a dólares con el tipo de
@@ -71,18 +74,25 @@
      su inscripción: Jean Carlo Quesada Arauz, n.º 155 (pedido del dueño,
      10/12/2026). */
   const SIN_HONORARIO = ["8a92d189-a688-41a8-846d-342fdf1131e4"];
+  /* El árbitro principal: su honorario propio y las tres comidas de cada día
+     (pedido del dueño, 16/12/2026). Va por su ID FIDE, porque se inscribe
+     después de escribir esto y el id de la inscripción todavía no existe. */
+  const ARBITRO_PRINCIPAL = { fide_id: "6501435", honorario_crc: 800000 };
+  const esPrincipal = (x) => String(x.fide_id || "") === ARBITRO_PRINCIPAL.fide_id;
   const deAfuera = (x) => (x.origen ? x.origen === "fuera" : !/^costa rica$/i.test(String(x.pais_residencia || "")));
   function arbitros() {
     const arb = act.filter((x) => x.rol === "arbitro");
-    const gratis = arb.filter((x) => SIN_HONORARIO.includes(x.id));
-    const cobran = arb.filter((x) => !SIN_HONORARIO.includes(x.id));
-    const ext = arb.filter(deAfuera).length;
+    const principal = arb.filter(esPrincipal);
+    const gratis = arb.filter((x) => SIN_HONORARIO.includes(x.id) && !esPrincipal(x));
+    const cobran = arb.filter((x) => !SIN_HONORARIO.includes(x.id) && !esPrincipal(x));
+    const ext = arb.filter((x) => deAfuera(x) && !esPrincipal(x)).length;
     const extCobran = cobran.filter(deAfuera).length, nacCobran = cobran.length - extCobran;
     const crcAUsd = (crc) => crc / R.TIPO_CAMBIO;
     const n = (k, uno, varios) => k + " " + (k === 1 ? uno : varios);
     const out = [];
     if (nacCobran) out.push({ concepto: n(nacCobran, "árbitro nacional", "árbitros nacionales") + " × " + R.colones(HONORARIO_NACIONAL_CRC), usd: crcAUsd(nacCobran * HONORARIO_NACIONAL_CRC) });
     if (extCobran) out.push({ concepto: n(extCobran, "árbitro extranjero", "árbitros extranjeros") + " × " + R.dinero(HONORARIO_EXTRANJERO_USD), usd: extCobran * HONORARIO_EXTRANJERO_USD });
+    principal.forEach((x) => out.push({ concepto: "Árbitro principal (" + x.nombre + " " + x.apellidos + ") × " + R.colones(ARBITRO_PRINCIPAL.honorario_crc), usd: crcAUsd(ARBITRO_PRINCIPAL.honorario_crc) }));
     if (gratis.length) out.push({ concepto: "Sin cobrar (solo las comidas): " + gratis.map((x) => x.nombre + " " + x.apellidos).join(", "), usd: 0 });
     const A = window.MetropolitanoAlimentacion;
     if (!A || !arb.length) return out;
@@ -90,8 +100,10 @@
     const desayunos = A.DIAS.length, precioDesayuno = Math.max(...A.DESAYUNOS.map((d) => d.precio));
     out.push({ concepto: "Almuerzos de Angie para " + n(arb.length, "árbitro", "árbitros") + ": " + almuerzos + " días × " + R.colones(A.PRECIO_ALMUERZO),
       usd: crcAUsd(arb.length * almuerzos * A.PRECIO_ALMUERZO) });
-    if (ext) out.push({ concepto: "Desayunos y cenas de Angie para " + n(ext, "árbitro extranjero", "árbitros extranjeros") + ": " + desayunos + " desayunos × " + R.colones(precioDesayuno) + " y " + cenas + " cenas × " + R.colones(A.PRECIO_CENA),
-      usd: crcAUsd(ext * (desayunos * precioDesayuno + cenas * A.PRECIO_CENA)) });
+    const tresComidas = ext + principal.length;
+    const quienes = [ext ? n(ext, "árbitro extranjero", "árbitros extranjeros") : "", principal.length ? "el árbitro principal" : ""].filter(Boolean).join(" y ");
+    if (tresComidas) out.push({ concepto: "Desayunos y cenas de Angie para " + quienes + ": " + desayunos + " desayunos × " + R.colones(precioDesayuno) + " y " + cenas + " cenas × " + R.colones(A.PRECIO_CENA),
+      usd: crcAUsd(tresComidas * (desayunos * precioDesayuno + cenas * A.PRECIO_CENA)) });
     return out;
   }
 

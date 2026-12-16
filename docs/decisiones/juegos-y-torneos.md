@@ -5171,6 +5171,13 @@ el sexo.
   sexo, el «Ya está», el texto corto que no viaja y el aviso del freno.
   Se rompió a propósito (el Elo siempre del Estándar; el sexo dado vuelta) y
   saltó.
+- **El título general y el femenino vienen juntos** (16/12/2026): a la
+  jugadora que tiene los dos, FIDE le escribe «WGM WGM» o «IM WGM» en la
+  celda del título, y el lector solo reconocía un título suelto: la dejaba
+  sin título. En el Metropolitano, Maritza Arribas (WGM, que no paga) salía
+  cobrando la inscripción. Ahora se parte la celda en palabras y se queda el
+  título más alto, en el orden de `TITULOS`. Se rompió a propósito (volver a
+  pedir la celda entera) y saltó.
 
 
 #### El buscador de FIDE prueba varias regiones

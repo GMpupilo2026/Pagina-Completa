@@ -41,9 +41,13 @@ function desescapar(t: string) {
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 }
 
+/* FIDE escribe juntos el título general y el femenino de una jugadora que
+   tiene los dos: «WGM WGM», «IM WGM» (16/12/2026: Maritza Arribas, WGM,
+   llegaba sin título y el Metropolitano le cobraba la inscripción). Se queda
+   el más alto, en el orden de TITULOS. */
 function titulo(t: string) {
-  const x = String(t || "").trim().toUpperCase();
-  return TITULOS.includes(x) ? x : "";
+  const palabras = String(t || "").trim().toUpperCase().split(/\s+/);
+  return TITULOS.find((x) => palabras.includes(x)) || "";
 }
 
 /* ratings.fide.com/incl_search_l.php?search=…&simple=1: lo que pinta el
