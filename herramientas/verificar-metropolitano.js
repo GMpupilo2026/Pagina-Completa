@@ -2201,8 +2201,28 @@ const FILAS_FIDE = [
     await pqSolo.reload();
     await pqSolo.waitForTimeout(1500);
     cierto("un #parqueo= sin placas no abre nada", !(await pqSolo.evaluate(() => (document.getElementById("mi-parqueo") || {}).open)));
+    // La habitación del albergue en el QR (&h=, solo si está confirmada): arriba de su ronda,
+    // en la ventanita del parqueo y, para quien no juega ni tiene parqueo (#gafete=), en la suya.
+    await pqSolo.goto(BASE + "/metropolitano-2026.html#gafete=" + encodeURIComponent("Ruiz, Ana") + "&h=310&c=8");
+    await pqSolo.reload();
+    await pqSolo.waitForFunction(() => { const d = document.getElementById("mi-habitacion"); return d && d.open; }, null, { timeout: 15000 });
+    const vHab = await pqSolo.textContent("#mi-habitacion");
+    cierto("el QR con habitación de quien no juega abre su ventanita: nombre, la habitación en grande y el piso", /Ruiz, Ana/.test(vHab) && /Habitación 310/.test(vHab) && /3\.er piso de la gradería este/.test(vHab) && /Mi inscripción/.test(vHab)
+      && await pqSolo.locator("#mi-habitacion [data-habitacion] .text-3xl").evaluate((e) => e.checkVisibility() && parseFloat(getComputedStyle(e).fontSize) >= 28), vHab);
+    await pqSolo.goto(BASE + "/metropolitano-2026.html#parqueo=" + encodeURIComponent("Rios, Eva") + "&p=QRS555&d=30&h=C2&c=9");
+    await pqSolo.reload();
+    await pqSolo.waitForFunction(() => { const d = document.getElementById("mi-parqueo"); return d && d.open; }, null, { timeout: 15000 });
+    cierto("con parqueo y colchoneta, la ventanita del parqueo dice los dos", /Placa QRS555/.test(await pqSolo.textContent("#mi-parqueo")) && /Colchoneta en el espacio C2/.test(await pqSolo.textContent("#mi-parqueo")));
+    await pqSolo.goto(BASE + "/metropolitano-2026.html#gafete=" + encodeURIComponent("Ruiz, Ana") + "&h=31%3Cb%3E&c=8");
+    await pqSolo.reload();
+    await pqSolo.waitForTimeout(1500);
+    cierto("un #gafete= sin habitación válida no abre nada", !(await pqSolo.evaluate(() => (document.getElementById("mi-habitacion") || {}).open)));
     igual("sin errores en el parqueo del QR", errsPq, []);
     await pqSolo.close();
+    await conA.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Mora Solis, Ana") + "&t=A&h=405&c=12");
+    await conA.reload();
+    await conA.waitForFunction(() => { const e = document.querySelector("#mi-ronda-habitacion [data-habitacion]"); return e && e.checkVisibility(); }, null, { timeout: 15000 });
+    cierto("el QR de un jugador con habitación la dice arriba de su ronda", /Habitación 405/.test(await conA.textContent("#mi-ronda-habitacion")) && /4\.º piso/.test(await conA.textContent("#mi-ronda-habitacion")));
     await conA.close();
     // La inscripción: la privacidad y las bases encima, sin perder lo escrito.
     const ins = await ctx.newPage();
@@ -2239,12 +2259,13 @@ const FILAS_FIDE = [
         ];
         const qa1 = G.qrDe(Object.assign({}, filas[2], { seguido: G.seguidoDe(filas[2], filas) }));
         const qa2 = G.qrDe(Object.assign({}, filas[3], { seguido: G.seguidoDe(filas[3], filas) }));
-        return [G.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", numero: 12 }), qa1, qa2,
+        return [G.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", numero: 12, habitacion: "310" }), qa1, qa2, G.qrDe(Object.assign({}, filas[3], { habitacion: "c1" })),
           [window.MetroLectorQr.buscar(qa1, filas), window.MetroLectorQr.buscar(qa1, [{ id: "g", codigo: "MET-0007", rol: "acompanante" }]), window.MetroLectorQr.buscar(qa1, filas.filter((x) => x.id !== "a1"))]];
       }),
-      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&c=12",
+      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&h=310&c=12",
         "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Segura%20Mora%2C%20Santiago&t=B&s=1&c=7",
         "https://ajedrez-integral.com/metropolitano-2026#gafete=Ruiz%2C%20Ana&c=8",
+        "https://ajedrez-integral.com/metropolitano-2026#gafete=Ruiz%2C%20Ana&h=C1&c=8",
         [["a1"], ["g"], []]]);
     // Y se lee de verdad: el dorso dibujado, leído con un lector de QR (jsQR).
     await ins.addScriptTag({ path: path.join(RAIZ, "node_modules", "jsqr", "dist", "jsQR.js") });
