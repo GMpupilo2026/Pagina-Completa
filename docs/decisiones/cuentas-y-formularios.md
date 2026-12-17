@@ -5081,8 +5081,12 @@ que las de limpieza sepan cuáles darles más prioridad».
   administración) y `metropolitano_albergue_ver` devuelve `especial`
   (migración `20261216220957_metropolitano_albergue_especiales`). No reparte permisos ni
   dinero: no va en la auditoría.
-- **Los titulados lo son siempre**, por su título, sin casilla: las
+- **GM, IM y WGM lo son siempre**, por su título, sin casilla: las
   condiciones del hospedaje ya les dan ropa de cama. No se guardan en la tabla.
+  Al principio contaba cualquier título, y la 329 salía con «★ Ropa de cama: 2»
+  por un FM y un CM; el dueño (17/12/2026): «los invitados son solo los IM, GM,
+  WGM». CM, FM y los demás títulos llevan la casilla como cualquiera
+  (`TITULOS_INVITADOS` en `js/metropolitano-albergue.js`).
 - Cada fila (por asignar, asignadas y la habitación abierta) lleva la casilla
   «★ Invitado especial (ropa de cama)». El mapa pone una ★ dentro de la
   habitación que esa noche tiene uno (y lo dice el `aria-label`), y la
