@@ -1078,6 +1078,7 @@ const FILAS_FIDE = [
     cierto("al agregar a alguien, las tarjetas de antes se pliegan y se ve la nueva", !(await d.locator('[data-c="nombre"]').isVisible()) && !(await j.locator('[data-c="nombre"]').isVisible())
       && await en.locator('[data-c="nombre"]').isVisible() && (await d.locator("[data-plegar]").getAttribute("aria-expanded")) === "false");
     cierto("cada tarjeta dice en su título cuánto le falta", /^Falta/.test(await j.locator("[data-estado]").textContent()) && /^Falta/.test(await d.locator("[data-estado]").textContent()), [await d.locator("[data-estado]").textContent()]);
+    cierto("y dice cuál dato le falta, con palabras, aunque esté plegada", await j.locator("[data-que-falta]").isVisible() && /\S{4}/.test(await j.locator("[data-que-falta]").textContent()), [await j.locator("[data-que-falta]").textContent()]);
     await j.locator("[data-plegar]").click();
     await d.locator("[data-plegar]").click();
     cierto("a cada persona nueva se le copia de dónde viene, el hospedaje y las comidas del delegado",
