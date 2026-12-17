@@ -12614,6 +12614,21 @@ ensayo para practicar. Todo sale de las mismas jugadas de LiveChess de la secci�
   el mate con «Guardar 1-0» que pregunta y no guarda si no se confirma, el reclamo en «Mis mesas en vivo» y el ensayo
   sin anotar nada). Rotos a propósito (el mate sin sugerencia, la triple que pide cuatro), saltan.
 
+### Fair Play del Metropolitano, etapa 1: el aviso a la persona responsable
+
+Pedido del dueño (13/12/2026): cuando se elige a un jugador para control, que el encargado de Fair Play le pueda escribir por WhatsApp a su persona responsable. La inscripción del Metropolitano recoge el número de emergencia de todos los jugadores, así que el aviso sale de ahí. El Metropolitano no tenía control de jugadores: el Fair Play del Centroamericano (sorteo, análisis, encargados) vive en tablas `centroamericano_*` de su propio torneo, y no se reutilizó. Las etapas 2 (sorteo y encargados) y 3 (análisis de partidas y informes) son aparte.
+
+- **Qué guarda** (migración `20261214010936_metropolitano_fair_play_control`):
+  - `metropolitano_fp_enlaces`: el enlace de cada encargado, sin cuenta (token al azar, nombre, vence, se apaga). Lo crea y lo apaga quien administra (`soy_admin()`), con auditoría.
+  - `metropolitano_fp_controles`: un jugador marcado para control, con su motivo y su estado (`pendiente`, `contactado` o `anulado`). Solo un control pendiente por inscripción (índice único parcial). Nadie la escribe directo.
+  - `metropolitano_fp_marcar` y `metropolitano_fp_anular`: solo quien administra. Marcar exige que el jugador juegue ese torneo y un motivo escrito.
+  - `metropolitano_fp_contactado` y `metropolitano_fp_pendientes`: solo la clave de servicio (las llama la Edge Function). El número de emergencia nunca sale de la base hacia el navegador por otra vía.
+- **Quién ve qué**: `metropolitano-control.html` (administración: busca al jugador, lo marca, anula, crea y apaga los enlaces con su QR). El encargado entra a `metropolitano-fair-play.html#<token>`: la Edge Function `metropolitano-fair-play` (`verify_jwt` en false, como las otras pantallas de encargados) valida el token —que no esté apagado ni vencido— y devuelve **solo los controles pendientes**: el jugador, el motivo, y a quién avisar. Si el jugador es menor, a su responsable; si no, a la persona de emergencia. Cada lectura anota el último uso del enlace.
+- **El mensaje**: el botón «Escribir por WhatsApp» abre `wa.me` con el texto ya escrito, de usted, sin acusación («una revisión de rutina de Fair Play»). Lo manda quien tiene el teléfono; nada sale solo. «Ya se avisó» cierra el control con quién avisó y una nota opcional.
+- **Números de Costa Rica**: 8 dígitos reciben el 506 delante; los que llevan «00» o «+» se toman como internacionales.
+- **Privacidad**: el número se pidió para emergencias. Usarlo para avisar de un control es otro fin, y por eso `privacidad.html` lo dice. Una lista de WhatsApp no pasa por ningún proveedor nuevo: el aviso lo manda el teléfono del encargado.
+- **Verifica**: `verificar-metropolitano-fair-play.js`.
+
 ### El sorteo de Fair Play (Centroamericano)
 
 La pestaña «Fair Play» de `centroamericano-mesas.html` (`js/centroamericano-fair-play.js`) es para
