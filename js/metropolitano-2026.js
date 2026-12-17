@@ -42,10 +42,13 @@
       ritmo: "Ritmo: ", quienJuega: (q) => "Quién juega: " + q + ".",
       columnas: ["Ronda", "Día", "Hora"], horarioDel: (n) => "Horario del " + n,
       ronda: (n) => "Ronda " + n, blitz: "Blitz", todo: "Todo el torneo",
-      ics: { resumen: (t, r) => t + ": " + r, descripcion: (ritmo, blitz) => "XLVII Torneo Internacional Metropolitano 2026 (FCA). Ritmo: " + ritmo + ". Tiempo de espera: " + (blitz ? "3 minutos." : "30 minutos.") },
+      congresillo: { titulo: "Congresillo técnico", texto: "Para todos los que juegan: virtual, por Google Meet.", enlace: "Conectarme al congresillo →" },
+      ics: { resumen: (t, r) => t + ": " + r, descripcion: (ritmo, blitz) => "XLVII Torneo Internacional Metropolitano 2026 (FCA). Ritmo: " + ritmo + ". Tiempo de espera: " + (blitz ? "3 minutos." : "30 minutos."),
+        congresillo: "Metropolitano 2026: congresillo técnico", congresilloTexto: (url) => "XLVII Torneo Internacional Metropolitano 2026 (FCA). Congresillo técnico, virtual, por Google Meet: " + url },
       hoy: { casillas: ["días", "horas", "min", "seg"], termino: "El Metropolitano 2026 terminó. ¡Gracias por jugar!", terminoCorto: "El torneo terminó.",
         nombreRonda: (r, T) => (r.torneo === "BLITZ" ? "el Metropolitano Blitz" : "la ronda " + r.numero + " del " + T.corto), y: " y ",
         proximo: (n, cuando) => "Lo próximo: " + n + " — " + cuando + ".",
+        congresillo: "el congresillo técnico, virtual, por Google Meet", ahora: (n) => "Ahora: " + n + ".", meet: "Conectarme al congresillo (Google Meet)",
         faltan: (d, h, m) => "Faltan " + (d ? d + (d === 1 ? " día, " : " días, ") : "") + h + (h === 1 ? " hora y " : " horas y ") + m + (m === 1 ? " minuto." : " minutos.") },
       costos: { columnas: ["Torneo", "Transferencia o SINPE", "En colones", "PayPal", "Del 17 al 20 de diciembre"], sinRecargo: "Igual: el blitz no lleva recargo",
         notas: (R) => [
@@ -79,7 +82,7 @@
     : new Date(iso).toLocaleTimeString(LOCALES[idioma], { hour: "numeric", minute: "2-digit", timeZone: "America/Costa_Rica" }));
   const nombreRonda = (r) => (r.torneo === "BLITZ" ? t().blitz : t().ronda(r.numero));
   // Lo que se pinta aquí no lo toca el traductor del HTML.
-  const DINAMICOS = ["plazo", "categorias-lista", "calendario-tablas", "cal-torneo", "hoy-principal", "hoy-cifras", "hoy-texto",
+  const DINAMICOS = ["plazo", "categorias-lista", "calendario-tablas", "cal-torneo", "hoy-principal", "hoy-cifras", "hoy-texto", "hoy-meet",
     "costos-tabla", "costos-notas", "costos-metodos", "premios-tablas", "ficha-resultados", "ficha-partidas", "ficha-mi-ronda", "ficha-hospedaje", "ficha-alimentacion", "ficha-quien-viene", "ficha-compartir", "paseos-lista"];
   DINAMICOS.forEach((id) => { const e = $(id); if (e) e.setAttribute("data-no-traducir", ""); });
 
@@ -139,6 +142,11 @@
   const todas = Object.keys(R.TORNEOS).flatMap((k) => R.rondas(k));
   function pintarCalendario() {
     const caja = $("calendario-tablas"); caja.textContent = "";
+    const C = t().congresillo, cg = el("div", "metro-caja md:col-span-2");
+    const enlace = el("a", "metro-boton inline-block mt-2", C.enlace);
+    enlace.href = R.CONGRESILLO.meet; enlace.target = "_blank"; enlace.rel = "noopener";
+    cg.append(el("h3", "", C.titulo), el("p", "font-semibold", mayuscula(fechaLarga(R.CONGRESILLO.inicio)) + ", " + horaDe(R.CONGRESILLO.inicio)), el("p", "", C.texto), enlace);
+    caja.append(cg);
     for (const [k, T] of Object.entries(R.TORNEOS)) {
       const c = el("div", "metro-caja");
       c.append(el("h3", "", T.nombre));
@@ -170,6 +178,9 @@
       url: "https://ajedrez-integral.com/metropolitano-2026.html", aviso: "-PT30M",
       descripcion: I.descripcion(R.TORNEOS[r.torneo].ritmo, r.torneo === "BLITZ"),
     }));
+    // El congresillo es de todos los que juegan: va en cualquier calendario.
+    eventos.unshift({ uid: "metropolitano-2026-congresillo@ajedrez-integral.com", inicio: R.CONGRESILLO.inicio, fin: R.CONGRESILLO.fin,
+      resumen: I.congresillo, lugar: R.CONGRESILLO.meet, url: R.CONGRESILLO.meet, aviso: "-PT30M", descripcion: I.congresilloTexto(R.CONGRESILLO.meet) });
     const { texto } = window.CalendarioIcs.armarHoras({ nombre: "Metropolitano 2026" + (torneo ? " · " + R.TORNEOS[torneo].nombre : ""), eventos });
     window.CalendarioIcs.bajar(texto, "metropolitano-2026" + (torneo ? "-" + torneo.toLowerCase() : "") + ".ics");
   }
@@ -180,6 +191,8 @@
   const porInicio = [...todas].sort((a, b) => a.inicio.localeCompare(b.inicio));
   function proxima(ahora) {
     const ms = ahora.getTime();
+    // Antes de la ronda 1, lo próximo es el congresillo técnico (el 25, por Meet).
+    if (ms < new Date(R.CONGRESILLO.inicio).getTime()) return { inicio: R.CONGRESILLO.inicio, congresillo: true };
     const sig = porInicio.find((r) => new Date(r.inicio).getTime() > ms);
     if (!sig) return null;
     // Las rondas que empiezan a la misma hora van juntas («la ronda 1 del A y del U14»).
@@ -201,9 +214,13 @@
       cifras.hidden = true; $("hoy-texto").textContent = T.terminoCorto;
       return;
     }
-    const nombres = p.rondas.map((r) => T.nombreRonda(r, R.TORNEOS[r.torneo])).join(T.y);
+    const nombres = p.congresillo ? T.congresillo : p.rondas.map((r) => T.nombreRonda(r, R.TORNEOS[r.torneo])).join(T.y);
     const cuando = fechaLarga(p.inicio) + ", " + horaDe(p.inicio);
-    $("hoy-principal").textContent = T.proximo(mayuscula(nombres), cuando.replace(/\.$/, ""));
+    // Mientras dura el congresillo, arriba dice que es ahora; el reloj ya cuenta hacia la ronda 1.
+    const msAhora = ahora.getTime(), enCongresillo = msAhora >= new Date(R.CONGRESILLO.inicio).getTime() && msAhora < new Date(R.CONGRESILLO.fin).getTime();
+    $("hoy-principal").textContent = enCongresillo ? T.ahora(mayuscula(T.congresillo)) : T.proximo(mayuscula(nombres), cuando.replace(/\.$/, ""));
+    // El enlace a Meet se ve hasta que termina el congresillo.
+    const meet = $("hoy-meet"); meet.hidden = msAhora >= new Date(R.CONGRESILLO.fin).getTime(); meet.textContent = T.meet;
     let s = Math.max(0, Math.floor((new Date(p.inicio) - ahora) / 1000));
     const d = Math.floor(s / 86400); s -= d * 86400;
     const h = Math.floor(s / 3600); s -= h * 3600;
