@@ -217,13 +217,23 @@
       grilla.append(tarjetaNormas(R.TORNEOS[t].nombre, R.TORNEOS[t].ritmo + ", " + R.rondas(t).length + " rondas", ev, lista, t));
     });
     // El festival: los clásicos se juegan a la vez (B.06.3, 1.3.3.2c lo deja contar junto).
-    const festival = act.filter((x) => clasicos.some((t) => juega(t)(x)));
-    const evF = window.NormasTorneo.evaluar(festival.map(comoJugador), { rondas: Math.min(...clasicos.map((t) => R.rondas(t).length)), estandar: true });
-    grilla.append(tarjetaNormas("Festival (" + clasicos.map((t) => R.TORNEOS[t].corto).join(" + ") + ")", "los tres a la vez, para la categoría C", evF, festival, null));
+    // Dos maneras de armarlo: los tres, o solo A + B con el U14 aparte (pedido del
+    // dueño, 16/12/2026): el U14 suma participantes pero sus jugadores sin Elo bajan
+    // el porcentaje con Elo, y sin él el festival puede llegar al 75 %.
+    const tarjetaFestival = (torneos, sub, clave) => {
+      const lista = act.filter((x) => torneos.some((t) => juega(t)(x)));
+      const ev = window.NormasTorneo.evaluar(lista.map(comoJugador), { rondas: Math.min(...torneos.map((t) => R.rondas(t).length)), estandar: true });
+      const d = tarjetaNormas("Festival (" + torneos.map((t) => R.TORNEOS[t].corto).join(" + ") + ")", sub, ev, lista, null);
+      d.dataset.normasTorneo = clave;
+      return d;
+    };
+    grilla.append(tarjetaFestival(clasicos, "los tres a la vez, para la categoría C", "festival"));
+    const sinU14 = clasicos.filter((t) => t !== "U14");
+    if (sinU14.length > 1) grilla.append(tarjetaFestival(sinU14, "solo " + sinU14.map((t) => R.TORNEOS[t].corto).join(" y ") + ", con el U14 aparte, para la categoría C", "festival-ab"));
 
     const notas = document.createElement("ul"); notas.className = "list-disc pl-5 text-xs text-brand-600 dark:text-brand-300 mt-3 space-y-1 max-w-4xl";
     [
-      "Categoría C (B.06.3, 1.3.3.2c): 9 rondas o más, más de 150 participantes, 75 % con Elo y 20 titulados (GM, WGM, IM, WIM, FM o WFM) de al menos 3 federaciones, valorado para Elo estándar; vale un torneo solo o el festival entero. El blitz no cuenta. El U14 sí se valora para Elo estándar (30 + 30 da 60 minutos, que valen si los dos jugadores tienen menos de 1800: reglamento de Elo, 1.1), así que suma al festival; pero sus jugadores sin Elo bajan el porcentaje con Elo.",
+      "Categoría C (B.06.3, 1.3.3.2c): 9 rondas o más, más de 150 participantes, 75 % con Elo y 20 titulados (GM, WGM, IM, WIM, FM o WFM) de al menos 3 federaciones, valorado para Elo estándar; vale un torneo solo o el festival entero. El blitz no cuenta. El U14 sí se valora para Elo estándar (30 + 30 da 60 minutos, que valen si los dos jugadores tienen menos de 1800: reglamento de Elo, 1.1), así que suma al festival; pero sus jugadores sin Elo bajan el porcentaje con Elo. Por eso está también el festival de A + B, con el U14 aparte: menos participantes, pero más porcentaje con Elo. Si la Asamblea del 27/12 deja de contar el 60 + 30 como estándar, el B ya no suma y ese festival se queda en el A solo.",
       "Categoría D (1.3.4): las mismas condiciones que una norma de Árbitro Internacional.",
       "Ritmos cortos (resolución del Consejo de FIDE del 13/11/2026, vigente; la Asamblea extraordinaria del 27/12 puede cambiarla): el 60 + 30 cuenta como ritmo estándar para el Elo y da normas, y el 45 + 30 también si no juega nadie de 2400 o más; para dar normas, 2 rondas por día como mucho, y de esos torneos vale una sola norma por título, también de árbitro.",
       "Normas de árbitro (B.06.1, 2.10): cada árbitro saca una sola norma de un mismo festival, y sus normas no pueden ser de torneos con fechas que se solapan. Unir los torneos en festival no da más normas: solo sirve para la categoría C. Lo que da más certificados es que cada torneo tenga más jugadores (uno por cada 25).",
