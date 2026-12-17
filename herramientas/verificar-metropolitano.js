@@ -1988,13 +1988,13 @@ const FILAS_FIDE = [
     igual("los premios, de las bases: 4 tablas y el 1.er lugar del A en $700", [await i1.pg.locator("#premios-tablas table").count(), (await i1.pg.locator("#premios-tablas tr").first().textContent()).replace(/\s+/g, " ").trim()], [4, "1.er lugar$700.00"]);
     igual("el calendario: 9 rondas de A, B y U14 y el blitz", await i1.pg.locator("#calendario-tablas tbody tr").count(), 28);
     cierto("el calendario abre con el congresillo técnico del viernes 25 a las 7 p. m., con su enlace a Meet",
-      /Congresillo técnico.*[Vv]iernes 25 de diciembre, 7:00/.test((await i1.pg.textContent("#calendario-tablas .metro-caja")).replace(/\s+/g, " "))
+      /Congresillo técnico.*[Vv]iernes,? 25 de diciembre, 7:00/.test((await i1.pg.textContent("#calendario-tablas .metro-caja")).replace(/\s+/g, " "))
       && (await i1.pg.getAttribute("#calendario-tablas .metro-caja a", "href")) === "https://meet.google.com/bvg-ztii-hmm");
     cierto("los costos con los cuatro torneos y los métodos de pago", (await i1.pg.locator("#costos-tabla tbody tr").count()) === 4 && (await i1.pg.locator("#costos-metodos .metro-caja").count()) === 4);
     cierto("la cuenta regresiva dice qué sigue", /Lo próximo|terminó/.test(await i1.pg.textContent("#hoy-principal")));
     if (Date.now() < new Date("2026-12-25T19:00:00-06:00").getTime())
       cierto("antes del 25, lo próximo es el congresillo, con el enlace a Meet a la vista",
-        /Lo próximo: El congresillo técnico.*viernes 25 de diciembre, 7:00/.test(await i1.pg.textContent("#hoy-principal"))
+        /Lo próximo: El congresillo técnico.*viernes,? 25 de diciembre, 7:00/.test(await i1.pg.textContent("#hoy-principal"))
         && await i1.pg.isVisible("#hoy-meet") && (await i1.pg.getAttribute("#hoy-meet", "href")) === "https://meet.google.com/bvg-ztii-hmm");
     await i1.pg.keyboard.press("Escape");
     const [ics] = await Promise.all([i1.pg.waitForEvent("download"), i1.pg.click("#hoy-ics")]);
