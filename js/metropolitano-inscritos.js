@@ -356,6 +356,7 @@
         + (suma > ev.certificados ? ", aunque por separado sumen " + suma : "") + ". Dadas: " + dadasF + " de " + ev.certificados
         + ". Cada árbitro saca una sola de todo el festival (2.10).";
       extra.push(k);
+      if (ev.af.estado !== "no" || ev.ai.estado !== "no") extraFinal.push(darNormas("festival", ev));
     }
     ul.append(lineaNorma("Categoría C", ev.catC, "sí", "catC"));
     d.append(h, s, tit, datos, ...extra, ul, ...extraFinal);
@@ -376,7 +377,10 @@
   const jugadoresNormas = {};
   const topesTorneo = {};
   // Las normas dadas en el A o el B, a árbitros que siguen inscritos.
-  const dadasEnFestival = (e, sin) => Object.keys(e.dadas).filter((k) => k !== sin && FESTIVAL.includes(e.dadas[k].torneo) && arbitrosNormas.some((b) => String(b.id) === k)).length;
+  // «festival»: la norma dada desde la tarjeta del festival, como un solo evento (pedido del dueño, 17/12/2026).
+  const enFestival = (t) => t === "festival" || FESTIVAL.includes(t);
+  const nombreTorneo = (t) => (t === "festival" ? "Festival (" + FESTIVAL.map((x) => R.TORNEOS[x].corto).join(" + ") + ")" : R.TORNEOS[t].nombre);
+  const dadasEnFestival = (e, sin) => Object.keys(e.dadas).filter((k) => k !== sin && enFestival(e.dadas[k].torneo) && arbitrosNormas.some((b) => String(b.id) === k)).length;
 
   /* El título de árbitro de cada uno (pedido del dueño, 16/12/2026: «si un
      árbitro es AF no necesita la de AF»). Sale de la lista de árbitros de FIDE
@@ -413,6 +417,8 @@
     if (ev.ai.estado !== "no") da.push("ai");
     return da;
   }
+  const PRINCIPAL = "Oscar Angulo Cubero, IA (FIDE ID 6501435)";
+  const AUTENTICA = "Luis Eduardo Quirós Rojas, Presidente, Federación Costarricense de Ajedrez (FIDE ID 6500293)";
   function estadoNormas() {
     let e = null;
     try { e = JSON.parse(localStorage.getItem(CLAVE_NORMAS)); } catch (_) { e = null; }
@@ -421,6 +427,10 @@
       organizador: "Federación Costarricense de Ajedrez", contacto: "metropolitano@fcacostarica.com", programa: "Swiss-Manager",
       adjunto: {}, arbitros: {}, tituloArb: {} }, e.datos || {});
     ["frs", "adjunto", "arbitros", "tituloArb"].forEach((k) => { if (!e.datos[k] || typeof e.datos[k] !== "object") e.datos[k] = {}; });
+    // El principal y quien autentica, dichos por el dueño (17/12/2026), con sus
+    // datos de ratings.fide.com. Se pueden cambiar; vacíos, vuelven a estos.
+    if (!e.datos.principal) e.datos.principal = PRINCIPAL;
+    if (!e.datos.autentica) e.datos.autentica = AUTENTICA;
     e.dadas = e.dadas && typeof e.dadas === "object" ? e.dadas : {};
     return e;
   }
@@ -472,7 +482,7 @@
   // (arbiters.fide.com, «New Certificates (FA1, IA1)», 6/10/2024).
   function datosFormulario(arb, torneo, ev) {
     const e = estadoNormas();
-    const torneos = FESTIVAL.includes(torneo) && festivalNormas ? FESTIVAL : [torneo];
+    const torneos = enFestival(torneo) && festivalNormas ? FESTIVAL : [torneo];
     const c = torneos.length > 1 ? festivalNormas.ev.cuentas : ev.cuentas;
     const dias = torneos.flatMap((t) => R.rondas(t).map((r) => r.inicio.slice(0, 10))).sort();
     const varios = torneos.length > 1;
@@ -495,7 +505,7 @@
     const e = estadoNormas(), T = R.TORNEOS[torneo], rs = R.rondas(torneo);
     const porDia = []; rs.forEach((r) => { const d = r.inicio.slice(0, 10); const u = porDia[porDia.length - 1]; if (u && u.d === d) u.n += 1; else porDia.push({ d, n: 1 }); });
     const escritos = String(e.datos.arbitros[torneo] || "").split(",").map((x) => x.trim()).filter(Boolean);
-    const conNorma = arbitrosNormas.filter((a) => e.dadas[String(a.id)] && e.dadas[String(a.id)].torneo === torneo)
+    const conNorma = arbitrosNormas.filter((a) => e.dadas[String(a.id)] && [torneo, FESTIVAL.includes(torneo) ? "festival" : torneo].includes(e.dadas[String(a.id)].torneo))
       .map((a) => a.nombre + " " + a.apellidos + (a.fide_id ? " (FIDE " + a.fide_id + ")" : ""));
     return {
       federacion: "CRC", torneo: EVENTO + " - " + T.nombre + (e.datos.frs[torneo] ? " (FRS " + e.datos.frs[torneo] + ")" : ""),
@@ -514,20 +524,33 @@
     const h = document.createElement("h4"); h.className = "font-semibold text-brand-800 dark:text-white text-sm"; h.textContent = "A quién se las das";
     const dadasAqui = Object.keys(e.dadas).filter((id) => e.dadas[id].torneo === torneo && arbitrosNormas.some((a) => String(a.id) === id));
     const cuenta = document.createElement("p"); cuenta.className = "text-xs text-brand-600 dark:text-brand-300 mb-1"; cuenta.dataset.normasDadas = String(dadasAqui.length);
-    cuenta.textContent = "Dadas: " + dadasAqui.length + " de " + n + ". Las cifras del formulario son las de hoy: descárgalo otra vez al terminar el torneo."
+    cuenta.textContent = torneo === "festival"
+      ? "Dadas desde aquí: " + dadasAqui.length + "; entre A y B, con las de sus tarjetas: " + dadasEnFestival(e) + " de " + n + ". El FA1 o el IA1 sale como del festival: los dos códigos FRS y las cifras sumadas. Las cifras son las de hoy: descárgalo otra vez al terminar."
+      : "Dadas: " + dadasAqui.length + " de " + n + ". Las cifras del formulario son las de hoy: descárgalo otra vez al terminar el torneo."
       + (FESTIVAL.includes(torneo) && festivalNormas ? " Del festival (" + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" + ") + "): " + dadasEnFestival(e) + " de " + festivalNormas.ev.certificados
         + " entre los dos. El FA1 o el IA1 sale como del festival: los dos códigos FRS y las cifras sumadas." : "");
     // El IT3 del torneo, para adjuntar a cada norma (lo da el organizador, dice el formulario).
-    const it3 = document.createElement("button"); it3.type = "button"; it3.dataset.descargarIt3 = torneo;
-    it3.className = "text-xs underline text-brand-700 dark:text-brand-200 mb-2";
-    it3.textContent = "Descargar el IT3 del " + R.TORNEOS[torneo].nombre;
-    it3.addEventListener("click", async () => {
-      it3.disabled = true;
-      try { descargar(await window.NormaArbitroFIDE.pdfIT3(datosIT3(torneo)), "IT3 - " + R.TORNEOS[torneo].nombre + ".pdf"); }
-      catch (err) { window.Avisos.avisar("No se pudo armar el IT3: " + ((err && err.message) || "error desconocido"), { tipo: "error" }); }
-      finally { it3.disabled = false; }
+    // El festival tiene dos: uno por torneo.
+    sec.append(h, cuenta);
+    if (torneo === "festival") {
+      const av = document.createElement("p"); av.className = "text-xs text-brand-600 dark:text-brand-300 mb-1"; av.dataset.festivalLectura = "";
+      av.textContent = "Darla desde aquí es contar A + B como un solo evento: lo que da se mide con el festival entero. El B.06.1 no lo dice ni lo prohíbe; si el árbitro trabajó en un solo torneo y ese torneo la da, lo más seguro es darla desde su tarjeta.";
+      sec.append(av);
+    }
+    const fila3 = document.createElement("div"); fila3.className = "flex flex-wrap gap-x-3 mb-2";
+    (torneo === "festival" ? FESTIVAL : [torneo]).forEach((t) => {
+      const it3 = document.createElement("button"); it3.type = "button"; it3.dataset.descargarIt3 = t;
+      it3.className = "text-xs underline text-brand-700 dark:text-brand-200";
+      it3.textContent = "Descargar el IT3 del " + R.TORNEOS[t].nombre;
+      it3.addEventListener("click", async () => {
+        it3.disabled = true;
+        try { descargar(await window.NormaArbitroFIDE.pdfIT3(datosIT3(t)), "IT3 - " + R.TORNEOS[t].nombre + ".pdf"); }
+        catch (err) { window.Avisos.avisar("No se pudo armar el IT3: " + ((err && err.message) || "error desconocido"), { tipo: "error" }); }
+        finally { it3.disabled = false; }
+      });
+      fila3.append(it3);
     });
-    sec.append(h, cuenta, it3);
+    sec.append(fila3);
     if (!arbitrosNormas.length) {
       const v = document.createElement("p"); v.className = "text-xs text-brand-600 dark:text-brand-300"; v.textContent = "Todavía no hay árbitros inscritos.";
       sec.append(v); return sec;
@@ -564,10 +587,10 @@
         nota.textContent = "Ya es Árbitro Internacional: no necesita norma.";
         fila.append(nota); li.append(fila); lista.append(li); return;
       }
-      if (suya && suya.torneo !== torneo && R.TORNEOS[suya.torneo]) {
+      if (suya && suya.torneo !== torneo && (R.TORNEOS[suya.torneo] || suya.torneo === "festival")) {
         sel.disabled = true;
         const nota = document.createElement("span"); nota.className = "text-xs text-brand-600 dark:text-brand-300";
-        nota.textContent = "Ya recibe la del " + R.TORNEOS[suya.torneo].nombre + ": una sola por árbitro, porque los torneos van en las mismas fechas (2.10).";
+        nota.textContent = "Ya recibe la del " + nombreTorneo(suya.torneo) + ": una sola por árbitro, porque los torneos van en las mismas fechas (2.10).";
         fila.append(sel, nota); li.append(fila); lista.append(li); return;
       }
       sel.value = suya && suya.torneo === torneo && [...sel.options].some((o) => o.value === suya.tipo) ? suya.tipo : "";
@@ -579,7 +602,7 @@
           window.Avisos.avisar("Este torneo da hasta " + (n === 1 ? "1 norma" : n + " normas") + " de árbitro, entre AF y AI (B.06.1, 2.7.1): quítale la suya a alguien antes de dársela a otro.");
           return;
         }
-        const topeF = FESTIVAL.includes(torneo) && festivalNormas ? festivalNormas.ev.certificados : Infinity;
+        const topeF = enFestival(torneo) && festivalNormas ? festivalNormas.ev.certificados : Infinity;
         if (sel.value && dadasEnFestival(x, id) + 1 > topeF) {
           sel.value = x.dadas[id] && x.dadas[id].torneo === torneo ? x.dadas[id].tipo : "";
           window.Avisos.avisar("El festival (" + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" + ") + ") da hasta " + topeF + " normas de árbitro en total, una por cada 25 de sus "
@@ -599,7 +622,7 @@
           b.disabled = true;
           try {
             const blob = await window.NormaArbitroFIDE.pdf(sel.value, datosFormulario(a, torneo, ev));
-            descargar(blob, T.codigo + " - " + (a.nombre + " " + a.apellidos).trim().replace(/\s+/g, "-") + " - " + R.TORNEOS[torneo].nombre + ".pdf");
+            descargar(blob, T.codigo + " - " + (a.nombre + " " + a.apellidos).trim().replace(/\s+/g, "-") +  " - " + nombreTorneo(torneo) + ".pdf");
           } catch (err) {
             window.Avisos.avisar("No se pudo armar el " + T.codigo + ": " + ((err && err.message) || "error desconocido"), { tipo: "error" });
           } finally { b.disabled = false; }

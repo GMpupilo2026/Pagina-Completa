@@ -2772,6 +2772,26 @@ const FILAS_FIDE = [
       igual("con 3 dadas entre A y B, el A no deja dar otra aunque a él le quede una, y lo dice",
         [await selA(1).inputValue(), await a.getAttribute('#normas [data-dar-normas="A"] [data-normas-dadas]', "data-normas-dadas"),
           /El festival \(A \+ B\) da hasta 3 normas de árbitro en total/.test(await a.textContent("body"))], ["", "1", true]);
+      // Desde la tarjeta del festival también se dan (pedido del dueño, 17/12/2026), con el mismo tope.
+      const selF = (i) => selEn("festival", i);
+      igual("la tarjeta del festival tiene su «A quién se las das», con los IT3 de los dos torneos y el aviso de que es contarlo como un evento",
+        [await a.locator('#normas [data-normas-torneo="festival"] [data-dar-normas="festival"]').count(),
+          await a.$$eval('#normas [data-dar-normas="festival"] [data-descargar-it3]', (bs) => bs.map((x) => x.dataset.descargarIt3)),
+          await a.locator('#normas [data-dar-normas="festival"] [data-festival-lectura]').count()], [1, ["A", "B"], 1]);
+      await selF(1).selectOption("af");
+      cierto("con el tope lleno, el festival tampoco deja dar otra", (await selF(1).inputValue()) === "");
+      await selEn("B", 6).selectOption("");
+      await a.waitForSelector('#normas [data-festival-normas][data-festival-dadas="2"]');
+      await selF(1).selectOption("af");
+      await a.waitForSelector('#normas [data-festival-normas][data-festival-dadas="3"]');
+      igual("dada desde el festival, cuenta para el tope y el árbitro ya no puede recibir otra en el A (2.10)",
+        [await selEn("A", 1).isDisabled(), /Ya recibe la del Festival \(A \+ B\)/.test(await a.textContent('#normas [data-dar-normas="A"] [data-arbitro="arb1"]'))], [true, true]);
+      await a.evaluate(() => { window.__datosNorma = []; });
+      const [bajaF] = await Promise.all([a.waitForEvent("download"), a.click('#normas [data-dar-normas="festival"] [data-arbitro="arb1"] [data-descargar-norma="af"]')]);
+      const [, , dF] = (await a.evaluate(() => window.__datosNorma)).find((x) => x[0] === "norma");
+      igual("su FA1 sale como del festival, con el principal y quien autentica ya puestos",
+        [bajaF.suggestedFilename(), /Festival \(Metropolitano A \+ Metropolitano B\)/.test(dF.evento), dF.jugadores, dF.autentica],
+        ["FA1 - Ana-Árbitra-Uno - Festival (A + B).pdf", true, "52", "Luis Eduardo Quirós Rojas, Presidente, Federación Costarricense de Ajedrez (FIDE ID 6500293)"]);
     }
   } finally {
     await nav.close();
