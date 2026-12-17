@@ -45,7 +45,7 @@ export type Fila = {
   tal_vez?: { comidas?: string[]; desde?: string; hasta?: string } | null;
   aceptada?: boolean; pendientes?: string[] | null; agregado_a?: string | null;
 };
-export type Correo = { para: string; asunto: string; html: string; texto: string; ids: string[] };
+export type Correo = { para: string; asunto: string; html: string; texto: string; ids: string[]; adjuntos?: { filename: string; content: string }[] };
 
 const PAGINA = "https://ajedrez-integral.com/metropolitano-2026";
 // El enlace para corregir: el secreto va detrás del #, que no viaja al servidor.
@@ -416,7 +416,9 @@ export function correoEnlace(filas: Fila[], token: string): Correo | null {
  *  sin pendientes (faltaDe vacío, con el pago verificado o sin costo). Lo manda quien administra
  *  con «✉️ Enviar correo», cuando decide. A quien mandó el envío, con el código y la primera
  *  ronda de cada persona, y el enlace para ver la inscripción. */
-export function correoListo(filas: Fila[], token?: string | null): Correo | null {
+// `gafetes`: cuántos gafetes digitales van adjuntos (pedido del dueño, 16/12/2026). Los arma la
+// lista de inscritos en el navegador (js/metropolitano-gafete.js) y index.ts los adjunta.
+export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): Correo | null {
   const p = principalDe(filas);
   if (!p || !correoOk(p.correo) || !filas.length) return null;
   if (filas.some((x) => !x.aceptada || faltaDe(x).length)) return null;
@@ -433,6 +435,9 @@ export function correoListo(filas: Fila[], token?: string | null): Correo | null
   const mas = filas.every((x) => x.rol === "parqueo")
     ? "Guarda este correo. El espacio queda apartado esos días. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse."
     : "Guarda este correo. El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. " + LLEGADA + llegadaDe(filas);
+  const adjunto = gafetes <= 0 ? ""
+    : gafetes === 1 ? "Va adjunto tu gafete digital, en PDF, para que lo tengas en el celular. No hace falta imprimirlo."
+    : "Van adjuntos los " + gafetes + " gafetes digitales de la inscripción, en PDF (uno por persona), para tenerlos en el celular. No hace falta imprimirlos.";
   const html = marco("Todo listo · Metropolitano 2026",
     `<p style="margin:0 0 12px;font-size:15px;color:#243b53">${esc(intro)}</p>`
     + bloques.map((b) => `<div style="border:1px solid #d9e2ec;border-radius:12px;padding:12px 14px;margin:0 0 10px">`
@@ -442,11 +447,12 @@ export function correoListo(filas: Fila[], token?: string | null): Correo | null
       + (b.ronda ? `<p style="margin:6px 0 0;font-size:14px"><a href="${esc(b.ronda)}" style="color:#0b5cad;font-weight:bold">Mi ronda y mi mesa →</a></p>` : "")
       + `</div>`).join("")
     + `<p style="margin:12px 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>`
+    + (adjunto ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(adjunto)}</p>` : "")
     + (juegaAlguien(filas) ? `<p style="margin:0 0 14px;font-size:14px;color:#243b53;border-left:4px solid #0b5cad;padding:2px 0 2px 10px">${esc(FAIR_PLAY)}</p>` : "")
     + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
     + (enlace ? botonCorregir(enlace, "Ver mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Consultas: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
   const texto = [intro, "", ...bloques.flatMap((b) => [codigoDe(b.x) + " · " + nombreDe(b.x), ...(b.torneos.length ? ["  " + b.torneos.join(" · ")] : []), ...(b.primera ? ["  " + b.primera] : []), ...(b.ronda ? ["  Mi ronda y mi mesa: " + b.ronda] : []), ""]),
-    mas, ...(juegaAlguien(filas) ? ["", FAIR_PLAY] : []), "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
+    mas, ...(adjunto ? ["", adjunto] : []), ...(juegaAlguien(filas) ? ["", FAIR_PLAY] : []), "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
   return { para: String(p.correo).trim().toLowerCase(), asunto: "Todo listo para el Metropolitano 2026 · " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)), html, texto, ids: filas.map((x) => x.id) };
 }

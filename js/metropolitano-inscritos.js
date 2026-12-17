@@ -560,7 +560,7 @@
     ["pendientes", "Lo que le falta (aceptada con pendientes)"],
     ["licencia", "La licencia de la FCA que falta pagar"],
     ["enlace", "El enlace para corregir la inscripción"],
-    ["listo", "Todo listo: ya no falta nada (solo si toda la inscripción está aceptada y completa)"],
+    ["listo", "Todo listo: ya no falta nada, con el gafete digital adjunto (solo si toda la inscripción está aceptada y completa)"],
   ];
   async function enviarCorreo(x, boton) {
     const delEnvio = x.grupo ? filas.filter((y) => y.grupo === x.grupo && y.estado === "activa") : [x];
@@ -582,7 +582,21 @@
     if (!r) return;
     boton.disabled = true;
     try {
-      const { data, error } = await window.sb.functions.invoke("metropolitano-correo", { body: { accion: "mandar", id: x.id, tipo: r.tipo, a: r.a, otro: r.otro || "" } });
+      // «Todo listo» lleva adjunto el gafete digital de cada persona del envío (pedido del dueño,
+      // 16/12/2026): se arma acá, igual que «🪪 Gafete», y la función lo adjunta. Quien compra
+      // solo el parqueo no lleva gafete.
+      const gafetes = [];
+      if (r.tipo === "listo") {
+        const conGafete = delEnvio.filter((y) => y.rol !== "parqueo");
+        for (const [i, y] of conGafete.entries()) {
+          $("estado").textContent = "Armando los gafetes del correo: " + (i + 1) + " de " + conGafete.length + "…";
+          let foto = null;
+          if (y.foto) try { const blob = await bajar(y.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
+          gafetes.push({ id: y.id, pdf: aBase64(await window.MetropolitanoGafete.pdf(paraGafete(y), foto)) });
+        }
+        $("estado").textContent = "";
+      }
+      const { data, error } = await window.sb.functions.invoke("metropolitano-correo", { body: { accion: "mandar", id: x.id, tipo: r.tipo, a: r.a, otro: r.otro || "", gafetes } });
       if (error || !data || !data.ok) {
         let motivo = data && data.error;
         try { if (!motivo && error && error.context) motivo = (await error.context.json()).error; } catch (e) { /* sin detalle */ }
@@ -863,6 +877,14 @@
     } catch (e) {
       window.Avisos.avisar("No se pudo armar el gafete: " + (e.message || e), { tipo: "error" });
     } finally { boton.disabled = false; }
+  }
+
+  // Los bytes de un PDF en base64, de a pedazos (String.fromCharCode con todo junto se pasa de la pila).
+  function aBase64(bytes) {
+    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    let t = "";
+    for (let i = 0; i < b.length; i += 0x8000) t += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    return btoa(t);
   }
 
   function descargar(blob, nombre) {
