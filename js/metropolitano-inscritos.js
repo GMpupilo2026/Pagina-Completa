@@ -214,29 +214,26 @@
     const grilla = document.createElement("div"); grilla.className = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3";
     caja.append(h, intro, datosCertificados(), grilla);
 
+    // El festival es A + B, y el U14 va aparte (decisión del dueño, 16/12/2026):
+    // con el U14, sus jugadores sin Elo bajaban el porcentaje con Elo de la
+    // categoría C (B.06.3, 1.3.3.2c), que es lo que el festival tiene que dar.
+    // Se calcula antes que las tarjetas porque el FA1 y el IA1 de un árbitro del
+    // A o del B llevan las cifras del festival entero.
+    const listaFestival = act.filter((x) => FESTIVAL.some((t) => juega(t)(x)));
+    festivalNormas = { lista: listaFestival, ev: window.NormasTorneo.evaluar(listaFestival.map(comoJugador), { rondas: Math.min(...FESTIVAL.map((t) => R.rondas(t).length)), estandar: true }) };
     clasicos.forEach((t) => {
       const lista = act.filter(juega(t));
-      const ev = window.NormasTorneo.evaluar(lista.map(comoJugador), { rondas: R.rondas(t).length, minutos: minutos(R.TORNEOS[t].ritmo), porDia: porDia(t), estandar: true });
-      grilla.append(tarjetaNormas(R.TORNEOS[t].nombre, R.TORNEOS[t].ritmo + ", " + R.rondas(t).length + " rondas", ev, lista, t));
+      jugadoresNormas[t] = lista.map(comoJugador);
+      const ev = window.NormasTorneo.evaluar(jugadoresNormas[t], { rondas: R.rondas(t).length, minutos: minutos(R.TORNEOS[t].ritmo), porDia: porDia(t), estandar: true });
+      grilla.append(tarjetaNormas(R.TORNEOS[t].nombre, R.TORNEOS[t].ritmo + ", " + R.rondas(t).length + " rondas" + (FESTIVAL.includes(t) ? " · en el festival" : " · aparte"), ev, lista, t));
     });
-    // El festival: los clásicos se juegan a la vez (B.06.3, 1.3.3.2c lo deja contar junto).
-    // Dos maneras de armarlo: los tres, o solo A + B con el U14 aparte (pedido del
-    // dueño, 16/12/2026): el U14 suma participantes pero sus jugadores sin Elo bajan
-    // el porcentaje con Elo, y sin él el festival puede llegar al 75 %.
-    const tarjetaFestival = (torneos, sub, clave) => {
-      const lista = act.filter((x) => torneos.some((t) => juega(t)(x)));
-      const ev = window.NormasTorneo.evaluar(lista.map(comoJugador), { rondas: Math.min(...torneos.map((t) => R.rondas(t).length)), estandar: true });
-      const d = tarjetaNormas("Festival (" + torneos.map((t) => R.TORNEOS[t].corto).join(" + ") + ")", sub, ev, lista, null);
-      d.dataset.normasTorneo = clave;
-      return d;
-    };
-    grilla.append(tarjetaFestival(clasicos, "los tres a la vez, para la categoría C", "festival"));
-    const sinU14 = clasicos.filter((t) => t !== "U14");
-    if (sinU14.length > 1) grilla.append(tarjetaFestival(sinU14, "solo " + sinU14.map((t) => R.TORNEOS[t].corto).join(" y ") + ", con el U14 aparte, para la categoría C", "festival-ab"));
+    grilla.append(tarjetaNormas("Festival (" + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" + ") + ")",
+      "el evento del Metropolitano: " + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" y ") + " juntos, el U14 aparte; para la categoría C", festivalNormas.ev, listaFestival, null));
 
     const notas = document.createElement("ul"); notas.className = "list-disc pl-5 text-xs text-brand-600 dark:text-brand-300 mt-3 space-y-1 max-w-4xl";
     [
-      "Categoría C (B.06.3, 1.3.3.2c): 9 rondas o más, más de 150 participantes, 75 % con Elo y 20 titulados (GM, WGM, IM, WIM, FM o WFM) de al menos 3 federaciones, valorado para Elo estándar; vale un torneo solo o el festival entero. El blitz no cuenta. El U14 sí se valora para Elo estándar (30 + 30 da 60 minutos, que valen si los dos jugadores tienen menos de 1800: reglamento de Elo, 1.1), así que suma al festival; pero sus jugadores sin Elo bajan el porcentaje con Elo. Por eso está también el festival de A + B, con el U14 aparte: menos participantes, pero más porcentaje con Elo. Si la Asamblea del 27/12 deja de contar el 60 + 30 como estándar, el B ya no suma y ese festival se queda en el A solo.",
+      "Categoría C (B.06.3, 1.3.3.2c): 9 rondas o más, más de 150 participantes, 75 % con Elo y 20 titulados (GM, WGM, IM, WIM, FM o WFM) de al menos 3 federaciones, valorado para Elo estándar; vale un torneo solo o el festival entero. El blitz no cuenta. El festival del Metropolitano es A + B, y el U14 va aparte: el U14 también se valora para Elo estándar, pero sus jugadores sin Elo bajaban el porcentaje con Elo del festival. Si la Asamblea del 27/12 deja de contar el 60 + 30 como estándar, el B ya no suma y el festival se queda en el A solo.",
+      "El festival es un solo evento para FIDE: el FA1 o el IA1 de un árbitro del A o del B lleva los códigos FRS de los dos torneos y las cifras sumadas (jugadores, con Elo, federaciones y titulados), como pide FIDE para los eventos de varios torneos. El U14 tiene los suyos. El IT3 es de cada torneo.",
       "Categoría D (1.3.4): las mismas condiciones que una norma de Árbitro Internacional.",
       "Ritmos cortos (resolución del Consejo de FIDE del 13/11/2026, vigente; la Asamblea extraordinaria del 27/12 puede cambiarla): el 60 + 30 cuenta como ritmo estándar para el Elo y da normas, y el 45 + 30 también si no juega nadie de 2400 o más; para dar normas, 2 rondas por día como mucho, y de esos torneos vale una sola norma por título, también de árbitro.",
       "Normas de árbitro (B.06.1, 2.10): cada árbitro saca una sola norma de un mismo festival, y sus normas no pueden ser de torneos con fechas que se solapan. Unir los torneos en festival no da más normas: solo sirve para la categoría C. Lo que da más certificados es que cada torneo tenga más jugadores (uno por cada 25).",
@@ -360,12 +357,17 @@
      en todo el Metropolitano, porque los torneos se juegan en las mismas
      fechas (2.10). */
   const CLAVE_NORMAS = "metropolitano-normas-arbitro-v1";
-  let repintarNormas = () => {}, arbitrosNormas = [];
+  const FESTIVAL = ["A", "B"];
+  let repintarNormas = () => {}, arbitrosNormas = [], festivalNormas = null;
+  const jugadoresNormas = {};
   function estadoNormas() {
     let e = null;
     try { e = JSON.parse(localStorage.getItem(CLAVE_NORMAS)); } catch (_) { e = null; }
     e = e && typeof e === "object" ? e : {};
-    e.datos = Object.assign({ principal: "", fedPrincipal: "CRC", autentica: "", frs: {} }, e.datos || {});
+    e.datos = Object.assign({ principal: "", fedPrincipal: "CRC", correoPrincipal: "", autentica: "", frs: {},
+      organizador: "Federación Costarricense de Ajedrez", contacto: "metropolitano@fcacostarica.com", programa: "Swiss-Manager",
+      adjunto: {}, arbitros: {} }, e.datos || {});
+    ["frs", "adjunto", "arbitros"].forEach((k) => { if (!e.datos[k] || typeof e.datos[k] !== "object") e.datos[k] = {}; });
     e.dadas = e.dadas && typeof e.dadas === "object" ? e.dadas : {};
     return e;
   }
@@ -376,9 +378,9 @@
     const e = estadoNormas();
     const d = document.createElement("details"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3 mb-3 text-sm max-w-4xl"; d.dataset.datosCertificados = "";
     const s = document.createElement("summary"); s.className = "cursor-pointer font-semibold text-brand-800 dark:text-white";
-    s.textContent = "Datos para los certificados de norma de árbitro (FA1 e IA1)";
+    s.textContent = "Datos para los formularios de FIDE (FA1, IA1 e IT3)";
     const p = document.createElement("p"); p.className = "text-xs text-brand-600 dark:text-brand-300 mt-2 mb-2";
-    p.textContent = "Van en todos los formularios. Se guardan en esta computadora. Los códigos FRS son los que da FIDE al registrar cada torneo.";
+    p.textContent = "Van en todos los formularios. Se guardan en esta computadora. Los códigos FRS son los que da FIDE al registrar cada torneo (no son los de chess-results). Si dejas vacíos los árbitros de un torneo, el IT3 pone a los que les diste norma ahí.";
     const g = document.createElement("div"); g.className = "grid grid-cols-1 sm:grid-cols-2 gap-2";
     const campo = (etiqueta, valor, guardar, id) => {
       const l = document.createElement("label"); l.className = "text-xs text-brand-700 dark:text-brand-200"; l.htmlFor = id; l.textContent = etiqueta;
@@ -389,9 +391,17 @@
     };
     campo("Árbitro principal (nombre como va en FIDE)", e.datos.principal, (x, v) => { x.datos.principal = v; }, "cert-principal");
     campo("Federación del principal", e.datos.fedPrincipal, (x, v) => { x.datos.fedPrincipal = v; }, "cert-fed-principal");
+    campo("Correo del principal (para el IT3)", e.datos.correoPrincipal, (x, v) => { x.datos.correoPrincipal = v; }, "cert-correo-principal");
     campo("Quien autentica por la federación (nombre y cargo)", e.datos.autentica, (x, v) => { x.datos.autentica = v; }, "cert-autentica");
-    Object.keys(R.TORNEOS).filter((t) => R.TORNEOS[t].clasico).forEach((t) =>
-      campo("Código FRS del " + R.TORNEOS[t].nombre, e.datos.frs[t], (x, v) => { x.datos.frs[t] = v; }, "cert-frs-" + t.toLowerCase()));
+    campo("Organizador (para el IT3)", e.datos.organizador, (x, v) => { x.datos.organizador = v; }, "cert-organizador");
+    campo("Correo de contacto del organizador (para el IT3)", e.datos.contacto, (x, v) => { x.datos.contacto = v; }, "cert-contacto");
+    campo("Programa de pareo (para el IT3; vacío si es a mano)", e.datos.programa, (x, v) => { x.datos.programa = v; }, "cert-programa");
+    Object.keys(R.TORNEOS).filter((t) => R.TORNEOS[t].clasico).forEach((t) => {
+      const k = t.toLowerCase(), nom = R.TORNEOS[t].nombre;
+      campo("Código FRS del " + nom, e.datos.frs[t], (x, v) => { x.datos.frs[t] = v; }, "cert-frs-" + k);
+      campo("Adjunto principal del " + nom + " (para el IT3)", e.datos.adjunto[t], (x, v) => { x.datos.adjunto[t] = v; }, "cert-adjunto-" + k);
+      campo("Árbitros del " + nom + ", separados por coma (para el IT3)", e.datos.arbitros[t], (x, v) => { x.datos.arbitros[t] = v; }, "cert-arbitros-" + k);
+    });
     d.append(s, p, g);
     return d;
   }
@@ -403,17 +413,45 @@
   }
   const diaFide = (iso) => { const [a, m, d] = String(iso || "").slice(0, 10).split("-"); return d ? d + "/" + m + "/" + a : ""; };
 
+  const EVENTO = "XLVII Torneo Internacional Metropolitano 2026";
+  // El FA1 o el IA1. Un torneo del festival es parte de un evento de varios
+  // torneos: FIDE pide todos los códigos FRS y las cifras sumadas
+  // (arbiters.fide.com, «New Certificates (FA1, IA1)», 6/10/2024).
   function datosFormulario(arb, torneo, ev) {
-    const e = estadoNormas(), T = R.TORNEOS[torneo], rs = R.rondas(torneo), c = ev.cuentas;
+    const e = estadoNormas();
+    const torneos = FESTIVAL.includes(torneo) && festivalNormas ? FESTIVAL : [torneo];
+    const c = torneos.length > 1 ? festivalNormas.ev.cuentas : ev.cuentas;
+    const dias = torneos.flatMap((t) => R.rondas(t).map((r) => r.inicio.slice(0, 10))).sort();
+    const varios = torneos.length > 1;
     return {
       apellidos: arb.apellidos, nombre: arb.nombre, fideId: arb.fide_id || "", federacion: arb.federacion || "",
-      evento: "XLVII Torneo Internacional Metropolitano 2026 - " + T.nombre, frs: e.datos.frs[torneo] || "",
+      evento: EVENTO + " - " + (varios ? "Festival (" + torneos.map((t) => R.TORNEOS[t].nombre).join(" + ") + ")" : R.TORNEOS[torneo].nombre),
+      frs: torneos.map((t) => e.datos.frs[t] ? (varios ? R.TORNEOS[t].corto + ": " : "") + e.datos.frs[t] : "").filter(Boolean).join("; "),
       fedEvento: "CRC", sede: "Estadio Nacional, San José",
-      primera: rs.length ? diaFide(rs[0].inicio) : "", ultima: rs.length ? diaFide(rs[rs.length - 1].inicio) : "",
-      sistema: "Swiss", rondas: String(rs.length), jugadores: String(c.n), conElo: String(c.conElo),
-      federaciones: String(c.federaciones.length), titulados: String(c.titulados), ritmo: ritmoEnIngles(T.ritmo),
+      primera: diaFide(dias[0]), ultima: diaFide(dias[dias.length - 1]),
+      sistema: "Swiss", rondas: String(Math.min(...torneos.map((t) => R.rondas(t).length))), jugadores: String(c.n), conElo: String(c.conElo),
+      federaciones: String(c.federaciones.length), titulados: String(c.titulados),
+      ritmo: varios ? torneos.map((t) => R.TORNEOS[t].corto + ": " + R.TORNEOS[t].ritmo).join("; ") + " (increment per move from move 1)" : ritmoEnIngles(R.TORNEOS[torneo].ritmo),
       principal: { nombre: e.datos.principal, cargo: "Chief Arbiter", federacion: e.datos.fedPrincipal },
       autentica: e.datos.autentica,
+    };
+  }
+
+  // El IT3: es de cada torneo (cada uno tiene su registro en FIDE).
+  function datosIT3(torneo) {
+    const e = estadoNormas(), T = R.TORNEOS[torneo], rs = R.rondas(torneo);
+    const porDia = []; rs.forEach((r) => { const d = r.inicio.slice(0, 10); const u = porDia[porDia.length - 1]; if (u && u.d === d) u.n += 1; else porDia.push({ d, n: 1 }); });
+    const escritos = String(e.datos.arbitros[torneo] || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const conNorma = arbitrosNormas.filter((a) => e.dadas[String(a.id)] && e.dadas[String(a.id)].torneo === torneo)
+      .map((a) => a.nombre + " " + a.apellidos + (a.fide_id ? " (FIDE " + a.fide_id + ")" : ""));
+    return {
+      federacion: "CRC", torneo: EVENTO + " - " + T.nombre + (e.datos.frs[torneo] ? " (FRS " + e.datos.frs[torneo] + ")" : ""),
+      lugar: "Costa Rica, San José (Estadio Nacional)", inicio: rs.length ? diaFide(rs[0].inicio) : "", fin: rs.length ? diaFide(rs[rs.length - 1].inicio) : "",
+      organizador: e.datos.organizador, contacto: e.datos.contacto, rondas: String(rs.length), porDia: porDia.map((x) => x.n).join(", "),
+      ritmo: ritmoEnIngles(T.ritmo), tipo: "Individual Swiss", sistemaSuizo: "Dutch System (FIDE C.04.3)", programa: e.datos.programa, observaciones: "",
+      tabla: window.NormaArbitroFIDE.tablaIT3(jugadoresNormas[torneo] || [], "CRC"),
+      principal: e.datos.principal, contactoPrincipal: e.datos.correoPrincipal, adjunto: e.datos.adjunto[torneo] || "",
+      arbitros: escritos.length ? escritos : conNorma,
     };
   }
 
@@ -423,8 +461,19 @@
     const h = document.createElement("h4"); h.className = "font-semibold text-brand-800 dark:text-white text-sm"; h.textContent = "A quién se las das";
     const dadasAqui = Object.keys(e.dadas).filter((id) => e.dadas[id].torneo === torneo && arbitrosNormas.some((a) => String(a.id) === id));
     const cuenta = document.createElement("p"); cuenta.className = "text-xs text-brand-600 dark:text-brand-300 mb-1"; cuenta.dataset.normasDadas = String(dadasAqui.length);
-    cuenta.textContent = "Dadas: " + dadasAqui.length + " de " + n + ". Las cifras del formulario son las de hoy: descárgalo otra vez al terminar el torneo.";
-    sec.append(h, cuenta);
+    cuenta.textContent = "Dadas: " + dadasAqui.length + " de " + n + ". Las cifras del formulario son las de hoy: descárgalo otra vez al terminar el torneo."
+      + (FESTIVAL.includes(torneo) ? " El FA1 o el IA1 sale como del festival (" + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" + ") + "): los dos códigos FRS y las cifras sumadas." : "");
+    // El IT3 del torneo, para adjuntar a cada norma (lo da el organizador, dice el formulario).
+    const it3 = document.createElement("button"); it3.type = "button"; it3.dataset.descargarIt3 = torneo;
+    it3.className = "text-xs underline text-brand-700 dark:text-brand-200 mb-2";
+    it3.textContent = "Descargar el IT3 del " + R.TORNEOS[torneo].nombre;
+    it3.addEventListener("click", async () => {
+      it3.disabled = true;
+      try { descargar(await window.NormaArbitroFIDE.pdfIT3(datosIT3(torneo)), "IT3 - " + R.TORNEOS[torneo].nombre + ".pdf"); }
+      catch (err) { window.Avisos.avisar("No se pudo armar el IT3: " + ((err && err.message) || "error desconocido"), { tipo: "error" }); }
+      finally { it3.disabled = false; }
+    });
+    sec.append(h, cuenta, it3);
     if (!arbitrosNormas.length) {
       const v = document.createElement("p"); v.className = "text-xs text-brand-600 dark:text-brand-300"; v.textContent = "Todavía no hay árbitros inscritos.";
       sec.append(v); return sec;

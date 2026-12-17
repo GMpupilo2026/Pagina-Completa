@@ -2382,9 +2382,9 @@ const FILAS_FIDE = [
       const nt = await a.$$eval("#normas [data-normas-torneo]", (ss) => ss.map((s) => ({ t: s.dataset.normasTorneo, ve: s.checkVisibility(),
         normas: [...s.querySelectorAll("[data-norma]")].map((li) => li.dataset.norma + ":" + li.dataset.estado),
         catC: (s.querySelector('[data-norma="catC"]') || {}).textContent || "", tit: (s.querySelector("[data-titulados]") || {}).textContent })));
-      igual("una tarjeta de normas por clásico, la del festival de los tres y la de A + B", nt.map((x) => x.t + (x.ve ? "" : " (oculta)")), ["A", "B", "U14", "festival", "festival-ab"]);
-      igual("el festival de A + B se nombra así y dice que el U14 queda aparte",
-        await a.$eval('#normas [data-normas-torneo="festival-ab"]', (s) => [s.querySelector("h3").textContent, /U14 aparte/.test(s.textContent), !!s.querySelector('[data-norma="catC"]')]),
+      igual("una tarjeta de normas por clásico y la del festival, que es A + B (el U14 va aparte)", nt.map((x) => x.t + (x.ve ? "" : " (oculta)")), ["A", "B", "U14", "festival"]);
+      igual("el festival es A + B, se nombra así y dice que el U14 va aparte",
+        await a.$eval('#normas [data-normas-torneo="festival"]', (s) => [s.querySelector("h3").textContent, /U14 aparte/.test(s.textContent), !!s.querySelector('[data-norma="catC"]')]),
         ["Festival (A + B)", true, true]);
       // Cuántas normas de árbitro da cada torneo va escrito en la línea (pedido del dueño, 16/12/2026).
       const arb = await a.$$eval('#normas [data-normas-torneo] [data-norma="af"], #normas [data-normas-torneo] [data-norma="ai"]', (ls) => ls.map((l) => ({
@@ -2397,7 +2397,7 @@ const FILAS_FIDE = [
         rep: [...s.querySelectorAll("[data-reparto]")].map((r) => r.textContent) })));
       cierto("el torneo que da normas de árbitro dice una vez cómo se reparten entre AF y AI, y el que no da, no",
         rep.every((x) => x.da ? x.rep.length === 1 && /entre AF y AI juntas/.test(x.rep[0]) && /Cada árbitro recibe una sola/.test(x.rep[0]) : x.rep.length === 0), JSON.stringify(rep));
-      igual("los dos festivales dicen que no suman normas de árbitro", await a.$$eval("#normas [data-festival-normas]", (ps) => ps.map((p) => p.closest("[data-normas-torneo]").dataset.normasTorneo)), ["festival", "festival-ab"]);
+      igual("el festival dice que no suma normas de árbitro", await a.$$eval("#normas [data-festival-normas]", (ps) => ps.map((p) => p.closest("[data-normas-torneo]").dataset.normasTorneo)), ["festival"]);
       igual("el A, sin titulados, junta las normas de jugador en una línea y dice las de árbitro y la categoría C", nt[0] && nt[0].normas.map((x) => x.split(":")[0]), ["jugador", "af", "ai", "catC"]);
       cierto("con un solo inscrito, la categoría C dice que no y qué falta, escrito", nt[3] && /✗ Categoría C: no/.test(nt[3].catC) && /pide más de 150: faltan 150/.test(nt[3].catC), JSON.stringify(nt[3]));
       // El 60 + 30 da normas desde la resolución de FIDE del 13/11/2026: el ritmo ya no es lo que falta en el B.
@@ -2684,6 +2684,20 @@ const FILAS_FIDE = [
       const pdfNorma = fs.readFileSync(await baja.path());
       cierto("«Descargar el FA1 lleno» baja un PDF con el nombre del árbitro y del torneo",
         pdfNorma.slice(0, 5).toString() === "%PDF-" && /^FA1 - Ana-Árbitra-Uno - Metropolitano A\.pdf$/.test(baja.suggestedFilename()), baja.suggestedFilename());
+      // El A es parte del festival A + B: su FA1 lleva los dos códigos y las cifras sumadas.
+      await a.evaluate(() => { const N = window.NormaArbitroFIDE; window.__datosNorma = []; const pdf = N.pdf, it3 = N.pdfIT3;
+        N.pdf = (t, d) => { window.__datosNorma.push(["norma", t, d]); return pdf(t, d); }; N.pdfIT3 = (d) => { window.__datosNorma.push(["it3", d]); return it3(d); }; });
+      await a.fill("#cert-frs-b", "999222").catch(async () => { await a.locator("[data-datos-certificados] summary").click(); await a.fill("#cert-frs-b", "999222"); });
+      await Promise.all([a.waitForEvent("download"), a.click('#normas [data-dar-normas="A"] [data-arbitro="arb1"] [data-descargar-norma="af"]')]);
+      const [, , dFa1] = (await a.evaluate(() => window.__datosNorma)).find((x) => x[0] === "norma");
+      igual("el FA1 de un árbitro del A sale como del festival: los dos códigos FRS y las cifras de A + B",
+        [/Festival \(Metropolitano A \+ Metropolitano B\)/.test(dFa1.evento), dFa1.frs, dFa1.jugadores, dFa1.conElo, /A: 90 min \+ 30 s; B: 60 min \+ 30 s/.test(dFa1.ritmo)],
+        [true, "A: 999111; B: 999222", "52", "52", true]);
+      const [bajaIt3] = await Promise.all([a.waitForEvent("download"), a.click('#normas [data-dar-normas="A"] [data-descargar-it3="A"]')]);
+      const [, dIt3] = (await a.evaluate(() => window.__datosNorma)).find((x) => x[0] === "it3");
+      igual("el IT3 es del torneo: sus 26 jugadores, todos con Elo y de la anfitriona, 9 rondas, y de árbitros los que tienen norma ahí",
+        [bajaIt3.suggestedFilename(), fs.readFileSync(await bajaIt3.path()).slice(0, 5).toString(), dIt3.tabla.Rated, dIt3.tabla.Unrated, dIt3.rondas, dIt3.arbitros.length, /Metropolitano A \(FRS 999111\)/.test(dIt3.torneo), dIt3.programa],
+        ["IT3 - Metropolitano A.pdf", "%PDF-", ["26", "1", "26", "0"], ["0", "0", "0", "0"], "9", 2, true, "Swiss-Manager"]);
       igual("lo elegido y los datos quedan guardados en esta computadora", await a.evaluate(() => { const e = JSON.parse(localStorage.getItem("metropolitano-normas-arbitro-v1"));
         return [e.datos.frs.A, e.datos.principal, Object.keys(e.dadas).sort().join(","), e.dadas.arb1.tipo]; }), ["999111", "Principal De Prueba", "arb1,arb2", "af"]);
       await selA(1).selectOption("");

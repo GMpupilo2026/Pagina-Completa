@@ -22,6 +22,8 @@ function cierto(nombre, valor, detalle) {
   else { console.log("  ✗ " + nombre + (detalle ? "\n      " + detalle : "")); fallos += 1; }
 }
 
+function igual3(nombre, real, esperado) { cierto(nombre, JSON.stringify(real) === JSON.stringify(esperado), JSON.stringify(real)); }
+
 const ROTULOS = ["Last Name:", "First Name:", "FIDE ID Number:", "Federation:", "Name of event:", "FRS event code(s):",
   "Federation of event:", "Venue:", "Date of first round:", "Date of last round:", "System:", "Number of rounds:",
   "Number of players:", "Number of FIDE rated players:", "Number of federations represented:", "Number of titled players:",
@@ -52,6 +54,15 @@ const ROTULOS = ["Last Name:", "First Name:", "FIDE ID Number:", "Federation:", 
     }
     const b = await window.NormaArbitroFIDE.pdf("ai", d);
     salida.pdf = new TextDecoder().decode((await b.arrayBuffer()).slice(0, 5));
+    // El IT3, con una tabla armada por tablaIT3.
+    const jug = [{ elo: 2400, titulo: "GM", fed: "CUB" }, { elo: 2300, titulo: "IM", fed: "CRC" }, { elo: 0, fed: "CRC" }, { elo: 1900, titulo: "WFM", fed: "gua" }];
+    const tabla = window.NormaArbitroFIDE.tablaIT3(jug, "CRC");
+    escrito.length = 0;
+    const c3 = await window.NormaArbitroFIDE.dibujarIT3({ federacion: "CRC", torneo: "Metropolitano A", lugar: "Costa Rica, San José", inicio: "26/12/2026", fin: "30/12/2026",
+      organizador: "Federación Costarricense de Ajedrez", rondas: "9", porDia: "2, 2, 2, 2, 1", ritmo: "90 minutes", tipo: "Individual Swiss",
+      sistemaSuizo: "Dutch System (FIDE C.04.3)", programa: "Swiss-Manager", tabla, principal: "Árbitro Principal", arbitros: ["Uno", "Dos", "Tres", "Cuatro"] });
+    salida.it3 = { textos: escrito.slice(), tabla, ancho: c3.width, alto: c3.height };
+    salida.it3pdf = new TextDecoder().decode((await (await window.NormaArbitroFIDE.pdfIT3({ torneo: "X" })).arrayBuffer()).slice(0, 5));
     CanvasRenderingContext2D.prototype.fillText = original;
     return salida;
   });
@@ -70,6 +81,22 @@ const ROTULOS = ["Last Name:", "First Name:", "FIDE ID Number:", "Federation:", 
     cierto("es un A4 vertical", x.ancho === 1240 && x.alto === 1754, x.ancho + "×" + x.alto);
   }
   cierto("\nel PDF empieza como un PDF", r.pdf === "%PDF-", r.pdf);
+
+  console.log("\nIT3");
+  const t3 = r.it3.textos;
+  cierto("lleva su título y su código", t3.includes("Tournament Report Form") && t3.includes("IT3"));
+  const rot3 = ["Federation", "Name of Tournament", "Country and Place of Tournament", "Starting date", "Ending date", "Organizer of the Tournament",
+    "Number of Rounds", "Schedule (number of rounds/day)", "Rate(s) of play", "Tournament Type", "Swiss System Tournament", "Program used",
+    "Special Remarks (exceptions in pairing, restart option,...)", "Rated", "Unrated", "GM", "WGM", "IM", "WIM", "FM", "WFM",
+    "Chief Arbiter and contact information for Chief Arbiter (Email)", "Deputy Chief Arbiter", "Arbiter"];
+  const faltan3 = rot3.filter((k) => !t3.includes(k));
+  cierto("trae todos los rótulos del formulario", faltan3.length === 0, "faltan: " + faltan3.join(", "));
+  igual3("la tabla cuenta por tipo: cuántos, de cuántas federaciones, de la anfitriona y de las demás (la federación en minúscula también cuenta)",
+    [r.it3.tabla.Rated, r.it3.tabla.Unrated, r.it3.tabla.GM, r.it3.tabla.IM, r.it3.tabla.WFM, r.it3.tabla.FM], [["3", "3", "1", "2"], ["1", "1", "1", "0"], ["1", "1", "0", "1"], ["1", "1", "1", "0"], ["1", "1", "0", "1"], ["0", "0", "0", "0"]]);
+  cierto("los datos van escritos, y con más de tres árbitros el último renglón junta a los que sobran",
+    ["CRC", "Metropolitano A", "26/12/2026", "Swiss-Manager", "Dutch System (FIDE C.04.3)", "Árbitro Principal", "Uno", "Dos", "Tres; Cuatro"].every((v) => t3.includes(v)), t3.join(" | ").slice(0, 500));
+  cierto("lo que falta no deja nada inventado", !t3.some((v) => /undefined|null|NaN/.test(v)));
+  cierto("es un A4 vertical, y el PDF empieza como un PDF", r.it3.ancho === 1240 && r.it3.alto === 1754 && r.it3pdf === "%PDF-");
   cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
   await browser.close();
   console.log(fallos ? `\n${fallos} comprobación(es) fallaron.` : "\nTodo bien.");

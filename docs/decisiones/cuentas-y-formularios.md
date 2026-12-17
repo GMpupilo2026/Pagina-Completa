@@ -3544,11 +3544,29 @@ Pedidos del dueño del 16/12/2026, uno tras otro:
   sitio no usa. Las firmas y sus fechas quedan en blanco. Las cifras
   (jugadores, con Elo, federaciones, titulados) son las de los inscritos de
   ese momento: se baja otra vez al terminar el torneo.
-- **El IT3 no va con las normas de árbitro.** El dueño pidió «FA1 y IT3»: el
-  FA1 viejo decía que la federación adjuntaba el IT3, pero el de 2024/2026
-  solo pide copia de las apelaciones, y el B.06.1 de 2026 no nombra el IT3.
-  El IT3 es el informe del torneo para las normas de **jugador** (B.01), y sus
-  datos ya salen en Pareo («Revisar las normas»).
+- **El festival es A + B y el U14 va aparte** (decisión del dueño, 16/12/2026,
+  para que el festival le sirva de torneo C para subir de categoría D a C de
+  AI, B.06.3 5.4: ahí tiene que ser principal o adjunto principal). Queda una
+  sola tarjeta de festival (`FESTIVAL = ["A", "B"]`); la de los tres se quitó.
+  El festival es **un evento** para FIDE: el FA1 o el IA1 de un árbitro del A
+  o del B lleva los dos códigos FRS («A: …; B: …»), las fechas de las dos, los
+  dos ritmos y las cifras sumadas del festival, como pide FIDE para los
+  eventos de varios torneos (aviso de la Comisión de Árbitros del 6/10/2024).
+  El U14 tiene los suyos. **El tope de certificados se sigue contando por
+  torneo** (2 del A y 5 del B con los inscritos de ese día), aunque el 2.7
+  hable de «event»: con 153 jugadores el festival daría 7, la misma suma, pero
+  repartirlas entre A y B a gusto es una lectura que FIDE no ha confirmado.
+- **El IT3 también** (lo pidió el dueño aunque el B.06.1 de 2026 no lo nombra:
+  el FA1 viejo decía que se adjuntaba, y el pie del IT3 dice que el
+  organizador se lo da «to each arbiter who has achieved a norm»). Es el
+  formulario de B.01 (`handbook.fide.com/files/handbook/norm_report_form_it3.pdf`),
+  dibujado igual que el FA1 (`dibujarIT3`), y **es de cada torneo**: cada uno
+  tiene su registro. Lleva el organizador y su correo, rondas por día, el ritmo,
+  «Dutch System (FIDE C.04.3)», el programa de pareo (casilla «Computerized»;
+  vacío, «Manual»), la tabla de jugadores por Elo y título (`tablaIT3`:
+  cuántos, de cuántas federaciones, de CRC y de las demás), el principal con su
+  correo, el adjunto y los árbitros. Si no se escriben los árbitros del torneo,
+  pone a los que se les dio norma ahí.
 - Lo prueban `verificar-norma-arbitro-fide.js` (los textos, los rótulos y que
   no quede nada inventado) y `verificar-metropolitano.js` (con 26 jugadores con
   Elo en el A y en el B y tres árbitros: el tope, la regla de las mismas
