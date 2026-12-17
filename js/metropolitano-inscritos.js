@@ -697,6 +697,72 @@
   function celda(tr, hijos, clase) { const td = document.createElement("td"); td.className = "p-3 align-top " + (clase || ""); hijos.forEach((h) => td.append(h)); tr.append(td); return td; }
   const HABITACION = { organizacion: "con quien asigne la organización", compartida: "con su familia, delegación o acompañantes", doble: "doble", individual: "individual" };
   const acompananteTexto = (a) => [a.nombre, a.parentesco, a.documento, a.nacimiento && "nació el " + a.nacimiento].filter(Boolean).join(", ");
+  /* Qué paga, línea por línea (pedido del dueño, 16/12/2026): con lo que quedó
+     guardado al inscribirse (las comidas de `menu`, el parqueo, el código, el
+     IVA, la licencia y el tipo de cambio de ese día). Los torneos son lo que
+     queda: así ya traen el recargo, el −10 % senior o el código que les tocó, y
+     las líneas suman justo el total, en dólares y en colones. Las cuentas, las
+     de R.precio(). */
+  function desglose(x) {
+    const red = (n) => Math.round(n * 100) / 100;
+    const total = Number(x.monto_usd) || 0, totalCrc = Number(x.monto_crc) || 0;
+    if (!total) return [];
+    const tc = Number(x.tipo_cambio) || (totalCrc ? totalCrc / total : 0);
+    const pct = Number(x.descuento_pct) || 0;
+    const aplica = Array.isArray(x.descuento_aplica) && x.descuento_aplica.length ? x.descuento_aplica : ["inscripcion"];
+    const de = (n) => red(n * pct / 100);
+    const lineas = [];
+    const comidas = (Array.isArray(x.menu) ? x.menu : []).filter((m) => Number(m.usd) > 0);
+    const comidasUsd = red(comidas.reduce((s, m) => s + Number(m.usd), 0));
+    const parqueo = red(Number(x.parqueo_usd) || 0);
+    const iva = red(Number(x.iva_usd) || 0);
+    const licCrc = Number(x.licencia_crc) || 0, licUsd = tc ? red(licCrc / tc) : 0;
+    // El código de descuento sobre las comidas y el parqueo; el de la inscripción ya va en los torneos.
+    const descOtros = red((aplica.includes("alimentacion") ? de(comidasUsd) : 0) + (aplica.includes("parqueo") ? de(parqueo) : 0));
+    const torneosUsd = red(total - iva - licUsd - comidasUsd - parqueo + descOtros);
+    const nombres = (x.torneos || []).filter((t) => R.TORNEOS[t]).map((t) => R.TORNEOS[t].corto);
+    const notas = [];
+    if (pct && aplica.includes("inscripcion")) notas.push("con el código de −" + pct + " %");
+    if (nombres.length || torneosUsd) lineas.push({ texto: (nombres.length > 1 ? "Torneos " : "Torneo ") + (nombres.join(" + ") || "—") + (notas.length ? " (" + notas.join(", ") + ")" : ""), usd: torneosUsd, resto: true });
+    comidas.forEach((m) => lineas.push({ texto: m.comida + (m.dia ? " del " + diaCorto(m.dia) : "") + " (" + m.dias + (Number(m.dias) === 1 ? " día" : " días") + ")", usd: red(Number(m.usd)) }));
+    if (parqueo) lineas.push({ texto: "Parqueo" + ((x.parqueo_dias || []).length ? ", " + x.parqueo_dias.length + (x.parqueo_dias.length === 1 ? " día" : " días") : ""), usd: parqueo });
+    if (descOtros) lineas.push({ texto: "Código de descuento (−" + pct + " %)", usd: -descOtros });
+    if (iva) lineas.push({ texto: "IVA 13 % (factura)", usd: iva });
+    if (licCrc) lineas.push({ texto: "Licencia FCA de un torneo", usd: licUsd, crc: licCrc });
+    // En colones: la licencia exacta, lo demás al tipo de cambio, y el redondeo a los torneos.
+    if (totalCrc && tc) {
+      lineas.forEach((l) => { if (l.crc === undefined) l.crc = Math.round(l.usd * tc); });
+      const resto = totalCrc - lineas.reduce((s, l) => s + l.crc, 0);
+      const base = lineas.find((l) => l.resto) || lineas[0];
+      if (base) base.crc += resto;
+    }
+    return lineas;
+  }
+
+  // El desglose, plegado bajo el monto: se abre con un clic o con Enter.
+  function cajaDesglose(x) {
+    const lineas = desglose(x);
+    if (lineas.length < 2) return texto("");
+    const det = document.createElement("details"); det.className = "text-xs mt-1"; det.dataset.desglose = "";
+    const sum = document.createElement("summary"); sum.className = "cursor-pointer underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+    sum.textContent = "Desglose";
+    const ul = document.createElement("ul"); ul.className = "mt-1 space-y-0.5";
+    lineas.forEach((l) => {
+      const li = document.createElement("li"); li.className = "flex justify-between gap-3";
+      const a = document.createElement("span"); a.textContent = l.texto;
+      const b = document.createElement("span"); b.className = "whitespace-nowrap text-right font-mono";
+      b.textContent = R.dinero(l.usd) + (l.crc !== undefined ? " · " + R.colones(l.crc) : "");
+      li.append(a, b); ul.append(li);
+    });
+    const li = document.createElement("li"); li.className = "flex justify-between gap-3 border-t border-brand-200 dark:border-brand-700 pt-0.5 font-semibold";
+    const a = document.createElement("span"); a.textContent = "Total";
+    const b = document.createElement("span"); b.className = "whitespace-nowrap text-right font-mono";
+    b.textContent = R.dinero(Number(x.monto_usd)) + (Number(x.monto_crc) ? " · " + R.colones(Number(x.monto_crc)) : "");
+    li.append(a, b); ul.append(li);
+    det.append(sum, ul);
+    return det;
+  }
+
   function texto(t, clase, datos) { const s = document.createElement("span"); s.className = "block " + (clase || ""); s.textContent = t; Object.assign(s.dataset, datos || {}); return s; }
 
   // La ficha completa, en secciones (pedido del dueño, 9/12/2026: «me cuesta encontrar la
@@ -1039,7 +1105,7 @@
         texto(Number(x.monto_usd) && Number(x.monto_crc) ? R.colones(Number(x.monto_crc)) : "", "font-semibold", { colones: "" }),
         texto(Number(x.iva_usd) ? "incluye IVA " + R.dinero(Number(x.iva_usd)) + " · factura" : "", "text-xs"),
         texto(Number(x.licencia_crc) ? "incluye la licencia FCA de un torneo (" + R.colones(Number(x.licencia_crc)) + ")" : "", "text-xs font-semibold", { licenciaCobro: String(x.licencia_crc || 0) }),
-        texto(x.pago_metodo ? R.METODOS[x.pago_metodo].nombre : "", "text-xs")]);
+        texto(x.pago_metodo ? R.METODOS[x.pago_metodo].nombre : "", "text-xs"), cajaDesglose(x)]);
       const archivos = document.createElement("div"); archivos.className = "flex gap-2";
       archivos.append(window.Adjuntos.celda([x.foto], bajar, x.nombre + " " + x.apellidos, "foto"));
       // Todos los comprobantes (si pagaron por separado, son varios) y el botón para agregar otro.
