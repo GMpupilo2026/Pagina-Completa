@@ -49,6 +49,8 @@
  *     cargo; a igual rol, el de foto y luego el de más edad) con la foto de su
  *     inscripción (o su inicial) y la lista de los demás; en la habitación
  *     abierta, el encargado arriba y la habitación en la fila de cada persona;
+ *     elegirlo a mano manda metropolitano_albergue_encargado_poner, el elegido
+ *     manda sobre la regla («elegido a mano») y «Automático» vuelve a ella;
  *   - los invitados especiales (llevan ropa de cama): la casilla manda
  *     metropolitano_albergue_especial_poner, los titulados lo son sin casilla,
  *     la ★ en el mapa y en la tarjeta, y la lista para limpieza de la noche
@@ -134,6 +136,12 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.route("**/rest/v1/rpc/metropolitano_albergue_asignar_varios", (r) => { const b = JSON.parse(r.request().postData()); llamadas.push(["varios", b]); json(r, { ok: true, asignadas: b.p_lista.length }); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_sexo_poner", (r) => { llamadas.push(["sexo", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_reservar", (r) => { llamadas.push(["reservar", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
+    // El encargado elegido a mano: el doble lo guarda en la habitación, como la base.
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_encargado_poner", (r) => {
+      const b = JSON.parse(r.request().postData()); llamadas.push(["encargado", b]);
+      datos = Object.assign({}, datos, { cuartos: datos.cuartos.map((c) => (c.numero === b.p_cuarto ? Object.assign({}, c, { encargado_inscripcion: b.p_inscripcion, encargado_persona: b.p_persona }) : c)) });
+      json(r, { ok: true });
+    });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_especial_poner", (r) => { llamadas.push(["especial", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     // La foto de la inscripción de Beto (la del gafete), para el encargado de la 315.
     const pedidasFotos = [];
@@ -228,6 +236,24 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     cierto("arriba, el encargado de la 315: Beto, el adulto (Caro es menor)", /Encargado de la habitación/.test(await p.textContent("#cuarto-encargado")) && (await p.locator("#cuarto-encargado [data-encargado]").getAttribute("data-encargado")) === "i2:0",
       await p.textContent("#cuarto-encargado"));
     cierto("y en su fila, la estrella de encargado", /★ Encargado/.test(await p.locator('#cuarto [data-persona="i2:0"]').textContent()));
+    // Elegir el encargado a mano: Caro en vez de Beto.
+    igual("la lista para elegir trae «Automático» y a los dos de la habitación", await p.locator("#cuarto-encargado-elegir option").evaluateAll((xs) => xs.map((x) => x.value + (x.selected ? "*" : ""))), ["*", "i2:0", "i3:0"]);
+    llamadas.length = 0;
+    await p.selectOption("#cuarto-encargado-elegir", "i3:0");
+    await p.waitForFunction(() => /Caro Vega quedó como encargada de la 315/.test(document.getElementById("estado").textContent));
+    igual("elegirla manda la habitación y la persona", llamadas, [["encargado", { p_cuarto: "315", p_inscripcion: "i3", p_persona: 0 }]]);
+    cierto("y queda de encargada, «elegida a mano», arriba y en la tarjeta del mapa", (await p.locator("#cuarto-encargado [data-encargado]").getAttribute("data-encargado")) === "i3:0"
+      && /elegida a mano/.test(await p.textContent("#cuarto-encargado")) && (await p.locator('[data-ocupantes-cuarto="315"] [data-encargado]').getAttribute("data-encargado")) === "i3:0"
+      && (await p.locator("#cuarto-encargado-elegir").inputValue()) === "i3:0", await p.textContent("#cuarto-encargado"));
+    await p.click('[data-noche="2026-12-29"]');
+    cierto("otra noche en que ella no duerme ahí, manda la regla y lo dice", (await p.locator("#cuarto-encargado [data-encargado]").getAttribute("data-encargado")) === "i2:0"
+      && /porque Caro Vega \(elegida a mano\) no duerme ahí/.test(await p.textContent("#cuarto-encargado")), await p.textContent("#cuarto-encargado"));
+    await p.click('[data-noche="2026-12-27"]');
+    llamadas.length = 0;
+    await p.selectOption("#cuarto-encargado-elegir", "");
+    await p.waitForFunction(() => /La 315 vuelve al encargado automático/.test(document.getElementById("estado").textContent));
+    igual("«Automático» lo quita en la base y vuelve Beto", [llamadas, await p.locator("#cuarto-encargado [data-encargado]").getAttribute("data-encargado")],
+      [[["encargado", { p_cuarto: "315", p_inscripcion: null, p_persona: null }]], "i2:0"]);
     igual("la 315 llena el 27: a nadie por asignar se le ofrece", await p.locator("#cuarto-agregar option").allTextContents(), ["Nadie por asignar cabe aquí"]);
     // Las fotos de su tipo (2 matrimoniales y el baño propio), cerradas hasta que se abren.
     igual("las fotos del tipo, cerradas y diciendo cuántas", [await p.locator("#cuarto-fotos").evaluate((d) => d.open), (await p.textContent("#cuarto-fotos summary")).trim()], [false, "Fotos de este tipo de habitación (3)"]);

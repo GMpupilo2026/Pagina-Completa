@@ -108,9 +108,19 @@
   // edad. Si solo hay menores, el mayor de ellos. Ver «Quién duerme en cada
   // habitación y quién queda a cargo».
   const RANGO_ENCARGADO = { entrenador: 0, delegado: 1, arbitro: 2, acompanante: 3, jugador: 4 };
+  // El elegido a mano (metropolitano_albergue_cuartos.encargado_*; migración
+  // 20261217010850_metropolitano_albergue_encargado): la persona, si sigue asignada a
+  // esa habitación; null si no hay elegido o ya no está.
+  function elegidoDe(num) {
+    const c = cuartoDe(num);
+    if (!c || !c.encargado_inscripcion || c.encargado_persona == null) return null;
+    return enCuarto(num).find((p) => p.inscripcion === c.encargado_inscripcion && p.persona === c.encargado_persona) || null;
+  }
   function encargadoDe(num, n) {
     const aqui = enCuarto(num).filter((p) => duerme(p, n));
     if (!aqui.length) return null;
+    const eleg = elegidoDe(num);
+    if (eleg && duerme(eleg, n)) return eleg;
     const e = (p) => edad(p.nacimiento);
     // Sin fecha de nacimiento (un acompañante que no la puso) cuenta como adulto.
     const adulto = (p) => e(p) == null || e(p) >= 18;
@@ -122,6 +132,10 @@
   }
   // Por qué quedó a cargo, en pocas palabras.
   function porQueEncargado(p, num, n) {
+    const eleg = elegidoDe(num);
+    if (eleg && clave(eleg) === clave(p)) return (sexoEf(p) === "f" ? "elegida" : "elegido") + " a mano";
+    // Hay elegido, pero esa noche no duerme ahí: manda la regla, y se dice.
+    if (eleg) return "esa noche, porque " + eleg.nombre + " (" + (sexoEf(eleg) === "f" ? "elegida" : "elegido") + " a mano) no duerme ahí";
     const e = edad(p.nacimiento);
     if (e != null && e < 18) return "solo hay menores de edad: el de más edad";
     if (p.persona === 0 && ["entrenador", "delegado", "arbitro"].includes(p.rol)) return "viene a cargo del grupo";
@@ -755,6 +769,22 @@
       const be = el("div", "mb-3 rounded-xl border-2 border-amber-700 p-3");
       be.id = "cuarto-encargado";
       be.append(bloqueEncargado(enc, c.numero, noche, true));
+      // Elegirlo a mano, entre quienes están asignados a la habitación (cualquier
+      // noche); «Automático» vuelve a la regla.
+      const le = el("label", "block text-xs font-semibold mt-3", "Elegir el encargado");
+      const se = el("select", "block max-w-full mt-1 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-1.5 text-sm");
+      se.id = "cuarto-encargado-elegir";
+      const elegido = elegidoDe(c.numero);
+      se.append(new Option("Automático (por la regla)", "", false, !elegido));
+      gente.forEach((p) => se.append(new Option(p.nombre + " · " + rolTexto(p) + (duerme(p, noche) ? "" : " (no duerme esta noche)"), clave(p), false, !!elegido && clave(elegido) === clave(p))));
+      se.addEventListener("change", () => {
+        const p = gente.find((x) => clave(x) === se.value);
+        llamar("metropolitano_albergue_encargado_poner", { p_cuarto: c.numero, p_inscripcion: p ? p.inscripcion : null, p_persona: p ? p.persona : null },
+          p ? p.nombre + " quedó como " + (sexoEf(p) === "f" ? "encargada" : "encargado") + " de " + lugar(c.numero) + "." : lugar(c.numero).replace(/^la/, "La") + " vuelve al encargado automático.");
+      });
+      le.append(se);
+      be.append(le);
+      if (c.encargado_inscripcion && !elegido) be.append(el("p", "text-xs font-semibold text-amber-900 dark:text-amber-200 mt-1", "Quien se eligió a mano ya no está en esta habitación: manda la regla automática."));
       caja.append(be);
     }
     caja.append(el("h3", "font-semibold mb-1", gente.length ? "Asignadas aquí (" + gente.length + ")" : "Nadie asignado todavía"));
