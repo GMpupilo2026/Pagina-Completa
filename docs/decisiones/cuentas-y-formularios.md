@@ -3501,6 +3501,59 @@ festival (los tres juntos).
   alcanzan para 9 rivales…); se comprobó que salta cambiando el «más de 150»
   y el mínimo de jugadores de fuera. La pantalla, `verificar-metropolitano.js`.
 
+#### El festival de A + B, cuántas normas da cada torneo y sus FA1 e IA1
+
+Pedidos del dueño del 16/12/2026, uno tras otro:
+
+- **El festival de A + B, con el U14 aparte** (PR #1771): una quinta tarjeta.
+  Con los inscritos de ese día (38 + 115), A + B daba la categoría C con 153
+  participantes, 85 % con Elo y 26 titulados, mientras que el de los tres no:
+  el U14 bajaba el porcentaje con Elo al 68 %. Sale de la misma función que
+  la del festival de los tres (`tarjetaFestival`). Lo frágil: 3 bajas lo
+  dejan en 150, y si la Asamblea del 27/12 deja de contar el 60 + 30 como
+  estándar, el B no suma.
+- **Cuántas normas de árbitro da cada torneo, en la línea misma**: «✓ Norma de
+  AF: sí, hasta 2 normas», en lugar del párrafo aparte «Hasta N
+  certificados». Las normas de jugador no llevan cifra: dependen del pareo.
+- **Cómo se reparten** (PR #1772): una sola vez por torneo, debajo de las
+  líneas de AF y AI. **El tope es del torneo, no de cada título**: el 2.7 del
+  B.06.1 de 2026 dice «a limit to the number of norm certificates that can be
+  issued in one event», y un FA1 y un IA1 son los dos certificados de norma.
+  Así que con 2 se puede dar 1 de AI y 1 de AF, o las 2 de AI, pero cada una
+  de AI es una menos de AF. Y una de AI vale para pedir el AF (3.12). El
+  artículo no dice «entre AF y AI juntas» con esas palabras: es la lectura de
+  «norm certificates» sin distinguir título. Si FIDE contesta otra cosa, se
+  cambia este texto.
+- **A quién se le da cada norma, y su FA1 o IA1 lleno** (PR siguiente). En cada
+  torneo que da normas, la lista de árbitros inscritos (`rol = "arbitro"`)
+  con «Sin norma», «Norma de AF (FA1)» o «Norma de AI (IA1)», según lo que dé
+  el torneo. Cuida el tope (2.7.1) y **una sola por árbitro en todo el
+  Metropolitano**: A, B y U14 se juegan en las mismas fechas (2.10). Lo
+  elegido, el principal, quien autentica y los códigos FRS (los da FIDE al
+  registrar cada torneo; no son los de chess-results) se guardan en
+  `localStorage`: es una ayuda para llenar el formulario, no un registro. El
+  certificado vale cuando lo firman el principal y la federación (2.8). Si
+  hiciera falta que lo vean dos computadoras, va a una tabla con su índice
+  único.
+- **El formulario es el del Anexo 1 del B.06.1 de 2026**
+  (`handbook.fide.com/files/handbook/FA1_2026.pdf` e `IA1_2026.pdf`, iguales
+  a los de 2024). `js/norma-arbitro-fide.js` lo dibuja entero en un lienzo,
+  con los rótulos en inglés tal cual, los datos en azul y la marca de agua,
+  y lo pasa a PDF con `ReportePDF.deImagen`. No se rellena el PDF de FIDE: no
+  trae campos para llenar, y escribir encima pedía una librería de PDF que el
+  sitio no usa. Las firmas y sus fechas quedan en blanco. Las cifras
+  (jugadores, con Elo, federaciones, titulados) son las de los inscritos de
+  ese momento: se baja otra vez al terminar el torneo.
+- **El IT3 no va con las normas de árbitro.** El dueño pidió «FA1 y IT3»: el
+  FA1 viejo decía que la federación adjuntaba el IT3, pero el de 2024/2026
+  solo pide copia de las apelaciones, y el B.06.1 de 2026 no nombra el IT3.
+  El IT3 es el informe del torneo para las normas de **jugador** (B.01), y sus
+  datos ya salen en Pareo («Revisar las normas»).
+- Lo prueban `verificar-norma-arbitro-fide.js` (los textos, los rótulos y que
+  no quede nada inventado) y `verificar-metropolitano.js` (con 26 jugadores con
+  Elo en el A y en el B y tres árbitros: el tope, la regla de las mismas
+  fechas, la descarga y lo guardado).
+
 ### La alimentación es de Angie
 
 Pedido del dueño (2/12/2026), con el PDF «Menú Navideño – Torneo
