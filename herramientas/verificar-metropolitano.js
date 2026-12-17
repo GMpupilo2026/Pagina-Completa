@@ -2657,12 +2657,24 @@ const FILAS_FIDE = [
       const arb = (i, nombre, apellidos, fide) => deSeccion({ id: "arb" + i, numero: 300 + i, rol: "arbitro", torneos: [], clasico: null, titulo: null,
         federacion: "CRC", fide_id: fide, nombre, apellidos });
       const filasNormas = [...Array(26)].map((_, i) => jug(i, "A")).concat([...Array(26)].map((_, i) => jug(i, "B")),
-        [arb(1, "Ana", "Árbitra Uno", 6400001), arb(2, "Beto", "Árbitro Dos", 6400002), arb(3, "Caro", "Árbitra Tres", null)]);
+        [arb(1, "Ana", "Árbitra Uno", 6400001), arb(2, "Beto", "Árbitro Dos", 6400002), arb(3, "Caro", "Árbitra Tres", null),
+          arb(4, "Dani", "Árbitro Cuatro", 6400004), arb(5, "Eva", "Árbitra Cinco", 6400005), arb(6, "Fede", "Árbitro Seis", 6400006)]);
       await a.route("**/rest/v1/metropolitano_inscripciones**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(filasNormas) }));
+      // El título de cada uno, de la lista de FIDE que guarda Árbitros de Costa Rica: Dani es AF y Eva AI.
+      await a.route("**/rest/v1/arbitros_cr_fide**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify([{ fide_id: 6400004, titulo: "FA" }, { fide_id: 6400005, titulo: "IA" }]) }));
       await a.evaluate(() => localStorage.removeItem("metropolitano-normas-arbitro-v1"));
       await a.reload();
       await a.waitForSelector('#normas [data-dar-normas="A"]', { timeout: 15000 });
-      const selA = (i) => a.locator('#normas [data-dar-normas="A"] [data-arbitro="arb' + i + '"] select');
+      const selEn = (t, i) => a.locator('#normas [data-dar-normas="' + t + '"] [data-arbitro="arb' + i + '"] select[id^="norma-"]');
+      const selA = (i) => selEn("A", i);
+      await a.waitForSelector('#normas [data-dar-normas="A"] [data-arbitro="arb5"] [data-sin-norma="IA"]');
+      igual("con su título de FIDE: a un AF no se le ofrece la de AF (y el A no da AI), y un AI no necesita ninguna",
+        [await selA(4).evaluate((s) => [...s.options].map((o) => o.value)), await a.inputValue('#normas [data-dar-normas="A"] [data-titulo-arbitro="arb4"]'),
+          await a.locator('#normas [data-dar-normas="A"] [data-arbitro="arb5"] select[id^="norma-"]').count()], [[""], "FA", 0]);
+      await a.selectOption('#normas [data-dar-normas="A"] [data-titulo-arbitro="arb4"]', "");
+      await a.waitForFunction(() => document.querySelectorAll('#normas [data-dar-normas="A"] [data-arbitro="arb4"] select[id^="norma-"] option').length === 2);
+      igual("si se corrige a mano que no tiene título, vuelve a tener la de AF, y queda guardado", await a.evaluate(() => JSON.parse(localStorage.getItem("metropolitano-normas-arbitro-v1")).datos.tituloArb.arb4), "NA");
+      await a.selectOption('#normas [data-dar-normas="A"] [data-titulo-arbitro="arb4"]', "FA");
       igual("en el A, cada árbitro tiene su lista: sin norma o la de AF (el A no da AI con este campo)",
         await selA(1).evaluate((s) => [...s.options].map((o) => o.value)), ["", "af"]);
       cierto("los datos de los certificados están una vez arriba, con el código FRS de cada clásico",
@@ -2679,7 +2691,7 @@ const FILAS_FIDE = [
         [await selA(3).inputValue(), await a.getAttribute('#normas [data-dar-normas="A"] [data-normas-dadas]', "data-normas-dadas"), /hasta 2 normas de árbitro, entre AF y AI/.test(await a.textContent("body"))], ["", "2", true]);
       const enB = a.locator('#normas [data-dar-normas="B"] [data-arbitro="arb1"]');
       igual("quien ya recibe la del A no puede recibir otra en el B (mismas fechas, 2.10), y lo dice",
-        [await enB.locator("select").isDisabled(), /Ya recibe la del Metropolitano A/.test(await enB.textContent())], [true, true]);
+        [await selEn("B", 1).isDisabled(), /Ya recibe la del Metropolitano A/.test(await enB.textContent())], [true, true]);
       const [baja] = await Promise.all([a.waitForEvent("download"), a.click('#normas [data-dar-normas="A"] [data-arbitro="arb1"] [data-descargar-norma="af"]')]);
       const pdfNorma = fs.readFileSync(await baja.path());
       cierto("«Descargar el FA1 lleno» baja un PDF con el nombre del árbitro y del torneo",
@@ -2702,7 +2714,18 @@ const FILAS_FIDE = [
         return [e.datos.frs.A, e.datos.principal, Object.keys(e.dadas).sort().join(","), e.dadas.arb1.tipo]; }), ["999111", "Principal De Prueba", "arb1,arb2", "af"]);
       await selA(1).selectOption("");
       await a.waitForSelector('#normas [data-dar-normas="A"] [data-normas-dadas="1"]');
-      cierto("al quitársela, el árbitro vuelve a poder recibirla en el B", !(await a.locator('#normas [data-dar-normas="B"] [data-arbitro="arb1"] select').isDisabled()));
+      cierto("al quitársela, el árbitro vuelve a poder recibirla en el B", !(await selEn("B", 1).isDisabled()));
+      // El tope del festival: 52 jugadores dan 3 entre A y B, aunque por separado sumen 4 (2 + 2).
+      cierto("la tarjeta del festival dice su tope y que por separado suman más",
+        /hasta 3 en total entre A y B .*aunque por separado sumen 4/.test(await a.textContent('#normas [data-normas-torneo="festival"] [data-festival-normas]')));
+      await selEn("B", 3).selectOption("af");
+      await a.waitForSelector('#normas [data-dar-normas="B"] [data-normas-dadas="1"]');
+      await selEn("B", 6).selectOption("af");
+      await a.waitForSelector('#normas [data-festival-normas][data-festival-dadas="3"]');
+      await selA(1).selectOption("af");
+      igual("con 3 dadas entre A y B, el A no deja dar otra aunque a él le quede una, y lo dice",
+        [await selA(1).inputValue(), await a.getAttribute('#normas [data-dar-normas="A"] [data-normas-dadas]', "data-normas-dadas"),
+          /El festival \(A \+ B\) da hasta 3 normas de árbitro en total/.test(await a.textContent("body"))], ["", "1", true]);
     }
   } finally {
     await nav.close();
