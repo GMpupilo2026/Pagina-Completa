@@ -294,12 +294,18 @@
     const extra = [];
     // Quién no se valora para Elo con este ritmo (reglamento de Elo 1.1).
     if (ev.elo.aviso) { const w = document.createElement("p"); w.className = "text-xs font-semibold mb-2 " + ESTADO.una.clase; w.dataset.eloAviso = String(ev.elo.noSeValoran); w.textContent = "⚠ " + ev.elo.aviso; extra.push(w); }
-    if (torneo && (ev.af.estado !== "no" || ev.ai.estado !== "no")) {
-      const k = document.createElement("p"); k.className = "text-xs text-brand-700 dark:text-brand-200 mb-2"; k.dataset.certificados = String(ev.certificados);
-      k.textContent = "Hasta " + (ev.certificados === 1 ? "1 certificado" : ev.certificados + " certificados") + " de norma de árbitro: uno por cada 25 jugadores (B.06.1, 2.7.1).";
-      extra.push(k);
-    }
     const ul = document.createElement("ul"); ul.className = "space-y-2";
+    // Cuántas normas de árbitro da, escrito en la línea misma (pedido del dueño,
+    // 16/12/2026): «sí, hasta 2», no un «sí» con la cuenta en otro párrafo.
+    const cuantas = ev.certificados === 1 ? "1 norma" : ev.certificados + " normas";
+    const lineaArbitro = (nombre, r, clave) => {
+      const li = lineaNorma(nombre, r, "sí, " + cuantas, clave);
+      if (r.estado === "no") return li;
+      li.dataset.certificados = String(ev.certificados);
+      if (r.estado === "una") { const p = li.querySelector("p"); p.textContent += "; en el torneo, hasta " + cuantas; }
+      li.append(listaTextos(["Hasta " + cuantas + " de árbitro en este torneo, entre AF y AI juntas: una por cada 25 jugadores o fracción (B.06.1, 2.7.1), y cada árbitro saca una sola."]));
+      return li;
+    };
     if (torneo) {
       const claves = Object.keys(ev.jugador);
       if (claves.some((k) => ev.jugador[k].estado !== "no")) claves.forEach((k) => ul.append(lineaNorma("Norma de " + k, ev.jugador[k], "posible en teoría", k, true)));
@@ -313,8 +319,13 @@
         })));
         ul.append(li);
       }
-      ul.append(lineaNorma("Norma de AF", ev.af, "sí", "af"));
-      ul.append(lineaNorma("Norma de AI (categoría D)", ev.ai, "sí", "ai"));
+      ul.append(lineaArbitro("Norma de AF", ev.af, "af"));
+      ul.append(lineaArbitro("Norma de AI (categoría D)", ev.ai, "ai"));
+    } else {
+      // El festival no da normas propias: salen de cada torneo (B.06.1, 2.10).
+      const k = document.createElement("p"); k.className = "text-xs text-brand-700 dark:text-brand-200 mb-2"; k.dataset.festivalNormas = "";
+      k.textContent = "Normas de árbitro: el festival no suma más; salen de cada torneo, y cada árbitro saca una sola de todo el festival (B.06.1, 2.10).";
+      extra.push(k);
     }
     ul.append(lineaNorma("Categoría C", ev.catC, "sí", "catC"));
     d.append(h, s, tit, datos, ...extra, ul);
