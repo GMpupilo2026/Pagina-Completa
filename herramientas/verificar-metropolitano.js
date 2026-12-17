@@ -330,6 +330,16 @@ const FILAS_FIDE = [
     // El parqueo, como lo contesta metropolitano_parqueo_ver (fijo: nunca la base real).
     async function abrir(parqueo, consulta, contexto, hospedaje, menu, mia) {
       const p = await (contexto || ctx).newPage();
+      // El formulario se prueba el 10/12/2026, con la inscripción regular abierta: desde el
+      // 17/12 sumaba el recargo de la tardía y las cuentas de siempre fallaban solas (el CI del
+      // 17/12/2026). El recargo y los cierres los prueban las reglas, con su `hoy`. Solo en esta
+      // página (no en todo el contexto: otras pruebas usan el día real, HOY_CR).
+      await p.addInitScript(() => {
+        const Real = Date, corrimiento = new Real("2026-12-10T10:00:00-06:00").getTime() - Real.now();
+        class Fija extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + corrimiento); } }
+        Fija.now = () => Real.now() + corrimiento;
+        window.Date = Fija;
+      });
       // El grupo que lee el modo «agregar» (metropolitano_mi_inscripcion con el #agregar=).
       if (mia) await p.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(mia) }));
       // Los menús de la alimentación (metropolitano_menu_ver): sin platos, salvo que la prueba diga otra cosa.
