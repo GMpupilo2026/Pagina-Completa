@@ -357,6 +357,7 @@
         + ". Cada árbitro saca una sola de todo el festival (2.10).";
       extra.push(k);
       if (ev.af.estado !== "no" || ev.ai.estado !== "no") extraFinal.push(darNormas("festival", ev));
+      extraFinal.push(subirCategoria(ev));
     }
     ul.append(lineaNorma("Categoría C", ev.catC, "sí", "catC"));
     d.append(h, s, tit, datos, ...extra, ul, ...extraFinal);
@@ -425,8 +426,8 @@
     e = e && typeof e === "object" ? e : {};
     e.datos = Object.assign({ principal: "", fedPrincipal: "CRC", correoPrincipal: "", autentica: "", frs: {},
       organizador: "Federación Costarricense de Ajedrez", contacto: "metropolitano@fcacostarica.com", programa: "Swiss-Manager",
-      adjunto: {}, arbitros: {}, tituloArb: {} }, e.datos || {});
-    ["frs", "adjunto", "arbitros", "tituloArb"].forEach((k) => { if (!e.datos[k] || typeof e.datos[k] !== "object") e.datos[k] = {}; });
+      adjunto: {}, arbitros: {}, tituloArb: {}, ia3: {} }, e.datos || {});
+    ["frs", "adjunto", "arbitros", "tituloArb", "ia3"].forEach((k) => { if (!e.datos[k] || typeof e.datos[k] !== "object") e.datos[k] = {}; });
     // El principal y quien autentica, dichos por el dueño (17/12/2026), con sus
     // datos de ratings.fide.com. Se pueden cambiar; vacíos, vuelven a estos.
     if (!e.datos.principal) e.datos.principal = PRINCIPAL;
@@ -516,6 +517,71 @@
       principal: e.datos.principal, contactoPrincipal: e.datos.correoPrincipal, adjunto: e.datos.adjunto[torneo] || "",
       arbitros: escritos.length ? escritos : conNorma,
     };
+  }
+
+  /* El IA3 del principal (pedido del dueño, 17/12/2026): la solicitud para
+     subir de la categoría D a la C de Árbitro Internacional, con el festival
+     A + B como el torneo de categoría C. La presenta la federación a la
+     Comisión de Árbitros (B.06.3, 7.2) y paga la cuota (7.4). Se pide con 1
+     torneo C y 3 D, o 2 C, de los últimos 5 años, como principal o adjunto
+     con evaluación positiva (5.4), empezados después de la última subida de
+     categoría (7.3). Los tres D no se inventan: los escribe el dueño, porque
+     solo él sabe cuáles le valen; contar como tres los tres torneos de un
+     mismo festival es dudoso. */
+  const CANDIDATO = { apellidos: "Angulo Cubero", nombre: "Oscar", fideId: "6501435", federacion: "CRC" };
+  function datosIA3() {
+    const e = estadoNormas(), x = e.datos.ia3, actuales = Array.isArray(x.actuales) ? x.actuales : [];
+    return Object.assign({ federacionSolicita: "Costa Rican", subida: "DC", fechaCategoria: x.fechaCategoria || "", opcion: "1+3",
+      objetivo: [{
+        // El alcance va con los códigos, como pide la nota del formulario para un evento de varios torneos.
+        evento: EVENTO + " - Festival (" + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" + ") + ")",
+        frs: FESTIVAL.map((t) => e.datos.frs[t] ? R.TORNEOS[t].corto + ": " + e.datos.frs[t] : "").filter(Boolean).join("; ") + " (Chief Arbiter of both tournaments)",
+        categoria: "C", rol: "Chief" }],
+      actual: [0, 1, 2].map((i) => { const a = actuales[i] || {}; return { evento: a.evento || "", frs: a.frs || "", categoria: a.evento ? "D" : "", rol: a.evento ? (a.rol || "Chief") : "" }; }),
+      oficial: String(e.datos.autentica || "").replace(/\s*\(FIDE ID[^)]*\)\s*$/, "") }, CANDIDATO);
+  }
+  function subirCategoria(ev) {
+    const e = estadoNormas(), x = e.datos.ia3;
+    const sec = document.createElement("div"); sec.className = "mt-3 border-t border-brand-200 dark:border-brand-700 pt-2"; sec.dataset.subirCategoria = "";
+    const h = document.createElement("h4"); h.className = "font-semibold text-brand-800 dark:text-white text-sm"; h.textContent = "Tu IA3: subir de la categoría D a la C";
+    const cumple = ev.catC.estado === "si";
+    const est = document.createElement("p"); est.className = "text-xs font-semibold mb-1 " + (cumple ? ESTADO.si.clase : ESTADO.no.clase); est.dataset.ia3CatC = cumple ? "si" : "no";
+    est.textContent = cumple ? "Hoy el festival cumple la categoría C (B.06.3, 1.3.3)."
+      : "Hoy el festival todavía no cumple la categoría C (B.06.3, 1.3.3)" + (ev.catC.faltan.length ? ": " + ev.catC.faltan.join("; ") : "") + ". Las cifras cambian con las inscripciones: descárgalo cuando termine el torneo.";
+    const p = document.createElement("p"); p.className = "text-xs text-brand-600 dark:text-brand-300 mb-2";
+    p.textContent = "Sale lleno con tus datos (" + CANDIDATO.nombre + " " + CANDIDATO.apellidos + ", FIDE " + CANDIDATO.fideId + "), el festival como tu torneo C de principal y, como el que lo presenta por la federación, quien autentica en «Datos para los formularios». Lo presenta la FCA a la Comisión de Árbitros de FIDE y paga la cuota (7.2 y 7.4). Hacen falta además 3 torneos D (o un segundo C) de los últimos 5 años, como principal o adjunto, empezados después de tu categoría D (5.4 y 7.3): escríbelos aquí. La firma y la fecha de la federación van a mano.";
+    const g = document.createElement("div"); g.className = "grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2";
+    const clase = "mt-1 w-full rounded border border-brand-300 dark:border-brand-600 bg-white dark:bg-brand-950 px-2 py-1 text-sm text-brand-900 dark:text-white";
+    const campo = (etiqueta, valor, guardar, id, ancho) => {
+      const l = document.createElement("label"); l.className = "text-xs text-brand-700 dark:text-brand-200" + (ancho ? " sm:col-span-2" : ""); l.htmlFor = id; l.textContent = etiqueta;
+      const i = document.createElement("input"); i.id = id; i.type = "text"; i.value = valor || ""; i.className = clase;
+      i.addEventListener("input", () => { const y = estadoNormas(); guardar(y.datos.ia3, i.value.trim()); guardarNormas(y); });
+      l.append(i); g.append(l);
+    };
+    const actual = (y, k) => { if (!Array.isArray(y.actuales)) y.actuales = []; while (y.actuales.length < 3) y.actuales.push({}); return y.actuales[k]; };
+    campo("Fecha en que te dieron la categoría D (como la dice FIDE, DD/MM/AAAA)", x.fechaCategoria, (y, v) => { y.fechaCategoria = v; }, "ia3-fecha", true);
+    [0, 1, 2].forEach((k) => {
+      const a = (Array.isArray(x.actuales) && x.actuales[k]) || {};
+      campo("Torneo D " + (k + 1) + ": nombre", a.evento, (y, v) => { actual(y, k).evento = v; }, "ia3-evento-" + (k + 1));
+      campo("Torneo D " + (k + 1) + ": códigos FRS", a.frs, (y, v) => { actual(y, k).frs = v; }, "ia3-frs-" + (k + 1));
+      const l = document.createElement("label"); l.className = "text-xs text-brand-700 dark:text-brand-200 sm:col-span-2"; l.htmlFor = "ia3-rol-" + (k + 1); l.textContent = "Torneo D " + (k + 1) + ": fuiste";
+      const s = document.createElement("select"); s.id = "ia3-rol-" + (k + 1); s.className = clase;
+      [["Chief", "Árbitro principal"], ["Deputy", "Adjunto principal"]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; s.append(o); });
+      s.value = a.rol === "Deputy" ? "Deputy" : "Chief";
+      s.addEventListener("change", () => { const y = estadoNormas(); actual(y.datos.ia3, k).rol = s.value; guardarNormas(y); });
+      l.append(s); g.append(l);
+    });
+    const b = document.createElement("button"); b.type = "button"; b.dataset.descargarIa3 = "";
+    b.className = "text-xs font-semibold rounded bg-brand-700 text-white px-3 py-1 hover:bg-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-accent-500";
+    b.textContent = "Descargar el IA3 (de D a C)";
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      try { descargar(await window.NormaArbitroFIDE.pdfIA3(datosIA3()), "IA3 - " + (CANDIDATO.nombre + " " + CANDIDATO.apellidos).replace(/\s+/g, "-") + " - D a C.pdf"); }
+      catch (err) { window.Avisos.avisar("No se pudo armar el IA3: " + ((err && err.message) || "error desconocido"), { tipo: "error" }); }
+      finally { b.disabled = false; }
+    });
+    sec.append(h, est, p, g, b);
+    return sec;
   }
 
   function darNormas(torneo, ev) {

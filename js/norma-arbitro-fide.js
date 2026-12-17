@@ -1,6 +1,7 @@
 /* Los certificados de norma de árbitro de FIDE, llenos: el FA1 (FIDE Arbiter
  * Norm Report Form) y el IA1 (International Arbiter Norm Report Form); y el
- * IT3 (Tournament Report Form), el informe del torneo (más abajo).
+ * IT3 (Tournament Report Form), el informe del torneo; y el IA3, la solicitud
+ * para subir de categoría a un Árbitro Internacional (los dos, más abajo).
  *
  * Son los del Anexo 1 del B.06.1 vigente desde el 1 de marzo de 2026
  * (handbook.fide.com/files/handbook/FA1_2026.pdf e IA1_2026.pdf, iguales a los
@@ -294,7 +295,120 @@
     return out;
   }
 
-  raiz.NormaArbitroFIDE = { dibujar, pdf, dibujarIT3, pdfIT3, tablaIT3, TEXTOS };
+  /* El IA3 (Application for IA Classification Upgrade), la solicitud para
+     subir de categoría a un Árbitro Internacional (B.06.3 vigente desde el
+     1/7/2026, Anexo; handbook.fide.com/files/handbook/IA3_2026.pdf): la
+     federación pide la subida, con los torneos de la categoría a la que se
+     sube y los de la actual en que el árbitro fue principal o adjunto. La
+     firma y la fecha de la federación quedan en blanco: se firman a mano.
+
+       NormaArbitroFIDE.dibujarIA3(d) → canvas
+       NormaArbitroFIDE.pdfIA3(d)     → Blob
+
+     d: { federacionSolicita, apellidos, nombre, fideId, federacion,
+          subida: "DC" | "CB" | "BA", fechaCategoria, opcion: "2" | "1+3",
+          objetivo: [{ evento, frs, categoria, rol }] (hasta 2),
+          actual: [{ evento, frs, categoria, rol }] (hasta 3),  rol: "Chief" | "Deputy"
+          oficial } */
+  const AMARILLO = "#fdf1cf", CELESTE = "#dfe9f6";   // Los fondos del formulario de FIDE; la tinta sobre ellos pasa de 11:1.
+  async function dibujarIA3(d) {
+    d = d || {};
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5;
+    const ancho = X1 - X0;
+    const texto = (t, x, y, tam, peso, estilo) => { ctx.fillStyle = "#000"; ctx.font = (estilo || "") + " " + (peso || "400") + " " + (tam || 25) + "px " + SERIF; ctx.fillText(t, x, y); return x + ctx.measureText(t).width; };
+    const tinta = (t, x, y, max) => { if (t === undefined || t === null || t === "") return; ctx.fillStyle = TINTA; encajar(ctx, String(t), max, 24, "600", SANS); ctx.fillText(String(t), x, y); };
+    // Una casilla impresa como «☐D to C», marcada con una X si toca.
+    const opcion = (rot, x, y, marcada) => {
+      ctx.strokeRect(x, y - 19, 19, 19);
+      if (marcada) { ctx.fillStyle = TINTA; ctx.font = "700 21px " + SANS; ctx.fillText("X", x + 2, y - 1); }
+      return texto(rot, x + 25, y);
+    };
+
+    texto("Application for IA Classification Upgrade", X0, 130, 29, "700");
+    ctx.textAlign = "right"; texto("IA3", X1, 130, 29, "700"); ctx.textAlign = "left";
+
+    // «The ____ federation herewith applies…»
+    let y = 195;
+    let x = texto("The", X0, y);
+    linea(ctx, x + 10, x + 330, y + 4); tinta(d.federacionSolicita, x + 16, y - 3, 310);
+    texto("federation herewith applies for the upgrade of", x + 345, y);
+    texto("International Arbiter Classification for:", X0, y + 34);
+
+    // El árbitro.
+    y += 62;
+    const alto = 42;
+    celda(ctx, X0, y, MITAD - X0, alto, "Last Name:", d.apellidos, true); celda(ctx, MITAD, y, X1 - MITAD, alto, "First Name:", d.nombre, true); y += alto;
+    celda(ctx, X0, y, MITAD - X0, alto, "FIDE ID Number:", d.fideId, true); celda(ctx, MITAD, y, X1 - MITAD, alto, "Federation:", d.federacion, true); y += alto;
+
+    // La subida, la fecha de la categoría actual y qué torneos trae.
+    y += 52;
+    x = texto("Upgrade (from current to targeted category):", X0, y);
+    [["D to C", "DC"], ["C to B", "CB"], ["B to A", "BA"]].forEach(([r, k], i) => { opcion(r, x + 30 + i * 150, y, d.subida === k); });
+    y += 50;
+    x = texto("Date of award of the current category:", X0, y);
+    linea(ctx, x + 12, x + 240, y + 4); tinta(d.fechaCategoria, x + 18, y - 3, 220);
+    y += 50;
+    x = texto("This application contains:", X0, y);
+    opcion("2 tournaments of the targeted level", x + 20, y, d.opcion === "2");
+    opcion("1 tournament of the targeted level + 3 of the current level", x + 20, y + 40, d.opcion === "1+3");
+    y += 92;
+    ctx.font = "400 25px " + SERIF; ctx.fillStyle = "#000";
+    y = parrafo(ctx, "The candidate has worked as Chief or Deputy Chief Arbiter in the following competitions with positive evaluation:", X0, y, ancho, 32);
+
+    // Los torneos: tres renglones por cada uno, sobre el color del formulario.
+    const torneo = (n, t, fondo, rotCat, cats) => {
+      t = t || {};
+      const h = 38;
+      ctx.fillStyle = fondo; ctx.fillRect(X0, y, ancho, h * 3); ctx.strokeStyle = "#000";
+      ctx.strokeRect(X0, y, ancho, h); ctx.strokeRect(X0, y + h, ancho, h); ctx.strokeRect(X0, y + 2 * h, MITAD - X0, h); ctx.strokeRect(MITAD, y + 2 * h, X1 - MITAD, h);
+      let xx = texto(n + ". Event:", X0 + 10, y + 27, 23); tinta(t.evento, xx + 10, y + 27, X1 - xx - 20);
+      xx = texto("FRS event code(s)*:", X0 + 10, y + h + 27, 23); tinta(t.frs, xx + 10, y + h + 27, X1 - xx - 20);
+      xx = texto(rotCat, X0 + 10, y + 2 * h + 27, 23);
+      cats.forEach((k) => { xx = opcion(k, xx + 14, y + 2 * h + 28, t.categoria === k) + 6; });
+      xx = texto("Role:", MITAD + 10, y + 2 * h + 27, 23);
+      xx = opcion("Chief", xx + 10, y + 2 * h + 28, t.rol === "Chief");
+      opcion("Deputy Chief", xx + 16, y + 2 * h + 28, t.rol === "Deputy");
+      y += h * 3 + 12;
+    };
+    y += 4;
+    texto("Events of the targeted level", X0, y, 25, "400", "italic"); y += 10;
+    [0, 1].forEach((i) => torneo(i + 1, (d.objetivo || [])[i], AMARILLO, "Targeted category:", ["A", "B", "C"]));
+    y += 22;
+    texto("Events of the current level", X0, y, 25, "400", "italic"); y += 10;
+    [0, 1, 2].forEach((i) => torneo(i + 1, (d.actual || [])[i], CELESTE, "Current category:", ["B", "C", "D"]));
+
+    // La federación la presenta.
+    ctx.font = "400 25px " + SERIF; ctx.fillStyle = "#000";
+    y = parrafo(ctx, "This application must be submitted to the FIDE Arbiters’ Commission by the federation of the applicant.", X0, y + 34, ancho, 32);
+    y += 26;
+    // El nombre va en toda la línea para que se lea; la fecha pasa al renglón de la firma.
+    x = texto("Name of Federation official", X0, y);
+    linea(ctx, x + 10, X1, y + 4); tinta(d.oficial, x + 16, y - 3, X1 - x - 26);
+    y += 56;
+    x = texto("Signature", X0, y); linea(ctx, x + 10, x + 380, y + 4);
+    x = texto("Date", 800, y); linea(ctx, x + 8, X1, y + 4);
+
+    ctx.fillStyle = "#c00000"; ctx.font = "400 18px " + SERIF;
+    ctx.fillText("PRIVACY NOTICE: this form contains personal data, please check FIDE Privacy policy at www.fide.com/privacy", X0, y + 50);
+    ctx.fillStyle = "#000"; ctx.font = "400 16px " + SERIF;
+    parrafo(ctx, "* When an event is split into several tournaments, please specify the scope of responsibility for the applicant (this may also be done by giving the full list of links from the FIDE Rating Server - FRS). Please make sure that the candidate is registered as an arbiter for all given event codes on the FRS.", X0, y + 84, ancho, 21);
+
+    if (raiz.TablaImagen && raiz.TablaImagen.marcar) await raiz.TablaImagen.marcar(c);
+    return c;
+  }
+
+  async function pdfIA3(d) {
+    const c = await dibujarIA3(d);
+    const jpeg = await new Promise((ok, mal) => c.toBlob((b) => (b ? ok(b) : mal(new Error("sin imagen"))), "image/jpeg", 0.92));
+    return raiz.ReportePDF.deImagen({ jpeg: new Uint8Array(await jpeg.arrayBuffer()), ancho: c.width, alto: c.height, horizontal: false,
+      titulo: "Application for IA Classification Upgrade IA3 · " + [d.nombre, d.apellidos].filter(Boolean).join(" "), autor: "Ajedrez Integral" });
+  }
+
+  raiz.NormaArbitroFIDE = { dibujar, pdf, dibujarIT3, pdfIT3, tablaIT3, dibujarIA3, pdfIA3, TEXTOS };
 })(window);
 
 /*! rev bfb5bbb0d2d82f9f */
