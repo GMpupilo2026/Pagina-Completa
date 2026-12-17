@@ -402,8 +402,11 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.reload();
     await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
     igual("la reservada no cuenta en las camas (276 − 2)", await cifra("camas"), "274");
-    igual("los titulados son invitados especiales por su título, sin casilla", [await p.locator('#pendientes [data-especial-titulado="g1:0"]').textContent(), await p.locator('#pendientes [data-especial="g1:0"]').count(), await p.locator('#pendientes [data-especial="g4:0"]').count()],
+    igual("GM, IM y WGM son invitados especiales por su título, sin casilla", [await p.locator('#pendientes [data-especial-titulado="g1:0"]').textContent(), await p.locator('#pendientes [data-especial="g1:0"]').count(), await p.locator('#pendientes [data-especial="g4:0"]').count()],
       ["★ Titulado (GM): ropa de cama", 0, 1]);
+    // Pedido del dueño (17/12/2026): «los invitados son solo los IM, GM, WGM».
+    igual("otro título (WIM) no lo hace invitado especial: lleva la casilla, sin marcar", [await p.locator('#pendientes [data-especial-titulado="g2:0"]').count(), await p.locator('#pendientes [data-especial="g2:0"]').count(), await p.locator('#pendientes [data-especial="g2:0"]').isChecked()],
+      [0, 1, false]);
     igual("la 321 sale reservada en el mapa", await nivel("321"), "reservada");
     cierto("y lo dice escrito y al lector de pantalla", /reservada/.test(await p.locator('[data-cuarto="321"]').textContent()) && /Habitación 321: reservada para Oscar <b>Angulo<\/b>, organizador/.test(await p.locator('[data-cuarto="321"]').getAttribute("aria-label")));
     await p.locator('[data-cuarto="321"] text').first().click();

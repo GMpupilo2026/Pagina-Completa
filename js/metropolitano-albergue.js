@@ -143,10 +143,13 @@
   }
   // Los invitados especiales (pedido del dueño, 16/12/2026): a ellos la
   // organización les pone toda la ropa de cama, y limpieza les da prioridad. Los
-  // titulados lo son siempre (las condiciones del hospedaje ya les dan ropa de
-  // cama); a los demás los marca administración (metropolitano_albergue_especial).
+  // GM, IM y WGM lo son siempre, por su título (las condiciones del hospedaje ya
+  // les dan ropa de cama); CM, FM y los demás títulos, no (pedido del dueño,
+  // 17/12/2026). Al resto lo marca administración (metropolitano_albergue_especial).
   // Ver «Los invitados especiales y la lista para limpieza».
-  const esEspecial = (p) => !!(p.especial || (p.persona === 0 && p.titulo));
+  const TITULOS_INVITADOS = ["GM", "IM", "WGM"];
+  const tituloInvitado = (p) => p.persona === 0 && TITULOS_INVITADOS.includes(String(p.titulo || "").trim().toUpperCase());
+  const esEspecial = (p) => !!(p.especial || tituloInvitado(p));
   const especialesLaNoche = (num, n) => enCuarto(num).filter((p) => duerme(p, n) && esEspecial(p));
   const necesitan = (n) => personas.filter((p) => duerme(p, n)).length;
   const asignadasLaNoche = (n) => personas.filter((p) => p.cuarto && duerme(p, n)).length;
@@ -594,9 +597,9 @@
     if (extra) extra(li);
     return li;
   }
-  // La casilla de invitado especial; los titulados lo son por su título, sin casilla.
+  // La casilla de invitado especial; GM, IM y WGM lo son por su título, sin casilla.
   function marcaEspecial(p) {
-    if (p.persona === 0 && p.titulo) {
+    if (tituloInvitado(p)) {
       const s = el("span", "text-xs font-semibold text-amber-900 dark:text-amber-200", "★ Titulado (" + p.titulo + "): ropa de cama");
       s.dataset.especialTitulado = clave(p);
       return s;
