@@ -2538,9 +2538,12 @@ const FILAS_FIDE = [
     igual("«✉️ Enviar correo» le pide a la función la confirmación de esa inscripción, solo a quien la mandó", reenvio, { accion: "mandar", id: "11111111-1111-1111-1111-111111111111", tipo: "confirmacion", a: "envio", otro: "", gafetes: [] });
     // «Todo listo» lleva el gafete digital de cada persona, armado acá en PDF (pedido del dueño, 16/12/2026).
     reenvio = null;
-    // La lista se vuelve a pintar después de mandar: la ficha se cierra.
-    if (!(await a.locator("#filas details").first().evaluate((d) => d.open))) await a.locator("#filas details summary").first().click();
-    await a.locator("#filas details button", { hasText: "✉️ Enviar correo" }).first().click();
+    // La lista se vuelve a pintar después de mandar (cargar() llega cuando llega) y la ficha
+    // se cierra: se abre y se toca el botón hasta que se deje, sin adivinar cuándo terminó.
+    for (let i = 0; i < 10; i++) {
+      if (!(await a.locator("#filas details").first().evaluate((d) => d.open))) await a.locator("#filas details summary").first().click();
+      try { await a.locator("#filas details button", { hasText: "✉️ Enviar correo" }).first().click({ timeout: 2000 }); break; } catch (e) { if (i === 9) throw e; }
+    }
     await a.locator("select").filter({ has: a.locator('option[value="listo"]') }).selectOption("listo");
     await a.getByRole("button", { name: "Enviar el correo", exact: true }).click();
     for (let i = 0; i < 100 && !reenvio; i++) await a.waitForTimeout(100);
