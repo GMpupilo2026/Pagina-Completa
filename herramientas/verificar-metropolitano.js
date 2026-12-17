@@ -131,6 +131,10 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   cierto("correos «todo listo» y del día antes: avisan de los controles al azar de Fair Play, y sin jugadores no",
     /llamado al azar a un control de rutina/.test(listo.texto) && /llamado al azar a un control de rutina/.test(listo.html) && /llamado al azar a un control de rutina/.test(prev.texto)
     && !!soloParqueoListo && !/Fair Play/.test(soloParqueoListo.texto + soloParqueoListo.html), [listo.texto, prev.texto]);
+  // El congresillo técnico (17/12/2026): día, hora y el enlace de Meet, en «todo listo» y en el del día antes; sin jugadores, no.
+  cierto("correos «todo listo» y del día antes: el congresillo técnico con su día y el enlace de Meet (que se puede tocar), y sin jugadores no",
+    [listo.texto, prev.texto].every((t) => /Congresillo técnico: el jueves 25 de diciembre a las 19:00/.test(t) && t.includes("https://meet.google.com/bvg-ztii-hmm"))
+    && [listo.html, prev.html].every((h) => h.includes('href="https://meet.google.com/bvg-ztii-hmm"')) && !/Congresillo/.test(soloParqueoListo.texto + soloParqueoListo.html), [listo.texto, prev.texto]);
   cierto("correo «todo listo»: con parqueo, pide llegar todavía más temprano por la entrada de vehículos", /Si vienes con parqueo, llega todavía más temprano/.test(listo.texto), listo.texto);
   igual("correo «todo listo»: no sale si alguien no está aceptado o le falta algo", C.correoListo([Object.assign({}, ana, { aceptada: true, pendientes: ["foto"] }), Object.assign({}, pedro, { aceptada: true })], "cd".repeat(32)), null);
   igual("correo «todo listo»: no sale si una persona del envío no está aceptada", C.correoListo([Object.assign({}, ana, { aceptada: true }), Object.assign({}, pedro, { aceptada: false })], "cd".repeat(32)), null);

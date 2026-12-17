@@ -158,7 +158,8 @@ window.MetropolitanoGafete = (function () {
     if (clasico) filas.push(...R().HORARIOS[clasico]);
     if (torneos.includes("BLITZ")) filas.push(...R().HORARIOS.BLITZ);
     if (!filas.length) return [];
-    return [["Reunión técnica", "25/12", "19:00"], ...filas, ["Premiación", "30/12", ""]].slice(0, 16);
+    // La reunión técnica no va en el gafete, solo en el correo (pedido del dueño, 17/12/2026).
+    return [...filas, ["Premiación", "30/12", ""]].slice(0, 16);
   }
 
   // El diseño: el del Centroamericano con la marca de las bases del
