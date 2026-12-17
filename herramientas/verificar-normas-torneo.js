@@ -41,7 +41,7 @@ console.log("Normas de jugador (B.01)");
 {
   const e = N.evaluar(campoIM(), RITMO_A);
   ok("campo de IM: la de IM es posible", e.jugador.IM.estado === "si", e.jugador.IM.faltan);
-  ok("campo de IM: la de GM no (no hay 3 GM)", e.jugador.GM.estado === "no" && e.jugador.GM.faltan.some((x) => /GM \(pide 3/.test(x)), e.jugador.GM.faltan);
+  ok("campo de IM: la de GM no (no hay 3 GM)", e.jugador.GM.estado === "no" && e.jugador.GM.faltan.some((x) => /hay [0-2] jugadores? GM; pide 3 \(falta/.test(x)), e.jugador.GM.faltan);
   ok("sin jugadoras, la de WIM no es posible", e.jugador.WIM.estado === "no" && e.jugador.WIM.faltan.some((x) => /ninguna jugadora/.test(x)), e.jugador.WIM.faltan);
   const conMujer = campoIM(); conMujer[9] = j("", "CRC", 1900, "f");
   ok("con una jugadora sin título, la de WIM sí", N.evaluar(conMujer, RITMO_A).jugador.WIM.estado === "si");
@@ -63,7 +63,7 @@ console.log("Normas de jugador (B.01)");
   const pocosTit = campoIM(); pocosTit[4] = j("CM", "PAN", 2280);
   ok("un CM no cuenta como titulado: 4 de 5, no (1.4.5)", N.evaluar(pocosTit, RITMO_A).jugador.IM.faltan.some((x) => /4 titulados/.test(x)));
   const dosIM = campoIM(); dosIM[2] = j("FM", "ESA", 2380);
-  ok("2 IM: no, pide 3 del título o mayor (1.4.5)", N.evaluar(dosIM, RITMO_A).jugador.IM.faltan.some((x) => /2 jugadores GM, IM \(pide 3/.test(x)));
+  ok("2 IM: no, pide 3 del título o mayor (1.4.5)", N.evaluar(dosIM, RITMO_A).jugador.IM.faltan.some((x) => /hay 2 jugadores GM, IM; pide 3 \(falta 1\), 1\.4\.5/.test(x)));
 
   const local = campoIM(); local[4] = j("FM", "CRC", 2280);
   ok("3 de fuera de la federación más numerosa: no (1.4.4)", N.evaluar(local, RITMO_A).jugador.IM.faltan.some((x) => /3 jugadores de fuera/.test(x)));
@@ -75,7 +75,7 @@ console.log("Normas de jugador (B.01)");
   const flojo = campoIM().map((x, i) => (i >= 5 ? Object.assign({}, x, { elo: 1500 }) : x));
   const p = N.promedioTope(flojo, 9, 2050);
   ok("promedio tope con el piso a uno solo: (2420+2400+2380+2300+2280+1500·3+2050)/9", p === Math.floor((2420 + 2400 + 2380 + 2300 + 2280 + 1500 * 3 + 2050) / 9 + 0.5), p);
-  ok("promedio bajo: la de IM no (1.4.8)", N.evaluar(flojo, RITMO_A).jugador.IM.faltan.some((x) => /promedian/.test(x)));
+  ok("promedio bajo: la de IM no, y dice qué hay, qué pide y cuánto falta (1.4.8)", N.evaluar(flojo, RITMO_A).jugador.IM.faltan.some((x) => x === "los 9 de más Elo promedian " + p + "; pide 2230 de promedio (faltan " + (2230 - p) + " puntos), 1.4.8"), N.evaluar(flojo, RITMO_A).jugador.IM.faltan);
   ok("sin Elo cuenta 1400", N.promedioTope([j("", "CRC", 0), j("", "CRC", 2000), j("", "CRC", 0)], 2, 0) === 1700);
   ok("menos de 10 jugadores: no hay 9 rivales", N.evaluar(campoIM().slice(0, 9), RITMO_A).jugador.IM.estado === "no");
 }

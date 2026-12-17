@@ -87,6 +87,12 @@
   const eloDe = (j) => { const e = Number(j.elo); return Number.isFinite(e) && e > 0 ? e : 0; };
   const fedDe = (j) => String(j.fed || "").toUpperCase().trim();
   const plural = (n, uno, varios) => n + " " + (n === 1 ? uno : varios);
+  // Cada motivo dice qué hay, qué pide la regla y cuánto falta: «hay 2
+  // jugadores GM; pide 3 (falta 1), 1.4.5». Antes decía «2 jugadores GM
+  // (pide 3)» debajo de «Qué falta», y se leía como que faltaban 2.
+  const faltaN = (n, unidad) => " (" + (n === 1 ? "falta 1" : "faltan " + n) + (unidad ? " " + (n === 1 ? unidad[0] : unidad[1]) : "") + ")";
+  const hay = (lo, pide, falta, art, unidad) => "hay " + lo + "; pide " + pide + faltaN(falta, unidad) + (art ? ", " + art : "");
+  const PUNTOS = ["punto", "puntos"];
 
   function cuentas(jugadores) {
     const n = jugadores.length;
@@ -132,15 +138,15 @@
     const N = NORMAS[cual], faltan = [];
     if (!t.estandar) faltan.push("no es de Elo estándar");
     if (rit.clase === "no") faltan.push(rit.falta);
-    if (t.porDia > 2) faltan.push(t.porDia + " rondas en un día (pide 2 como mucho, 1.1.3)");
-    if (t.rondas < 9) faltan.push(t.rondas + " rondas (pide 9, 1.4.1)");
+    if (t.porDia > 2) faltan.push("se juegan " + t.porDia + " rondas en un día; pide 2 como mucho (" + (t.porDia - 2 === 1 ? "sobra 1" : "sobran " + (t.porDia - 2)) + "), 1.1.3");
+    if (t.rondas < 9) faltan.push(hay(plural(t.rondas, "ronda", "rondas"), 9, 9 - t.rondas, "1.4.1"));
     const r = Math.max(t.rondas, 9);
     const mitad = Math.ceil(r / 2), tercio = Math.max(3, Math.ceil(r / 3));
-    if (c.federaciones.length < 3) faltan.push(plural(c.federaciones.length, "federación", "federaciones") + " (pide 3: la del jugador y dos más, 1.4.3)");
-    if (c.fueraDeLaMayor < 4) faltan.push(plural(c.fueraDeLaMayor, "jugador", "jugadores") + " de fuera de la federación más numerosa (pide 4, 1.4.4)");
-    if (c.tituladosNorma < mitad) faltan.push(plural(c.tituladosNorma, "titulado", "titulados") + " sin contar CM ni WCM (pide " + mitad + ", la mitad de los rivales, 1.4.5)");
+    if (c.federaciones.length < 3) faltan.push(hay(plural(c.federaciones.length, "federación", "federaciones"), "3, la del jugador y dos más", 3 - c.federaciones.length, "1.4.3"));
+    if (c.fueraDeLaMayor < 4) faltan.push(hay(plural(c.fueraDeLaMayor, "jugador", "jugadores") + " de fuera de la federación más numerosa", 4, 4 - c.fueraDeLaMayor, "1.4.4"));
+    if (c.tituladosNorma < mitad) faltan.push(hay(plural(c.tituladosNorma, "titulado", "titulados") + " sin contar CM ni WCM", mitad + ", la mitad de los rivales", mitad - c.tituladosNorma, "1.4.5"));
     const valen = N.valen.reduce((s, k) => s + (c.porTitulo[k] || 0), 0);
-    if (valen < tercio) faltan.push(plural(valen, "jugador", "jugadores") + " " + N.valen.join(", ") + " (pide " + tercio + ", 1.4.5)");
+    if (valen < tercio) faltan.push(hay(plural(valen, "jugador", "jugadores") + " " + N.valen.join(", "), tercio, tercio - valen, "1.4.5"));
     // Alguien que la pueda buscar: sin ese título ni uno mayor y, las femeninas,
     // una jugadora (si la lista no trae el sexo, no se descarta a nadie).
     const femenina = cual === "WGM" || cual === "WIM";
@@ -148,8 +154,8 @@
     const buscan = jugadores.filter((j) => !N.valen.includes(tituloDe(j)) && (!femenina || !conSexo || j.sexo === "f")).length;
     if (!buscan) faltan.push(femenina ? "ninguna jugadora puede buscarla" : "nadie puede buscarla: todos tienen ese título o uno mayor");
     const prom = promedioTope(jugadores, r, N.piso);
-    if (prom === null) faltan.push(plural(jugadores.length, "jugador", "jugadores") + " (pide " + (r + 1) + " para 9 rivales)");
-    else if (prom < N.promedio) faltan.push("los " + r + " de más Elo promedian " + prom + " (pide " + N.promedio + " de promedio, 1.4.8)");
+    if (prom === null) faltan.push(hay(plural(jugadores.length, "jugador", "jugadores"), (r + 1) + ", el que la busca y sus " + r + " rivales", r + 1 - jugadores.length));
+    else if (prom < N.promedio) faltan.push("los " + r + " de más Elo promedian " + prom + "; pide " + N.promedio + " de promedio" + faltaN(N.promedio - prom, PUNTOS) + ", 1.4.8");
     if (faltan.length) return { estado: "no", faltan, promedio: prom, valen };
     if (rit.clase === "corto") return { estado: "una", faltan, via: textoUna(rit), una: "posible en teoría, una sola así por título", promedio: prom, valen };
     return { estado: "si", faltan, promedio: prom, valen };
@@ -168,7 +174,7 @@
     // ---- AI (4.8.3, 4.9.1, 4.10) ----
     const ai = { estado: "no", faltan: [], via: "" };
     if (!t.estandar) ai.faltan.push("no es de Elo estándar: solo valen los mundiales y continentales de rápido y blitz (4.8.4)");
-    else if (t.rondas < 7) ai.faltan.push(t.rondas + " rondas (pide 9; una de 7 u 8 se acepta, 4.10)");
+    else if (t.rondas < 7) ai.faltan.push(hay(plural(t.rondas, "ronda", "rondas"), "9, o 7 u 8 una vez", 7 - t.rondas, "4.10"));
     else {
       const via491 = c.n >= 100 && internacional && c.pctElo >= 30;
       if (algunaNorma) { ai.via = "Internacional con norma de jugador posible (4.8.3)"; ai.estado = t.rondas >= 9 ? "si" : "una"; }
@@ -176,10 +182,10 @@
       else {
         ai.faltan.push("ninguna norma de jugador es posible con este campo (4.8.3)");
         const f491 = [];
-        if (c.n < 100) f491.push(plural(c.n, "jugador", "jugadores") + " (pide 100)");
-        if (!internacional) f491.push(plural(c.federaciones.length, "federación", "federaciones") + " (pide 3)");
-        if (c.pctElo < 30) f491.push(c.pctElo + " % con Elo (pide 30 %)");
-        ai.faltan.push("y para 4.9.1: " + f491.join(", "));
+        if (c.n < 100) f491.push(hay(plural(c.n, "jugador", "jugadores"), 100, 100 - c.n));
+        if (!internacional) f491.push(hay(plural(c.federaciones.length, "federación", "federaciones"), 3, 3 - c.federaciones.length));
+        if (c.pctElo < 30) f491.push(hay(c.pctElo + " % con Elo", "30 %", 30 - c.pctElo, "", PUNTOS));
+        ai.faltan.push("y para 4.9.1: " + f491.join("; "));
       }
       if (ai.estado !== "no" && t.rondas < 9) ai.via += "; " + t.rondas + " rondas: solo una así por solicitud (4.10.1)";
     }
@@ -193,8 +199,8 @@
     else if (!t.estandar) af.faltan.push("rápido o blitz: vale una vez con 30 jugadores con Elo y 9 rondas (3.9.2)");
     else {
       const minimo = t.sistema === "todos" ? 8 : 20;
-      if (c.conElo < minimo) af.faltan.push(plural(c.conElo, "jugador", "jugadores") + " con Elo (pide " + minimo + ", 3.8)");
-      if (t.rondas < 5) af.faltan.push(t.rondas + " rondas (pide 7; una de 5 o 6 se acepta, 3.10)");
+      if (c.conElo < minimo) af.faltan.push(hay(plural(c.conElo, "jugador", "jugadores") + " con Elo", minimo, minimo - c.conElo, "3.8"));
+      if (t.rondas < 5) af.faltan.push(hay(plural(t.rondas, "ronda", "rondas"), "7, o 5 o 6 una vez", 5 - t.rondas, "3.10"));
       if (!af.faltan.length) af.estado = t.rondas >= 7 ? "si" : "una";
       if (af.estado === "una" && t.rondas < 7) af.via = t.rondas + " rondas: solo una así por solicitud (3.10.1)";
     }
@@ -203,11 +209,11 @@
     // ---- Categoría C (B.06.3, 1.3.3.2c) ----
     const catC = { estado: "no", faltan: [] };
     if (!t.estandar) catC.faltan.push("no es de Elo estándar");
-    if (t.rondas < 9) catC.faltan.push(t.rondas + " rondas (pide 9)");
-    if (c.n <= 150) catC.faltan.push(plural(c.n, "participante", "participantes") + " (pide más de 150: faltan " + (151 - c.n) + ")");
-    if (c.pctElo < 75) catC.faltan.push(c.pctElo + " % con Elo (pide 75 %)");
-    if (c.tituladosNorma < 20) catC.faltan.push(plural(c.tituladosNorma, "titulado", "titulados") + " GM, WGM, IM, WIM, FM o WFM (pide 20: faltan " + (20 - c.tituladosNorma) + ")");
-    if (c.fedsTitulados < 3) catC.faltan.push("los titulados son de " + plural(c.fedsTitulados, "federación", "federaciones") + " (pide 3)");
+    if (t.rondas < 9) catC.faltan.push(hay(plural(t.rondas, "ronda", "rondas"), 9, 9 - t.rondas));
+    if (c.n <= 150) catC.faltan.push(hay(plural(c.n, "participante", "participantes"), "más de 150", 151 - c.n));
+    if (c.pctElo < 75) catC.faltan.push(hay(c.pctElo + " % con Elo", "75 %", 75 - c.pctElo, "", PUNTOS));
+    if (c.tituladosNorma < 20) catC.faltan.push(hay(plural(c.tituladosNorma, "titulado", "titulados") + " GM, WGM, IM, WIM, FM o WFM", 20, 20 - c.tituladosNorma));
+    if (c.fedsTitulados < 3) catC.faltan.push("los titulados son de " + plural(c.fedsTitulados, "federación", "federaciones") + "; pide 3" + faltaN(3 - c.fedsTitulados));
     if (!catC.faltan.length) catC.estado = "si";
 
     // Elo (reglamento de Elo 1.1): quién no se valora con este ritmo.
