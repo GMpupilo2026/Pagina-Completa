@@ -78,13 +78,15 @@ window.PareoEloNacional = (function () {
      el 4/11/2026 contestaba us-west-1 y no us-east-1 (la que Supabase elige
      para quien entra desde Costa Rica); el 5/12/2026 us-west-1 dejó de
      contestar (por eso falló la carga desde Excel del Metropolitano) y
-     contestaban us-west-2, eu-central-2 y ap-southeast-1. Por eso no se fija
+     contestaban us-west-2, eu-central-2 y ap-southeast-1; el 16/12/2026 las
+     dos primeras dejaron de contestar (y con dos intentos, la inscripción no
+     llegaba a la tercera) y contestaban ap-southeast-1 y ap-northeast-2. Por eso no se fija
      una sola: se prueban en orden, se recuerda en el navegador la que contestó
      y la función se rinde a los 8 s, no a los 15. La región va en el parámetro
      de la dirección (no en la cabecera x-region, que el CORS de la función no
      deja pasar). Ver «El buscador de FIDE prueba varias regiones» en
      docs/decisiones/juegos-y-torneos.md. */
-  const REGIONES_FIDE = ["us-west-2", "eu-central-2", "ap-southeast-1", "us-west-1"];
+  const REGIONES_FIDE = ["ap-southeast-1", "ap-northeast-2", "us-west-2", "eu-central-2"];
   const CLAVE_REGION = "fide_region_v1";
   function leerRegion() { try { return localStorage.getItem(CLAVE_REGION); } catch { return null; } }
   function guardarRegion(r) { try { localStorage.setItem(CLAVE_REGION, r); } catch { /* sin almacenamiento: se prueba cada vez */ } }

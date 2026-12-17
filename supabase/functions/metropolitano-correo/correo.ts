@@ -57,6 +57,12 @@ const WHATSAPP = "https://chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV";
 // trae parqueo, todavía antes: la fila para entrar al Estadio puede atrasarse.
 const LLEGADA = "Llega al menos 30 minutos antes de tu primera ronda: en la mesa de acreditación te entregamos tu credencial.";
 const LLEGADA_PARQUEO = "Si vienes con parqueo, llega todavía más temprano: la entrada de vehículos al Estadio puede atrasarse y así no te afecta.";
+// Fair Play (pedido del dueño, 17/12/2026): los controles al azar se anuncian antes (FIDE lo
+// pide; ver «El sorteo de Fair Play» en docs/decisiones/juegos-y-torneos.md). Solo si alguien
+// del envío juega. Lo de la persona responsable es lo que hace metropolitano-fair-play.html.
+const FAIR_PLAY = "Fair Play (juego limpio): este año el Metropolitano aplica las nuevas regulaciones de Fair Play de la FIDE. En cualquier ronda, cualquier jugador puede ser llamado al azar a un control de rutina, por lo general al terminar su partida. Que llamen a alguien no quiere decir que se sospeche de esa persona: los controles protegen a todos los que juegan. El control es en privado y lo hace una persona del mismo sexo; si el jugador es menor de edad, la organización le avisa a su persona responsable. Quien sea llamado no debe salir de la sala sin pasar por el control: negarse se sanciona según las Leyes del Ajedrez de la FIDE.";
+const FAIR_PLAY_CORTO = "Fair Play: este año se aplican las nuevas regulaciones de Fair Play de la FIDE. Cualquier jugador puede ser llamado al azar a un control de rutina, por lo general al terminar su partida; no quiere decir que se sospeche de nadie. Quien sea llamado no debe salir de la sala sin pasar por el control.";
+const juegaAlguien = (filas: Fila[]) => filas.some((x) => (x.torneos || []).length > 0);
 const llegadaDe = (filas: Fila[]) => filas.some((x) => x.parqueo) ? " " + LLEGADA_PARQUEO : "";
 const TORNEOS: Record<string, string> = { A: "Metropolitano A", B: "Metropolitano B", U14: "Metropolitano U14", BLITZ: "Metropolitano Blitz" };
 const ROLES: Record<string, [string, string]> = {
@@ -331,6 +337,7 @@ export function correoPrevio(filas: Fila[], token?: string | null): Correo | nul
     ...(act.every((x) => x.rol === "parqueo") ? [] : [LLEGADA]),
     "El tiempo de espera es de 30 minutos en los torneos clásicos y de 3 minutos en el blitz; después se pierde la partida.",
     ...(hosp ? ["Hospedaje: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. Trae tu propia ropa de cama: sábanas, almohada, cobija o saco de dormir y toalla."] : []),
+    ...(juegaAlguien(act) ? [FAIR_PLAY_CORTO] : []),
     ...(parq ? ["Parqueo: llega todavía más temprano, porque la entrada de vehículos al Estadio puede atrasarse. En la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez."] : []),
   ];
   const ul = (xs: string[]) => '<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">' + xs.map((c) => "<li>" + esc(c) + "</li>").join("") + "</ul>";
@@ -439,10 +446,11 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
       + `</div>`).join("")
     + `<p style="margin:12px 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>`
     + (adjunto ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(adjunto)}</p>` : "")
+    + (juegaAlguien(filas) ? `<p style="margin:0 0 14px;font-size:14px;color:#243b53;border-left:4px solid #0b5cad;padding:2px 0 2px 10px">${esc(FAIR_PLAY)}</p>` : "")
     + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
     + (enlace ? botonCorregir(enlace, "Ver mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Consultas: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
   const texto = [intro, "", ...bloques.flatMap((b) => [codigoDe(b.x) + " · " + nombreDe(b.x), ...(b.torneos.length ? ["  " + b.torneos.join(" · ")] : []), ...(b.primera ? ["  " + b.primera] : []), ...(b.ronda ? ["  Mi ronda y mi mesa: " + b.ronda] : []), ""]),
-    mas, ...(adjunto ? ["", adjunto] : []), "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
+    mas, ...(adjunto ? ["", adjunto] : []), ...(juegaAlguien(filas) ? ["", FAIR_PLAY] : []), "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
   return { para: String(p.correo).trim().toLowerCase(), asunto: "Todo listo para el Metropolitano 2026 · " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)), html, texto, ids: filas.map((x) => x.id) };
 }

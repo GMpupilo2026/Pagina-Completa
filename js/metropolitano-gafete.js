@@ -37,9 +37,17 @@ window.MetropolitanoGafete = (function () {
   // Y el acompañante que sigue a un jugador (`x.seguido`, ver seguidoDe)
   // lleva la ronda y la mesa de ESE jugador (`#mi-ronda=<el jugador>&s=1`):
   // el número sigue siendo el del acompañante, así que en la guarda sale él.
+  //
+  // Desde el 16/12/2026 (pedido del dueño) el QR dice también dónde duerme en
+  // el albergue (`&h=310`, o `&h=C1` en un espacio de colchonetas), solo si la
+  // organización ya le CONFIRMÓ la habitación (`x.habitacion`, que pone la
+  // lista de inscritos). La página lo enseña al abrirse. Ver «El QR del gafete
+  // dice en qué habitación duerme».
   const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
   const nombreQr = (x) => sinTildes(x.nombre_fide || [x.apellidos, x.nombre].filter(Boolean).join(", "));
   const torneosQr = (x) => (x.torneos || []).filter((k) => R().TORNEOS[k]).sort((a, b) => (a === "BLITZ") - (b === "BLITZ"));
+  // Solo letras y números: «310» o «C1».
+  const habitacionQr = (x) => String(x.habitacion || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
   function qrDe(x) {
     const jugador = (x.rol || "jugador") === "jugador";
     const placas = x.parqueo ? [x.placa, x.placa2].map((p) => String(p || "").toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(Boolean) : [];
@@ -57,6 +65,7 @@ window.MetropolitanoGafete = (function () {
     const tipo = jugador || sigue ? "#mi-ronda=" : placas.length ? "#parqueo=" : "#gafete=";
     return INFO + tipo + encodeURIComponent(sigue ? nombreQr(sigue) : n) + (ts.length ? "&t=" + ts.join(",") : "") + (sigue ? "&s=1" : "")
       + (placas.length ? "&p=" + placas.join(",") + (dias.length ? "&d=" + dias.join(",") : "") : "")
+      + (habitacionQr(x) ? "&h=" + habitacionQr(x) : "")
       + (num ? "&c=" + num : "");
   }
 

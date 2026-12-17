@@ -106,7 +106,10 @@ async function bajarInforme(): Promise<string> {
   const base = REPORTES + "/clients/" + cliente.clientId;
   const parametros = async (valores: Record<string, unknown>) =>
     (await pedir(base + "/parameters", { report: INFORME, parameterValues: valores })).json();
-  let p = await parametros({ PSportsGroupId: "" });
+  // La primera pregunta va sin valores. Hasta el 15/12/2026 se mandaba
+  // PSportsGroupId: "", y desde ese día el visor contesta 500 («Conversion
+  // failed … to uniqueidentifier»): el ICODER cambió ese parámetro a un id.
+  let p = await parametros({});
   const ediciones = (p.find((x: { id: string }) => x.id === "EditionId")?.availableValues ?? []) as Array<{ name: string; value: unknown }>;
   const edicion = ediciones.find((v) => /ICODER 2027/.test(v.name));
   if (!edicion) throw new Error("El visor ya no ofrece la edición «ICODER 2027»");

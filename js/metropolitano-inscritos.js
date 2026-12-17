@@ -851,13 +851,27 @@
 
   // El gafete lleva el código y, si es un acompañante, el jugador que sigue:
   // su QR abre la ronda y la mesa de ese jugador (js/metropolitano-gafete.js).
-  const paraGafete = (x) => Object.assign({}, x, { codigo: codigo(x), seguido: window.MetropolitanoGafete.seguidoDe(x, filas) });
+  // Y la habitación del albergue, si ya está confirmada: el QR la dice (ver
+  // «El QR del gafete dice en qué habitación duerme»).
+  const paraGafete = (x) => Object.assign({}, x, { codigo: codigo(x), seguido: window.MetropolitanoGafete.seguidoDe(x, filas), habitacion: habitaciones.get(x.id) || null });
+  // id de la inscripción → la habitación confirmada de quien se inscribió
+  // (persona 0). La lee metropolitano_albergue_ver, que solo contesta a
+  // administración: sin permiso o sin red, los gafetes salen sin habitación.
+  let habitaciones = new Map();
+  async function leerHabitaciones() {
+    try {
+      const { data, error } = await window.sb.rpc("metropolitano_albergue_ver");
+      if (error || !data || !Array.isArray(data.personas)) return;
+      habitaciones = new Map(data.personas.filter((p) => p.persona === 0 && p.cuarto && p.confirmada_en).map((p) => [p.inscripcion, p.cuarto]));
+    } catch (e) { /* sin habitaciones */ }
+  }
 
   async function gafete(x, boton) {
     boton.disabled = true;
     try {
       let foto = null;
       if (x.foto) try { const blob = await bajar(x.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
+      await leerHabitaciones();
       const bytes = await window.MetropolitanoGafete.pdf(paraGafete(x), foto);
       descargar(new Blob([bytes], { type: "application/pdf" }), "Gafete " + codigo(x) + " - " + window.Adjuntos.nombreSeguro(x.nombre + " " + x.apellidos) + ".pdf");
     } catch (e) {
@@ -932,6 +946,7 @@
     boton.disabled = true;
     try {
       const lista = [];
+      await leerHabitaciones();
       for (const [i, x] of l.entries()) {
         $("estado").textContent = "Bajando las fotos: " + (i + 1) + " de " + l.length + "…";
         let foto = null;

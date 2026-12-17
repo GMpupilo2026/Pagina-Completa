@@ -1137,6 +1137,13 @@ async function pruebaSala(browser) {
   await p.press("#directo-amano-jugada", "Enter");
   await p.waitForFunction(() => /^Anotada/.test(document.getElementById("directo-amano-msg").textContent), null, { timeout: 5000 });
   igual("«Rf4» (el rey, en español) se anota y queda en la partida", [await p.textContent("#directo-amano-msg"), (await detalle()).jugadas.endsWith("6. Rf4")], ["Anotada: 6. Rf4.", true]);
+  // El rey sigue en e4 en el tablero (no cuenta) y la opción del rey está
+  // encendida: no es un rey «puesto» para decir qué tablero es. Si sale el
+  // panel, se lleva el foco y el Enter de la jugada siguiente va a dar ahí
+  // (el «Dh5» que a veces no se anotaba en el CI).
+  await p.waitForTimeout(1500);
+  igual("anotando a mano, el rey que quedó en e4 no abre el panel del tablero ni se lleva el foco",
+    [await panelVisible(), await p.evaluate(() => document.activeElement.id)], [false, "directo-amano-jugada"]);
   await p.fill("#directo-amano-jugada", "Dh5");
   await p.press("#directo-amano-jugada", "Enter");
   await p.waitForFunction(() => /no es una jugada/.test(document.getElementById("directo-amano-msg").textContent), null, { timeout: 5000 }).catch(() => {});

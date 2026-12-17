@@ -363,6 +363,7 @@ window.InscripcionMetroEN = {
     "(lleno)": "(full)",
     "(queda 1)": "(1 left)",
     "(sin costo)": "(free)",
+    "(sin costo para árbitros)": "(free for arbiters)",
     "Marca qué días usa el parqueo.": "Tick the days they will use the parking.",
     "Revisa la otra placa (de 2 a 10 letras y números).": "Check the other plate (2 to 10 letters and numbers).",
     "Estoy exonerado del IVA": "I am exempt from VAT",
@@ -620,8 +621,8 @@ window.InscripcionMetroEN = {
     if (m) return "FCA single-tournament licence (" + m[1] + ")";
     m = /^Código de descuento \(−(\d+) %\)$/.exec(x);
     if (m) return "Discount code (−" + m[1] + " %)";
-    m = /^Parqueo(?:, (\d+) días?)?(?: \(placa ([^)]+)\))?(?: \(sin costo por título (\w+)\))?$/.exec(x);
-    if (m) return "Parking" + (m[1] ? ", " + m[1] + (m[1] === "1" ? " day" : " days") : "") + (m[2] ? " (plate " + m[2] + ")" : "") + (m[3] ? " (free for the " + m[3] + " title)" : "");
+    m = /^Parqueo(?:, (\d+) días?)?(?: \(placa ([^)]+)\))?(?: \(sin costo por título (\w+)\))?( \(sin costo para árbitros\))?$/.exec(x);
+    if (m) return "Parking" + (m[1] ? ", " + m[1] + (m[1] === "1" ? " day" : " days") : "") + (m[2] ? " (plate " + m[2] + ")" : "") + (m[3] ? " (free for the " + m[3] + " title)" : "") + (m[4] ? " (free for arbiters)" : "");
     return t(x);
   };
   const quienBorrador = (x) => {

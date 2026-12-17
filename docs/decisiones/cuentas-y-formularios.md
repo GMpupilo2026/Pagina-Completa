@@ -3950,7 +3950,9 @@ desaparezca.
   parqueo) y antes del IVA, en `MetropolitanoReglas.precio()` (`parqueo`,
   `placa`) y en `metropolitano_inscribir()` con las mismas cuentas. Lo puede
   pedir cualquiera: jugador, entrenador, acompañante o delegado; a un titulado
-  que no paga la inscripción, el parqueo sí se le cobra.
+  que no paga la inscripción, el parqueo sí se le cobra. Salvo al jugador GM,
+  IM o WGM invitado y, desde el 16/12/2026, al árbitro (ver «El parqueo del
+  árbitro, sin costo»).
 - **Una placa es un espacio**: no puede ir dos veces en un envío (la página
   y la base lo dicen) ni en dos inscripciones activas
   (`metropolitano_una_placa`, índice único; anular la inscripción libera la
@@ -4927,6 +4929,93 @@ mapa sale de ahí.
 Verificador: `verificar-metropolitano-albergue.js` (y la habitación
 confirmada en «Mi inscripción», en `verificar-metropolitano.js`).
 
+#### Quién duerme en cada habitación y quién queda a cargo
+
+Pedido del dueño (16/12/2026), con una captura de la fila de una persona y otra
+del mapa: «que acá se vea qué habitación tiene y en la otra que se vea la
+lista de los que están en cada habitación, la persona encargada con una foto».
+
+- **La habitación en la fila.** En la habitación abierta, cada fila lleva un
+  rótulo «🛏️ Habitación 310 · 3.er piso» (o «Colchoneta: <espacio>») junto al
+  nombre. En «Asignadas» no hace falta: el número ya va grande a la izquierda.
+- **Debajo del mapa de cada piso**, una tarjeta por habitación con gente la
+  noche elegida (y las reservadas, con para quién): el encargado con su foto,
+  la lista de los demás (rol, edad y cama) y un botón para abrirla. Las
+  tarjetas usan `data-ocupantes-cuarto`, no `data-cuarto`: ese lo cuentan las
+  pruebas del mapa (58 habitaciones).
+- **El encargado lo calcula la pantalla, no se guarda** (`encargadoDe` en
+  `js/metropolitano-albergue.js`): primero los adultos (sin fecha de
+  nacimiento cuenta como adulto); entre ellos entrenador, delegado, árbitro,
+  quien se inscribió como acompañante, los acompañantes de otra inscripción y
+  por último los jugadores; a igual rol, el que tiene foto y luego el de más
+  edad. Si solo hay menores, el mayor de ellos. Cambia con la noche, porque
+  cambia quién duerme. Dice por qué quedó a cargo.
+- **Elegirlo a mano** (pedido del mismo día: «que se pueda elegir el encargado
+  a mano»). En la habitación abierta, «Elegir el encargado» trae a todos los
+  asignados ahí y «Automático (por la regla)». Se guarda en la habitación
+  (`metropolitano_albergue_cuartos.encargado_inscripcion` y
+  `encargado_persona`, con `metropolitano_albergue_encargado_poner`, que solo
+  deja elegir a alguien asignado a esa habitación; migración
+  `20261217010850_metropolitano_albergue_encargado`). `_ver` no cambió: ya devolvía la fila
+  entera. El elegido manda sobre la regla las noches que duerme ahí («elegida
+  a mano»); las demás noches manda la regla y lo dice («esa noche, porque X
+  (elegido a mano) no duerme ahí»). Si sale o lo mueven de habitación, no se
+  borra en la base: la página lo ignora y avisa que manda la regla.
+- **La foto** es la de la inscripción (la del gafete), que solo tiene quien se
+  inscribió (persona 0), nunca sus acompañantes. Se pide `id,foto` de
+  `metropolitano_inscripciones` (de cien en cien, solo de quienes tienen
+  habitación) y un enlace firmado de una hora del bucket privado
+  `metropolitano-2026` (`createSignedUrls`); no detiene la página y, sin foto,
+  sale la inicial (texto #1a1a1a sobre #e5e7eb).
+
+#### Los invitados especiales y la lista para limpieza
+
+Pedido del dueño (16/12/2026): «poder también marcar si son invitados
+especiales, a ellos nosotros les pondremos toda la ropa de cama entonces para
+que las de limpieza sepan cuáles darles más prioridad».
+
+- **La marca** vive en `metropolitano_albergue_especial` (una fila por
+  persona, inscripción y `persona`, como `metropolitano_albergue_sexo`; aparte
+  de `metropolitano_albergue` porque se marca aunque no tenga habitación). Sin
+  políticas: la escribe `metropolitano_albergue_especial_poner` (solo
+  administración) y `metropolitano_albergue_ver` devuelve `especial`
+  (migración `20261216220957_metropolitano_albergue_especiales`). No reparte permisos ni
+  dinero: no va en la auditoría.
+- **Los titulados lo son siempre**, por su título, sin casilla: las
+  condiciones del hospedaje ya les dan ropa de cama. No se guardan en la tabla.
+- Cada fila (por asignar, asignadas y la habitación abierta) lleva la casilla
+  «★ Invitado especial (ropa de cama)». El mapa pone una ★ dentro de la
+  habitación que esa noche tiene uno (y lo dice el `aria-label`), y la
+  tarjeta de ocupantes, «★ Ropa de cama: N».
+- **«Para limpieza»**, debajo del mapa: la noche elegida, primero las
+  habitaciones con invitados especiales (cuántos juegos de ropa de cama y para
+  quién) y después las demás con gente, con cuántas personas llegan esa noche
+  (lo que hay que dejar listo antes de que entren). Solo se nombran los
+  especiales.
+
+#### El QR del gafete dice en qué habitación duerme
+
+Pedido del dueño (16/12/2026): «y que sus gafetes, en el QR se le indique qué
+habitación están también».
+
+- `qrDe` (`js/metropolitano-gafete.js`) agrega `&h=310` (o `&h=C1`, un
+  espacio de colchonetas) si la fila trae `habitacion`. La pone la lista de
+  inscritos al armar el gafete o la hoja de gafetes, con
+  `metropolitano_albergue_ver` (solo administración; sin permiso, los gafetes
+  salen sin habitación) y **solo si la habitación está confirmada**: lo que no
+  se le ha dicho a la persona no se imprime. Es la de quien se inscribió
+  (persona 0), que es de quien es el gafete.
+- La página del torneo (`js/metropolitano-mi-ronda.js`) la enseña al abrir el
+  QR: arriba de su ronda (`#mi-ronda=…&h=`), en la ventanita del parqueo
+  (`#parqueo=…&h=`) y, para quien no juega ni tiene parqueo, en su propia
+  ventanita (`#gafete=…&h=`; sin `h` válido, `#gafete=` sigue sin abrir nada).
+  En español, inglés y francés. Dice que, si la cambian, vale «Mi
+  inscripción»: **el QR impreso no cambia**, así que un gafete impreso antes de
+  mover a alguien queda con la habitación vieja; hay que reimprimirlo.
+- Cualquiera que escanee el gafete ve la habitación (como ya ve el parqueo):
+  es lo que pidió el dueño. Los lectores de la entrada
+  (`js/metropolitano-lector-qr.js`) buscan por `&c=` y no se enteran de `h`.
+
 #### La factura de quien está exonerado del IVA
 
 Pedido del dueño (27/11/2026): «en la factura electrónica, agregar que si está
@@ -5182,6 +5271,34 @@ pagado con solo el Blitz, el error. `verificar-metropolitano.js` lo prueba en
 las reglas y en el navegador (suma el Blitz y aparecen los $12 y el pago). Se
 rompió a propósito la cuenta, y saltó.
 
+#### El parqueo del árbitro, sin costo
+
+Pedido del dueño (16/12/2026): «que el parqueo sea gratis para los árbitros».
+Antes el árbitro no pagaba inscripción pero sí el parqueo.
+
+- **El árbitro aparta su espacio como cualquiera** (sus días, su placa, el
+  cupo de cada día), pero no lo paga: `monto`, `parqueo_usd` y
+  `parqueo_crc` en cero, como los del jugador GM, IM o WGM invitado. Vale
+  también para «Delegado y árbitro», que va con `rol = 'arbitro'`, y para el
+  árbitro con título.
+- **Las mismas cuentas en los dos lados**: `MetropolitanoReglas.precio()`
+  (`sinCostoParqueo`) y `metropolitano_inscribir()` (migración
+  `metropolitano_parqueo_arbitro_gratis`, que cambia solo el bloque del
+  parqueo y se detiene si no lo encuentra una vez; `v_tit` no se toca porque
+  la alimentación lo vuelve a calcular a su manera). En el total sale
+  «Parqueo, N días (placa …) (sin costo para árbitros)», y la casilla dice
+  «(sin costo para árbitros)» en vez del precio por día. En inglés y francés,
+  «free for arbiters» y «gratuit pour les arbitres».
+- **Los que ya estaban inscritos**: había 3 árbitros con parqueo, con el total
+  ya en cero y el pago verificado, pero con `parqueo_usd` guardado. Tesorería
+  y Delegaciones suman `parqueo_usd` como ingreso, así que contaban dinero que
+  nadie pagó; `metropolitano_parqueo_arbitro_inscritos` lo pone en cero
+  (solo a los que tienen el total en cero).
+- Probado en la base dentro de una transacción deshecha (el bloque se
+  encuentra una vez y la función compila) antes de aplicar.
+  `verificar-metropolitano.js` revisa el precio del árbitro (con y sin
+  título) y la línea del total.
+
 #### Las condiciones del parqueo y los invitados que no se hospedan
 
 Tres pedidos del dueño del 28/11/2026, en la misma tanda (migración
@@ -5216,13 +5333,14 @@ Tres pedidos del dueño del 28/11/2026, en la misma tanda (migración
   el correo (por `acepta_hospedaje`) y «Mi inscripción». El parqueo del invitado
   aparta su espacio (cuenta en el cupo del día) con `parqueo_usd` y
   `parqueo_crc` en cero; en el total sale «(sin costo por título GM)». El IM que
-  viene de árbitro sí lo paga: el invitado es el jugador.
+  viene de árbitro tampoco lo paga desde el 16/12/2026, pero por ser árbitro,
+  no por su título (ver «El parqueo del árbitro, sin costo»).
 
 `verificar-metropolitano.js` lo cubre: las dos casillas de quien solo parquea
 (y que sin la nueva no avanza), la emergencia del grupo con los datos del
 delegado, el GM de afuera que responde «Sí», el IM de Costa Rica que responde
 «No» y se inscribe sin días ni condiciones, el parqueo del invitado en cero y
-el del árbitro cobrado, y el correo de los dos invitados. La prueba del parqueo
+el del árbitro sin costo, y el correo de los dos invitados. La prueba del parqueo
 con inscripción ahora la hace un entrenador (al IM ya no se le cobra). La
 migración se probó en la base dentro de una transacción deshecha: el parqueo
 sin la casilla (rechazado) y con ella, el GM sin hospedaje (inscrito en cero,
