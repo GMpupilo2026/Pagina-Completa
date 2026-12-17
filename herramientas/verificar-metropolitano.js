@@ -2334,6 +2334,9 @@ const FILAS_FIDE = [
     await a.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
     await a.route("**/rest/v1/profiles**", (r) => r.fulfill({ contentType: "application/json", body: '{"is_admin":true}' }));
     await a.route("**/rest/v1/metropolitano_inscripciones**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify([fila]) }));
+    // El albergue (metropolitano_albergue_ver): quien se inscribió en la 315 confirmada y su acompañante sin habitación.
+    let albergueVer = { cuartos: [{ numero: "315", tipo: "habitacion", nombre: null }], personas: [], sueltas: [] };
+    await a.route("**/rest/v1/rpc/metropolitano_albergue_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(albergueVer) }));
     await a.route("**/rest/v1/rpc/metropolitano_revisar", (r) => { revisado = JSON.parse(r.request().postData()); r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign({}, fila, { pago_estado: revisado.p_pago_estado })) }); });
     await a.route("**/storage/v1/object/**", (r) => r.fulfill({ contentType: "image/png", body: fs.readFileSync(path.join(RAIZ, "img", "fca-logo.png")) }));
     // (después de la ruta general de rest/v1: en Playwright manda la última que se registró)
@@ -2524,6 +2527,23 @@ const FILAS_FIDE = [
     cierto("una ficha en cero dice que no hay nadie", /Nadie por ahora/.test(vf.texto) && vf.filas.length === 0);
     await a.click("#ventana-ficha button");
     await a.waitForFunction(() => !document.getElementById("ventana-ficha"));
+    // «Piden hospedaje» dice la habitación que ya tiene en el albergue (pedido del dueño, 17/12/2026),
+    // leída al abrir la lista.
+    if (fila.hospedaje) {
+      albergueVer = Object.assign({}, albergueVer, { personas: [
+        { inscripcion: fila.id, persona: 0, nombre: "Ana", cuarto: "315", confirmada_en: "2026-12-17T10:00:00Z" },
+        { inscripcion: fila.id, persona: 1, nombre: "Luis <b>Mora</b>", cuarto: null, confirmada_en: null }] });
+      vf = await abrirFicha("Piden hospedaje");
+      cierto("«Piden hospedaje» dice la habitación de cada persona y quién no tiene todavía",
+        /Quien se inscribió: Habitación 315 · ✓ confirmada/.test(vf.filas[0] || "") && /Luis <b>Mora<\/b>: sin habitación todavía/.test(vf.filas[0] || "") && vf.html.includes("Luis &lt;b&gt;Mora"), JSON.stringify(vf.filas));
+      await a.keyboard.press("Escape");
+      await a.waitForFunction(() => !document.getElementById("ventana-ficha"));
+      albergueVer = Object.assign({}, albergueVer, { personas: albergueVer.personas.map((p) => Object.assign({}, p, { cuarto: "315", confirmada_en: null })) });
+      vf = await abrirFicha("Piden hospedaje");
+      cierto("si todos están en la misma, una sola línea (y se vuelve a leer al abrir)", /🛏️ Habitación 315 \(los 2\) · sin confirmar/.test(vf.filas[0] || ""), JSON.stringify(vf.filas));
+      await a.keyboard.press("Escape");
+      await a.waitForFunction(() => !document.getElementById("ventana-ficha"));
+    } else cierto("la inscripción de prueba pide hospedaje", false);
     vf = await abrirFicha("Con parqueo");
     cierto("y cada ficha trae su dato (las placas del parqueo y qué días pagó)", /Placa BCD123 o MOT456 · pagó 2 días: .*26.* y .*28/.test(vf.filas[0] || ""), JSON.stringify(vf.filas));
     await a.keyboard.press("Escape");
