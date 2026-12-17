@@ -619,6 +619,8 @@ window.InscripcionMetroFR = {
     if (m) return m[1] + " (" + m[2].split(", ").map(nota).join(", ") + ")";
     m = /^Licencia FCA de un torneo \((₡.+)\)$/.exec(x);
     if (m) return "Licence FCA pour un seul tournoi (" + m[1] + ")";
+    m = new RegExp("^Código de descuento \\(" + MEZCLA + "\\)$").exec(x);
+    if (m) return "Code de réduction (" + mezcla(m[1]) + ")";
     m = /^Código de descuento \(−(\d+) %\)$/.exec(x);
     if (m) return "Code de réduction (−" + m[1] + " %)";
     m = /^Parqueo(?:, (\d+) días?)?(?: \(placa ([^)]+)\))?(?: \(sin costo por título (\w+)\))?( \(sin costo para árbitros\))?$/.exec(x);
@@ -633,7 +635,14 @@ window.InscripcionMetroFR = {
   // Para qué sirve un código («la inscripción, la alimentación y el parqueo»).
   const ALCANCE = { "la inscripción": "l’inscription", "la alimentación": "les repas", "el parqueo": "le parking" };
   const alcance = (x) => x.split(/, | y /).map((k) => ALCANCE[k] || k).reduce((a, k, i, l) => a + (i === 0 ? "" : i === l.length - 1 ? " et " : ", ") + k, "");
+  // Un código con un porcentaje distinto en cada cosa (desde el 17/12/2026):
+  // «sin costo en el parqueo y 30 % de descuento en la inscripción».
+  const MEZCLA = "((?:.*?(?:sin costo en|% de descuento en)){2}.*)";
+  const mezcla = (x) => x.replace(/ \(la inscripción, solo en (.+)\)$/, " (l’inscription, seulement dans $1)").replace(/sin costo en /g, "gratuit pour ").replace(/(\d+) % de descuento en /g, "$1 % de réduction sur ")
+    .replace(/la inscripción|la alimentación|el parqueo/g, (w) => ALCANCE[w]).replace(/ y /g, " et ");
   window.InscripcionMetroFR.patrones = [
+    [new RegExp("^✓ Código (\\S+): " + MEZCLA + "\\.$"), (m) => "✓ Code " + m[1] + " : " + mezcla(m[2]) + "."],
+    [new RegExp("^(MET-\\S+): " + MEZCLA + "$"), (m) => m[1] + " : " + mezcla(m[2])],
     [/^✓ Código (\S+): inscripción sin costo solo en (.+)\. Otro torneo que se agregue se paga\.$/, "✓ Code $1 : inscription gratuite seulement pour $2. Tout autre tournoi ajouté se paie."],
     [/^✓ Código (\S+): (\d+) % de descuento solo en (.+)\. Otro torneo que se agregue se paga\.$/, "✓ Code $1 : $2 % de réduction seulement pour $3. Tout autre tournoi ajouté se paie."],
     [/^(MET-\S+): inscripción sin costo solo en (.+)$/, "$1 : inscription gratuite seulement pour $2"],

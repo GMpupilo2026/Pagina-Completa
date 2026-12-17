@@ -200,6 +200,8 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   igual("y en una delegación, dentro de ella", D.carpetasDe({ numero: 22, apellidos: "Vega", nombre: "Rosa", rol: "arbitro", grupo: "g", delegacion: "Club X" }), ["Delegación - Club X", "MET-0022 - Vega, Rosa (Árbitro)"]);
   cierto("la ficha del Drive trae lo esencial", /inscripción MET-0012[\s\S]*Torneos: Torneo A \+ Torneo Blitz[\s\S]*Código de descuento: MET-ABCD-EFGH \(100 %\)/.test(
     D.fichaDe({ numero: 12, nombre: "Ana", apellidos: "Mora", rol: "jugador", clasico: "A", torneos: ["A", "BLITZ"], codigo_descuento: "MET-ABCD-EFGH", descuento_pct: 100, monto_usd: 0, nacionalidad: "Costa Rica", pais_residencia: "Costa Rica", documento_tipo: "cedula", documento: "1" })));
+  cierto("la ficha del Drive dice el porcentaje de cada cosa", /Código de descuento: MET-MIXX-AAAA \(inscripción 30 % · parqueo 100 %\)/.test(
+    D.fichaDe({ numero: 13, nombre: "Luis", apellidos: "Mora", rol: "jugador", clasico: "B", torneos: ["B"], codigo_descuento: "MET-MIXX-AAAA", descuento_pct: 100, descuento_porcentajes: { inscripcion: 30, parqueo: 100 }, monto_usd: 31.5, nacionalidad: "Costa Rica", pais_residencia: "Costa Rica", documento_tipo: "cedula", documento: "1" })));
 }
 igual("GM: gratis", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", titulo: "GM" }).usd, 0);
 igual("código del 100 %: sin costo", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 100 }).usd, 0);
@@ -210,6 +212,25 @@ igual("código del 100 % del B + blitz, con B + blitz: sin costo", pr({ torneos:
 igual("código del 100 % del B, con B y parqueo: paga el parqueo", pr({ torneos: ["B"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B"], parqueo: 6.52, placa: "ABC123" }).usd, 6.52);
 igual("código del 100 % del B, solo con el blitz: no descuenta nada", pr({ torneos: ["BLITZ"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B"] }).descuentoUsd, 0);
 igual("y el código dice qué cubre", R.textoCodigo(100, ["inscripcion"], ["B", "BLITZ"]), "inscripción sin costo solo en Metropolitano B + Metropolitano Blitz");
+// Un porcentaje distinto en cada cosa del mismo código (17/12/2026).
+const MIX = { inscripcion: 30, parqueo: 100 };
+igual("código con 30 % en la inscripción y 100 % en el parqueo: B (45 − 13,50) y el parqueo gratis", pr({ torneos: ["B"], metodo: "dolares", descuentoPorcentajes: MIX, parqueo: 6.52, placa: "ABC123" }).usd, 31.5);
+igual("y en colones el parqueo queda en ₡0 exacto", pr({ torneos: ["B"], metodo: "dolares", descuentoPorcentajes: MIX, parqueo: 6.52, parqueoCrc: 3000, parqueoDias: 2, placa: "ABC123" }).crc, 14490);
+igual("el código mezclado no toca la alimentación que no cubre", pr({ torneos: ["B"], metodo: "dolares", descuentoPorcentajes: MIX, comidas: [{ texto: "Almuerzo", usd: 10 }] }).usd, 41.5);
+igual("y dice cuánto en cada cosa", R.textoCodigo(100, ["inscripcion", "parqueo"], null, MIX), "sin costo en el parqueo y 30 % de descuento en la inscripción");
+igual("con el mismo porcentaje en todo, como antes", R.textoCodigo(50, ["alimentacion", "parqueo"], null, { alimentacion: 50, parqueo: 50 }), "50 % de descuento en la alimentación y el parqueo");
+igual("un código viejo (sin porcentajes) vale lo mismo en cada cosa", R.porcentajesCodigo(20, ["inscripcion", "parqueo"]), { inscripcion: 20, alimentacion: 0, parqueo: 20 });
+// Y en inglés y en francés: el texto mezclado se traduce entero.
+{
+  const traducir = (archivo, nombre, x) => {
+    const ctx = { window: {} }; new Function("window", fs.readFileSync(path.join(RAIZ, "js", archivo), "utf8"))(ctx.window);
+    for (const [re, rep] of ctx.window[nombre].patrones) { const m = re.exec(x); if (m && m.index === 0 && m[0].length === x.length) return typeof rep === "function" ? rep(m, (y) => y) : x.replace(re, rep); }
+    return null;
+  };
+  const mezclado = "✓ Código MET-AAAA-BBBB: " + R.textoCodigo(100, ["inscripcion", "parqueo"], null, MIX) + ".";
+  igual("en inglés, el código mezclado", traducir("inscripcion-metropolitano-en.js", "InscripcionMetroEN", mezclado), "✓ Code MET-AAAA-BBBB: free for the parking and 30 % discount on the entry.");
+  igual("y en francés", traducir("inscripcion-metropolitano-fr.js", "InscripcionMetroFR", mezclado), "✓ Code MET-AAAA-BBBB : gratuit pour le parking et 30 % de réduction sur l’inscription.");
+}
 igual("el parqueo se suma después del código y antes del IVA: (87 − 100 %) + 10, con IVA", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 100, parqueo: 10, placa: "BCD123", factura: true }).usd, 11.3);
 cierto("y sale en su línea con los días y la placa", pr({ rol: "acompanante", metodo: "dolares", parqueo: 10, parqueoDias: 3, placa: "BCD123" }).lineas.some((l) => l.torneo === "PARQUEO" && l.usd === 10 && /^Parqueo, 3 días \(placa BCD123\)$/.test(l.texto)));
 igual("exonerado del IVA: al 100 % no se cobra, y a medias baja en su porcentaje (en céntimos, como la base: 75 × 0,13 × 50 % = 4,875 → 4,88)",
@@ -1028,9 +1049,10 @@ const FILAS_FIDE = [
     /* ----- Los códigos de descuento sirven para lo que digan: el parqueo, la alimentación, la inscripción ----- */
     console.log("   Los códigos para el parqueo y la alimentación");
     const cp = await abrir(PARQ);
-    const CODIGOS = { "MET-PRQ1-AAAA": [100, ["parqueo"]], "MET-PRQ5-AAAA": [50, ["alimentacion", "parqueo"]], "MET-INS1-AAAA": [100, ["inscripcion"]] };
+    const CODIGOS = { "MET-PRQ1-AAAA": [100, ["parqueo"]], "MET-PRQ5-AAAA": [50, ["alimentacion", "parqueo"]], "MET-INS1-AAAA": [100, ["inscripcion"]],
+      "MET-MIX3-AAAA": [100, ["inscripcion", "parqueo"], { inscripcion: 30, parqueo: 40 }] };
     await cp.p.route("**/rest/v1/rpc/metropolitano_codigo_ver", (r) => { const k = JSON.parse(r.request().postData()).p_codigo, c = CODIGOS[k];
-      r.fulfill({ contentType: "application/json", body: JSON.stringify(c ? { ok: true, codigo: k, porcentaje: c[0], aplica: c[1] } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(c ? { ok: true, codigo: k, porcentaje: c[0], aplica: c[1], porcentajes: c[2] } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
     await cp.p.locator("#opcion-solo-parqueo").waitFor({ state: "visible", timeout: 8000 });
     await cp.p.check('input[name="modo"][value="parqueo"]');
     const tc = tarjeta(cp.p, 0);
@@ -1053,6 +1075,9 @@ const FILAS_FIDE = [
     await aplicar("met-prq5-aaaa", "50 % de descuento en la alimentación y el parqueo");
     cierto("un código del 50 % del parqueo deja el total en la mitad, exacto en colones: ₡1 500", /Total: ₡1\s?500(?!\d)/.test(await cp.p.textContent("#total"))
       && /Código de descuento \(−50 %\)/.test(await cp.p.textContent("#total")) && await cp.p.locator("#con-pago").isVisible(), await cp.p.textContent("#total"));
+    await aplicar("met-mix3-aaaa", "40 % de descuento en el parqueo y 30 % de descuento en la inscripción");
+    cierto("un código con un porcentaje en cada cosa baja en el parqueo SU porcentaje (40 %): ₡1 800", /Total: ₡1\s?800(?!\d)/.test(await cp.p.textContent("#total"))
+      && /Código de descuento \(40 % de descuento en el parqueo y 30 % de descuento en la inscripción\)/.test(await cp.p.textContent("#total")), await cp.p.textContent("#total"));
     await aplicar("met-prq1-aaaa", "sin costo en el parqueo");
     cierto("con un código del 100 % del parqueo no hay nada que pagar y no se pregunta nada del pago",
       /Total: sin costo/.test(await cp.p.textContent("#total")) && !(await cp.p.locator("#con-pago").isVisible()) && !(await cp.p.locator("#metodos").isVisible())
@@ -2360,7 +2385,9 @@ const FILAS_FIDE = [
     let creados = null;
     await a.route("**/rest/v1/metropolitano_codigos**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(codigosLista) }));
     await a.route("**/rest/v1/rpc/metropolitano_codigos_crear", (r) => { creados = JSON.parse(r.request().postData());
-      const nuevos = [{ codigo: "MET-CCCC-DDDD", porcentaje: creados.p_porcentaje, nota: creados.p_nota, aplica: creados.p_aplica, creado: "2026-11-04T17:00:00Z", anulado: false, usado_por: null, usado_en: null }];
+      const pcs = creados.p_porcentajes || {};
+      const nuevos = [{ codigo: "MET-CCCC-DDDD", porcentaje: Math.max(...Object.values(pcs)), porcentajes: pcs, nota: creados.p_nota,
+        aplica: ["inscripcion", "alimentacion", "parqueo"].filter((k) => k in pcs), creado: "2026-11-04T17:00:00Z", anulado: false, usado_por: null, usado_en: null }];
       codigosLista = nuevos.concat(codigosLista);
       r.fulfill({ contentType: "application/json", body: JSON.stringify(nuevos) }); });
     let driveEnviado = false;
@@ -2632,14 +2659,16 @@ const FILAS_FIDE = [
     cierto("la lista de placas para la entrada trae cada placa, con cuál comparte el espacio, sus días y su inscripción", /^\uFEFF?Placa;Comparte el espacio con la placa;Días;Código;Apellidos/.test(placasCsv)
       && /BCD123;MOT456;[^;]*26[^;]*28[^;]*;MET-0012;/.test(placasCsv) && /MOT456;BCD123;[^;]*;MET-0012;/.test(placasCsv), placasCsv.slice(0, 300));
     cierto("los códigos dicen quién usó cada uno", /Usado por MET-0012 — Ana Mora Solis/.test(await a.textContent("#codigos-filas")), await a.textContent("#codigos-filas"));
-    await a.selectOption("#cod-pct", "20");
+    cierto("el porcentaje de una cosa sin marcar está apagado", await a.locator("#cod-pct-parqueo").isDisabled() && !(await a.locator("#cod-pct-inscripcion").isDisabled()));
+    await a.fill("#cod-pct-inscripcion", "30");
     await a.fill("#cod-cantidad", "3");
     await a.fill("#cod-nota", "Torneo de navidad");
     await a.check('input[name="cod-aplica"][value="parqueo"]');
+    await a.fill("#cod-pct-parqueo", "100");
     await a.click("#cod-generar");
     await a.waitForFunction(() => /MET-CCCC-DDDD/.test(document.getElementById("codigos-filas").textContent));
-    igual("generar códigos llama a la base con el porcentaje, cuántos, la nota y para qué sirve", creados, { p_porcentaje: 20, p_cantidad: 3, p_nota: "Torneo de navidad", p_aplica: ["inscripcion", "parqueo"] });
-    cierto("y la lista dice para qué sirve cada código", /20 % · la inscripción y el parqueo/.test(await a.textContent("#codigos-filas")) && /100 % \(gratis\) · la inscripción/.test(await a.textContent("#codigos-filas")), await a.textContent("#codigos-filas"));
+    igual("generar códigos llama a la base con el porcentaje de cada cosa, cuántos y la nota", creados, { p_porcentajes: { inscripcion: 30, parqueo: 100 }, p_cantidad: 3, p_nota: "Torneo de navidad" });
+    cierto("y la lista dice cuánto descuenta cada código en cada cosa", /Inscripción 30 % · Parqueo 100 % \(gratis\)/.test(await a.textContent("#codigos-filas")) && /Inscripción 100 % \(gratis\)/.test(await a.textContent("#codigos-filas")), await a.textContent("#codigos-filas"));
     cierto("y el nuevo sale libre, con su botón de anular", /Libre: sin usar/.test(await a.textContent("#codigos-filas")) && (await a.locator("#codigos-filas button:has-text('Anular')").count()) === 1);
     await a.selectOption("#filas select", "verificado");
     await a.click("#filas button:has-text('Guardar')");
