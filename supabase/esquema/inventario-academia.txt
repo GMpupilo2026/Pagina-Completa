@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261217010850
+# al-dia-con: 20261217143937
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2225,6 +2225,7 @@ columna  metropolitano_albergue.cama  text
 columna  metropolitano_albergue.confirmada_en  timestamp with time zone
 columna  metropolitano_albergue.confirmada_por  uuid
 columna  metropolitano_albergue.cuarto  text
+columna  metropolitano_albergue.extra  text
 columna  metropolitano_albergue.inscripcion  uuid
 columna  metropolitano_albergue.persona  smallint
 columna  metropolitano_albergue_cuartos.area  text
@@ -4313,6 +4314,7 @@ funcion  metropolitano_adjunto_quitar(p_id bigint)  definer  anon=false  auth=tr
 funcion  metropolitano_agenda_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_agenda_quitar(p_id bigint)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_asignar(p_inscripcion uuid, p_persona integer, p_cuarto text)  definer  anon=false  auth=true
+funcion  metropolitano_albergue_asignar_extra(p_inscripcion uuid, p_persona integer, p_cuarto text, p_como text)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_asignar_varios(p_lista jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_cama(p_inscripcion uuid, p_persona integer, p_cama text)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_confirmar(p_personas jsonb, p_si boolean)  definer  anon=false  auth=true

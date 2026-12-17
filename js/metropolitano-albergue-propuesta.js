@@ -106,7 +106,8 @@
     // Quién ocupa cada habitación (lo ya asignado y lo que se va proponiendo).
     const ocupa = new Map(cuartos.map((c) => [c.numero, []]));
     const ficha = (p) => ({ p, ins: p.inscripcion, sexo: sexoDe(p).sexo, menor: esMenor(p), noches: nochesDe(p), delegacion: p.delegacion || "", codigo: p.codigo });
-    personas.filter((p) => p.cuarto && ocupa.has(p.cuarto)).forEach((p) => ocupa.get(p.cuarto).push(ficha(p)));
+    // Quien está de más (colchón extra o compartiendo cama) no ocupa cama.
+    personas.filter((p) => p.cuarto && !p.extra && ocupa.has(p.cuarto)).forEach((p) => ocupa.get(p.cuarto).push(ficha(p)));
 
     // Los grupos: quienes de una misma inscripción todavía no tienen habitación.
     const porIns = new Map();

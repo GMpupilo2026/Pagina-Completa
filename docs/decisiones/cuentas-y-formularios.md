@@ -5112,6 +5112,36 @@ también para saber que ya fue asignado».
   asigna en otra página y la lista no se queda con lo de cuando cargó. Sin
   permiso o sin red, solo salen las fechas.
 
+#### Gente de más: colchón extra o compartiendo cama
+
+Pedido del dueño (17/12/2026): «permitirme agregar alguien más a las
+habitaciones (pueden colocar colchones extra o familias de 3 en una de 2,
+comparten cama)».
+
+- **La capacidad sigue diciendo cuántas camas hay.** Quien va de más se marca
+  en `metropolitano_albergue.extra`: `colchon` (un colchón extra) o
+  `comparte` (comparte cama: la familia de 3 en una de 2). No cuenta contra la
+  capacidad, en la base (`metropolitano_albergue_asignar` y
+  `metropolitano_albergue_cuarto` saltan los extras) ni en la página
+  (`ocupadasLaNoche` cuenta solo camas). No se subió la capacidad para esto
+  porque la capacidad también reparte los camarotes (abajo y arriba) y las
+  camas del total.
+- Lo escribe `metropolitano_albergue_asignar_extra` (solo administración, solo
+  en habitaciones: en un espacio con colchonetas se sube la capacidad). Tope:
+  6 de más la misma noche en una habitación, para que un error de dedo no meta
+  a 40. Asignar a alguien de la manera normal lo pasa a una cama (`extra`
+  null); un extra no elige cama de camarote (migración
+  `20261217143937_metropolitano_albergue_extra`).
+- En la habitación abierta, «Agregar a alguien de más» ofrece a todas las
+  personas sin habitación, primero (con ★) las de las inscripciones que ya
+  están ahí, la familia. La fila dice «De más: comparte cama» y trae el
+  selector para cambiar a colchón o pasarla a una cama.
+- Se ve escrito en todas partes: «2 de 2 + 1 de más» en la habitación y en la
+  tarjeta de ocupantes, «2/2+1» en el mapa (y el `aria-label` lo dice), y la
+  lista para limpieza dice cuántos colchones extra preparar. «Faltan lugares»
+  ya no cuenta a quien está de más. La propuesta automática tampoco los cuenta
+  como camas ocupadas.
+
 #### El QR del gafete dice en qué habitación duerme
 
 Pedido del dueño (16/12/2026): «y que sus gafetes, en el QR se le indique qué
