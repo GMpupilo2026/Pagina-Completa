@@ -84,6 +84,15 @@ const TIPO_DE: Record<string, string> = { jpg: "image/jpeg", png: "image/png", w
 type Fila = Record<string, any>;
 
 const codigo = (x: Fila) => "MET-" + String(x.numero).padStart(4, "0");
+// El descuento del código: «100 %», o con un porcentaje distinto en cada cosa
+// (desde el 17/12/2026) «inscripción 30 % · parqueo 100 %».
+const COSA: Record<string, string> = { inscripcion: "inscripción", alimentacion: "alimentación", parqueo: "parqueo" };
+function porcentajesTexto(x: Fila): string {
+  const p = x.descuento_porcentajes && typeof x.descuento_porcentajes === "object" ? x.descuento_porcentajes as Record<string, number> : null;
+  const cosas = p ? Object.keys(COSA).filter((k) => Number(p[k]) > 0) : [];
+  if (!p || new Set(cosas.map((k) => Number(p[k]))).size <= 1) return x.descuento_pct + " %";
+  return cosas.map((k) => COSA[k] + " " + Number(p[k]) + " %").join(" · ");
+}
 const quienEs = (x: Fila) => (x.rol === "jugador" ? (x.clasico ? TORNEO[x.clasico] : "Torneo Blitz") : (x.es_delegado ? "Delegado" : ROL[x.rol] ?? x.rol));
 
 // Dónde va cada persona: por torneo, o dentro de su delegación.
@@ -130,7 +139,7 @@ export function fichaDe(x: Fila): string {
     l("Condición", (x.condicion ?? []).join(", ")),
     l("Accesibilidad", x.accesibilidad),
     l("Monto", "USD " + x.monto_usd + (Number(x.iva_usd) ? " (incluye IVA " + x.iva_usd + ")" : "")),
-    l("Código de descuento", x.codigo_descuento ? x.codigo_descuento + " (" + x.descuento_pct + " %)" : null),
+    l("Código de descuento", x.codigo_descuento ? x.codigo_descuento + " (" + porcentajesTexto(x) + ")" : null),
     l("Pago", x.pago_metodo ? x.pago_metodo + (x.pago_referencia ? " · ref. " + x.pago_referencia : "") : "Sin costo"),
     l("Publicidad", x.acepta_publicidad ? "Autoriza nombre y foto" : "No autoriza"),
     l("Seguro y exoneración", x.acepta_seguro ? "Aceptó (" + x.exoneracion_version + ")" : null),

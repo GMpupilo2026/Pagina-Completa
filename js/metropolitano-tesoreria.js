@@ -38,6 +38,12 @@
 
   const codigo = (x) => "MET-" + String(x.numero).padStart(4, "0");
   const nombre = (x) => x.nombre + " " + x.apellidos;
+  // El descuento del código: «−20 %», o con un porcentaje distinto en cada cosa (desde el
+  // 17/12/2026) «sin costo en el parqueo y 30 % de descuento en la inscripción».
+  const textoDescuento = (x) => {
+    const pcts = R.porcentajesCodigo(x.descuento_pct, x.descuento_aplica, x.descuento_porcentajes);
+    return new Set(Object.values(pcts).filter(Boolean)).size > 1 ? R.textoCodigo(x.descuento_pct, x.descuento_aplica, null, x.descuento_porcentajes) : "−" + x.descuento_pct + " %";
+  };
   const bajar = async (ruta) => { const { data, error } = await window.sb.storage.from(BUCKET).download(ruta); if (error) throw error; return data; };
   const el = (tag, clase, texto) => { const e = document.createElement(tag); if (clase) e.className = clase; if (texto != null) e.textContent = texto; return e; };
   const metodo = (m) => (m && R.METODOS[m] ? R.METODOS[m].nombre : "—");
@@ -129,7 +135,7 @@
     if (Math.abs(diferencia) >= 0.01) {
       const dia = x.creado ? window.HoraCR.dia(x.creado) : "";
       L.push([x.cobro_a_mano ? "Corregido a mano: " + (x.cobro_a_mano.motivo || "sin motivo")
-        : x.codigo_descuento ? "Código de descuento " + x.codigo_descuento + " (−" + x.descuento_pct + " %)"
+        : x.codigo_descuento ? "Código de descuento " + x.codigo_descuento + " (" + textoDescuento(x) + ")"
         : diferencia > 0 && dia && R.abierto(dia).recargo ? "Recargo del 30 % por inscripción tardía"
           : diferencia < 0 ? "Descuento sobre el precio de lista (senior u otro)" : "Ajuste sobre el precio de lista", diferencia]);
     }

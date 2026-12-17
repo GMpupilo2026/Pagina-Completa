@@ -272,18 +272,20 @@
     // alimentación, el parqueo), cada una redondeada a céntimos, antes del IVA.
     // Sin decir para qué, es de la inscripción (los códigos de antes). Las
     // mismas cuentas que metropolitano_inscribir() en la base.
-    const descuento = Number(o.descuento) || 0;
-    const aplica = Array.isArray(o.descuentoAplica) && o.descuentoAplica.length ? o.descuentoAplica : ["inscripcion"];
+    // Cada cosa con SU porcentaje (`descuentoPorcentajes`, desde el 17/12/2026:
+    // 30 % en la inscripción y 100 % en el parqueo, en el mismo código).
+    const pcts = porcentajesCodigo(o.descuento, o.descuentoAplica, o.descuentoPorcentajes);
     let descuentoUsd = 0, parqueoNeto = parqueo, parqueoCrcNeto = sinCostoParqueo ? 0 : Number(o.parqueoCrc) || 0;
-    if (descuento > 0) {
-      const de = (x) => redondear(x * descuento / 100);
-      const menosParqueo = aplica.includes("parqueo") ? de(parqueo) : 0;
-      descuentoUsd = redondear((aplica.includes("inscripcion") ? de(inscripcion) : 0) + menosParqueo
-        + (aplica.includes("alimentacion") ? de(comidasUsd) : 0));
-      // El parqueo descontado baja también en colones, exacto y en el mismo porcentaje.
-      if (menosParqueo > 0) { parqueoNeto = redondear(parqueo - menosParqueo); parqueoCrcNeto = Math.round(parqueoCrcNeto * (100 - descuento) / 100); }
+    if (pcts.inscripcion || pcts.alimentacion || pcts.parqueo) {
+      const de = (x, pct) => redondear(x * pct / 100);
+      const menosParqueo = de(parqueo, pcts.parqueo);
+      descuentoUsd = redondear(de(inscripcion, pcts.inscripcion) + menosParqueo + de(comidasUsd, pcts.alimentacion));
+      // El parqueo descontado baja también en colones, exacto y en su porcentaje.
+      if (menosParqueo > 0) { parqueoNeto = redondear(parqueo - menosParqueo); parqueoCrcNeto = Math.round(parqueoCrcNeto * (100 - pcts.parqueo) / 100); }
       if (descuentoUsd > 0) {
-        lineas.push({ torneo: "CODIGO", texto: "Código de descuento (−" + descuento + " %)", usd: -descuentoUsd });
+        const distintos = new Set(Object.values(pcts).filter(Boolean)).size > 1;
+        const etiqueta = distintos ? textoCodigo(0, null, null, pcts) : "−" + Math.max(pcts.inscripcion, pcts.alimentacion, pcts.parqueo) + " %";
+        lineas.push({ torneo: "CODIGO", texto: "Código de descuento (" + etiqueta + ")", usd: -descuentoUsd });
         total = redondear(total - descuentoUsd);
       }
     }
@@ -349,10 +351,35 @@
   }
   const nombresTorneos = (torneos) => torneos.map((t) => (TORNEOS[t] ? TORNEOS[t].nombre : t)).join(" + ");
   const soloInscripcion = (aplica) => !Array.isArray(aplica) || !aplica.length || (aplica.length === 1 && aplica[0] === "inscripcion");
+  /* El porcentaje de cada cosa de un código: { inscripcion, alimentacion,
+     parqueo } (0 si no la cubre). Con `porcentajes` (el de cada cosa, desde el
+     17/12/2026), esos; sin él, el mismo `pct` en cada cosa de `aplica`, y sin
+     `aplica`, la inscripción (los códigos de antes). */
+  function porcentajesCodigo(pct, aplica, porcentajes) {
+    const r = { inscripcion: 0, alimentacion: 0, parqueo: 0 };
+    if (porcentajes && typeof porcentajes === "object" && Object.keys(porcentajes).length) {
+      Object.keys(r).forEach((k) => { r[k] = Math.max(0, Math.min(100, Math.round(Number(porcentajes[k]) || 0))); });
+      return r;
+    }
+    const n = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    (Array.isArray(aplica) && aplica.length ? aplica : ["inscripcion"]).forEach((k) => { if (k in r) r[k] = n; });
+    return r;
+  }
   /* Lo que dice un código ya aplicado: «inscripción sin costo» (los de
      siempre), «50 % de descuento», «sin costo en el parqueo», «50 % de
-     descuento en la alimentación y el parqueo». */
-  function textoCodigo(pct, aplica, torneos) {
+     descuento en la alimentación y el parqueo». Con un porcentaje distinto en
+     cada cosa: «30 % de descuento en la inscripción y sin costo en el parqueo». */
+  function textoCodigo(pct, aplica, torneos, porcentajes) {
+    const pcts = porcentajesCodigo(pct, aplica, porcentajes);
+    const cosas = Object.keys(pcts).filter((k) => pcts[k] > 0);
+    if (new Set(cosas.map((k) => pcts[k])).size > 1) {
+      // Agrupadas por porcentaje, del mayor al menor: «sin costo en el parqueo y 30 % de descuento en la inscripción».
+      const grupos = [...new Set(cosas.map((k) => pcts[k]))].sort((a, b) => b - a)
+        .map((n) => (n === 100 ? "sin costo en " : n + " % de descuento en ") + alcanceCodigo(cosas.filter((k) => pcts[k] === n)));
+      const texto = grupos.slice(0, -1).join(", ") + " y " + grupos[grupos.length - 1];
+      return Array.isArray(torneos) && torneos.length && pcts.inscripcion ? texto + " (la inscripción, solo en " + nombresTorneos(torneos) + ")" : texto;
+    }
+    if (porcentajes && cosas.length) { pct = pcts[cosas[0]]; aplica = cosas; }
     // Atado a los torneos que ya se pagaron: «inscripción sin costo solo en Metropolitano B + Metropolitano Blitz».
     if (soloInscripcion(aplica) && Array.isArray(torneos) && torneos.length) return (pct === 100 ? "inscripción sin costo" : pct + " % de descuento") + " solo en " + nombresTorneos(torneos);
     if (soloInscripcion(aplica)) return pct === 100 ? "inscripción sin costo" : pct + " % de descuento";
@@ -388,7 +415,7 @@
 
   const api = {
     TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
-    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, soloInscripcion, nombresTorneos,
+    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, porcentajesCodigo, soloInscripcion, nombresTorneos,
     edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
   };
   // El tipo de cambio cambia al leerlo de la base: se lee siempre el de ahora.

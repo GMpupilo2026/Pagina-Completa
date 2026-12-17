@@ -800,9 +800,9 @@
     const total = Number(x.monto_usd) || 0, totalCrc = Number(x.monto_crc) || 0;
     if (!total) return [];
     const tc = Number(x.tipo_cambio) || (totalCrc ? totalCrc / total : 0);
-    const pct = Number(x.descuento_pct) || 0;
-    const aplica = Array.isArray(x.descuento_aplica) && x.descuento_aplica.length ? x.descuento_aplica : ["inscripcion"];
-    const de = (n) => red(n * pct / 100);
+    // El porcentaje de cada cosa (descuento_porcentajes, desde el 17/12/2026; antes, el mismo en todo).
+    const pcts = x.codigo_descuento ? R.porcentajesCodigo(x.descuento_pct, x.descuento_aplica, x.descuento_porcentajes) : { inscripcion: 0, alimentacion: 0, parqueo: 0 };
+    const de = (n, pct) => red(n * pct / 100);
     const lineas = [];
     const comidas = (Array.isArray(x.menu) ? x.menu : []).filter((m) => Number(m.usd) > 0);
     const comidasUsd = red(comidas.reduce((s, m) => s + Number(m.usd), 0));
@@ -810,15 +810,16 @@
     const iva = red(Number(x.iva_usd) || 0);
     const licCrc = Number(x.licencia_crc) || 0, licUsd = tc ? red(licCrc / tc) : 0;
     // El código de descuento sobre las comidas y el parqueo; el de la inscripción ya va en los torneos.
-    const descOtros = red((aplica.includes("alimentacion") ? de(comidasUsd) : 0) + (aplica.includes("parqueo") ? de(parqueo) : 0));
+    const descOtros = red(de(comidasUsd, pcts.alimentacion) + de(parqueo, pcts.parqueo));
     const torneosUsd = red(total - iva - licUsd - comidasUsd - parqueo + descOtros);
     const nombres = (x.torneos || []).filter((t) => R.TORNEOS[t]).map((t) => R.TORNEOS[t].corto);
     const notas = [];
-    if (pct && aplica.includes("inscripcion")) notas.push("con el código de −" + pct + " %");
+    if (pcts.inscripcion) notas.push("con el código de −" + pcts.inscripcion + " %");
     if (nombres.length || torneosUsd) lineas.push({ texto: (nombres.length > 1 ? "Torneos " : "Torneo ") + (nombres.join(" + ") || "—") + (notas.length ? " (" + notas.join(", ") + ")" : ""), usd: torneosUsd, resto: true });
     comidas.forEach((m) => lineas.push({ texto: m.comida + (m.dia ? " del " + diaCorto(m.dia) : "") + " (" + m.dias + (Number(m.dias) === 1 ? " día" : " días") + ")", usd: red(Number(m.usd)) }));
     if (parqueo) lineas.push({ texto: "Parqueo" + ((x.parqueo_dias || []).length ? ", " + x.parqueo_dias.length + (x.parqueo_dias.length === 1 ? " día" : " días") : ""), usd: parqueo });
-    if (descOtros) lineas.push({ texto: "Código de descuento (−" + pct + " %)", usd: -descOtros });
+    if (descOtros) lineas.push({ texto: "Código de descuento (" + (pcts.alimentacion && pcts.parqueo && pcts.alimentacion !== pcts.parqueo
+      ? R.textoCodigo(0, null, null, { alimentacion: pcts.alimentacion, parqueo: pcts.parqueo }) : "−" + Math.max(pcts.alimentacion, pcts.parqueo) + " %") + ")", usd: -descOtros });
     if (iva) lineas.push({ texto: "IVA 13 % (factura)", usd: iva });
     if (licCrc) lineas.push({ texto: "Licencia FCA de un torneo", usd: licUsd, crc: licCrc });
     // En colones: la licencia exacta, lo demás al tipo de cambio, y el redondeo a los torneos.
@@ -873,7 +874,7 @@
         ["Método", x.pago_metodo ? R.METODOS[x.pago_metodo].nombre : ""],
         ["Fecha y hora del depósito", x.pago_fecha ? window.HoraCR.fecha(x.pago_fecha) + (x.pago_hora ? ", " + window.HoraCR.hora(x.pago_fecha + "T" + String(x.pago_hora).slice(0, 5) + ":00-06:00") : "") : ""],
         ["Referencia del pago", [x.pago_referencia, x.pago_fecha].filter(Boolean).join(" · ")],
-        ["Código de descuento", x.codigo_descuento && x.codigo_descuento + " (" + R.textoCodigo(x.descuento_pct, x.descuento_aplica) + ")"],
+        ["Código de descuento", x.codigo_descuento && x.codigo_descuento + " (" + R.textoCodigo(x.descuento_pct, x.descuento_aplica, null, x.descuento_porcentajes) + ")"],
         ["Tesorería", x.tesoreria_revisado_en ? "Visto bueno el " + window.HoraCR.fechaHora(x.tesoreria_revisado_en) + (x.tesoreria_nota ? " · " + x.tesoreria_nota : "") : x.tesoreria_nota ? "Sin visto bueno · " + x.tesoreria_nota : ""],
         ["Aceptada", x.aceptada ? "Sí: sale en la lista de jugadores" + (pendientesDe(x).length ? ", con pendiente: " + textoPendientes(x) : "") : ""],
         ["Factura electrónica", x.factura && [x.factura.nombre, x.factura.comercial, (R.FACTURA_TIPOS[x.factura.tipo] || {}).nombre + " " + x.factura.identificacion,
@@ -1570,7 +1571,9 @@
       const usado = c.usado_por && porId.get(c.usado_por);
       const estado = c.anulado ? "Anulado" : c.usado_por ? "Usado" + (usado ? " por " + codigo(usado) + " — " + usado.nombre + " " + usado.apellidos : "") + (c.usado_en ? " (" + window.HoraCR.fechaHora(c.usado_en) + ")" : "") : "Libre: sin usar";
       celda(tr, [texto(c.codigo, "font-mono font-semibold")]);
-      celda(tr, [texto((c.porcentaje === 100 ? "100 % (gratis)" : c.porcentaje + " %") + " · " + R.alcanceCodigo(c.aplica))]);
+      // Cada cosa con su porcentaje: «Inscripción 30 % · Parqueo 100 % (gratis)».
+      const pcs = R.porcentajesCodigo(c.porcentaje, c.aplica, c.porcentajes);
+      celda(tr, [texto(Object.keys(pcs).filter((k) => pcs[k]).map((k) => NOMBRE_COSA[k] + " " + (pcs[k] === 100 ? "100 % (gratis)" : pcs[k] + " %")).join(" · "))]);
       celda(tr, [texto(c.nota || "—", "text-xs")]);
       celda(tr, [texto(estado, "text-xs font-semibold")]);
       const acc = document.createElement("div"); acc.className = "flex gap-2";
@@ -1593,18 +1596,27 @@
       tb.append(tr);
     });
   }
-  $("cod-pct").addEventListener("change", () => $("cod-otro-caja").classList.toggle("hidden", $("cod-pct").value !== "otro"));
+  const NOMBRE_COSA = { inscripcion: "Inscripción", alimentacion: "Alimentación", parqueo: "Parqueo" };
+  // Cada cosa con su casilla y su porcentaje: el porcentaje se apaga si la cosa no va.
+  document.querySelectorAll('input[name="cod-aplica"]').forEach((ch) => {
+    const pct = $("cod-pct-" + ch.value);
+    const sinc = () => { pct.disabled = !ch.checked; };
+    ch.addEventListener("change", sinc); sinc();
+  });
   $("codigos-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const pct = $("cod-pct").value === "otro" ? Number($("cod-otro").value) : Number($("cod-pct").value);
     const cantidad = Number($("cod-cantidad").value);
-    if (!(pct >= 1 && pct <= 100)) { $("cod-msg").textContent = "El descuento va de 1 a 100 %."; return; }
+    // Para qué sirve y con cuánto: un porcentaje para cada cosa marcada (al menos una).
+    const porcentajes = {};
+    for (const ch of document.querySelectorAll('input[name="cod-aplica"]:checked')) {
+      const pct = Number($("cod-pct-" + ch.value).value);
+      if (!(Number.isInteger(pct) && pct >= 1 && pct <= 100)) { $("cod-msg").textContent = "El descuento de " + NOMBRE_COSA[ch.value].toLowerCase() + " va de 1 a 100 %, sin decimales."; $("cod-pct-" + ch.value).focus(); return; }
+      porcentajes[ch.value] = pct;
+    }
+    if (!Object.keys(porcentajes).length) { $("cod-msg").textContent = "Marca para qué sirve el código: la inscripción, la alimentación o el parqueo."; return; }
     if (!(cantidad >= 1 && cantidad <= 100)) { $("cod-msg").textContent = "Se generan de 1 a 100 códigos de una vez."; return; }
-    // Para qué sirve: la inscripción, la alimentación o el parqueo (al menos uno).
-    const aplica = [...document.querySelectorAll('input[name="cod-aplica"]:checked')].map((x) => x.value);
-    if (!aplica.length) { $("cod-msg").textContent = "Marca para qué sirve el código: la inscripción, la alimentación o el parqueo."; return; }
     $("cod-generar").disabled = true; $("cod-msg").textContent = "Generando…";
-    const { data, error } = await window.sb.rpc("metropolitano_codigos_crear", { p_porcentaje: pct, p_cantidad: cantidad, p_nota: $("cod-nota").value.trim(), p_aplica: aplica });
+    const { data, error } = await window.sb.rpc("metropolitano_codigos_crear", { p_porcentajes: porcentajes, p_cantidad: cantidad, p_nota: $("cod-nota").value.trim() });
     $("cod-generar").disabled = false;
     if (error) { $("cod-msg").textContent = "No se pudieron generar: " + error.message; return; }
     $("cod-msg").textContent = (data.length === 1 ? "Listo: 1 código nuevo, " : "Listo: " + data.length + " códigos nuevos, ") + "arriba de la lista. Entrégalo a quien lo ganó: vale una sola vez.";
