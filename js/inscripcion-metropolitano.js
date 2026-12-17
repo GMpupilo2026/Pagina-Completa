@@ -1689,9 +1689,10 @@
   const enColonesAhora = () => metodo ? R.METODOS[metodo].moneda === "CRC" : !!(personas[0] && !personas[0].deAfuera());
   // Sin nada que cobrar (un código del 100 %, o nadie paga): no se pregunta nada del pago.
   let sinCobro = false;
-  /* «Seguro y responsabilidad»: a los nacionales se les pide la póliza que
-     cubre el evento; el seguro de viaje, solo si en la inscripción viene
-     alguien de otro país. La base guarda cuál de los dos textos se aceptó
+  /* «Seguro y responsabilidad»: la póliza de gastos médicos y de accidentes
+     se RECOMIENDA, no se exige (decisión del 17/12); el seguro de viaje sí se
+     exige, solo si en la inscripción viene alguien de otro país. La base
+     guarda cuál de los dos textos se aceptó
      (exoneracion_version). */
   function pintarSeguro() {
     const caja = $("acepta-seguro-texto");
@@ -1699,9 +1700,9 @@
     const afuera = personas.some((p) => p.deAfuera());
     const fuerte = document.createElement("strong"); fuerte.textContent = "Seguro y responsabilidad.";
     caja.textContent = "";
-    caja.append(fuerte, " Declaro que cada persona de esta inscripción, y cada acompañante que se anota con ella, cuenta con una póliza de seguro vigente que la cubre durante todo el evento —de gastos médicos y de accidentes—"
-      + (afuera ? " y, quien viene de otro país, además con un seguro de viaje que la cubre durante toda su estadía en Costa Rica," : "")
-      + " y que el costo de esa póliza no corre por cuenta de la organización. Cada persona participa por su propia voluntad y asume los riesgos propios de la competencia, "
+    caja.append(fuerte, " La organización recomienda que cada persona de esta inscripción, y cada acompañante que se anota con ella, cuente con una póliza de seguro vigente de gastos médicos y de accidentes que la cubra durante todo el evento. No es obligatoria y su costo no corre por cuenta de la organización."
+      + (afuera ? " Quien viene de otro país sí debe traer un seguro de viaje que lo cubra durante toda su estadía en Costa Rica, y declaro que lo tiene." : "")
+      + " Cada persona participa por su propia voluntad y asume los riesgos propios de la competencia, "
       + (afuera ? "del viaje, del hospedaje y de la estadía" : "de los traslados y del hospedaje")
       + ". Por eso eximo a la Federación Costarricense de Ajedrez, a la organización del torneo, a su cuerpo arbitral y a Ajedrez Integral de toda responsabilidad por accidentes, lesiones, enfermedades, pérdidas, robos o daños a las personas o a sus pertenencias, antes, durante o después de las rondas, también en el hospedaje, y renuncio a cobrarles gastos médicos, de traslado, indemnizaciones o cualquier otro costo, y a demandarlos por esos hechos, salvo en lo que la ley no permita renunciar. Si inscribo a un menor de edad, acepto esto como su madre, padre o persona encargada, o con su autorización.");
   }

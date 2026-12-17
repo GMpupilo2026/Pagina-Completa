@@ -1700,7 +1700,34 @@ Pedido del dueño (4/11):
   y cubre también a los acompañantes y al hospedaje; la base guarda cuál se
   aceptó (`exoneracion_version`: `metropolitano-2026-v2-nacionales` o
   `metropolitano-2026-v2-con-extranjeros`, según el `origen` de cada
-  persona).
+  persona). Desde el 17/12 la póliza se recomienda (ver abajo) y la versión
+  es `v3`.
+
+### La póliza se recomienda, no se exige (17/12/2026)
+
+Un jugador inscrito escribió que no tenía la póliza de gastos médicos y de
+accidentes, que no quería que su declaración valiera, y señaló que se exigía
+un seguro sin ofrecer cómo conseguirlo ni verificarlo. La organización lo
+dejó jugar sin ella, y el dueño eligió, para tratar a todos igual,
+**recomendarla en vez de exigirla** (de tres opciones: recomendarla, que la
+organización contrate una póliza colectiva del INS, o exigirla y pedir el
+número de póliza).
+
+- **La póliza de gastos médicos y de accidentes se recomienda** y no es
+  obligatoria. En Costa Rica la emergencia la atiende la CCSS, y una casilla
+  sin verificación era una declaración, no un requisito.
+- **El seguro de viaje de quien viene de otro país sigue siendo obligatorio**:
+  quien inscribe declara que lo tiene.
+- **La casilla «Seguro y responsabilidad» sigue siendo obligatoria**: ahora
+  es sobre todo la exoneración, con su «salvo en lo que la ley no permita
+  renunciar», que es lo que la sostiene (una cláusula que exime también del
+  dolo o la culpa grave no vale).
+- Cambió el texto, así que la base guarda `metropolitano-2026-v3-nacionales`
+  o `-v3-con-extranjeros` (migración 20261217193207). Las inscripciones
+  anteriores conservan su `v2`. La página del torneo (preguntas, reglamento,
+  «Para el torneo») dice lo mismo en los tres idiomas.
+- El texto final sigue pendiente de revisión por el comisionado de asuntos
+  jurídicos de la FCA.
 
 ### Un formulario más amigable: pasos, errores en su campo, borrador e idiomas
 

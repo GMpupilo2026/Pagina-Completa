@@ -528,7 +528,7 @@ const FILAS_FIDE = [
     await p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await p.click("#revisar");
     cierto("sin aceptar el seguro y la exoneración no avanza", /tres casillas/.test(await p.textContent("#msg")), await p.textContent("#msg"));
-    cierto("quien viene de otro país declara también su seguro de viaje", /seguro de viaje/.test(await p.textContent("#acepta-seguro-texto")) && /acompañante/.test(await p.textContent("#acepta-seguro-texto")));
+    cierto("quien viene de otro país declara también su seguro de viaje", /sí debe traer un seguro de viaje/.test(await p.textContent("#acepta-seguro-texto")) && /acompañante/.test(await p.textContent("#acepta-seguro-texto")) && /No es obligatoria/.test(await p.textContent("#acepta-seguro-texto")));
     await p.check("#acepta-seguro");
     await p.click("#revisar");
     const pintado = () => p.waitForFunction(() => { const c = document.querySelector("#resumen-personas canvas"); return c && c.width > 100 && c.getContext("2d").getImageData(Math.round(c.width * 0.03), Math.round(c.height * 0.87), 1, 1).data[3] > 0; }, null, { timeout: 15000 });
@@ -1185,7 +1185,7 @@ const FILAS_FIDE = [
     await g.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await g.p.fill("#pago_fecha", "2026-11-27"); await g.p.fill("#pago_hora", "14:30");
     for (const t of [d, j, en]) if (await t.locator('[data-c="acepta_compartir"]').isVisible()) await t.locator('[data-c="acepta_compartir"]').check();
     for (const t of [d, j, en]) if (await t.locator('[data-c="acepta_hospedaje"]').isVisible()) await t.locator('[data-c="acepta_hospedaje"]').check();
-    cierto("si todos son de Costa Rica, no se les pide seguro de viaje: la póliza del evento", !/seguro de viaje/.test(await g.p.textContent("#acepta-seguro-texto")) && /póliza de seguro/.test(await g.p.textContent("#acepta-seguro-texto")));
+    cierto("si todos son de Costa Rica, no se les pide seguro de viaje: la póliza del evento", !/seguro de viaje/.test(await g.p.textContent("#acepta-seguro-texto")) && /recomienda .*póliza de seguro.*No es obligatoria/.test(await g.p.textContent("#acepta-seguro-texto")) && !/Declaro que cada persona/.test(await g.p.textContent("#acepta-seguro-texto")));
     await g.p.check("#acepta-reglamento"); await g.p.check("#acepta-seguro"); await g.p.check("#acepta-datos");
     await g.p.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 3);
     await g.p.click("#revisar");
@@ -1318,7 +1318,7 @@ const FILAS_FIDE = [
     cierto("los datos opcionales de la factura vienen plegados", !(await ip.isVisible("#fac_comercial")) && await ip.isVisible("#fac_correo"));
     await ip.uncheck("#quiere-factura");
     cierto("y en el mismo paso, confirmar: el seguro corto en la casilla, con su texto entero plegado", (await ip.textContent("#paso-titulo")).startsWith("Step 4")
-      && await ip.isVisible("#acepta-seguro") && !(await ip.isVisible("#acepta-seguro-texto")) && /valid insurance policy/.test(await ip.textContent("#acepta-seguro-texto")));
+      && await ip.isVisible("#acepta-seguro") && !(await ip.isVisible("#acepta-seguro-texto")) && /recommend .*not mandatory/.test(await ip.textContent("#acepta-seguro-texto")));
     await ip.check("#acepta-reglamento"); await ip.check("#acepta-seguro"); await ip.check("#acepta-datos");
     await ip.waitForTimeout(600);
     cierto("lo llenado se guarda en el aparato, sin las fotos", await ip.evaluate(() => { const b = JSON.parse(localStorage.getItem("metro_borrador_v1") || "null");
