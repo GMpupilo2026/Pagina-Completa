@@ -2743,8 +2743,9 @@ const FILAS_FIDE = [
       cierto("«Descargar el FA1 lleno» baja un PDF con el nombre del árbitro y del torneo",
         pdfNorma.slice(0, 5).toString() === "%PDF-" && /^FA1 - Ana-Árbitra-Uno - Metropolitano A\.pdf$/.test(baja.suggestedFilename()), baja.suggestedFilename());
       // El A es parte del festival A + B: su FA1 lleva los dos códigos y las cifras sumadas.
-      await a.evaluate(() => { const N = window.NormaArbitroFIDE; window.__datosNorma = []; const pdf = N.pdf, it3 = N.pdfIT3;
-        N.pdf = (t, d) => { window.__datosNorma.push(["norma", t, d]); return pdf(t, d); }; N.pdfIT3 = (d) => { window.__datosNorma.push(["it3", d]); return it3(d); }; });
+      await a.evaluate(() => { const N = window.NormaArbitroFIDE; window.__datosNorma = []; const pdf = N.pdf, it3 = N.pdfIT3, ia3 = N.pdfIA3;
+        N.pdf = (t, d) => { window.__datosNorma.push(["norma", t, d]); return pdf(t, d); }; N.pdfIT3 = (d) => { window.__datosNorma.push(["it3", d]); return it3(d); };
+        N.pdfIA3 = (d) => { window.__datosNorma.push(["ia3", d]); return ia3(d); }; });
       await a.fill("#cert-frs-b", "999222").catch(async () => { await a.locator("[data-datos-certificados] summary").click(); await a.fill("#cert-frs-b", "999222"); });
       await Promise.all([a.waitForEvent("download"), a.click('#normas [data-dar-normas="A"] [data-arbitro="arb1"] [data-descargar-norma="af"]')]);
       const [, , dFa1] = (await a.evaluate(() => window.__datosNorma)).find((x) => x[0] === "norma");
@@ -2792,6 +2793,25 @@ const FILAS_FIDE = [
       igual("su FA1 sale como del festival, con el principal y quien autentica ya puestos",
         [bajaF.suggestedFilename(), /Festival \(Metropolitano A \+ Metropolitano B\)/.test(dF.evento), dF.jugadores, dF.autentica],
         ["FA1 - Ana-Árbitra-Uno - Festival (A + B).pdf", true, "52", "Luis Eduardo Quirós Rojas, Presidente, Federación Costarricense de Ajedrez (FIDE ID 6500293)"]);
+      // El IA3 del principal para subir de D a C, con el festival como torneo C (pedido del dueño, 17/12/2026).
+      const ia3 = '#normas [data-normas-torneo="festival"] [data-subir-categoria]';
+      igual("la tarjeta del festival trae el IA3 y dice que con 52 jugadores todavía no es categoría C",
+        [await a.locator(ia3).count(), await a.getAttribute(ia3 + " [data-ia3-cat-c]", "data-ia3-cat-c"),
+          /más de 150/.test(await a.textContent(ia3 + " [data-ia3-cat-c]"))], [1, "no", true]);
+      await a.fill("#ia3-fecha", "01/07/2024");
+      await a.fill("#ia3-evento-1", "Torneo D de prueba");
+      await a.fill("#ia3-frs-1", "123456");
+      await a.selectOption("#ia3-rol-1", "Deputy");
+      await a.evaluate(() => { window.__datosNorma = []; });
+      const [bajaIa3] = await Promise.all([a.waitForEvent("download"), a.click(ia3 + " [data-descargar-ia3]")]);
+      const [, dIa3] = (await a.evaluate(() => window.__datosNorma)).find((x) => x[0] === "ia3");
+      igual("el IA3 sale lleno: Oscar, de D a C, el festival como C de principal con los códigos FRS, el D escrito como adjunto y Luis Quirós sin el FIDE ID",
+        [bajaIa3.suggestedFilename(), dIa3.apellidos, dIa3.fideId, dIa3.subida, dIa3.opcion, dIa3.fechaCategoria,
+          dIa3.objetivo[0].categoria, dIa3.objetivo[0].rol, /A: 999111/.test(dIa3.objetivo[0].frs), /Festival/.test(dIa3.objetivo[0].evento),
+          [dIa3.actual[0].evento, dIa3.actual[0].frs, dIa3.actual[0].categoria, dIa3.actual[0].rol], dIa3.actual[1].categoria,
+          dIa3.oficial],
+        ["IA3 - Oscar-Angulo-Cubero - D a C.pdf", "Angulo Cubero", "6501435", "DC", "1+3", "01/07/2024", "C", "Chief", true, true,
+          ["Torneo D de prueba", "123456", "D", "Deputy"], "", "Luis Eduardo Quirós Rojas, Presidente, Federación Costarricense de Ajedrez"]);
     }
   } finally {
     await nav.close();

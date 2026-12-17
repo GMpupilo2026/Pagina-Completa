@@ -3585,6 +3585,22 @@ Pedidos del dueño del 16/12/2026, uno tras otro:
   FIDE 6501435, y Luis Eduardo Quirós Rojas, presidente de la FCA, FIDE
   6500293 (`PRINCIPAL` y `AUTENTICA`). Se pueden cambiar; si se dejan vacíos,
   vuelven a estos.
+- **El IA3 del principal, para subir de la categoría D a la C** (pedido del
+  dueño, 17/12/2026): la tarjeta del festival trae «Tu IA3», que baja la
+  solicitud de FIDE (`handbook.fide.com/files/handbook/IA3_2026.pdf`, Anexo del
+  B.06.3 vigente desde el 1/7/2026) dibujada igual que el FA1 (`dibujarIA3`).
+  Sale con Oscar (`CANDIDATO`), «D to C», la opción de 1 torneo C + 3 D, el
+  festival como torneo C de principal con los códigos FRS y el alcance
+  («Chief Arbiter of both tournaments», como pide la nota del formulario para
+  un evento de varios torneos), y como funcionario de la federación quien
+  autentica, sin el FIDE ID. **Los tres torneos D no se inventan**: los
+  escribe el dueño (nombre, códigos FRS y si fue principal o adjunto), junto
+  con la fecha de su categoría D, y se guardan en `datos.ia3`; contar como
+  tres D los tres torneos de un mismo festival es dudoso, y solo él sabe
+  cuáles empezaron después de su categoría (7.3). La tarjeta dice si hoy el
+  festival cumple la categoría C (1.3.3) y qué le falta. Lo presenta la FCA a
+  la Comisión de Árbitros y paga la cuota (7.2 y 7.4); la firma y la fecha de
+  la federación van a mano.
 - **El IT3 también** (lo pidió el dueño aunque el B.06.1 de 2026 no lo nombra:
   el FA1 viejo decía que se adjuntaba, y el pie del IT3 dice que el
   organizador se lo da «to each arbiter who has achieved a norm»). Es el
