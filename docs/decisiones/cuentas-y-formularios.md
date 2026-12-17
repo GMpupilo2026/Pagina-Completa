@@ -1733,6 +1733,10 @@ llenan delegaciones de afuera que no leen español.
 - **En una delegación, cada tarjeta se pliega** («Plegar / Abrir», con
   `aria-expanded`) y su título dice «✓ Completa» o «Faltan N datos». Al
   agregar a alguien, las demás se pliegan solas.
+  **Y debajo dice cuáles** (`[data-que-falta]`, los mismos textos de la
+  lista de «Revisar la inscripción»), desde el 16/12/2026: con «Falta 1 dato»
+  solo, el dueño llenó a los menores de un grupo y no encontraba qué les
+  faltaba, porque la tarjeta estaba plegada o el dato estaba en otro paso.
 - **Lo opcional, plegado**: la alimentación y «Condición y accesibilidad» son
   un `<details>` que dice en su título qué tiene («(no requiere)»,
   «(desayuno, cena)») y se abre solo si ya tiene algo o si adentro hay un

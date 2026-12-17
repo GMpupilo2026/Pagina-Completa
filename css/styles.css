@@ -3587,6 +3587,7 @@ html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
 .metro-pasos [aria-invalid="true"] { border-color: #b91c1c !important; box-shadow: 0 0 0 1px #b91c1c; }
 .metro-persona > header .metro-estado { font-size: .75rem; font-weight: 700; padding: .15rem .5rem; border-radius: 999px; background: #fff; color: #1d134d; white-space: nowrap; }
 .metro-persona > header .metro-estado[data-falta] { background: #fde8e8; color: #9b1c1c; }
+.metro-persona > header .metro-que-falta { flex-basis: 100%; font-size: .8125rem; font-weight: 600; color: #fff; }
 .metro-persona > header button { color: #fff; }
 /* Lo que se pliega (alimentación, condición, el texto completo del seguro). */
 .metro-plegable > summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: .5rem; }

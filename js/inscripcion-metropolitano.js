@@ -173,6 +173,9 @@
           <button type="button" data-plegar aria-expanded="true" aria-controls="${id("cuerpo")}" class="hidden text-sm underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Plegar</button>
           <button type="button" data-quitar class="hidden text-sm underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Quitar</button>
         </span>
+        <!-- En un grupo, qué le falta a esta persona, dicho con palabras: «Falta 1 dato» solo no
+             decía cuál, y con la tarjeta plegada o el dato en otro paso no se encontraba (16/12/2026). -->
+        <span data-que-falta class="metro-que-falta" hidden></span>
       </header>
       <div id="${id("cuerpo")}" data-cuerpo class="p-4 sm:p-5 space-y-6">
         <div data-paso="1" data-no-parqueo><label for="${id("rol")}" class="block text-sm font-semibold mb-1">Se inscribe como${AST}</label><select id="${id("rol")}" data-campo data-rol></select></div>
@@ -1415,11 +1418,20 @@
     };
     yo.plegada = () => q("[data-cuerpo]").hidden;
     q("[data-plegar]").addEventListener("click", () => yo.plegar(!yo.plegada()));
-    yo.pintarEstado = (faltan) => {
+    yo.pintarEstado = (errores) => {
+      const faltan = errores.length;
       const e = q("[data-estado]");
       e.classList.toggle("hidden", !esGrupo());
       e.textContent = faltan ? (faltan === 1 ? "Falta 1 dato" : "Faltan " + faltan + " datos") : "✓ Completa";
       if (faltan) e.dataset.falta = ""; else delete e.dataset.falta;
+      // Y cuál: cada texto en su <span>, para que se traduzca igual que en la lista de abajo.
+      const cual = q("[data-que-falta]");
+      cual.textContent = "";
+      cual.hidden = !esGrupo() || !faltan;
+      errores.forEach(([, texto], i) => {
+        if (i) cual.append(" · ");
+        const s = document.createElement("span"); s.textContent = texto; cual.append(s);
+      });
     };
 
     /* ---------- el borrador: lo que se guarda en el aparato ----------
@@ -1719,7 +1731,7 @@
     const texto = (l) => vistaCrc ? sinDolares(l.texto) : l.texto;
     personas.forEach((p, i) => {
       const { datos, precio, errores } = p.armar(metodo);
-      p.pintarEstado(errores.length);
+      p.pintarEstado(errores);
       const quien = [datos.nombre, datos.apellidos].filter(Boolean).join(" ") || "Persona " + (i + 1);
       if (datos.rol === "jugador" && datos.torneos.length) {
         precio.lineas.forEach((l) => lineas.push(quien + " — " + texto(l) + ": " + monto(l)));
