@@ -5423,7 +5423,7 @@ tres casos. Se rompió a propósito el descuento del parqueo, y saltó.
 Pedido del dueño (17/12/2026): poder dar «30 % en inscripción y 100 % en
 parqueo», y «que al generar el código me permita agregar varias cosas y al
 cargarlo aplique a todo»: **un solo código** que lleva un porcentaje distinto
-para cada cosa (`20261217180000_metropolitano_codigos_porcentaje_por_cosa.sql`).
+para cada cosa (`20261217190738_metropolitano_codigos_porcentaje_por_cosa.sql`).
 
 - **`metropolitano_codigos.porcentajes`** (jsonb): `{"inscripcion": 30,
   "parqueo": 100}`. Los códigos de antes quedaron con su porcentaje en cada
