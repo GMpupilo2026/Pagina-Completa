@@ -124,6 +124,11 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   cierto("correos: ninguno pide imprimir el gafete o llevarlo en el celular, y todos dicen llegar 30 minutos antes a la mesa de acreditación",
     correosLlegada.every((c) => !/impreso o en el celular|Lleva tu gafete/.test(c.texto + c.html) && /al menos 30 minutos antes de tu primera ronda: en la mesa de acreditación te entregamos tu credencial/.test(c.texto + c.html)),
     correosLlegada.map((c) => c.asunto));
+  // Fair Play (17/12/2026): los controles al azar se anuncian antes, solo si alguien del envío juega.
+  const soloParqueoListo = C.correoListo([{ id: "q", numero: 30, rol: "parqueo", nombre: "Marta", apellidos: "Quesada", correo: "marta@ejemplo.com", torneos: [], aceptada: true, pendientes: [], pago_estado: "verificado", parqueo: true, placa: "XYZ111", parqueo_dias: ["2026-12-29"] }], null);
+  cierto("correos «todo listo» y del día antes: avisan de los controles al azar de Fair Play, y sin jugadores no",
+    /llamado al azar a un control de rutina/.test(listo.texto) && /llamado al azar a un control de rutina/.test(listo.html) && /llamado al azar a un control de rutina/.test(prev.texto)
+    && !!soloParqueoListo && !/Fair Play/.test(soloParqueoListo.texto + soloParqueoListo.html), [listo.texto, prev.texto]);
   cierto("correo «todo listo»: con parqueo, pide llegar todavía más temprano por la entrada de vehículos", /Si vienes con parqueo, llega todavía más temprano/.test(listo.texto), listo.texto);
   igual("correo «todo listo»: no sale si alguien no está aceptado o le falta algo", C.correoListo([Object.assign({}, ana, { aceptada: true, pendientes: ["foto"] }), Object.assign({}, pedro, { aceptada: true })], "cd".repeat(32)), null);
   igual("correo «todo listo»: no sale si una persona del envío no está aceptada", C.correoListo([Object.assign({}, ana, { aceptada: true }), Object.assign({}, pedro, { aceptada: false })], "cd".repeat(32)), null);
