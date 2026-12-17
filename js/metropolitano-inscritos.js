@@ -198,6 +198,9 @@
   function normas(act, esCR) {
     const caja = $("normas"); if (!caja) return;
     caja.textContent = "";
+    repintarNormas = () => normas(act, esCR);
+    arbitrosNormas = act.filter((x) => x.rol === "arbitro" && x.pago_estado !== "rechazado")
+      .sort((p, q) => (p.apellidos + p.nombre).localeCompare(q.apellidos + q.nombre, "es"));
     const juega = (t) => (x) => x.rol === "jugador" && x.torneos.includes(t) && x.pago_estado !== "rechazado";
     const comoJugador = (x) => ({ titulo: x.titulo, fed: x.federacion || (esCR(x) ? "CRC" : ""), elo: x.elo_estandar, sexo: x.sexo === "f" ? "f" : "m" });
     // El ritmo «90 min + 30 s» → minutos por jugador contando 60 jugadas (B.01, 1.1.3).
@@ -209,7 +212,7 @@
     const intro = document.createElement("p"); intro.className = "text-xs text-brand-500 dark:text-brand-300 mb-3 max-w-3xl";
     intro.textContent = "Con los inscritos de hoy (sin los pagos rechazados), qué puede dar cada torneo. Las normas de jugador dicen si el campo las hace posibles en teoría: después dependen del pareo y los resultados. Las de árbitro y las categorías de torneo son las de FIDE B.06.1 y B.06.3.";
     const grilla = document.createElement("div"); grilla.className = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3";
-    caja.append(h, intro, grilla);
+    caja.append(h, intro, datosCertificados(), grilla);
 
     clasicos.forEach((t) => {
       const lista = act.filter(juega(t));
@@ -291,7 +294,7 @@
     ficha(tit, "Titulados · " + nombre, conTitulo, (x) => String(x.titulo).toUpperCase() + " · " + (x.federacion || "—") + " · Elo " + (x.elo_estandar || "—"));
     const datos = document.createElement("p"); datos.className = "text-xs text-brand-700 dark:text-brand-200 mb-2";
     datos.textContent = c.n + " jugadores · " + c.conElo + " con Elo (" + c.pctElo + " %) · " + c.federaciones.length + " federaciones" + (c.federaciones.length ? " (" + c.federaciones.slice(0, 6).map((f) => f.fed + " " + f.jugadores).join(", ") + (c.federaciones.length > 6 ? "…" : "") + ")" : "");
-    const extra = [];
+    const extra = [], extraFinal = [];
     // Quién no se valora para Elo con este ritmo (reglamento de Elo 1.1).
     if (ev.elo.aviso) { const w = document.createElement("p"); w.className = "text-xs font-semibold mb-2 " + ESTADO.una.clase; w.dataset.eloAviso = String(ev.elo.noSeValoran); w.textContent = "⚠ " + ev.elo.aviso; extra.push(w); }
     const ul = document.createElement("ul"); ul.className = "space-y-2";
@@ -336,6 +339,7 @@
       ul.append(lineaArbitro("Norma de AF", ev.af, "af"));
       ul.append(lineaArbitro("Norma de AI (categoría D)", ev.ai, "ai"));
       const rep = reparto(); if (rep) ul.append(rep);
+      if (ev.af.estado !== "no" || ev.ai.estado !== "no") extraFinal.push(darNormas(torneo, ev));
     } else {
       // El festival no da normas propias: salen de cada torneo (B.06.1, 2.10).
       const k = document.createElement("p"); k.className = "text-xs text-brand-700 dark:text-brand-200 mb-2"; k.dataset.festivalNormas = "";
@@ -343,8 +347,142 @@
       extra.push(k);
     }
     ul.append(lineaNorma("Categoría C", ev.catC, "sí", "catC"));
-    d.append(h, s, tit, datos, ...extra, ul);
+    d.append(h, s, tit, datos, ...extra, ul, ...extraFinal);
     return d;
+  }
+
+  /* A quién se le da cada norma de árbitro y su FA1 o IA1 lleno (pedido del
+     dueño, 16/12/2026). Lo elegido y los datos comunes (el principal, quien
+     autentica, los códigos FRS) se guardan en esta computadora: son una
+     ayuda para llenar los formularios, no un registro; el certificado vale
+     cuando lo firman el principal y la federación (B.06.1, 2.8). Las reglas
+     que se cuidan: el tope del torneo (2.7.1) y una sola norma por árbitro
+     en todo el Metropolitano, porque los torneos se juegan en las mismas
+     fechas (2.10). */
+  const CLAVE_NORMAS = "metropolitano-normas-arbitro-v1";
+  let repintarNormas = () => {}, arbitrosNormas = [];
+  function estadoNormas() {
+    let e = null;
+    try { e = JSON.parse(localStorage.getItem(CLAVE_NORMAS)); } catch (_) { e = null; }
+    e = e && typeof e === "object" ? e : {};
+    e.datos = Object.assign({ principal: "", fedPrincipal: "CRC", autentica: "", frs: {} }, e.datos || {});
+    e.dadas = e.dadas && typeof e.dadas === "object" ? e.dadas : {};
+    return e;
+  }
+  function guardarNormas(e) { try { localStorage.setItem(CLAVE_NORMAS, JSON.stringify(e)); } catch (_) { /* sin almacenamiento: sigue en pantalla */ } }
+
+  // Los datos que llevan todos los certificados, una sola vez arriba de las tarjetas.
+  function datosCertificados() {
+    const e = estadoNormas();
+    const d = document.createElement("details"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3 mb-3 text-sm max-w-4xl"; d.dataset.datosCertificados = "";
+    const s = document.createElement("summary"); s.className = "cursor-pointer font-semibold text-brand-800 dark:text-white";
+    s.textContent = "Datos para los certificados de norma de árbitro (FA1 e IA1)";
+    const p = document.createElement("p"); p.className = "text-xs text-brand-600 dark:text-brand-300 mt-2 mb-2";
+    p.textContent = "Van en todos los formularios. Se guardan en esta computadora. Los códigos FRS son los que da FIDE al registrar cada torneo.";
+    const g = document.createElement("div"); g.className = "grid grid-cols-1 sm:grid-cols-2 gap-2";
+    const campo = (etiqueta, valor, guardar, id) => {
+      const l = document.createElement("label"); l.className = "text-xs text-brand-700 dark:text-brand-200"; l.htmlFor = id; l.textContent = etiqueta;
+      const i = document.createElement("input"); i.id = id; i.type = "text"; i.value = valor || "";
+      i.className = "mt-1 w-full rounded border border-brand-300 dark:border-brand-600 bg-white dark:bg-brand-950 px-2 py-1 text-sm text-brand-900 dark:text-white";
+      i.addEventListener("input", () => { const x = estadoNormas(); guardar(x, i.value.trim()); guardarNormas(x); });
+      const envoltura = document.createElement("div"); envoltura.append(l, i); g.append(envoltura);
+    };
+    campo("Árbitro principal (nombre como va en FIDE)", e.datos.principal, (x, v) => { x.datos.principal = v; }, "cert-principal");
+    campo("Federación del principal", e.datos.fedPrincipal, (x, v) => { x.datos.fedPrincipal = v; }, "cert-fed-principal");
+    campo("Quien autentica por la federación (nombre y cargo)", e.datos.autentica, (x, v) => { x.datos.autentica = v; }, "cert-autentica");
+    Object.keys(R.TORNEOS).filter((t) => R.TORNEOS[t].clasico).forEach((t) =>
+      campo("Código FRS del " + R.TORNEOS[t].nombre, e.datos.frs[t], (x, v) => { x.datos.frs[t] = v; }, "cert-frs-" + t.toLowerCase()));
+    d.append(s, p, g);
+    return d;
+  }
+
+  // «90 min + 30 s» → como lo escribe FIDE.
+  function ritmoEnIngles(ritmo) {
+    const m = /(\d+)\s*min(?:\s*\+\s*(\d+)\s*s)?/.exec(ritmo || "");
+    return m ? m[1] + " minutes" + (m[2] ? " + " + m[2] + " seconds increment per move, starting from move 1" : "") : (ritmo || "");
+  }
+  const diaFide = (iso) => { const [a, m, d] = String(iso || "").slice(0, 10).split("-"); return d ? d + "/" + m + "/" + a : ""; };
+
+  function datosFormulario(arb, torneo, ev) {
+    const e = estadoNormas(), T = R.TORNEOS[torneo], rs = R.rondas(torneo), c = ev.cuentas;
+    return {
+      apellidos: arb.apellidos, nombre: arb.nombre, fideId: arb.fide_id || "", federacion: arb.federacion || "",
+      evento: "XLVII Torneo Internacional Metropolitano 2026 - " + T.nombre, frs: e.datos.frs[torneo] || "",
+      fedEvento: "CRC", sede: "Estadio Nacional, San José",
+      primera: rs.length ? diaFide(rs[0].inicio) : "", ultima: rs.length ? diaFide(rs[rs.length - 1].inicio) : "",
+      sistema: "Swiss", rondas: String(rs.length), jugadores: String(c.n), conElo: String(c.conElo),
+      federaciones: String(c.federaciones.length), titulados: String(c.titulados), ritmo: ritmoEnIngles(T.ritmo),
+      principal: { nombre: e.datos.principal, cargo: "Chief Arbiter", federacion: e.datos.fedPrincipal },
+      autentica: e.datos.autentica,
+    };
+  }
+
+  function darNormas(torneo, ev) {
+    const e = estadoNormas(), n = ev.certificados;
+    const sec = document.createElement("div"); sec.className = "mt-3 border-t border-brand-200 dark:border-brand-700 pt-2"; sec.dataset.darNormas = torneo;
+    const h = document.createElement("h4"); h.className = "font-semibold text-brand-800 dark:text-white text-sm"; h.textContent = "A quién se las das";
+    const dadasAqui = Object.keys(e.dadas).filter((id) => e.dadas[id].torneo === torneo && arbitrosNormas.some((a) => String(a.id) === id));
+    const cuenta = document.createElement("p"); cuenta.className = "text-xs text-brand-600 dark:text-brand-300 mb-1"; cuenta.dataset.normasDadas = String(dadasAqui.length);
+    cuenta.textContent = "Dadas: " + dadasAqui.length + " de " + n + ". Las cifras del formulario son las de hoy: descárgalo otra vez al terminar el torneo.";
+    sec.append(h, cuenta);
+    if (!arbitrosNormas.length) {
+      const v = document.createElement("p"); v.className = "text-xs text-brand-600 dark:text-brand-300"; v.textContent = "Todavía no hay árbitros inscritos.";
+      sec.append(v); return sec;
+    }
+    const lista = document.createElement("ul"); lista.className = "space-y-2";
+    arbitrosNormas.forEach((a) => {
+      const id = String(a.id), suya = e.dadas[id];
+      const li = document.createElement("li"); li.dataset.arbitro = id;
+      const sel = document.createElement("select"); sel.id = "norma-" + torneo.toLowerCase() + "-" + id;
+      sel.className = "rounded border border-brand-300 dark:border-brand-600 bg-white dark:bg-brand-950 px-1 py-0.5 text-xs text-brand-900 dark:text-white";
+      const opcion = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); };
+      opcion("", "Sin norma");
+      if (ev.af.estado !== "no") opcion("af", "Norma de AF (FA1)");
+      if (ev.ai.estado !== "no") opcion("ai", "Norma de AI (IA1)");
+      const l = document.createElement("label"); l.htmlFor = sel.id; l.className = "block text-xs text-brand-800 dark:text-brand-100";
+      l.textContent = a.nombre + " " + a.apellidos + (a.fide_id ? " · FIDE " + a.fide_id : " · sin ID FIDE");
+      li.append(l);
+      const fila = document.createElement("div"); fila.className = "flex flex-wrap items-center gap-2 mt-0.5";
+      if (suya && suya.torneo !== torneo && R.TORNEOS[suya.torneo]) {
+        sel.disabled = true;
+        const nota = document.createElement("span"); nota.className = "text-xs text-brand-600 dark:text-brand-300";
+        nota.textContent = "Ya recibe la del " + R.TORNEOS[suya.torneo].nombre + ": una sola por árbitro, porque los torneos van en las mismas fechas (2.10).";
+        fila.append(sel, nota); li.append(fila); lista.append(li); return;
+      }
+      sel.value = suya && suya.torneo === torneo && [...sel.options].some((o) => o.value === suya.tipo) ? suya.tipo : "";
+      sel.addEventListener("change", () => {
+        const x = estadoNormas();
+        const otras = Object.keys(x.dadas).filter((k) => k !== id && x.dadas[k].torneo === torneo && arbitrosNormas.some((b) => String(b.id) === k)).length;
+        if (sel.value && otras + 1 > n) {
+          sel.value = x.dadas[id] && x.dadas[id].torneo === torneo ? x.dadas[id].tipo : "";
+          window.Avisos.avisar("Este torneo da hasta " + (n === 1 ? "1 norma" : n + " normas") + " de árbitro, entre AF y AI (B.06.1, 2.7.1): quítale la suya a alguien antes de dársela a otro.");
+          return;
+        }
+        if (sel.value) x.dadas[id] = { torneo, tipo: sel.value }; else delete x.dadas[id];
+        guardarNormas(x); repintarNormas();
+      });
+      fila.append(sel);
+      if (sel.value) {
+        const T = window.NormaArbitroFIDE.TEXTOS[sel.value];
+        const b = document.createElement("button"); b.type = "button"; b.dataset.descargarNorma = sel.value;
+        b.className = "text-xs underline text-brand-700 dark:text-brand-200";
+        b.textContent = "Descargar el " + T.codigo + " lleno";
+        b.addEventListener("click", async () => {
+          b.disabled = true;
+          try {
+            const blob = await window.NormaArbitroFIDE.pdf(sel.value, datosFormulario(a, torneo, ev));
+            descargar(blob, T.codigo + " - " + (a.nombre + " " + a.apellidos).trim().replace(/\s+/g, "-") + " - " + R.TORNEOS[torneo].nombre + ".pdf");
+          } catch (err) {
+            window.Avisos.avisar("No se pudo armar el " + T.codigo + ": " + ((err && err.message) || "error desconocido"), { tipo: "error" });
+          } finally { b.disabled = false; }
+        });
+        fila.append(b);
+        if (!a.fide_id) { const w = document.createElement("span"); w.className = "text-xs font-semibold " + ESTADO.una.clase; w.textContent = "⚠ Sin ID FIDE: FIDE lo pide en el formulario."; fila.append(w); }
+      }
+      li.append(fila); lista.append(li);
+    });
+    sec.append(lista);
+    return sec;
   }
 
   // Vuelve botón una ficha: se alcanza con Tab, se ve el foco y dice que abre una ventana.
