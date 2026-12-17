@@ -330,6 +330,10 @@ const FILAS_FIDE = [
     // El parqueo, como lo contesta metropolitano_parqueo_ver (fijo: nunca la base real).
     async function abrir(parqueo, consulta, contexto, hospedaje, menu, mia) {
       const p = await (contexto || ctx).newPage();
+      // Los precios de estas pruebas son los de la inscripción regular: el reloj de la página
+      // queda antes del cierre del 16/12 (desde el 17 cobra el 30 % de recargo y las cuentas
+      // dejaban de cuadrar solas). Una prueba que necesita otro día lo cambia después.
+      await p.clock.setFixedTime(new Date("2026-12-10T10:00:00-06:00"));
       // El grupo que lee el modo «agregar» (metropolitano_mi_inscripcion con el #agregar=).
       if (mia) await p.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(mia) }));
       // Los menús de la alimentación (metropolitano_menu_ver): sin platos, salvo que la prueba diga otra cosa.
