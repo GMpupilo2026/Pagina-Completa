@@ -64,6 +64,10 @@ const FAIR_PLAY = "Fair Play (juego limpio): este año el Metropolitano aplica l
 const FAIR_PLAY_CORTO = "Fair Play: este año se aplican las nuevas regulaciones de Fair Play de la FIDE. Cualquier jugador puede ser llamado al azar a un control de rutina, por lo general al terminar su partida; no quiere decir que se sospeche de nadie. Quien sea llamado no debe salir de la sala sin pasar por el control.";
 // Los días de parqueo: «el día 26 de diciembre» si es uno solo, «los días …» si son varios.
 const diasParqueo = (ds: string[]) => (ds.length === 1 ? "el día " : "los días ") + ds.map(dia).join(", ");
+// El congresillo técnico (pedido del dueño, 17/12/2026): virtual, por Meet. Va solo en el correo,
+// no en el gafete. Solo si alguien del envío juega.
+const CONGRESILLO_MEET = "https://meet.google.com/bvg-ztii-hmm";
+const CONGRESILLO = "Congresillo técnico: el jueves 25 de diciembre a las 19:00 (hora de Costa Rica), virtual, por Google Meet. Para conectarte: " + CONGRESILLO_MEET;
 const juegaAlguien = (filas: Fila[]) => filas.some((x) => (x.torneos || []).length > 0);
 const llegadaDe = (filas: Fila[]) => filas.some((x) => x.parqueo) ? " " + LLEGADA_PARQUEO : "";
 const TORNEOS: Record<string, string> = { A: "Metropolitano A", B: "Metropolitano B", U14: "Metropolitano U14", BLITZ: "Metropolitano Blitz" };
@@ -339,10 +343,10 @@ export function correoPrevio(filas: Fila[], token?: string | null): Correo | nul
     ...(act.every((x) => x.rol === "parqueo") ? [] : [LLEGADA]),
     "El tiempo de espera es de 30 minutos en los torneos clásicos y de 3 minutos en el blitz; después se pierde la partida.",
     ...(hosp ? ["Hospedaje: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. Trae tu propia ropa de cama: sábanas, almohada, cobija o saco de dormir y toalla."] : []),
-    ...(juegaAlguien(act) ? [FAIR_PLAY_CORTO] : []),
+    ...(juegaAlguien(act) ? [CONGRESILLO, FAIR_PLAY_CORTO] : []),
     ...(parq ? ["Parqueo: llega todavía más temprano, porque la entrada de vehículos al Estadio puede atrasarse. En la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez."] : []),
   ];
-  const ul = (xs: string[]) => '<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">' + xs.map((c) => "<li>" + esc(c) + "</li>").join("") + "</ul>";
+  const ul = (xs: string[]) => '<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">' + xs.map((c) => "<li>" + esc(c).replace(CONGRESILLO_MEET, '<a href="' + CONGRESILLO_MEET + '" style="color:#0b5cad;font-weight:bold">' + CONGRESILLO_MEET + "</a>") + "</li>").join("") + "</ul>";
   const html = marco("Nos vemos en el Metropolitano 2026",
     '<p style="margin:0 0 12px;font-size:15px;color:#243b53">' + esc(intro) + "</p>" + ul(lineas)
     + '<p style="margin:0 0 6px;font-size:15px;font-weight:bold;color:#243b53">Antes de salir</p>' + ul(llevar)
@@ -448,11 +452,12 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
       + `</div>`).join("")
     + `<p style="margin:12px 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>`
     + (adjunto ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(adjunto)}</p>` : "")
+    + (juegaAlguien(filas) ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53"><strong>Congresillo técnico:</strong> el jueves 25 de diciembre a las 19:00 (hora de Costa Rica), virtual, por Google Meet. <a href="${CONGRESILLO_MEET}" style="color:#0b5cad;font-weight:bold">Conectarme al congresillo</a> (${CONGRESILLO_MEET})</p>` : "")
     + (juegaAlguien(filas) ? `<p style="margin:0 0 14px;font-size:14px;color:#243b53;border-left:4px solid #0b5cad;padding:2px 0 2px 10px">${esc(FAIR_PLAY)}</p>` : "")
     + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
     + (enlace ? botonCorregir(enlace, "Ver mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Consultas: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
   const texto = [intro, "", ...bloques.flatMap((b) => [codigoDe(b.x) + " · " + nombreDe(b.x), ...(b.torneos.length ? ["  " + b.torneos.join(" · ")] : []), ...(b.primera ? ["  " + b.primera] : []), ...(b.ronda ? ["  Mi ronda y mi mesa: " + b.ronda] : []), ""]),
-    mas, ...(adjunto ? ["", adjunto] : []), ...(juegaAlguien(filas) ? ["", FAIR_PLAY] : []), "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
+    mas, ...(adjunto ? ["", adjunto] : []), ...(juegaAlguien(filas) ? ["", CONGRESILLO, "", FAIR_PLAY] : []), "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
   return { para: String(p.correo).trim().toLowerCase(), asunto: "Todo listo para el Metropolitano 2026 · " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)), html, texto, ids: filas.map((x) => x.id) };
 }
