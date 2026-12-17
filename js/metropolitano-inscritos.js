@@ -303,7 +303,21 @@
       if (r.estado === "no") return li;
       li.dataset.certificados = String(ev.certificados);
       if (r.estado === "una") { const p = li.querySelector("p"); p.textContent += "; en el torneo, hasta " + cuantas; }
-      li.append(listaTextos(["Hasta " + cuantas + " de árbitro en este torneo, entre AF y AI juntas: una por cada 25 jugadores o fracción (B.06.1, 2.7.1), y cada árbitro saca una sola."]));
+      return li;
+    };
+    // Cómo se reparten (pedido del dueño, 16/12/2026): el tope es del torneo, no de
+    // cada título, así que AF y AI salen del mismo montón.
+    const reparto = () => {
+      const af = ev.af.estado !== "no", ai = ev.ai.estado !== "no", n = ev.certificados;
+      if (!af && !ai) return null;
+      const t = ["Cómo se reparten: " + (n === 1 ? "la norma es" : "las " + n + " son") + " del torneo, entre AF y AI juntas: una por cada 25 jugadores o fracción (B.06.1, 2.7.1)."];
+      if (af && ai) t.push(n === 1 ? "Es una sola: o de AI o de AF."
+        : "Se dan como quieras, por ejemplo 1 de AI y " + (n - 1) + " de AF, o las " + n + " de AI; pero cada una de AI es una menos de AF.");
+      else t.push(af ? "Este torneo no da normas de AI: " + (n === 1 ? "es de AF." : "las " + n + " son de AF.") : "Este torneo no da normas de AF: " + (n === 1 ? "es de AI." : "las " + n + " son de AI."));
+      t.push("Cada árbitro recibe una sola. Compiten por ellas los árbitros de la lista que todavía no son AI, sin el principal, que las firma (2.8), ni el asistente (2.4.4).");
+      if (ai) t.push("Una norma de AI vale también para pedir el AF (3.12): si alguien todavía no es AF, darle una de AI le sirve para los dos.");
+      const li = document.createElement("li"); li.dataset.reparto = String(n);
+      li.append(listaTextos(t));
       return li;
     };
     if (torneo) {
@@ -321,6 +335,7 @@
       }
       ul.append(lineaArbitro("Norma de AF", ev.af, "af"));
       ul.append(lineaArbitro("Norma de AI (categoría D)", ev.ai, "ai"));
+      const rep = reparto(); if (rep) ul.append(rep);
     } else {
       // El festival no da normas propias: salen de cada torneo (B.06.1, 2.10).
       const k = document.createElement("p"); k.className = "text-xs text-brand-700 dark:text-brand-200 mb-2"; k.dataset.festivalNormas = "";
