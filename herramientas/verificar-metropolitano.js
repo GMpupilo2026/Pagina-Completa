@@ -2382,7 +2382,16 @@ const FILAS_FIDE = [
       const nt = await a.$$eval("#normas [data-normas-torneo]", (ss) => ss.map((s) => ({ t: s.dataset.normasTorneo, ve: s.checkVisibility(),
         normas: [...s.querySelectorAll("[data-norma]")].map((li) => li.dataset.norma + ":" + li.dataset.estado),
         catC: (s.querySelector('[data-norma="catC"]') || {}).textContent || "", tit: (s.querySelector("[data-titulados]") || {}).textContent })));
-      igual("una tarjeta de normas por clásico y la del festival", nt.map((x) => x.t + (x.ve ? "" : " (oculta)")), ["A", "B", "U14", "festival"]);
+      igual("una tarjeta de normas por clásico, la del festival de los tres y la de A + B", nt.map((x) => x.t + (x.ve ? "" : " (oculta)")), ["A", "B", "U14", "festival", "festival-ab"]);
+      igual("el festival de A + B se nombra así y dice que el U14 queda aparte",
+        await a.$eval('#normas [data-normas-torneo="festival-ab"]', (s) => [s.querySelector("h3").textContent, /U14 aparte/.test(s.textContent), !!s.querySelector('[data-norma="catC"]')]),
+        ["Festival (A + B)", true, true]);
+      // Cuántas normas de árbitro da cada torneo va escrito en la línea (pedido del dueño, 16/12/2026).
+      const arb = await a.$$eval('#normas [data-normas-torneo] [data-norma="af"], #normas [data-normas-torneo] [data-norma="ai"]', (ls) => ls.map((l) => ({
+        estado: l.dataset.estado, cert: l.dataset.certificados, linea: l.querySelector("p").textContent, todo: l.textContent })));
+      cierto("cada línea de AF o AI que da norma dice cuántas, y la que no, no inventa cifra",
+        arb.length === 6 && arb.every((x) => x.estado === "no" ? !x.cert && !/hasta/.test(x.linea) : new RegExp("hasta " + x.cert + " normas?").test(x.linea) && /entre AF y AI juntas/.test(x.todo)), JSON.stringify(arb));
+      igual("los dos festivales dicen que no suman normas de árbitro", await a.$$eval("#normas [data-festival-normas]", (ps) => ps.map((p) => p.closest("[data-normas-torneo]").dataset.normasTorneo)), ["festival", "festival-ab"]);
       igual("el A, sin titulados, junta las normas de jugador en una línea y dice las de árbitro y la categoría C", nt[0] && nt[0].normas.map((x) => x.split(":")[0]), ["jugador", "af", "ai", "catC"]);
       cierto("con un solo inscrito, la categoría C dice que no y qué falta, escrito", nt[3] && /✗ Categoría C: no/.test(nt[3].catC) && /pide más de 150: faltan 150/.test(nt[3].catC), JSON.stringify(nt[3]));
       // El 60 + 30 da normas desde la resolución de FIDE del 13/11/2026: el ritmo ya no es lo que falta en el B.

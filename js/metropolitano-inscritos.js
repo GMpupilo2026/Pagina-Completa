@@ -217,13 +217,23 @@
       grilla.append(tarjetaNormas(R.TORNEOS[t].nombre, R.TORNEOS[t].ritmo + ", " + R.rondas(t).length + " rondas", ev, lista, t));
     });
     // El festival: los clásicos se juegan a la vez (B.06.3, 1.3.3.2c lo deja contar junto).
-    const festival = act.filter((x) => clasicos.some((t) => juega(t)(x)));
-    const evF = window.NormasTorneo.evaluar(festival.map(comoJugador), { rondas: Math.min(...clasicos.map((t) => R.rondas(t).length)), estandar: true });
-    grilla.append(tarjetaNormas("Festival (" + clasicos.map((t) => R.TORNEOS[t].corto).join(" + ") + ")", "los tres a la vez, para la categoría C", evF, festival, null));
+    // Dos maneras de armarlo: los tres, o solo A + B con el U14 aparte (pedido del
+    // dueño, 16/12/2026): el U14 suma participantes pero sus jugadores sin Elo bajan
+    // el porcentaje con Elo, y sin él el festival puede llegar al 75 %.
+    const tarjetaFestival = (torneos, sub, clave) => {
+      const lista = act.filter((x) => torneos.some((t) => juega(t)(x)));
+      const ev = window.NormasTorneo.evaluar(lista.map(comoJugador), { rondas: Math.min(...torneos.map((t) => R.rondas(t).length)), estandar: true });
+      const d = tarjetaNormas("Festival (" + torneos.map((t) => R.TORNEOS[t].corto).join(" + ") + ")", sub, ev, lista, null);
+      d.dataset.normasTorneo = clave;
+      return d;
+    };
+    grilla.append(tarjetaFestival(clasicos, "los tres a la vez, para la categoría C", "festival"));
+    const sinU14 = clasicos.filter((t) => t !== "U14");
+    if (sinU14.length > 1) grilla.append(tarjetaFestival(sinU14, "solo " + sinU14.map((t) => R.TORNEOS[t].corto).join(" y ") + ", con el U14 aparte, para la categoría C", "festival-ab"));
 
     const notas = document.createElement("ul"); notas.className = "list-disc pl-5 text-xs text-brand-600 dark:text-brand-300 mt-3 space-y-1 max-w-4xl";
     [
-      "Categoría C (B.06.3, 1.3.3.2c): 9 rondas o más, más de 150 participantes, 75 % con Elo y 20 titulados (GM, WGM, IM, WIM, FM o WFM) de al menos 3 federaciones, valorado para Elo estándar; vale un torneo solo o el festival entero. El blitz no cuenta. El U14 sí se valora para Elo estándar (30 + 30 da 60 minutos, que valen si los dos jugadores tienen menos de 1800: reglamento de Elo, 1.1), así que suma al festival; pero sus jugadores sin Elo bajan el porcentaje con Elo.",
+      "Categoría C (B.06.3, 1.3.3.2c): 9 rondas o más, más de 150 participantes, 75 % con Elo y 20 titulados (GM, WGM, IM, WIM, FM o WFM) de al menos 3 federaciones, valorado para Elo estándar; vale un torneo solo o el festival entero. El blitz no cuenta. El U14 sí se valora para Elo estándar (30 + 30 da 60 minutos, que valen si los dos jugadores tienen menos de 1800: reglamento de Elo, 1.1), así que suma al festival; pero sus jugadores sin Elo bajan el porcentaje con Elo. Por eso está también el festival de A + B, con el U14 aparte: menos participantes, pero más porcentaje con Elo. Si la Asamblea del 27/12 deja de contar el 60 + 30 como estándar, el B ya no suma y ese festival se queda en el A solo.",
       "Categoría D (1.3.4): las mismas condiciones que una norma de Árbitro Internacional.",
       "Ritmos cortos (resolución del Consejo de FIDE del 13/11/2026, vigente; la Asamblea extraordinaria del 27/12 puede cambiarla): el 60 + 30 cuenta como ritmo estándar para el Elo y da normas, y el 45 + 30 también si no juega nadie de 2400 o más; para dar normas, 2 rondas por día como mucho, y de esos torneos vale una sola norma por título, también de árbitro.",
       "Normas de árbitro (B.06.1, 2.10): cada árbitro saca una sola norma de un mismo festival, y sus normas no pueden ser de torneos con fechas que se solapan. Unir los torneos en festival no da más normas: solo sirve para la categoría C. Lo que da más certificados es que cada torneo tenga más jugadores (uno por cada 25).",
@@ -284,12 +294,18 @@
     const extra = [];
     // Quién no se valora para Elo con este ritmo (reglamento de Elo 1.1).
     if (ev.elo.aviso) { const w = document.createElement("p"); w.className = "text-xs font-semibold mb-2 " + ESTADO.una.clase; w.dataset.eloAviso = String(ev.elo.noSeValoran); w.textContent = "⚠ " + ev.elo.aviso; extra.push(w); }
-    if (torneo && (ev.af.estado !== "no" || ev.ai.estado !== "no")) {
-      const k = document.createElement("p"); k.className = "text-xs text-brand-700 dark:text-brand-200 mb-2"; k.dataset.certificados = String(ev.certificados);
-      k.textContent = "Hasta " + (ev.certificados === 1 ? "1 certificado" : ev.certificados + " certificados") + " de norma de árbitro: uno por cada 25 jugadores (B.06.1, 2.7.1).";
-      extra.push(k);
-    }
     const ul = document.createElement("ul"); ul.className = "space-y-2";
+    // Cuántas normas de árbitro da, escrito en la línea misma (pedido del dueño,
+    // 16/12/2026): «sí, hasta 2», no un «sí» con la cuenta en otro párrafo.
+    const cuantas = ev.certificados === 1 ? "1 norma" : ev.certificados + " normas";
+    const lineaArbitro = (nombre, r, clave) => {
+      const li = lineaNorma(nombre, r, "sí, " + cuantas, clave);
+      if (r.estado === "no") return li;
+      li.dataset.certificados = String(ev.certificados);
+      if (r.estado === "una") { const p = li.querySelector("p"); p.textContent += "; en el torneo, hasta " + cuantas; }
+      li.append(listaTextos(["Hasta " + cuantas + " de árbitro en este torneo, entre AF y AI juntas: una por cada 25 jugadores o fracción (B.06.1, 2.7.1), y cada árbitro saca una sola."]));
+      return li;
+    };
     if (torneo) {
       const claves = Object.keys(ev.jugador);
       if (claves.some((k) => ev.jugador[k].estado !== "no")) claves.forEach((k) => ul.append(lineaNorma("Norma de " + k, ev.jugador[k], "posible en teoría", k, true)));
@@ -303,8 +319,13 @@
         })));
         ul.append(li);
       }
-      ul.append(lineaNorma("Norma de AF", ev.af, "sí", "af"));
-      ul.append(lineaNorma("Norma de AI (categoría D)", ev.ai, "sí", "ai"));
+      ul.append(lineaArbitro("Norma de AF", ev.af, "af"));
+      ul.append(lineaArbitro("Norma de AI (categoría D)", ev.ai, "ai"));
+    } else {
+      // El festival no da normas propias: salen de cada torneo (B.06.1, 2.10).
+      const k = document.createElement("p"); k.className = "text-xs text-brand-700 dark:text-brand-200 mb-2"; k.dataset.festivalNormas = "";
+      k.textContent = "Normas de árbitro: el festival no suma más; salen de cada torneo, y cada árbitro saca una sola de todo el festival (B.06.1, 2.10).";
+      extra.push(k);
     }
     ul.append(lineaNorma("Categoría C", ev.catC, "sí", "catC"));
     d.append(h, s, tit, datos, ...extra, ul);
