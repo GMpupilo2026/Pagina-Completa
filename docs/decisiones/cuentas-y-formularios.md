@@ -5418,6 +5418,51 @@ método ni comprobante) y en administración genera códigos con «Sirve para».
 La migración se probó en la base dentro de una transacción deshecha con esos
 tres casos. Se rompió a propósito el descuento del parqueo, y saltó.
 
+#### Un porcentaje para cada cosa en el mismo código
+
+Pedido del dueño (17/12/2026): poder dar «30 % en inscripción y 100 % en
+parqueo», y «que al generar el código me permita agregar varias cosas y al
+cargarlo aplique a todo»: **un solo código** que lleva un porcentaje distinto
+para cada cosa (`20261217180000_metropolitano_codigos_porcentaje_por_cosa.sql`).
+
+- **`metropolitano_codigos.porcentajes`** (jsonb): `{"inscripcion": 30,
+  "parqueo": 100}`. Los códigos de antes quedaron con su porcentaje en cada
+  cosa de `aplica`, así que descuentan lo mismo que antes. `aplica` y
+  `porcentaje` se siguen guardando porque los leen las listas, la tesorería y
+  el Drive: `aplica` son las cosas de `porcentajes` y `porcentaje` el mayor.
+  Que cuadren lo garantiza un check (`interno.metropolitano_porcentajes_ok`),
+  no un if.
+- **Generar**: en «Códigos de descuento» de `metropolitano-inscritos.html`
+  cada cosa tiene su casilla y su porcentaje (el porcentaje se apaga si la
+  cosa no va). Llama a `metropolitano_codigos_crear(p_porcentajes, p_cantidad,
+  p_nota)`. La forma vieja, de un porcentaje y `p_aplica`, sigue sirviendo
+  (arma el jsonb y llama a la nueva). La lista dice «Inscripción 30 % ·
+  Parqueo 100 % (gratis)».
+- **La cuenta** (`MetropolitanoReglas.precio`, `descuentoPorcentajes`, y
+  `metropolitano_inscribir()`, la misma): cada cosa baja **su** porcentaje,
+  redondeado a céntimos. El parqueo en colones baja en el porcentaje del
+  parqueo. `R.porcentajesCodigo(pct, aplica, porcentajes)` es la única copia
+  de «cuánto en cada cosa» en las páginas. El código atado a torneos
+  (`torneos`) sigue valiendo para la parte de la inscripción.
+- **El acta**: la inscripción guarda lo que usó en
+  `metropolitano_inscripciones.descuento_porcentajes`. Cambiar de torneo
+  (`interno.metropolitano_torneos_cambio`) usa el porcentaje de la
+  inscripción, no el mayor del código.
+- **El texto**: con porcentajes distintos, `R.textoCodigo` dice «sin costo en
+  el parqueo y 30 % de descuento en la inscripción» (agrupado por porcentaje,
+  del mayor al menor). Se usa en la tarjeta, el resumen, la línea del total,
+  la ficha, la tesorería y, en la ficha del Drive, «inscripción 30 % ·
+  parqueo 100 %». Con el mismo porcentaje en todo, los textos quedan como
+  antes («−20 %»). El inglés y el francés traducen el texto mezclado entero
+  (`mezcla` en `js/inscripcion-metropolitano-en.js` y `-fr.js`).
+
+`verificar-metropolitano.js` lo prueba en las reglas (B con 30 % y el parqueo
+con 100 %: $31,50 y ₡14 490; la alimentación que no cubre no baja), en el
+texto, en inglés y en francés, en la ficha del Drive, en el navegador (un
+código de 30 % en la inscripción y 40 % en el parqueo deja 2 días de parqueo
+en ₡1 800) y en administración (genera con un porcentaje por cosa). Se rompió
+a propósito el porcentaje del parqueo, y saltó.
+
 #### El código de lo ya pagado cubre solo esos torneos
 
 Pedido del dueño (29/11/2026): «que el código solo exonere lo que ya pagaron,
