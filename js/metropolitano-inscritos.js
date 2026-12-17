@@ -382,7 +382,11 @@
      lista es de noviembre y no trae a los de otras federaciones. Un AF solo
      puede recibir la de AI; un AI no necesita ninguna (B.06.1, 4.12: las de
      AI se logran después de tener el AF). */
-  const titulosFide = {};
+  // Los que la lista de FIDE guardada no trae, dichos por el dueño: Miguel Ángel
+  // Zometa es AF (16/12/2026) y no aparece en arbitros_cr_fide. Lo corregido a
+  // mano en la tarjeta manda sobre esto.
+  const TITULOS_CONOCIDOS = { "6701590": "FA" };
+  const titulosFide = Object.assign({}, TITULOS_CONOCIDOS);
   let titulosPedidos = "";
   async function pedirTitulos() {
     const ids = arbitrosNormas.map((a) => Number(a.fide_id)).filter((x) => x > 0);
@@ -393,7 +397,7 @@
     try { r = await window.sb.from("arbitros_cr_fide").select("fide_id,titulo").in("fide_id", ids); } catch (_) { return; }
     const data = r && r.data;
     if (!r || r.error || !Array.isArray(data)) return;
-    data.forEach((r) => { titulosFide[String(r.fide_id)] = String(r.titulo || "").toUpperCase(); });
+    data.forEach((r) => { if (!TITULOS_CONOCIDOS[String(r.fide_id)]) titulosFide[String(r.fide_id)] = String(r.titulo || "").toUpperCase(); });
     repintarNormas();
   }
   const tituloDe = (a, e) => (e.datos.tituloArb[String(a.id)] || titulosFide[String(a.fide_id)] || "");

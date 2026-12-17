@@ -3571,6 +3571,8 @@ Pedidos del dueño del 16/12/2026, uno tras otro:
   a los de otras federaciones. Lo corregido se guarda con lo demás, en
   `datos.tituloArb`; si con el título nuevo la norma que tenía ya no le sirve,
   se le quita.
+  Los que la lista no trae y el dueño dijo van en `TITULOS_CONOCIDOS`
+  (Miguel Ángel Zometa, FIDE 6701590, es AF: 16/12/2026).
 - **El IT3 también** (lo pidió el dueño aunque el B.06.1 de 2026 no lo nombra:
   el FA1 viejo decía que se adjuntaba, y el pie del IT3 dice que el
   organizador se lo da «to each arbiter who has achieved a norm»). Es el
