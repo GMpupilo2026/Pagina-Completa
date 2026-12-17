@@ -62,6 +62,8 @@ const LLEGADA_PARQUEO = "Si vienes con parqueo, llega todavía más temprano: la
 // del envío juega. Lo de la persona responsable es lo que hace metropolitano-fair-play.html.
 const FAIR_PLAY = "Fair Play (juego limpio): este año el Metropolitano aplica las nuevas regulaciones de Fair Play de la FIDE. En cualquier ronda, cualquier jugador puede ser llamado al azar a un control de rutina, por lo general al terminar su partida. Que llamen a alguien no quiere decir que se sospeche de esa persona: los controles protegen a todos los que juegan. El control es en privado y lo hace una persona del mismo sexo; si el jugador es menor de edad, la organización le avisa a su persona responsable. Quien sea llamado no debe salir de la sala sin pasar por el control: negarse se sanciona según las Leyes del Ajedrez de la FIDE.";
 const FAIR_PLAY_CORTO = "Fair Play: este año se aplican las nuevas regulaciones de Fair Play de la FIDE. Cualquier jugador puede ser llamado al azar a un control de rutina, por lo general al terminar su partida; no quiere decir que se sospeche de nadie. Quien sea llamado no debe salir de la sala sin pasar por el control.";
+// Los días de parqueo: «el día 26 de diciembre» si es uno solo, «los días …» si son varios.
+const diasParqueo = (ds: string[]) => (ds.length === 1 ? "el día " : "los días ") + ds.map(dia).join(", ");
 const juegaAlguien = (filas: Fila[]) => filas.some((x) => (x.torneos || []).length > 0);
 const llegadaDe = (filas: Fila[]) => filas.some((x) => x.parqueo) ? " " + LLEGADA_PARQUEO : "";
 const TORNEOS: Record<string, string> = { A: "Metropolitano A", B: "Metropolitano B", U14: "Metropolitano U14", BLITZ: "Metropolitano Blitz" };
@@ -135,7 +137,7 @@ function lineas(x: Fila): [string, string][] {
   }
   // Un espacio por día, los días apartados; con dos placas, entra un vehículo a la vez.
   if (x.parqueo && x.placa) l.push(["Parqueo", "Para el vehículo de placa " + x.placa + (x.placa2 ? " o el de placa " + x.placa2 + " (un solo espacio: entra un vehículo a la vez)" : "")
-    + (x.parqueo_dias && x.parqueo_dias.length ? ", los días " + x.parqueo_dias.map(dia).join(", ") : "") + "."]);
+    + (x.parqueo_dias && x.parqueo_dias.length ? ", " + diasParqueo(x.parqueo_dias) : "") + "."]);
   return l;
 }
 
@@ -324,7 +326,7 @@ export function correoPrevio(filas: Fila[], token?: string | null): Correo | nul
     });
     if (x.hospedaje) partes.push("hospedaje del " + dia(String(x.hospedaje_desde)) + " al " + dia(String(x.hospedaje_hasta)));
     else if (esTitulado(x) && x.acepta_hospedaje && x.viaje && x.viaje.llegada) partes.push("hospedaje del " + dia(x.viaje.llegada) + " al " + dia(String(x.viaje.salida)));
-    if (x.parqueo && x.placa) partes.push("parqueo para la placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + (x.parqueo_dias && x.parqueo_dias.length ? ", los días " + x.parqueo_dias.map(dia).join(", ") : ""));
+    if (x.parqueo && x.placa) partes.push("parqueo para la placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + (x.parqueo_dias && x.parqueo_dias.length ? ", " + diasParqueo(x.parqueo_dias) : ""));
     return codigoDe(x) + " · " + nombreDe(x) + (partes.length ? ": " + partes.join("; ") : "");
   });
   const hosp = act.some((x) => x.hospedaje || (esTitulado(x) && x.acepta_hospedaje));
