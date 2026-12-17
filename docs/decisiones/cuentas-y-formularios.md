@@ -1723,7 +1723,7 @@ número de póliza).
   renunciar», que es lo que la sostiene (una cláusula que exime también del
   dolo o la culpa grave no vale).
 - Cambió el texto, así que la base guarda `metropolitano-2026-v3-nacionales`
-  o `-v3-con-extranjeros` (migración 20261217180000). Las inscripciones
+  o `-v3-con-extranjeros` (migración 20261217193207). Las inscripciones
   anteriores conservan su `v2`. La página del torneo (preguntas, reglamento,
   «Para el torneo») dice lo mismo en los tres idiomas.
 - El texto final sigue pendiente de revisión por el comisionado de asuntos
