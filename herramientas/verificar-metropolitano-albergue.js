@@ -131,6 +131,7 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.route("**/rest/v1/rpc/metropolitano_albergue_confirmar", (r) => { const b = JSON.parse(r.request().postData()); llamadas.push(["confirmar", b]); json(r, b.p_personas.length); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_cuarto", (r) => { llamadas.push(["cuarto", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_espacio_crear", (r) => { llamadas.push(["crear", JSON.parse(r.request().postData())]); json(r, "C2"); });
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_asignar_extra", (r) => { llamadas.push(["extra", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_cama", (r) => { llamadas.push(["cama", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_espacio_quitar", (r) => { llamadas.push(["quitar", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_asignar_varios", (r) => { const b = JSON.parse(r.request().postData()); llamadas.push(["varios", b]); json(r, { ok: true, asignadas: b.p_lista.length }); });
@@ -279,6 +280,34 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.click("#cuarto button:has-text('Guardar la habitación')");
     await p.waitForFunction(() => /Se guardó la habitación 301/.test(document.getElementById("estado").textContent));
     igual("la capacidad la guarda la base", llamadas.pop(), ["cuarto", { p_numero: "301", p_capacidad: 3, p_se_presta: true }]);
+
+    // Gente de más (pedido del dueño, 17/12/2026): colchón extra o compartiendo cama, sin contar en la capacidad.
+    const opExtra = await p.locator("#cuarto-extra-persona option").allTextContents();
+    cierto("«Agregar de más» ofrece a todos los que no tienen habitación", opExtra.length === 4 && opExtra.some((o) => /Ana Mora/.test(o)), opExtra);
+    await p.selectOption("#cuarto-extra-persona", "i1:0");
+    await p.selectOption("#cuarto-extra-como", "comparte");
+    await p.click("#cuarto-extra button[type=submit]");
+    await p.waitForFunction(() => /quedó en la 301: comparte cama/.test(document.getElementById("estado").textContent));
+    igual("agregar de más manda la persona, la habitación y cómo duerme", llamadas.pop(), ["extra", { p_inscripcion: "i1", p_persona: 0, p_cuarto: "301", p_como: "comparte" }]);
+    // Dani de más en la 315 (2 camas: Beto y Caro la noche del 27): no ocupa cama.
+    const sinExtra = datos;
+    datos = Object.assign({}, datos, { personas: PERSONAS.map((x) => (x.inscripcion === "i4" ? Object.assign({}, x, { cuarto: "315", extra: "comparte" }) : x)) });
+    await p.reload();
+    await p.locator('[data-noche="2026-12-27"]').click();
+    await p.locator('[data-cuarto="315"] text').first().click();
+    await p.locator("#cuarto-titulo", { hasText: "315" }).waitFor({ timeout: 5000 });
+    cierto("la habitación dice sus camas y aparte los de más", /2 de 2 \+ 1 de más/.test(await p.textContent("#cuarto")), await p.textContent("#cuarto"));
+    cierto("el mapa no la pinta en sobrecupo y escribe el de más", /2\/2\+1/.test(await p.locator('[data-cuarto="315"]').textContent()) && /más 1 de más/.test(await p.locator('[data-cuarto="315"]').getAttribute("aria-label")),
+      await p.locator('[data-cuarto="315"]').getAttribute("aria-label"));
+    cierto("la tarjeta de ocupantes dice que comparte cama", /Dani Solano.*comparte cama/.test(await p.locator('[data-ocupantes-cuarto="315"]').textContent()));
+    cierto("su fila lo dice escrito", (await p.locator('#cuarto [data-extra-chip="comparte"]').textContent()) === "De más: comparte cama");
+    await p.selectOption('#cuarto select[data-extra="i4:0"]', "colchon");
+    await p.waitForFunction(() => /queda en la 315: colchón extra/.test(document.getElementById("estado").textContent));
+    igual("cambiar a colchón extra lo guarda la base", llamadas.pop(), ["extra", { p_inscripcion: "i4", p_persona: 0, p_cuarto: "315", p_como: "colchon" }]);
+    datos = sinExtra;
+    await p.reload();
+    await p.locator('[data-cuarto="301"] text').first().click();
+    await p.locator("#cuarto-titulo", { hasText: "301" }).waitFor({ timeout: 5000 });
 
     // Por asignar: el filtro, la búsqueda y asignar con el acompañante.
     await p.selectOption("#f-sexo", "m");

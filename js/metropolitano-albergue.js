@@ -64,7 +64,14 @@
 
   // ---------------------------------------------------------------- la cuenta de cada habitación
   const enCuarto = (num) => personas.filter((p) => p.cuarto === num);
-  const ocupadasLaNoche = (num, n, sin) => enCuarto(num).filter((p) => duerme(p, n) && clave(p) !== sin).length;
+  // Las camas ocupadas: quien está de más (colchón extra o compartiendo cama,
+  // `extra`) no ocupa cama ni cuenta contra la capacidad; se cuenta aparte.
+  // Ver «Gente de más: colchón extra o compartiendo cama».
+  const ocupadasLaNoche = (num, n, sin) => enCuarto(num).filter((p) => duerme(p, n) && !p.extra && clave(p) !== sin).length;
+  const extrasLaNoche = (num, n) => enCuarto(num).filter((p) => duerme(p, n) && p.extra);
+  const EXTRA = { colchon: "colchón extra", comparte: "comparte cama" };
+  const MAX_EXTRAS = 6; // lo mismo que la base en metropolitano_albergue_asignar_extra
+  const masExtras = (num, n) => { const x = extrasLaNoche(num, n).length; return x ? " + " + x + " de más" : ""; };
   // ¿Cabe p en la habitación todas sus noches? (la base lo vuelve a contar)
   // Una habitación reservada (para la organización) no se le asigna a nadie.
   const disponible = (c) => c.se_presta && !c.reservada_para;
@@ -205,6 +212,7 @@
     return data;
   }
   const asignar = (p, num, hecho) => llamar("metropolitano_albergue_asignar", { p_inscripcion: p.inscripcion, p_persona: p.persona, p_cuarto: num || null }, hecho);
+  const asignarExtra = (p, num, como, hecho) => llamar("metropolitano_albergue_asignar_extra", { p_inscripcion: p.inscripcion, p_persona: p.persona, p_cuarto: num, p_como: como }, hecho);
   const ponerCama = (p, lado, hecho) => llamar("metropolitano_albergue_cama", { p_inscripcion: p.inscripcion, p_persona: p.persona, p_cama: lado || null }, hecho);
   const confirmar = (lista, si, hecho) => llamar("metropolitano_albergue_confirmar", { p_personas: lista.map((p) => ({ inscripcion: p.inscripcion, persona: p.persona })), p_si: si }, hecho);
 
@@ -252,6 +260,9 @@
     const camas = camasTotal(), colch = colchonetasTotal();
     const pico = NOCHES.reduce((a, n) => (necesitan(n) > necesitan(a) ? n : a), NOCHES[0]);
     const maxN = necesitan(pico);
+    // Los que están de más (colchón o compartiendo cama) ya tienen lugar sin cama.
+    const conExtras = (n) => necesitan(n) - personas.filter((p) => p.extra && p.cuarto && duerme(p, n)).length;
+    const maxCama = Math.max(0, ...NOCHES.map(conExtras));
     const sinCuarto = personas.filter((p) => !p.cuarto);
     const asignadas = personas.filter((p) => p.cuarto);
     const sinConf = asignadas.filter((p) => !p.confirmada_en);
@@ -263,8 +274,8 @@
       cifra("Por asignar", sinCuarto.length, sinCuarto.length ? "Sin habitación todavía" : "Todas tienen habitación", "", { cifra: "pendientes" }),
       cifra("Asignadas", asignadas.length, "", "", { cifra: "asignadas" }),
       cifra("Sin confirmar", sinConf.length, sinConf.length ? "No saben todavía su habitación" : "", sinConf.length ? "ring-2 ring-accent-500" : "", { cifra: "sin-confirmar" }),
-      cifra("Faltan lugares", Math.max(0, maxN - camas - colch), maxN > camas + colch ? "La noche más llena: agrega espacios con colchonetas" : maxN > camas ? "Las que no caben en habitaciones van en colchonetas" : "Alcanzan las habitaciones",
-        maxN > camas + colch ? "ring-2 ring-red-700" : "", { cifra: "faltan" }));
+      cifra("Faltan lugares", Math.max(0, maxCama - camas - colch), maxCama > camas + colch ? "La noche más llena: agrega espacios con colchonetas o gente de más en las habitaciones" : maxCama > camas ? "Las que no caben en habitaciones van en colchonetas" : "Alcanzan las habitaciones",
+        maxCama > camas + colch ? "ring-2 ring-red-700" : "", { cifra: "faltan" }));
     $("confirmar-todas").textContent = sinConf.length === 1 ? "Confirmar la que falta" : sinConf.length ? "Confirmar las " + sinConf.length + " sin confirmar" : "Confirmar todas";
     $("confirmar-todas").disabled = !sinConf.length;
     $("confirmar-todas").classList.toggle("opacity-50", !sinConf.length);
@@ -363,7 +374,7 @@
       const todasConf = gente.length > 0 && gente.every((p) => p.confirmada_en);
       const sx = sexoDelCuarto(c.numero);
       const grupo = nodo("g", { role: "button", tabindex: "0", class: "albergue-cuarto", "data-cuarto": c.numero, "data-nivel": nivel(c), "aria-pressed": abierto === c.numero ? "true" : "false",
-        "aria-label": "Habitación " + c.numero + ": " + (c.reservada_para ? "reservada para " + c.reservada_para : c.se_presta ? n + " de " + c.capacidad + " esta noche" + (sx ? ", " + sx : "") + (gente.length ? (todasConf ? ", todas confirmadas" : ", con asignaciones sin confirmar") : "") : "no se presta")
+        "aria-label": "Habitación " + c.numero + ": " + (c.reservada_para ? "reservada para " + c.reservada_para : c.se_presta ? n + " de " + c.capacidad + " esta noche" + (extrasLaNoche(c.numero, noche).length ? ", más " + extrasLaNoche(c.numero, noche).length + " de más (colchón o compartiendo cama)" : "") + (sx ? ", " + sx : "") + (gente.length ? (todasConf ? ", todas confirmadas" : ", con asignaciones sin confirmar") : "") : "no se presta")
           + (conBano(c.numero) ? ", comparte baño con la " + conBano(c.numero) + (banoMixto(c.numero) ? ": esa noche lo usan hombres y mujeres" : "") : "")
           + (especialesLaNoche(c.numero, noche).length ? ", con invitados especiales: lleva ropa de cama" : "") });
       grupo.append(nodo("polygon", { points: sector(cx, cy, RR - GROSOR, RR, a, a + g), fill: COLOR[nivel(c)], stroke: abierto === c.numero ? "#b45309" : "#333333", "stroke-width": abierto === c.numero ? 12 : 3 }));
@@ -371,7 +382,7 @@
       const ancho = RR * g * Math.PI / 180;
       const t1 = nodo("text", { x: (cx + (RR - GROSOR * 0.36) * Math.cos(am)).toFixed(1), y: (cy + (RR - GROSOR * 0.36) * Math.sin(am)).toFixed(1), "font-size": ancho > 80 ? 40 : 34, "font-weight": 700, fill: "#1a1a1a", "text-anchor": "middle", "dominant-baseline": "middle" }, c.numero);
       const t2 = nodo("text", { x: (cx + (RR - GROSOR * 0.72) * Math.cos(am)).toFixed(1), y: (cy + (RR - GROSOR * 0.72) * Math.sin(am)).toFixed(1), "font-size": 28, fill: "#1a1a1a", "text-anchor": "middle", "dominant-baseline": "middle" },
-        c.reservada_para ? "reservada" : c.se_presta ? n + "/" + c.capacidad + (todasConf ? " ✓" : "") : "—");
+        c.reservada_para ? "reservada" : c.se_presta ? n + "/" + c.capacidad + (extrasLaNoche(c.numero, noche).length ? "+" + extrasLaNoche(c.numero, noche).length : "") + (todasConf ? " ✓" : "") : "—");
       grupo.append(t1, t2);
       // ★ dentro de la habitación, del lado del pasillo: hay un invitado especial esa noche.
       if (especialesLaNoche(c.numero, noche).length) {
@@ -488,7 +499,7 @@
       const cab = el("div", "flex items-center justify-between gap-2 mb-2");
       const todasConf = aqui.length > 0 && aqui.every((p) => p.confirmada_en);
       const h = el("h4", "font-bold text-lg", "Habitación " + c.numero);
-      const info = el("span", "text-xs font-semibold", c.reservada_para ? "reservada" : aqui.length + " de " + c.capacidad + (todasConf ? " · ✓ confirmadas" : aqui.some((p) => !p.confirmada_en) ? " · sin confirmar" : ""));
+      const info = el("span", "text-xs font-semibold", c.reservada_para ? "reservada" : (aqui.length - extrasLaNoche(c.numero, noche).length) + " de " + c.capacidad + masExtras(c.numero, noche) + (todasConf ? " · ✓ confirmadas" : aqui.some((p) => !p.confirmada_en) ? " · sin confirmar" : ""));
       cab.append(h, info);
       card.append(cab);
       const esp = especialesLaNoche(c.numero, noche);
@@ -507,7 +518,7 @@
           const ul = el("ul", "mt-2 text-sm space-y-0.5 border-t border-brand-200 dark:border-brand-700 pt-2");
           otros.forEach((p) => {
             const e = edad(p.nacimiento);
-            const li = el("li", "", (esEspecial(p) ? "★ " : "") + p.nombre + " · " + (p.persona > 0 ? "acompañante" : (R.rolDe(p.rol, p.sexo) || p.rol).toLowerCase()) + (e != null ? " · " + e + " años" : "") + (p.cama ? " · cama de " + p.cama : ""));
+            const li = el("li", "", (esEspecial(p) ? "★ " : "") + p.nombre + " · " + (p.persona > 0 ? "acompañante" : (R.rolDe(p.rol, p.sexo) || p.rol).toLowerCase()) + (e != null ? " · " + e + " años" : "") + (p.cama ? " · cama de " + p.cama : "") + (p.extra ? " · " + EXTRA[p.extra] : ""));
             li.dataset.ocupante = clave(p);
             ul.append(li);
           });
@@ -557,7 +568,7 @@
       // Fondo claro fijo (también en modo oscuro): el texto oscuro encima pasa de 10:1.
       b.style.background = COLOR[nivel(c)]; b.style.color = "#1a1a1a";
       b.setAttribute("aria-pressed", abierto === c.numero ? "true" : "false");
-      b.setAttribute("aria-label", "Colchonetas en " + c.nombre + ": " + (c.se_presta ? n + " de " + c.capacidad + " esta noche" + (sx ? ", " + sx : "") + (gente.length ? (todasConf ? ", todas confirmadas" : ", con asignaciones sin confirmar") : "") : "no se presta"));
+      b.setAttribute("aria-label", "Colchonetas en " + c.nombre + ": " + (c.se_presta ? n + " de " + c.capacidad + " esta noche" + (extrasLaNoche(c.numero, noche).length ? ", más " + extrasLaNoche(c.numero, noche).length + " de más (colchón o compartiendo cama)" : "") + (sx ? ", " + sx : "") + (gente.length ? (todasConf ? ", todas confirmadas" : ", con asignaciones sin confirmar") : "") : "no se presta"));
       b.append(el("span", "block font-bold", c.nombre), el("span", "block text-sm", (c.se_presta ? n + "/" + c.capacidad + " esta noche" + (todasConf ? " ✓" : "") : "no se presta") + (sx ? " · " + sx : "")));
       const barra = el("span", "block h-3 rounded mt-2 bg-white border border-brand-700 overflow-hidden");
       const lleno = el("span", "block h-full"); lleno.style.width = Math.min(100, c.capacidad ? Math.round(100 * n / c.capacidad) : 0) + "%"; lleno.style.background = "#1d4ed8";
@@ -587,6 +598,12 @@
       chip.style.background = "#fff1d6"; chip.style.color = "#1a1a1a";
       chip.dataset.habitacion = p.cuarto;
       nom.append(chip);
+      if (p.extra) {
+        const ce = el("span", "ml-2 inline-block align-middle rounded-full border border-brand-700 px-2 py-0.5 text-xs font-bold", "De más: " + EXTRA[p.extra]);
+        ce.style.background = "#e5e7eb"; ce.style.color = "#1a1a1a";
+        ce.dataset.extraChip = p.extra;
+        nom.append(ce);
+      }
     }
     info.append(nom);
     info.append(el("p", "text-xs text-brand-600 dark:text-brand-300",
@@ -639,7 +656,8 @@
       li.dataset.limpieza = c.numero;
       li.textContent = (esZona(c) ? "Colchonetas en «" + c.nombre + "»" : "Habitación " + c.numero + " (" + (c.piso === 3 ? "3.er" : "4.º") + " piso)") + " · " + aqui.length + (aqui.length === 1 ? " persona" : " personas")
         + (esp.length ? " · ★ ropa de cama: " + esp.length + (esp.length === 1 ? " juego" : " juegos") + " (" + esp.map((p) => p.nombre).join(", ") + ")" : "")
-        + (llegan.length ? " · " + (llegan.length === 1 ? "1 llega" : llegan.length + " llegan") + " esa noche" : "");
+        + (llegan.length ? " · " + (llegan.length === 1 ? "1 llega" : llegan.length + " llegan") + " esa noche" : "")
+        + (aqui.filter((p) => p.extra === "colchon").length ? " · " + aqui.filter((p) => p.extra === "colchon").length + (aqui.filter((p) => p.extra === "colchon").length === 1 ? " colchón extra" : " colchones extra") : "");
       ol.append(li);
     });
     caja.append(ol);
@@ -696,7 +714,7 @@
     cab.append(t, boton("Cerrar", BOTON_SUAVE, () => { abierto = null; pintar(); }));
     caja.append(cab);
     caja.append(el("p", "text-sm mb-3", (zona ? "Fuera de las habitaciones (" + c.numero + ")" : (c.piso === 3 ? "3.er piso" : "4.º piso") + " · " + c.camas + (c.area ? " · " + c.area + " m²" : "")) + " · capacidad " + c.capacidad
-      + (c.se_presta ? "" : " · no se presta") + " · la noche del " + nocheLarga(noche) + ": " + ocupadasLaNoche(c.numero, noche) + " de " + c.capacidad));
+      + (c.se_presta ? "" : " · no se presta") + " · la noche del " + nocheLarga(noche) + ": " + ocupadasLaNoche(c.numero, noche) + " de " + c.capacidad + masExtras(c.numero, noche)));
     const otroBano = conBano(c.numero);
     if (otroBano) {
       const allaBano = enCuarto(otroBano).filter((p) => duerme(p, noche));
@@ -756,7 +774,7 @@
     if (camarotes) {
       // Cuántas camas de cada lado quedan esta noche, escrito (no solo con color).
       const ab = enLadoLaNoche(c.numero, "abajo", noche), ar = enLadoLaNoche(c.numero, "arriba", noche);
-      const sinDecidir = gente.filter((p) => duerme(p, noche) && !p.cama).length;
+      const sinDecidir = gente.filter((p) => duerme(p, noche) && !p.cama && !p.extra).length;
       const ca = camasDeLado(c, "abajo"), cr = camasDeLado(c, "arriba");
       const pc = el("p", "text-sm mb-3", "Camarotes, la noche del " + nocheLarga(noche) + ": abajo " + ab + " de " + ca + " · arriba " + ar + " de " + cr
         + (sinDecidir ? " · " + sinDecidir + " sin cama decidida" : ""));
@@ -797,7 +815,19 @@
       li.append(el("span", "text-xs font-semibold " + (p.confirmada_en ? "text-green-800 dark:text-green-300" : "text-amber-800 dark:text-amber-300"),
         p.confirmada_en ? "✓ Confirmada" : "Sin confirmar"));
       if (!duerme(p, noche)) li.append(el("span", "text-xs", "(no duerme esta noche)"));
-      if (camarotes) {
+      if (!zona && p.extra) {
+        // Pasarlo a una cama, o cambiar cómo duerme de más.
+        const lx = el("label", "text-xs font-semibold flex items-center gap-1", "De más");
+        const sx = el("select", "bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 text-sm");
+        sx.dataset.extra = clave(p);
+        [["colchon", EXTRA.colchon], ["comparte", EXTRA.comparte], ["", "pasarlo a una cama"]].forEach(([v, t]) => sx.append(new Option(t, v, false, p.extra === v)));
+        sx.addEventListener("change", () => (sx.value
+          ? asignarExtra(p, c.numero, sx.value, p.nombre + " queda en la " + c.numero + ": " + EXTRA[sx.value] + ".")
+          : asignar(p, c.numero, p.nombre + " pasa a una cama de la " + c.numero + ".")));
+        lx.append(sx);
+        li.append(lx);
+      }
+      if (camarotes && !p.extra) {
         const lc = el("label", "text-xs font-semibold flex items-center gap-1", "Cama");
         const sc = el("select", "bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 text-sm");
         sc.dataset.cama = clave(p);
@@ -836,7 +866,38 @@
         if (p) asignar(p, c.numero, p.nombre + " quedó en " + lugar(c.numero) + " (sin confirmar).");
       });
       caja.append(fa);
+      if (!zona) caja.append(formExtra(c));
     }
+  }
+  // Alguien de más, aunque la habitación esté llena (pedido del dueño, 17/12/2026):
+  // en un colchón extra o compartiendo cama (una familia de 3 en una de 2). No
+  // cuenta contra la capacidad. Salen todas las personas sin habitación.
+  function formExtra(c) {
+    const fx = el("form", "flex flex-wrap items-end gap-2 mt-3 pt-3 border-t border-brand-200 dark:border-brand-700");
+    fx.id = "cuarto-extra";
+    const sinCuarto = personas.filter((p) => !p.cuarto);
+    const lp = el("label", "text-xs font-semibold flex-1 min-w-[16rem]", "Agregar a alguien de más (colchón extra o compartiendo cama: no cuenta en la capacidad)");
+    const sel = el("select", "block w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"); sel.id = "cuarto-extra-persona";
+    sel.append(new Option(sinCuarto.length ? "Elige a una persona…" : "Todas tienen habitación", ""));
+    // Primero la gente de las inscripciones que ya están en esta habitación (la familia).
+    const deAqui = new Set(enCuarto(c.numero).map((p) => p.inscripcion));
+    sinCuarto.slice().sort((a, b) => (deAqui.has(b.inscripcion) - deAqui.has(a.inscripcion)) || a.nombre.localeCompare(b.nombre)).forEach((p) =>
+      sel.append(new Option((deAqui.has(p.inscripcion) ? "★ " : "") + p.nombre + " · " + rolTexto(p) + " · " + diaCorto(p.desde) + "–" + diaCorto(p.hasta), clave(p))));
+    lp.append(sel);
+    const lc = el("label", "text-xs font-semibold", "Cómo");
+    const como = el("select", "block bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"); como.id = "cuarto-extra-como";
+    como.append(new Option("Colchón extra", "colchon"), new Option("Comparte cama", "comparte"));
+    lc.append(como);
+    const b = el("button", BOTON, "Agregar de más"); b.type = "submit";
+    fx.append(lp, lc, b);
+    fx.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const p = personas.find((x) => clave(x) === sel.value);
+      if (!p) { window.Avisos.avisar("Elige a la persona que va de más."); sel.focus(); return; }
+      if (nochesDe(p).some((n) => extrasLaNoche(c.numero, n).length >= MAX_EXTRAS)) { window.Avisos.avisar("La " + c.numero + " ya tiene " + MAX_EXTRAS + " personas de más alguna de sus noches."); return; }
+      asignarExtra(p, c.numero, como.value, p.nombre + " quedó en la " + c.numero + ": " + EXTRA[como.value] + " (sin confirmar).");
+    });
+    return fx;
   }
 
   // ---------------------------------------------------------------- por asignar
