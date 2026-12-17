@@ -3573,6 +3573,18 @@ Pedidos del dueño del 16/12/2026, uno tras otro:
   se le quita.
   Los que la lista no trae y el dueño dijo van en `TITULOS_CONOCIDOS`
   (Miguel Ángel Zometa, FIDE 6701590, es AF: 16/12/2026).
+- **Desde la tarjeta del festival también se dan** (pedido del dueño,
+  17/12/2026). Se guardan con `torneo: "festival"`: cuentan para el tope del
+  festival y para la regla de una por árbitro (2.10), no para el tope de A ni
+  de B, y lo que se puede dar se mide con el festival entero (la lectura de un
+  solo evento, que el B.06.1 no dice ni prohíbe; la tarjeta lo avisa). El FA1
+  o el IA1 sale como del festival, y la tarjeta trae los IT3 de los dos
+  torneos; el árbitro con norma del festival va en los dos.
+- **El principal y quien autentica vienen puestos** (dichos por el dueño,
+  17/12/2026, con los datos de ratings.fide.com): Oscar Angulo Cubero, IA,
+  FIDE 6501435, y Luis Eduardo Quirós Rojas, presidente de la FCA, FIDE
+  6500293 (`PRINCIPAL` y `AUTENTICA`). Se pueden cambiar; si se dejan vacíos,
+  vuelven a estos.
 - **El IT3 también** (lo pidió el dueño aunque el B.06.1 de 2026 no lo nombra:
   el FA1 viejo decía que se adjuntaba, y el pie del IT3 dice que el
   organizador se lo da «to each arbiter who has achieved a norm»). Es el
