@@ -2399,7 +2399,7 @@ const FILAS_FIDE = [
         rep.every((x) => x.da ? x.rep.length === 1 && /entre AF y AI juntas/.test(x.rep[0]) && /Cada árbitro recibe una sola/.test(x.rep[0]) : x.rep.length === 0), JSON.stringify(rep));
       igual("el festival dice que no suma normas de árbitro", await a.$$eval("#normas [data-festival-normas]", (ps) => ps.map((p) => p.closest("[data-normas-torneo]").dataset.normasTorneo)), ["festival"]);
       igual("el A, sin titulados, junta las normas de jugador en una línea y dice las de árbitro y la categoría C", nt[0] && nt[0].normas.map((x) => x.split(":")[0]), ["jugador", "af", "ai", "catC"]);
-      cierto("con un solo inscrito, la categoría C dice que no y qué falta, escrito", nt[3] && /✗ Categoría C: no/.test(nt[3].catC) && /pide más de 150: faltan 150/.test(nt[3].catC), JSON.stringify(nt[3]));
+      cierto("con un solo inscrito, la categoría C dice que no y qué falta, escrito", nt[3] && /✗ Categoría C: no/.test(nt[3].catC) && /hay 1 participante; pide más de 150 \(faltan 150\)/.test(nt[3].catC), JSON.stringify(nt[3]));
       // El 60 + 30 da normas desde la resolución de FIDE del 13/11/2026: el ritmo ya no es lo que falta en el B.
       const qfB = await a.textContent('#normas [data-normas-torneo="B"] [data-norma="jugador"] details');
       cierto("el B (60 min + 30 s) no da normas de jugador por el campo, no por el ritmo",
