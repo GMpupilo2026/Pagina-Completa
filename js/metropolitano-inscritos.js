@@ -201,6 +201,7 @@
     repintarNormas = () => normas(act, esCR);
     arbitrosNormas = act.filter((x) => x.rol === "arbitro" && x.pago_estado !== "rechazado")
       .sort((p, q) => (p.apellidos + p.nombre).localeCompare(q.apellidos + q.nombre, "es"));
+    pedirTitulos();
     const juega = (t) => (x) => x.rol === "jugador" && x.torneos.includes(t) && x.pago_estado !== "rechazado";
     const comoJugador = (x) => ({ titulo: x.titulo, fed: x.federacion || (esCR(x) ? "CRC" : ""), elo: x.elo_estandar, sexo: x.sexo === "f" ? "f" : "m" });
     // El ritmo «90 min + 30 s» → minutos por jugador contando 60 jugadas (B.01, 1.1.3).
@@ -225,6 +226,7 @@
       const lista = act.filter(juega(t));
       jugadoresNormas[t] = lista.map(comoJugador);
       const ev = window.NormasTorneo.evaluar(jugadoresNormas[t], { rondas: R.rondas(t).length, minutos: minutos(R.TORNEOS[t].ritmo), porDia: porDia(t), estandar: true });
+      topesTorneo[t] = ev.certificados;
       grilla.append(tarjetaNormas(R.TORNEOS[t].nombre, R.TORNEOS[t].ritmo + ", " + R.rondas(t).length + " rondas" + (FESTIVAL.includes(t) ? " · en el festival" : " · aparte"), ev, lista, t));
     });
     grilla.append(tarjetaNormas("Festival (" + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" + ") + ")",
@@ -236,7 +238,7 @@
       "El festival es un solo evento para FIDE: el FA1 o el IA1 de un árbitro del A o del B lleva los códigos FRS de los dos torneos y las cifras sumadas (jugadores, con Elo, federaciones y titulados), como pide FIDE para los eventos de varios torneos. El U14 tiene los suyos. El IT3 es de cada torneo.",
       "Categoría D (1.3.4): las mismas condiciones que una norma de Árbitro Internacional.",
       "Ritmos cortos (resolución del Consejo de FIDE del 13/11/2026, vigente; la Asamblea extraordinaria del 27/12 puede cambiarla): el 60 + 30 cuenta como ritmo estándar para el Elo y da normas, y el 45 + 30 también si no juega nadie de 2400 o más; para dar normas, 2 rondas por día como mucho, y de esos torneos vale una sola norma por título, también de árbitro.",
-      "Normas de árbitro (B.06.1, 2.10): cada árbitro saca una sola norma de un mismo festival, y sus normas no pueden ser de torneos con fechas que se solapan. Unir los torneos en festival no da más normas: solo sirve para la categoría C. Lo que da más certificados es que cada torneo tenga más jugadores (uno por cada 25).",
+      "Normas de árbitro (B.06.1, 2.10): cada árbitro saca una sola norma de un mismo festival, y sus normas no pueden ser de torneos con fechas que se solapan. Unir los torneos en festival no da más normas: solo sirve para la categoría C, y si FIDE lo toma como un solo evento puede dar menos (una por cada 25 del festival entero), así que la página cuida los dos topes. Lo que da más certificados es que cada torneo tenga más jugadores (uno por cada 25).",
       "Para que un AI pase de categoría D a C (5.4): un año con el título, activo, y haber sido árbitro principal o adjunto principal, con evaluación positiva, en dos torneos C, o en uno C y tres D, en los últimos cinco años. Los torneos no pueden haberse usado antes para otra categoría o título (7.3).",
       "Para las normas de jugador, además (B.01, 1.1): el torneo registrado en FIDE 30 días antes de empezar, el árbitro principal AI o AF y siempre uno de ellos en la sala, y los Elo de la lista vigente al empezar.",
     ].forEach((x) => { const li = document.createElement("li"); li.textContent = x; notas.append(li); });
@@ -340,7 +342,16 @@
     } else {
       // El festival no da normas propias: salen de cada torneo (B.06.1, 2.10).
       const k = document.createElement("p"); k.className = "text-xs text-brand-700 dark:text-brand-200 mb-2"; k.dataset.festivalNormas = "";
-      k.textContent = "Normas de árbitro: el festival no suma más; salen de cada torneo, y cada árbitro saca una sola de todo el festival (B.06.1, 2.10).";
+      // El tope del festival (pedido del dueño, 16/12/2026): si FIDE lo cuenta
+      // como un solo evento, da una norma por cada 25 de todos sus jugadores
+      // (2.7.1), que puede ser menos que la suma de A y B por separado. La
+      // página cuida los dos topes, el de cada torneo y este.
+      const fe = estadoNormas(), dadasF = dadasEnFestival(fe), suma = FESTIVAL.reduce((s, t) => s + (topesTorneo[t] || 0), 0);
+      k.dataset.festivalTope = String(ev.certificados); k.dataset.festivalDadas = String(dadasF);
+      k.textContent = "Normas de árbitro: hasta " + ev.certificados + " en total entre " + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" y ")
+        + " (una por cada 25 de sus " + ev.cuentas.n + " jugadores, B.06.1 2.7.1, si FIDE toma el festival como un solo evento)"
+        + (suma > ev.certificados ? ", aunque por separado sumen " + suma : "") + ". Dadas: " + dadasF + " de " + ev.certificados
+        + ". Cada árbitro saca una sola de todo el festival (2.10).";
       extra.push(k);
     }
     ul.append(lineaNorma("Categoría C", ev.catC, "sí", "catC"));
@@ -360,14 +371,49 @@
   const FESTIVAL = ["A", "B"];
   let repintarNormas = () => {}, arbitrosNormas = [], festivalNormas = null;
   const jugadoresNormas = {};
+  const topesTorneo = {};
+  // Las normas dadas en el A o el B, a árbitros que siguen inscritos.
+  const dadasEnFestival = (e, sin) => Object.keys(e.dadas).filter((k) => k !== sin && FESTIVAL.includes(e.dadas[k].torneo) && arbitrosNormas.some((b) => String(b.id) === k)).length;
+
+  /* El título de árbitro de cada uno (pedido del dueño, 16/12/2026: «si un
+     árbitro es AF no necesita la de AF»). Sale de la lista de árbitros de FIDE
+     que guarda la herramienta Árbitros de Costa Rica (arbitros_cr_fide, que
+     administración puede leer) y se puede corregir a mano en la tarjeta: la
+     lista es de noviembre y no trae a los de otras federaciones. Un AF solo
+     puede recibir la de AI; un AI no necesita ninguna (B.06.1, 4.12: las de
+     AI se logran después de tener el AF). */
+  const titulosFide = {};
+  let titulosPedidos = "";
+  async function pedirTitulos() {
+    const ids = arbitrosNormas.map((a) => Number(a.fide_id)).filter((x) => x > 0);
+    const clave = ids.slice().sort().join(",");
+    if (!ids.length || clave === titulosPedidos) return;
+    titulosPedidos = clave;
+    let r;
+    try { r = await window.sb.from("arbitros_cr_fide").select("fide_id,titulo").in("fide_id", ids); } catch (_) { return; }
+    const data = r && r.data;
+    if (!r || r.error || !Array.isArray(data)) return;
+    data.forEach((r) => { titulosFide[String(r.fide_id)] = String(r.titulo || "").toUpperCase(); });
+    repintarNormas();
+  }
+  const tituloDe = (a, e) => (e.datos.tituloArb[String(a.id)] || titulosFide[String(a.fide_id)] || "");
+  // Las normas que puede recibir con su título, dentro de las que da el torneo.
+  function normasPara(a, e, ev) {
+    const t = tituloDe(a, e);
+    if (t === "IA") return [];
+    const da = [];
+    if (t !== "FA" && ev.af.estado !== "no") da.push("af");
+    if (ev.ai.estado !== "no") da.push("ai");
+    return da;
+  }
   function estadoNormas() {
     let e = null;
     try { e = JSON.parse(localStorage.getItem(CLAVE_NORMAS)); } catch (_) { e = null; }
     e = e && typeof e === "object" ? e : {};
     e.datos = Object.assign({ principal: "", fedPrincipal: "CRC", correoPrincipal: "", autentica: "", frs: {},
       organizador: "Federación Costarricense de Ajedrez", contacto: "metropolitano@fcacostarica.com", programa: "Swiss-Manager",
-      adjunto: {}, arbitros: {} }, e.datos || {});
-    ["frs", "adjunto", "arbitros"].forEach((k) => { if (!e.datos[k] || typeof e.datos[k] !== "object") e.datos[k] = {}; });
+      adjunto: {}, arbitros: {}, tituloArb: {} }, e.datos || {});
+    ["frs", "adjunto", "arbitros", "tituloArb"].forEach((k) => { if (!e.datos[k] || typeof e.datos[k] !== "object") e.datos[k] = {}; });
     e.dadas = e.dadas && typeof e.dadas === "object" ? e.dadas : {};
     return e;
   }
@@ -462,7 +508,8 @@
     const dadasAqui = Object.keys(e.dadas).filter((id) => e.dadas[id].torneo === torneo && arbitrosNormas.some((a) => String(a.id) === id));
     const cuenta = document.createElement("p"); cuenta.className = "text-xs text-brand-600 dark:text-brand-300 mb-1"; cuenta.dataset.normasDadas = String(dadasAqui.length);
     cuenta.textContent = "Dadas: " + dadasAqui.length + " de " + n + ". Las cifras del formulario son las de hoy: descárgalo otra vez al terminar el torneo."
-      + (FESTIVAL.includes(torneo) ? " El FA1 o el IA1 sale como del festival (" + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" + ") + "): los dos códigos FRS y las cifras sumadas." : "");
+      + (FESTIVAL.includes(torneo) && festivalNormas ? " Del festival (" + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" + ") + "): " + dadasEnFestival(e) + " de " + festivalNormas.ev.certificados
+        + " entre los dos. El FA1 o el IA1 sale como del festival: los dos códigos FRS y las cifras sumadas." : "");
     // El IT3 del torneo, para adjuntar a cada norma (lo da el organizador, dice el formulario).
     const it3 = document.createElement("button"); it3.type = "button"; it3.dataset.descargarIt3 = torneo;
     it3.className = "text-xs underline text-brand-700 dark:text-brand-200 mb-2";
@@ -486,12 +533,30 @@
       sel.className = "rounded border border-brand-300 dark:border-brand-600 bg-white dark:bg-brand-950 px-1 py-0.5 text-xs text-brand-900 dark:text-white";
       const opcion = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.append(o); };
       opcion("", "Sin norma");
-      if (ev.af.estado !== "no") opcion("af", "Norma de AF (FA1)");
-      if (ev.ai.estado !== "no") opcion("ai", "Norma de AI (IA1)");
+      const puede = normasPara(a, e, ev);
+      if (puede.includes("af")) opcion("af", "Norma de AF (FA1)");
+      if (puede.includes("ai")) opcion("ai", "Norma de AI (IA1)");
       const l = document.createElement("label"); l.htmlFor = sel.id; l.className = "block text-xs text-brand-800 dark:text-brand-100";
       l.textContent = a.nombre + " " + a.apellidos + (a.fide_id ? " · FIDE " + a.fide_id : " · sin ID FIDE");
       li.append(l);
       const fila = document.createElement("div"); fila.className = "flex flex-wrap items-center gap-2 mt-0.5";
+      // Su título: de la lista de FIDE, corregible aquí (la lista es de noviembre).
+      const tit = document.createElement("select"); tit.id = "titulo-" + torneo.toLowerCase() + "-" + id; tit.dataset.tituloArbitro = id;
+      tit.className = sel.className; tit.setAttribute("aria-label", "Título de árbitro de " + a.nombre + " " + a.apellidos);
+      [["", "Sin título FIDE"], ["FA", "Es AF"], ["IA", "Es AI"]].forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; tit.append(o); });
+      const titulo = tituloDe(a, e); tit.value = ["FA", "IA"].includes(titulo) ? titulo : "";
+      tit.addEventListener("change", () => {
+        const x = estadoNormas(); x.datos.tituloArb[id] = tit.value || "NA";
+        // Si con el título nuevo ya no le sirve la norma que tenía, se la quita.
+        const d = x.dadas[id]; if (d && ((tit.value === "IA") || (tit.value === "FA" && d.tipo === "af"))) delete x.dadas[id];
+        guardarNormas(x); repintarNormas();
+      });
+      fila.append(tit);
+      if (titulo === "IA") {
+        const nota = document.createElement("span"); nota.className = "text-xs text-brand-600 dark:text-brand-300"; nota.dataset.sinNorma = "IA";
+        nota.textContent = "Ya es Árbitro Internacional: no necesita norma.";
+        fila.append(nota); li.append(fila); lista.append(li); return;
+      }
       if (suya && suya.torneo !== torneo && R.TORNEOS[suya.torneo]) {
         sel.disabled = true;
         const nota = document.createElement("span"); nota.className = "text-xs text-brand-600 dark:text-brand-300";
@@ -505,6 +570,13 @@
         if (sel.value && otras + 1 > n) {
           sel.value = x.dadas[id] && x.dadas[id].torneo === torneo ? x.dadas[id].tipo : "";
           window.Avisos.avisar("Este torneo da hasta " + (n === 1 ? "1 norma" : n + " normas") + " de árbitro, entre AF y AI (B.06.1, 2.7.1): quítale la suya a alguien antes de dársela a otro.");
+          return;
+        }
+        const topeF = FESTIVAL.includes(torneo) && festivalNormas ? festivalNormas.ev.certificados : Infinity;
+        if (sel.value && dadasEnFestival(x, id) + 1 > topeF) {
+          sel.value = x.dadas[id] && x.dadas[id].torneo === torneo ? x.dadas[id].tipo : "";
+          window.Avisos.avisar("El festival (" + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" + ") + ") da hasta " + topeF + " normas de árbitro en total, una por cada 25 de sus "
+            + festivalNormas.ev.cuentas.n + " jugadores (B.06.1, 2.7.1), si FIDE lo toma como un solo evento: quítale la suya a alguien del " + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" o del ") + " antes de dársela a otro.");
           return;
         }
         if (sel.value) x.dadas[id] = { torneo, tipo: sel.value }; else delete x.dadas[id];

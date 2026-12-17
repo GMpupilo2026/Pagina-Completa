@@ -3552,10 +3552,25 @@ Pedidos del dueño del 16/12/2026, uno tras otro:
   o del B lleva los dos códigos FRS («A: …; B: …»), las fechas de las dos, los
   dos ritmos y las cifras sumadas del festival, como pide FIDE para los
   eventos de varios torneos (aviso de la Comisión de Árbitros del 6/10/2024).
-  El U14 tiene los suyos. **El tope de certificados se sigue contando por
-  torneo** (2 del A y 5 del B con los inscritos de ese día), aunque el 2.7
-  hable de «event»: con 153 jugadores el festival daría 7, la misma suma, pero
-  repartirlas entre A y B a gusto es una lectura que FIDE no ha confirmado.
+  El U14 tiene los suyos. **La página cuida dos topes a la vez** (pedido del
+  dueño, 16/12/2026): el de cada torneo y el del festival entero. El B.06.1
+  de 2026 no define «evento» ni dice cómo cuenta un festival, y el 2.7 limita
+  los certificados «in one event»: si FIDE toma A + B como un solo evento, da
+  uno por cada 25 de todos sus jugadores, que puede ser menos que la suma de
+  los dos por separado (con 169 inscritos: 7, contra 2 + 6 = 8). Con los dos
+  topes, lo que se da vale con cualquiera de las dos lecturas. Lo que no se
+  hizo es la otra cara: medir las condiciones de una norma (3.8, 4.8) con el
+  festival entero, que a un árbitro del B le daría la de AI por el 4.8.3; el
+  reglamento no lo dice, y se mide con el torneo de cada uno.
+- **A un AF no se le ofrece la de AF, y a un AI ninguna** (pedido del dueño,
+  16/12/2026; las de AI se logran después del AF, 4.12). El título sale de
+  `arbitros_cr_fide`, la lista de FIDE que guarda la herramienta Árbitros de
+  Costa Rica (administración la puede leer: su política es
+  `tengo_herramienta('arbitros-cr')`, que incluye a `soy_admin()`), y se puede
+  corregir a mano en cada árbitro, porque la lista se lee cada tanto y no trae
+  a los de otras federaciones. Lo corregido se guarda con lo demás, en
+  `datos.tituloArb`; si con el título nuevo la norma que tenía ya no le sirve,
+  se le quita.
 - **El IT3 también** (lo pidió el dueño aunque el B.06.1 de 2026 no lo nombra:
   el FA1 viejo decía que se adjuntaba, y el pie del IT3 dice que el
   organizador se lo da «to each arbiter who has achieved a norm»). Es el
