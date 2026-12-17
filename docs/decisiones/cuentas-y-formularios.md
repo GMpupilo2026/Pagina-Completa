@@ -5085,6 +5085,21 @@ que las de limpieza sepan cuáles darles más prioridad».
   (lo que hay que dejar listo antes de que entren). Solo se nombran los
   especiales.
 
+#### «Piden hospedaje» dice la habitación que ya tiene
+
+Pedido del dueño (17/12/2026): «que al agregarles habitación les salga acá
+también para saber que ya fue asignado».
+
+- La ficha «Piden hospedaje» de `metropolitano-inscritos.html` lleva, debajo
+  de las fechas, la habitación de cada persona de la inscripción («Quien se
+  inscribió: Habitación 315 · ✓ confirmada», «Luis: sin habitación
+  todavía»), o una sola línea si todos están en la misma y en el mismo estado.
+  Escrito, no solo con color.
+- La lee `metropolitano_albergue_ver` (la misma de los gafetes,
+  `leerHabitaciones`) **cada vez que se abre la lista**: la habitación se
+  asigna en otra página y la lista no se queda con lo de cuando cargó. Sin
+  permiso o sin red, solo salen las fechas.
+
 #### El QR del gafete dice en qué habitación duerme
 
 Pedido del dueño (16/12/2026): «y que sus gafetes, en el QR se le indique qué

@@ -141,7 +141,10 @@
       { k: "Cobrado y verificado", v: R.dinero(usd), f: (x) => x.pago_estado === "verificado", det: (x) => R.dinero(Number(x.monto_usd)) },
       { k: "Piden factura", f: (x) => !!x.factura, det: (x) => x.factura.nombre + (x.factura.exoneracion ? " · con exoneración del IVA" : "") },
       { k: "Sin ID FIDE", f: (x) => x.sin_fide },
-      { k: "Piden hospedaje", f: (x) => x.hospedaje, det: (x) => x.hospedaje_desde + " a " + x.hospedaje_hasta + (x.acompanantes ? " · " + x.acompanantes + " acompañantes" : "") },
+      // Con la habitación que ya tiene en el albergue (pedido del dueño, 17/12/2026): se
+      // vuelve a leer al abrir la lista, por si se asignó en otra pestaña.
+      { k: "Piden hospedaje", f: (x) => x.hospedaje, antes: leerHabitaciones,
+        det: (x) => detalleHospedaje(x, x.hospedaje_desde + " a " + x.hospedaje_hasta + (x.acompanantes ? " · " + x.acompanantes + " acompañantes" : "")) },
       { k: "En espera del hospedaje", f: (x) => x.hospedaje_espera && !x.hospedaje },
       { k: "Piden alimentación", f: (x) => x.comidas.length > 0, det: (x) => x.comidas.join(", ") + (x.dieta ? " · dieta: " + x.dieta : "") },
       { k: "Aún no saben si comerán", f: (x) => x.alimentacion === "tal_vez" },
@@ -167,7 +170,7 @@
       d.append(a, b);
       let lista = act.filter(c.f);
       if (c.orden) lista = lista.slice().sort((p, q) => c.orden(p).localeCompare(c.orden(q), "es"));
-      ficha(d, c.k, lista, c.det);
+      ficha(d, c.k, lista, c.det, c.antes);
       caja.append(d);
     });
     // De dónde vienen los de Costa Rica, por provincia (para las estadísticas).
@@ -611,14 +614,14 @@
   }
 
   // Vuelve botón una ficha: se alcanza con Tab, se ve el foco y dice que abre una ventana.
-  function ficha(el, titulo, lista, det) {
+  function ficha(el, titulo, lista, det, antes) {
     if (el.tagName === "BUTTON") el.type = "button";
     else { el.setAttribute("role", "button"); el.tabIndex = 0; el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } }); }
     el.classList.add("text-left", "w-full", "cursor-pointer", "hover:ring-2", "hover:ring-accent-400", "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-accent-400");
     el.setAttribute("aria-haspopup", "dialog");
     el.dataset.ficha = titulo;
     el.title = "Ver quiénes son";
-    el.addEventListener("click", () => ventanaFicha(titulo, lista, det, el));
+    el.addEventListener("click", async () => { if (antes) await antes(); ventanaFicha(titulo, lista, det, el); });
   }
 
   /* La ventana de una ficha: quiénes son, con su código, rol, torneos, pago y
@@ -654,7 +657,7 @@
         const pg = PAGO[x.pago_estado] || { texto: x.pago_estado || "—", clase: "" };
         const et = document.createElement("span"); et.className = "inline-block text-xs font-semibold px-2 py-0.5 rounded-full " + pg.clase; et.textContent = pg.texto;
         td([et]);
-        if (det) td([texto(det(x) || "—", "text-xs")]);
+        if (det) { const v = det(x); td([v instanceof Node ? v : texto(v || "—", "text-xs")]); }
         tb.append(tr);
       });
       tabla.append(tb); cuerpo.append(tabla);
@@ -1223,12 +1226,49 @@
   // (persona 0). La lee metropolitano_albergue_ver, que solo contesta a
   // administración: sin permiso o sin red, los gafetes salen sin habitación.
   let habitaciones = new Map();
+  // id de la inscripción → cada persona que duerme en el albergue (quien se
+  // inscribió y sus acompañantes), con su habitación si ya tiene. null: no se pudo leer.
+  let albergue = null;
   async function leerHabitaciones() {
     try {
       const { data, error } = await window.sb.rpc("metropolitano_albergue_ver");
       if (error || !data || !Array.isArray(data.personas)) return;
       habitaciones = new Map(data.personas.filter((p) => p.persona === 0 && p.cuarto && p.confirmada_en).map((p) => [p.inscripcion, p.cuarto]));
+      albergue = new Map();
+      data.personas.forEach((p) => { if (!albergue.has(p.inscripcion)) albergue.set(p.inscripcion, []); albergue.get(p.inscripcion).push(p); });
+      const nombres = new Map((data.cuartos || []).map((c) => [c.numero, c.tipo === "colchonetas" ? "colchonetas en «" + c.nombre + "»" : "Habitación " + c.numero]));
+      lugarAlbergue = (num) => nombres.get(num) || "Habitación " + num;
     } catch (e) { /* sin habitaciones */ }
+  }
+  let lugarAlbergue = (num) => "Habitación " + num;
+  // El detalle de «Piden hospedaje»: las fechas y, debajo, la habitación de cada
+  // persona de la inscripción (o que todavía no tiene), escrita y no solo con color.
+  function detalleHospedaje(x, fechas) {
+    const caja = document.createElement("div"); caja.className = "text-xs space-y-1";
+    caja.append(texto(fechas, "text-xs"));
+    if (!albergue) return caja;
+    const gente = albergue.get(x.id) || [];
+    if (!gente.length) return caja;
+    const con = gente.filter((p) => p.cuarto);
+    const linea = (t, asignada) => {
+      const s = document.createElement("span"); s.textContent = t;
+      s.className = "inline-block rounded-full px-2 py-0.5 text-xs font-semibold" + (asignada ? "" : " border border-amber-700 text-amber-900 dark:text-amber-200");
+      if (asignada) { s.style.background = "#fff1d6"; s.style.color = "#1a1a1a"; }
+      s.dataset.habitacionInscrito = asignada ? "si" : "no";
+      return s;
+    };
+    const estado = (p) => (p.confirmada_en ? " · ✓ confirmada" : " · sin confirmar") + (p.extra ? " · de más (" + (p.extra === "colchon" ? "colchón extra" : "comparte cama") + ")" : "");
+    if (!con.length) { caja.append(linea(gente.length > 1 ? "Sin habitación todavía (ninguno de los " + gente.length + ")" : "Sin habitación todavía", false)); return caja; }
+    // Todos en la misma habitación y en el mismo estado: una sola línea.
+    const mismos = con.length === gente.length && con.every((p) => p.cuarto === con[0].cuarto && !!p.confirmada_en === !!con[0].confirmada_en && !p.extra);
+    if (mismos) { caja.append(linea("🛏️ " + lugarAlbergue(con[0].cuarto) + (gente.length > 1 ? " (los " + gente.length + ")" : "") + estado(con[0]), true)); return caja; }
+    gente.forEach((p) => {
+      const quien = p.persona === 0 ? "Quien se inscribió" : (p.nombre || "Acompañante " + p.persona);
+      const d = document.createElement("div");
+      d.append(linea(p.cuarto ? "🛏️ " + quien + ": " + lugarAlbergue(p.cuarto) + estado(p) : quien + ": sin habitación todavía", !!p.cuarto));
+      caja.append(d);
+    });
+    return caja;
   }
 
   async function gafete(x, boton) {
