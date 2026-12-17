@@ -2414,6 +2414,18 @@ const FILAS_FIDE = [
       cierto("la casilla «Titulados» está entre las cifras", (await a.locator('#cifras [data-ficha="Titulados"]').count()) === 1);
     }
     igual("el pago sale también en colones, debajo de los dólares", await a.$eval("#filas [data-colones]", (s) => [s.textContent.replace(/\s/g, " "), s.previousElementSibling.textContent, s.checkVisibility()]), ["₡40 020", "$87.00", true]);
+    // El desglose de lo que paga (pedido del dueño, 16/12/2026): plegado, y al abrirlo cada
+    // cosa con su monto en dólares y en colones (la licencia exacta), sumando justo el total.
+    {
+      const dg = a.locator("#filas [data-desglose]").first();
+      cierto("el pago trae «Desglose», cerrado", (await a.locator("#filas [data-desglose]").count()) === 1 && !(await dg.evaluate((d) => d.open)));
+      await dg.locator("summary").click();
+      const lineas = await dg.locator("li").evaluateAll((ls) => ls.map((l) => [l.children[0].textContent, l.children[1].textContent.replace(/\s/g, " "), l.checkVisibility()]));
+      igual("al abrirlo: torneos, parqueo y licencia, en dólares y colones, y el total", lineas, [
+        ["Torneos A + Blitz", "$69.61 · ₡32 021", true], ["Parqueo, 2 días", "$6.52 · ₡2 999", true],
+        ["Licencia FCA de un torneo", "$10.87 · ₡5 000", true], ["Total", "$87.00 · ₡40 020", true]]);
+      await dg.locator("summary").click();
+    }
     // Cambiar los torneos (pedido del dueño, 6/12/2026): Ana (1950, nacida en 2013) juega A + Blitz y pasa al U14.
     {
       let cambio = null;
