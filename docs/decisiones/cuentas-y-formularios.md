@@ -3748,6 +3748,19 @@ también con su dirección (`#calendario`, `#premios`…). Verificador:
   ronda (UTC−6), para la cuenta regresiva y para «Agregar a mi calendario»
   (`js/calendario-ics.js`, `armarHoras`, con un aviso 30 minutos antes; todo
   el torneo o una categoría).
+- **El congresillo técnico es lo primero del torneo** (pedido del dueño,
+  17/12/2026): viernes 25 de diciembre a las 19:00, virtual, por Google Meet,
+  para todos los que juegan. Sale de `CONGRESILLO` en
+  `js/metropolitano-reglas.js` (inicio, fin y el enlace de Meet). Antes de esa
+  hora, «Hoy en el torneo» dice que lo próximo es el congresillo y cuenta
+  hacia él, con el enlace a Meet a la vista; mientras dura, dice «Ahora: el
+  congresillo» y el reloj ya cuenta hacia la ronda 1; al terminar, el enlace
+  se esconde. Encabeza el calendario y va en todo archivo de «Agregar a mi
+  calendario», sea de todo el torneo o de una categoría. El correo de la
+  inscripción lo dice con su propia copia (`metropolitano-correo/correo.ts`,
+  Deno): si cambia la hora o el enlace, se cambia en los dos. Antes la página
+  decía que la reunión técnica era «solo si el A se juega todos contra
+  todos»; ya no es condicional.
 - **Los resultados y las partidas en vivo salen de su tarjeta en «Torneos»**
   (`salas_torneo`, clave `metropolitano-2026`, tipo «enlaces»): cuando
   administración le agrega en `admin.html#torneos` los enlaces de chess-results

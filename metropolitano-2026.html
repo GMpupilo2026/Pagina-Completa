@@ -114,6 +114,7 @@
                 <div id="hoy-cifras" class="mt-3 flex justify-center gap-3 sm:gap-5" aria-hidden="true"></div>
                 <p id="hoy-texto" class="sr-only" aria-live="polite"></p>
                 <p class="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm">
+                    <a id="hoy-meet" href="https://meet.google.com/bvg-ztii-hmm" target="_blank" rel="noopener" class="underline font-semibold hover:text-accent-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded"><span aria-hidden="true">🎥 </span>Conectarme al congresillo (Google Meet)</a>
                     <a href="#calendario" class="underline font-semibold hover:text-accent-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Ver el calendario completo →</a>
                     <button type="button" id="hoy-ics" class="underline font-semibold hover:text-accent-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded"><span aria-hidden="true">📅 </span>Agregar a mi calendario</button>
                 </p>
@@ -181,8 +182,8 @@
                         <p class="mt-2 text-sm">La ronda 1 de los clásicos es el sábado 26 de diciembre por la mañana. Conviene llegar a más tardar el 25.</p>
                     </details>
                     <details class="metro-plegable metro-caja">
-                        <summary>¿Hay reunión técnica?</summary>
-                        <p class="mt-2 text-sm">Solo si el Metropolitano A se juega todos contra todos. Sería el 25 de diciembre a las 19:00, virtual, por Meet.</p>
+                        <summary>¿Hay congresillo técnico?</summary>
+                        <p class="mt-2 text-sm">Sí: el congresillo técnico es el viernes 25 de diciembre a las 19:00, virtual, por Google Meet, para todos los que juegan.</p>
                     </details>
                     <details class="metro-plegable metro-caja">
                         <summary>¿Cómo pago la inscripción?</summary>
@@ -241,7 +242,7 @@
         <dialog id="calendario" class="metro-ventana" aria-labelledby="calendario-titulo">
             <div class="metro-ventana-cabeza"><h2 id="calendario-titulo"><span aria-hidden="true">🗓️ </span>Calendario</h2><button type="button" data-cerrar class="metro-boton">Cerrar</button></div>
             <div class="metro-ventana-cuerpo">
-                <p class="text-sm">Todas las horas son de Costa Rica (UTC−6). La reunión técnica del 25 de diciembre a las 19:00 es virtual, por Meet, y solo si el Metropolitano A se juega todos contra todos.</p>
+                <p class="text-sm">Todas las horas son de Costa Rica (UTC−6). El congresillo técnico es el viernes 25 de diciembre a las 19:00, virtual, por Google Meet.</p>
                 <div class="mt-3 flex flex-wrap items-center gap-2">
                     <label for="cal-torneo" class="text-sm font-semibold">Agregar a mi calendario:</label>
                     <select id="cal-torneo" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></select>

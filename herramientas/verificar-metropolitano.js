@@ -133,7 +133,7 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     && !!soloParqueoListo && !/Fair Play/.test(soloParqueoListo.texto + soloParqueoListo.html), [listo.texto, prev.texto]);
   // El congresillo técnico (17/12/2026): día, hora y el enlace de Meet, en «todo listo» y en el del día antes; sin jugadores, no.
   cierto("correos «todo listo» y del día antes: el congresillo técnico con su día y el enlace de Meet (que se puede tocar), y sin jugadores no",
-    [listo.texto, prev.texto].every((t) => /Congresillo técnico: el jueves 25 de diciembre a las 19:00/.test(t) && t.includes("https://meet.google.com/bvg-ztii-hmm"))
+    [listo.texto, prev.texto].every((t) => /Congresillo técnico: el viernes 25 de diciembre a las 19:00/.test(t) && t.includes("https://meet.google.com/bvg-ztii-hmm"))
     && [listo.html, prev.html].every((h) => h.includes('href="https://meet.google.com/bvg-ztii-hmm"')) && !/Congresillo/.test(soloParqueoListo.texto + soloParqueoListo.html), [listo.texto, prev.texto]);
   cierto("correo «todo listo»: con parqueo, pide llegar todavía más temprano por la entrada de vehículos", /Si vienes con parqueo, llega todavía más temprano/.test(listo.texto), listo.texto);
   igual("correo «todo listo»: no sale si alguien no está aceptado o le falta algo", C.correoListo([Object.assign({}, ana, { aceptada: true, pendientes: ["foto"] }), Object.assign({}, pedro, { aceptada: true })], "cd".repeat(32)), null);
@@ -1987,12 +1987,19 @@ const FILAS_FIDE = [
     cierto("la dirección #premios abre su ventana", await i1.pg.evaluate(() => document.getElementById("premios").open));
     igual("los premios, de las bases: 4 tablas y el 1.er lugar del A en $700", [await i1.pg.locator("#premios-tablas table").count(), (await i1.pg.locator("#premios-tablas tr").first().textContent()).replace(/\s+/g, " ").trim()], [4, "1.er lugar$700.00"]);
     igual("el calendario: 9 rondas de A, B y U14 y el blitz", await i1.pg.locator("#calendario-tablas tbody tr").count(), 28);
+    cierto("el calendario abre con el congresillo técnico del viernes 25 a las 7 p. m., con su enlace a Meet",
+      /Congresillo técnico.*[Vv]iernes,? 25 de diciembre, 7:00/.test((await i1.pg.textContent("#calendario-tablas .metro-caja")).replace(/\s+/g, " "))
+      && (await i1.pg.getAttribute("#calendario-tablas .metro-caja a", "href")) === "https://meet.google.com/bvg-ztii-hmm");
     cierto("los costos con los cuatro torneos y los métodos de pago", (await i1.pg.locator("#costos-tabla tbody tr").count()) === 4 && (await i1.pg.locator("#costos-metodos .metro-caja").count()) === 4);
     cierto("la cuenta regresiva dice qué sigue", /Lo próximo|terminó/.test(await i1.pg.textContent("#hoy-principal")));
+    if (Date.now() < new Date("2026-12-25T19:00:00-06:00").getTime())
+      cierto("antes del 25, lo próximo es el congresillo, con el enlace a Meet a la vista",
+        /Lo próximo: El congresillo técnico.*viernes,? 25 de diciembre, 7:00/.test(await i1.pg.textContent("#hoy-principal"))
+        && await i1.pg.isVisible("#hoy-meet") && (await i1.pg.getAttribute("#hoy-meet", "href")) === "https://meet.google.com/bvg-ztii-hmm");
     await i1.pg.keyboard.press("Escape");
     const [ics] = await Promise.all([i1.pg.waitForEvent("download"), i1.pg.click("#hoy-ics")]);
     const textoIcs = fs.readFileSync(await ics.path(), "utf8");
-    igual("«Agregar a mi calendario» baja las 28 rondas, en hora de Costa Rica", [(textoIcs.match(/BEGIN:VEVENT/g) || []).length, /DTSTART;TZID=America\/Costa_Rica:20261226T090000/.test(textoIcs)], [28, true]);
+    igual("«Agregar a mi calendario» baja el congresillo y las 28 rondas, en hora de Costa Rica", [(textoIcs.match(/BEGIN:VEVENT/g) || []).length, /DTSTART;TZID=America\/Costa_Rica:20261226T090000/.test(textoIcs), /DTSTART;TZID=America\/Costa_Rica:20261225T190000/.test(textoIcs)], [29, true, true]);
     // Las bases se abren en la ventanita de encima (js/visor-documento.js), no
     // en otra pestaña: nadie se va de la página. Y «Atrás» la cierra.
     const pestanas = [];

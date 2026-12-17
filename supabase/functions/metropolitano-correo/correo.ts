@@ -67,7 +67,7 @@ const diasParqueo = (ds: string[]) => (ds.length === 1 ? "el día " : "los días
 // El congresillo técnico (pedido del dueño, 17/12/2026): virtual, por Meet. Va solo en el correo,
 // no en el gafete. Solo si alguien del envío juega.
 const CONGRESILLO_MEET = "https://meet.google.com/bvg-ztii-hmm";
-const CONGRESILLO = "Congresillo técnico: el jueves 25 de diciembre a las 19:00 (hora de Costa Rica), virtual, por Google Meet. Para conectarte: " + CONGRESILLO_MEET;
+const CONGRESILLO = "Congresillo técnico: el viernes 25 de diciembre a las 19:00 (hora de Costa Rica), virtual, por Google Meet. Para conectarte: " + CONGRESILLO_MEET;
 const juegaAlguien = (filas: Fila[]) => filas.some((x) => (x.torneos || []).length > 0);
 const llegadaDe = (filas: Fila[]) => filas.some((x) => x.parqueo) ? " " + LLEGADA_PARQUEO : "";
 const TORNEOS: Record<string, string> = { A: "Metropolitano A", B: "Metropolitano B", U14: "Metropolitano U14", BLITZ: "Metropolitano Blitz" };
@@ -452,7 +452,7 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
       + `</div>`).join("")
     + `<p style="margin:12px 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>`
     + (adjunto ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(adjunto)}</p>` : "")
-    + (juegaAlguien(filas) ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53"><strong>Congresillo técnico:</strong> el jueves 25 de diciembre a las 19:00 (hora de Costa Rica), virtual, por Google Meet. <a href="${CONGRESILLO_MEET}" style="color:#0b5cad;font-weight:bold">Conectarme al congresillo</a> (${CONGRESILLO_MEET})</p>` : "")
+    + (juegaAlguien(filas) ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53"><strong>Congresillo técnico:</strong> el viernes 25 de diciembre a las 19:00 (hora de Costa Rica), virtual, por Google Meet. <a href="${CONGRESILLO_MEET}" style="color:#0b5cad;font-weight:bold">Conectarme al congresillo</a> (${CONGRESILLO_MEET})</p>` : "")
     + (juegaAlguien(filas) ? `<p style="margin:0 0 14px;font-size:14px;color:#243b53;border-left:4px solid #0b5cad;padding:2px 0 2px 10px">${esc(FAIR_PLAY)}</p>` : "")
     + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
     + (enlace ? botonCorregir(enlace, "Ver mi inscripción") : "")
