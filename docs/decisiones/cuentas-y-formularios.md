@@ -4949,8 +4949,18 @@ lista de los que están en cada habitación, la persona encargada con una foto»
   quien se inscribió como acompañante, los acompañantes de otra inscripción y
   por último los jugadores; a igual rol, el que tiene foto y luego el de más
   edad. Si solo hay menores, el mayor de ellos. Cambia con la noche, porque
-  cambia quién duerme. Dice por qué quedó a cargo. **Elegirlo a mano** pediría
-  guardarlo en la base: no se hizo; si la regla no sirve, es lo siguiente.
+  cambia quién duerme. Dice por qué quedó a cargo.
+- **Elegirlo a mano** (pedido del mismo día: «que se pueda elegir el encargado
+  a mano»). En la habitación abierta, «Elegir el encargado» trae a todos los
+  asignados ahí y «Automático (por la regla)». Se guarda en la habitación
+  (`metropolitano_albergue_cuartos.encargado_inscripcion` y
+  `encargado_persona`, con `metropolitano_albergue_encargado_poner`, que solo
+  deja elegir a alguien asignado a esa habitación; migración
+  `20261217010850_metropolitano_albergue_encargado`). `_ver` no cambió: ya devolvía la fila
+  entera. El elegido manda sobre la regla las noches que duerme ahí («elegida
+  a mano»); las demás noches manda la regla y lo dice («esa noche, porque X
+  (elegido a mano) no duerme ahí»). Si sale o lo mueven de habitación, no se
+  borra en la base: la página lo ignora y avisa que manda la regla.
 - **La foto** es la de la inscripción (la del gafete), que solo tiene quien se
   inscribió (persona 0), nunca sus acompañantes. Se pide `id,foto` de
   `metropolitano_inscripciones` (de cien en cien, solo de quienes tienen
