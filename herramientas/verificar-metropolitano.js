@@ -2390,7 +2390,13 @@ const FILAS_FIDE = [
       const arb = await a.$$eval('#normas [data-normas-torneo] [data-norma="af"], #normas [data-normas-torneo] [data-norma="ai"]', (ls) => ls.map((l) => ({
         estado: l.dataset.estado, cert: l.dataset.certificados, linea: l.querySelector("p").textContent, todo: l.textContent })));
       cierto("cada línea de AF o AI que da norma dice cuántas, y la que no, no inventa cifra",
-        arb.length === 6 && arb.every((x) => x.estado === "no" ? !x.cert && !/hasta/.test(x.linea) : new RegExp("hasta " + x.cert + " normas?").test(x.linea) && /entre AF y AI juntas/.test(x.todo)), JSON.stringify(arb));
+        arb.length === 6 && arb.every((x) => x.estado === "no" ? !x.cert && !/hasta/.test(x.linea) : new RegExp("hasta " + x.cert + " normas?").test(x.linea)), JSON.stringify(arb));
+      // Y cómo se reparten, una sola vez por torneo: AF y AI salen del mismo tope (2.7).
+      const rep = await a.$$eval("#normas [data-normas-torneo]", (ss) => ss.map((s) => ({ t: s.dataset.normasTorneo,
+        da: [...s.querySelectorAll('[data-norma="af"], [data-norma="ai"]')].some((l) => l.dataset.estado !== "no"),
+        rep: [...s.querySelectorAll("[data-reparto]")].map((r) => r.textContent) })));
+      cierto("el torneo que da normas de árbitro dice una vez cómo se reparten entre AF y AI, y el que no da, no",
+        rep.every((x) => x.da ? x.rep.length === 1 && /entre AF y AI juntas/.test(x.rep[0]) && /Cada árbitro recibe una sola/.test(x.rep[0]) : x.rep.length === 0), JSON.stringify(rep));
       igual("los dos festivales dicen que no suman normas de árbitro", await a.$$eval("#normas [data-festival-normas]", (ps) => ps.map((p) => p.closest("[data-normas-torneo]").dataset.normasTorneo)), ["festival", "festival-ab"]);
       igual("el A, sin titulados, junta las normas de jugador en una línea y dice las de árbitro y la categoría C", nt[0] && nt[0].normas.map((x) => x.split(":")[0]), ["jugador", "af", "ai", "catC"]);
       cierto("con un solo inscrito, la categoría C dice que no y qué falta, escrito", nt[3] && /✗ Categoría C: no/.test(nt[3].catC) && /pide más de 150: faltan 150/.test(nt[3].catC), JSON.stringify(nt[3]));
