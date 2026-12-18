@@ -243,6 +243,8 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.selectOption("#cuarto-encargado-elegir", "i3:0");
     await p.waitForFunction(() => /Caro Vega quedó como encargada de la 315/.test(document.getElementById("estado").textContent));
     igual("elegirla manda la habitación y la persona", llamadas, [["encargado", { p_cuarto: "315", p_inscripcion: "i3", p_persona: 0 }]]);
+    // El aviso sale antes de que se vuelva a leer y pintar el albergue: se espera el repintado.
+    await p.waitForFunction(() => { const e = document.querySelector('[data-ocupantes-cuarto="315"] [data-encargado]'); return e && e.dataset.encargado === "i3:0"; }, null, { timeout: 5000 }).catch(() => {});
     cierto("y queda de encargada, «elegida a mano», arriba y en la tarjeta del mapa", (await p.locator("#cuarto-encargado [data-encargado]").getAttribute("data-encargado")) === "i3:0"
       && /elegida a mano/.test(await p.textContent("#cuarto-encargado")) && (await p.locator('[data-ocupantes-cuarto="315"] [data-encargado]').getAttribute("data-encargado")) === "i3:0"
       && (await p.locator("#cuarto-encargado-elegir").inputValue()) === "i3:0", await p.textContent("#cuarto-encargado"));
