@@ -1080,10 +1080,10 @@
     try {
       // «Todo listo» lleva adjunto el gafete digital de cada persona del envío (pedido del dueño,
       // 16/12/2026): se arma acá, igual que «🪪 Gafete», y la función lo adjunta. Quien compra
-      // solo el parqueo no lleva gafete.
+      // solo el parqueo y quien solo juega el Blitz no llevan gafete (R.llevaGafete).
       const gafetes = [];
       if (r.tipo === "listo") {
-        const conGafete = delEnvio.filter((y) => y.rol !== "parqueo");
+        const conGafete = delEnvio.filter(R.llevaGafete);
         for (const [i, y] of conGafete.entries()) {
           $("estado").textContent = "Armando los gafetes del correo: " + (i + 1) + " de " + conGafete.length + "…";
           let foto = null;
@@ -1256,7 +1256,7 @@
         if (comp.extras(x).length || x.comprobante_a_mano_en) masComp.push(comp.detalle(x, o));
         masComp.push(comp.boton(Object.assign({ texto: rutasComp.length ? "+ Otro comprobante" : "+ Comprobante" }, o)));
       }
-      celda(tr, [archivos, ...masComp, gaf]);
+      celda(tr, [archivos, ...masComp, ...(R.llevaGafete(x) ? [gaf] : [])]);
       celda(tr, [revision(x)], "min-w-[13rem]");
       tb.append(tr);
   }
@@ -1485,8 +1485,9 @@
      no tiene foto sale con el marco vacío: se avisa cuántos y quiénes. */
   $("imprimir-gafetes").addEventListener("click", async () => {
     const boton = $("imprimir-gafetes");
-    const l = visibles().filter((x) => x.estado === "activa" && x.aceptada);
-    if (!l.length) { window.Avisos.avisar("Con estos filtros no hay ninguna inscripción aceptada.", { tipo: "error" }); return; }
+    // Sin gafete: quien compra solo el parqueo y quien solo juega el Blitz (R.llevaGafete).
+    const l = visibles().filter((x) => x.estado === "activa" && x.aceptada && R.llevaGafete(x));
+    if (!l.length) { window.Avisos.avisar("Con estos filtros no hay ninguna inscripción aceptada que lleve gafete.", { tipo: "error" }); return; }
     const sinFoto = l.filter((x) => !x.foto);
     const sinSeguido = l.filter((x) => x.rol === "acompanante" && !window.MetropolitanoGafete.seguidoDe(x, filas));
     if (!(await window.Avisos.confirmar(l.length + (l.length === 1 ? " gafete" : " gafetes") + " de las inscripciones aceptadas que se ven con estos filtros, en hojas carta acostadas de 8, frente y dorso, con los colores vivos."
