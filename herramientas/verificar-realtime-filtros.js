@@ -34,6 +34,8 @@ const SIN_FILTRO = {
   "tv.js · tv_settings · UPDATE": "tabla de una fila",
   "partidas.js · archivos_pgn · *": "panel de quien da clase; cambios raros",
   "partidas.js · saved_games · *": "ídem",
+  "metropolitano-materiales.js · metropolitano_materiales · *": "una sola lista, que se ve entera; la abren el equipo y los ayudantes",
+  "metropolitano-materiales.js · metropolitano_equipo_checklist · *": "ídem",
 };
 
 let fallos = 0;

@@ -39,6 +39,7 @@ const ADMIN = "00000000-0000-4000-8000-00000000000b";
 const AJENO = "00000000-0000-4000-8000-00000000000c";
 const AYUDA = "00000000-0000-4000-8000-00000000000d";
 const MIGRACION_LIMPIEZA = fs.readdirSync(path.join(__dirname, "..", "supabase/migraciones")).find((f) => /_metropolitano_lista_limpieza\.sql$/.test(f));
+const MIGRACION_INSTANTE = fs.readdirSync(path.join(__dirname, "..", "supabase/migraciones")).find((f) => /_metropolitano_materiales_al_instante\.sql$/.test(f));
 const MIGRACION_AYUDANTES = fs.readdirSync(path.join(__dirname, "..", "supabase/migraciones")).find((f) => /_metropolitano_materiales_ayudantes\.sql$/.test(f));
 const XSS = "Banderas <img src=x onerror=\"window.__inyectado=1\">";
 
@@ -136,6 +137,16 @@ function laLimpiezaYLasNotas() {
   ok(/coalesce\(\(select interno\.metropolitano_materiales_ayuda\(\)\), false\)/.test(f) && /update public\.metropolitano_equipo_checklist set nota = v_nota where id = p_id/.test(f)
     && /revoke execute on function public\.metropolitano_materiales_nota\(bigint, text\) from public, anon/.test(sql) && !/to anon/.test(sql),
     "la escribe quien ayuda (equipo o ayudante), por una función que toca solo «nota»");
+}
+
+function alInstante() {
+  console.log("\n=== Al instante, en la base ===");
+  const sql = MIGRACION_INSTANTE ? fs.readFileSync(path.join(RAIZ, "supabase/migraciones", MIGRACION_INSTANTE), "utf8") : "";
+  ok(/alter publication supabase_realtime add table public\.metropolitano_materiales, public\.metropolitano_equipo_checklist;/.test(sql), "las dos tablas están publicadas en Realtime", MIGRACION_INSTANTE);
+  const dos = [...sql.matchAll(/create policy verificacion_en_dos_pasos on public\.(\w+)\s+as restrictive for all to authenticated/g)].map((m) => m[1]).sort();
+  ok(dos.join() === "metropolitano_equipo_checklist,metropolitano_materiales", "cada una con su restrictiva de los dos pasos", dos.join());
+  ok(/alter policy metropolitano_materiales_ver on public\.metropolitano_materiales\s+using \(\(select interno\.metropolitano_materiales_ayuda\(\)\)\)/.test(sql) && (sql.match(/alter policy/g) || []).length === 1 && !/^grant /m.test(sql),
+    "a los ayudantes solo se les abre VER los materiales (sin eso Realtime no les avisa)");
 }
 
 function laCuenta() {
@@ -250,6 +261,11 @@ function cliente(yo) {
     };
     return b;
   }
+  // Otra persona cambia algo: cambia la «base» y Realtime avisa a quien escucha esa tabla.
+  window.__otraPersona = (tabla, id, cambio) => {
+    (tabla === "metropolitano_materiales" ? materiales : checklist).filter((x) => x.id === id).forEach((x) => Object.assign(x, cambio));
+    (window.__oyentes || []).filter((o) => o.canal === "metropolitano-materiales" && o.tipo === "postgres_changes" && o.tabla === tabla).forEach((o) => o.cb({}));
+  };
   window.SUPABASE_URL = "https://doble.supabase.co"; window.SUPABASE_ANON_KEY = "clave-publica";
   window.sb = {
     auth: { getSession: async () => ({ data: { session: YO ? { user: { id: YO } } : null } }), getUser: async () => ({ data: { user: YO ? { id: YO } : null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
@@ -268,7 +284,10 @@ function cliente(yo) {
         return { data: { error: "No sé qué hacer con eso" }, error: null };
       },
     },
-    channel() { const c = { on: () => c, subscribe: () => c, unsubscribe() {} }; return c; },
+    channel(nombre) {
+      const c = { on(tipo, o, cb) { (window.__oyentes = window.__oyentes || []).push({ canal: nombre, tipo, tabla: o && o.table, cb }); return c; }, subscribe: () => c, unsubscribe() {} };
+      return c;
+    },
     removeChannel() {},
   };
 })();`;
@@ -489,6 +508,32 @@ async function losAyudantesEnLaPagina(browser) {
   await x.ctx.close();
 }
 
+async function seVeEnTodas(browser) {
+  console.log("\n=== Lo que apunta otra persona, al instante ===");
+  const x = await abrirEquipo(browser, AYUDA);
+  const { page } = x;
+  const llega = (f, arg) => page.waitForFunction(f, arg, { timeout: 5000 }).then(() => true, () => false);
+  await page.focus("#chk-2");
+  await page.evaluate(() => window.__otraPersona("metropolitano_equipo_checklist", 1, { listo: true, nota: "La trae Karina" }));
+  ok(await llega(() => document.getElementById("chk-1").checked && /La trae Karina/.test(document.getElementById("checklist-lista").textContent) && document.getElementById("checklist-cuenta").textContent === "2 de 2 listas"),
+    "la marca y la observación de otra persona aparecen solas, sin esperar el minuto");
+  ok(await page.evaluate(() => document.activeElement.id === "chk-2"), "y quien estaba con el teclado en otra casilla sigue ahí", await page.evaluate(() => document.activeElement.outerHTML.slice(0, 100)));
+  await page.focus('button[aria-label="Anotar cuántos Relojes hay"]');
+  await page.evaluate(() => window.__otraPersona("metropolitano_materiales", 2, { tenemos: 90 }));
+  ok(await llega(() => document.querySelector('#tabla tr[data-id="2"]').textContent.includes("Faltan 38")), "cuántos hay también: 90 sillas, faltan 38");
+  ok(await page.evaluate(() => document.activeElement.getAttribute("aria-label") === "Anotar cuántos Relojes hay"), "y el foco de la tabla no se mueve");
+  // Con un recuadro abierto espera: no repinta debajo.
+  await page.click("#obs-2");
+  await page.waitForSelector("dialog[open] input");
+  await page.evaluate(() => window.__otraPersona("metropolitano_equipo_checklist", 3, { listo: true }));
+  await page.waitForTimeout(900);
+  ok(!(await page.isChecked("#chk-3")), "con un recuadro abierto no repinta debajo");
+  await page.keyboard.press("Escape");
+  ok(await llega(() => document.getElementById("chk-3").checked), "y al cerrarlo se pone al día");
+  ok(!x.errores.length, "sin errores de JavaScript", x.errores.join(" | "));
+  await x.ctx.close();
+}
+
 const DATOS = () => ({
   ok: true, para: "Estadio <b>Nacional</b>", al_dia: new Date().toISOString(), inscritos: { A: 40, B: 61, U14: 22, BLITZ: 90 },
   materiales: [{ id: 1, nombre: "Tableros", detalle: null, calculo: "por_mesa", por_mesa: 2, cantidad: 0, repuesto: 5, tenemos: 10, orden: 30 }],
@@ -561,10 +606,11 @@ async function laVista(browser) {
   laBase();
   losAyudantes();
   laLimpiezaYLasNotas();
+  alInstante();
   laCuenta();
   if (process.argv.includes("--sin-navegador")) { console.log(fallos ? "\n✗ " + fallos + " fallo(s)" : "\n✓ todo bien (sin navegador)"); process.exit(fallos ? 1 : 0); }
   const browser = await chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined });
-  try { await laPaginaDelEquipo(browser); await losAyudantesEnLaPagina(browser); await laVista(browser); } catch (e) { mal("la prueba se cayó", e.stack); }
+  try { await laPaginaDelEquipo(browser); await losAyudantesEnLaPagina(browser); await seVeEnTodas(browser); await laVista(browser); } catch (e) { mal("la prueba se cayó", e.stack); }
   await browser.close();
   console.log(fallos ? "\n✗ " + fallos + " fallo(s)" : "\n✓ todo bien");
   process.exit(fallos ? 1 : 0);
