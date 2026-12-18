@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261218191504
+# al-dia-con: 20261218194142
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -5130,6 +5130,7 @@ politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_agregar
 politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_cambiar  UPDATE
 politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_quitar  DELETE
 politica  metropolitano_equipo_checklist  metropolitano_equipo_checklist_ver  SELECT
+politica  metropolitano_equipo_checklist  verificacion_en_dos_pasos  ALL  restrictiva
 politica  metropolitano_fp_controles  metropolitano_fp_controles_ver  SELECT
 politica  metropolitano_fp_enlaces  metropolitano_fp_enlaces_cambiar  UPDATE
 politica  metropolitano_fp_enlaces  metropolitano_fp_enlaces_crear  INSERT
@@ -5141,6 +5142,7 @@ politica  metropolitano_materiales  metropolitano_materiales_agregar  INSERT
 politica  metropolitano_materiales  metropolitano_materiales_cambiar  UPDATE
 politica  metropolitano_materiales  metropolitano_materiales_quitar  DELETE
 politica  metropolitano_materiales  metropolitano_materiales_ver  SELECT
+politica  metropolitano_materiales  verificacion_en_dos_pasos  ALL  restrictiva
 politica  metropolitano_menu  metropolitano_menu_ver  SELECT
 politica  metropolitano_menu_cocinas  metropolitano_menu_cocinas_ver  SELECT
 politica  metropolitano_movimientos  metropolitano_movimientos_agregar  INSERT
@@ -6558,6 +6560,8 @@ realtime  fourplayer_games
 realtime  game_rooms
 realtime  game_state
 realtime  insignias
+realtime  metropolitano_equipo_checklist
+realtime  metropolitano_materiales
 realtime  practice_games
 realtime  practice_sessions
 realtime  question_answers
