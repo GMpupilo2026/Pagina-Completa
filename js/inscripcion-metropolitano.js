@@ -973,7 +973,20 @@
       const lic = document.createElement("p"); lic.dataset.licencia = ""; lic.setAttribute("role", "status"); lic.className = "hidden";
       caja.insertBefore(lic, b);
       pedirLicencia(f.fideId);
+      pedirSinRecargo(f.fideId);
     }
+
+    /* ¿Va sin el recargo de la tardía? Administración pone en metropolitano_sin_recargo a quien se
+       apuntó a tiempo por otro lado (17/12/2026); la base cobra con la misma tabla. Ver «Sin recargo
+       para quien se apuntó a tiempo por otro lado» en docs/decisiones/cuentas-y-formularios.md. */
+    function pedirSinRecargo(id) {
+      if (!id || SIN_RECARGO.has(String(id))) return;
+      SIN_RECARGO.set(String(id), false);
+      Promise.resolve(window.sb.rpc("metropolitano_sin_recargo_es", { p_fide: String(id) })).then(({ data, error }) => {
+        SIN_RECARGO.set(String(id), !error && data === true);
+      }, () => SIN_RECARGO.delete(String(id))).then(() => recalcular());
+    }
+    yo.sinRecargo = () => !!(yo.elegido && !sinFide() && SIN_RECARGO.get(String(yo.elegido.fideId)));
 
     /* La licencia de la FCA de quien juega por Costa Rica (pedido del dueño, 1/12/2026):
        sin la licencia activa paga la de un torneo, ₡5 000 (art. 8.b del reglamento de la
@@ -1610,7 +1623,7 @@
         parqueo: parquea(), placa: parquea() ? placa() : null, placa2: parquea() ? placa2() || null : null, parqueo_dias: parqueoDias(),
         acepta_publicidad: c("acepta_publicidad").checked,
       };
-      const precio = R.precio({ rol, torneos: datos.torneos, metodo: metodo || "dolares", hoy, nacimiento: nac, titulo: datos.titulo, factura: quiereFactura(), exoneracion: pctExoneracion(),
+      const precio = R.precio({ rol, torneos: datos.torneos, metodo: metodo || "dolares", hoy, nacimiento: nac, sinRecargo: yo.sinRecargo(), titulo: datos.titulo, factura: quiereFactura(), exoneracion: pctExoneracion(),
         descuento: yo.codigo ? yo.codigo.porcentaje : 0, descuentoAplica: yo.codigo ? yo.codigo.aplica : null, descuentoPorcentajes: yo.codigo ? yo.codigo.porcentajes : null, descuentoTorneos: yo.codigo ? yo.codigo.torneos : null,
         parqueo: parquea() ? R.parqueoUsd(parqueoDias().length, PARQUEO.precio_crc_dia) : 0, parqueoDias: parqueoDias().length,
         parqueoCrc: parquea() ? parqueoDias().length * (Number(PARQUEO.precio_crc_dia) || 0) : 0, placa: parquea() ? placa() : "",
@@ -2078,6 +2091,7 @@
   }
 
   const LIC_ESTADO = new Map(); // ID FIDE → estado de su licencia de la FCA (pedirLicencia)
+  const SIN_RECARGO = new Map(); // ID FIDE → si va sin el recargo de la tardía (pedirSinRecargo)
 
   /* ===================== Los pasos ===================== */
   const PASOS = ["Quién se inscribe", "Torneos", "Viaje y estadía", "Pago y confirmar"];

@@ -1518,6 +1518,27 @@ lista de `js/paginas-admin.js`, zona Contenido). Verificador:
   función y comprueba que cada precio, fecha, tope y porcentaje sea el mismo de
   la página. Se rompió a propósito el precio del A y el tope de Elo solo en la
   página, y saltaron. Si la FCA cambia una cifra, se cambian las dos.
+- **Sin recargo para quien se apuntó a tiempo por otro lado** (pedido del
+  dueño, 17/12/2026: «habían inscrito pero no llenado el formulario», y luego
+  «poder modificarlo manualmente en caso de que pase de nuevo»). Los ID FIDE de
+  `public.metropolitano_sin_recargo` no pagan el 30 % de la tardía.
+  Administración los agrega y quita en `metropolitano-inscritos.html` («Sin
+  recargo por inscripción tardía»), que dice además si ya se inscribió y con
+  cuánto. La tabla no se escribe desde afuera: la escriben
+  `metropolitano_sin_recargo_poner()` y `_quitar()` (solo `soy_admin()`), y
+  la anota la bitácora. La base cobra con la tabla:
+  `interno.metropolitano_persona()` y `interno.metropolitano_torneos_cambio()`
+  (lo que se agrega y lo que se quita). El formulario pregunta
+  `metropolitano_sin_recargo_es(p_fide)` (abierta a `anon`, solo dice sí o
+  no de un ID, como `fca_licencia_estado`) al elegir el nombre en FIDE, y le
+  pasa `sinRecargo` a `precio()`. Va por ID FIDE porque es lo que identifica a
+  cada jugador y no se inscribe dos veces. **La lista vale para lo que se
+  inscribe después de agregar a alguien**: a quien ya se inscribió con el
+  recargo se le corrige el monto en tesorería («Corregir los datos del
+  cobro»); así se hizo con Juan Marvez (MET-0442) y Carlos Murillo (MET-0444),
+  con el motivo en `cobro_a_mano`. La primera versión (migración
+  20261218000147) tenía la lista escrita en la función y en la página; la
+  reemplazó la tabla (20261218001250) la misma noche.
 - **La persona valida su información en el gafete, antes de mandar.** «Revisar
   mi inscripción» esconde el formulario y enseña «Bienvenido/a al Torneo
   Metropolitano 2026» con su gafete (frente y dorso) y el resumen de todo lo

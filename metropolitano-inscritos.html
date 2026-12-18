@@ -123,6 +123,29 @@
                 </div>
             </section>
 
+            <!-- Sin el recargo de la tardía (17/12/2026): los ID FIDE de metropolitano_sin_recargo,
+                 que la base y el formulario miran al cobrar. -->
+            <section class="mt-10" aria-labelledby="sinrec-titulo">
+                <h2 id="sinrec-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">⏰</span> Sin recargo por inscripción tardía</h2>
+                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Para quien se apuntó a tiempo por otro lado y llena el formulario después del 16 de diciembre: con su ID FIDE en esta lista, la inscripción no le cobra el 30 % de recargo en los clásicos. Agrégalo <strong>antes</strong> de que llene el formulario; si ya lo llenó, corrige su monto en tesorería («Corregir los datos del cobro»).</p>
+                <form id="sinrec-form" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 flex flex-wrap items-end gap-3">
+                    <div><label for="sinrec-fide" class="block text-xs font-semibold mb-1">ID FIDE</label><input id="sinrec-fide" inputmode="numeric" maxlength="10" required class="w-32 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <div class="min-w-[12rem]"><label for="sinrec-nombre" class="block text-xs font-semibold mb-1">Nombre</label><input id="sinrec-nombre" maxlength="160" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <div class="grow min-w-[14rem]"><label for="sinrec-nota" class="block text-xs font-semibold mb-1">Por qué (queda anotado)</label><input id="sinrec-nota" maxlength="300" placeholder="Se inscribió con su club el 15/12" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <button type="submit" id="sinrec-agregar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Agregar sin recargo</button>
+                    <p id="sinrec-msg" class="w-full text-sm" role="status" aria-live="polite"></p>
+                </form>
+                <div class="overflow-x-auto bg-white dark:bg-brand-900 rounded-2xl shadow-md">
+                    <table class="w-full text-sm">
+                        <caption class="sr-only">ID FIDE sin recargo por inscripción tardía</caption>
+                        <thead class="text-left text-xs uppercase tracking-wide text-brand-500 dark:text-brand-300 border-b border-brand-200 dark:border-brand-700">
+                            <tr><th scope="col" class="p-3">ID FIDE</th><th scope="col" class="p-3">Nombre</th><th scope="col" class="p-3">Por qué</th><th scope="col" class="p-3">Inscripción</th><th scope="col" class="p-3"><span class="sr-only">Acciones</span></th></tr>
+                        </thead>
+                        <tbody id="sinrec-filas"></tbody>
+                    </table>
+                </div>
+            </section>
+
             <!-- El parqueo: si se ofrece, cuánto cuesta y cuántos espacios hay
                  (metropolitano_parqueo_configurar). Lleno, la inscripción deja de
                  ofrecerlo y la base no deja pasar ninguno más. -->

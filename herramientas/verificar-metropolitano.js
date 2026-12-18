@@ -54,6 +54,8 @@ igual("A + blitz en colones", pr({ torneos: ["A", "BLITZ"], metodo: "sinpe" }).c
 igual("B por PayPal", pr({ torneos: ["B"], metodo: "paypal" }).usd, 47.93);
 igual("recargo del 30 % el 17/12 solo en el clásico", pr({ torneos: ["B", "BLITZ"], metodo: "dolares", hoy: "2026-12-17" }).usd, 70.5);
 igual("sin recargo el 16/12", pr({ torneos: ["B"], metodo: "dolares", hoy: "2026-12-16" }).usd, 45);
+igual("sin recargo el 17/12 si su ID FIDE está en la lista (se apuntó a tiempo por otro lado)", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", hoy: "2026-12-17", sinRecargo: true }).usd, 87);
+igual("sin la lista sí lleva el recargo el 17/12", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", hoy: "2026-12-17", sinRecargo: false }).usd, 109.5);
 igual("senior: 10 % en el clásico, no en el blitz (PayPal)", pr({ torneos: ["B", "BLITZ"], metodo: "paypal", nacimiento: "1958-01-01" }).usd, 55.92);
 igual("senior por año: nacido el 31/12/1961 ya cuenta", pr({ torneos: ["B"], metodo: "dolares", nacimiento: "1961-12-31" }).usd, 40.5);
 igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimiento: "1962-01-01" }).usd, 45);
@@ -252,6 +254,26 @@ const definida = (re) => fs.readdirSync(MIG).filter((f) => f.endsWith(".sql")).s
 const ultimaPersona = definida(/create or replace function interno\.metropolitano_persona/);
 const ultimaInscribir = definida(/create or replace function public\.metropolitano_inscribir/);
 cierto("hay una migración que define interno.metropolitano_persona() y otra (o la misma) metropolitano_inscribir()", !!ultimaPersona && !!ultimaInscribir);
+// Los ID FIDE sin recargo (17/12/2026): la base cobra con la tabla que edita administración,
+// en la inscripción y al agregar un clásico (las dos fechas del cambio de torneos).
+{
+  const ultimaSin = definida(/create table public\.metropolitano_sin_recargo/);
+  cierto("hay una migración con la tabla de los ID FIDE sin recargo", !!ultimaSin);
+  if (ultimaSin) {
+    const sql = fs.readFileSync(path.join(MIG, ultimaSin), "utf8");
+    cierto("la inscripción no cobra el recargo a quien está en la tabla",
+      /v_recargo := hoy > date [^;]*and not exists \(select 1 from public\.metropolitano_sin_recargo s where s\.fide_id = v_fide\);/.test(sql), ultimaSin);
+    cierto("el cambio de torneos tampoco (lo que se agrega y lo que se quita)",
+      (sql.match(/and not exists \(select 1 from public\.metropolitano_sin_recargo s where s\.fide_id = v\.fide_id\)/g) || []).length === 2, ultimaSin);
+    cierto("la tabla solo la escriben las funciones (sin permisos de escritura) y la anota la bitácora",
+      /revoke insert, update, delete, truncate[^;]*on table public\.metropolitano_sin_recargo from authenticated/.test(sql)
+      && /revoke all on table public\.metropolitano_sin_recargo from anon/.test(sql) && /on public\.metropolitano_sin_recargo\s+for each row execute function interno\.auditar/.test(sql), ultimaSin);
+    cierto("poner y quitar: solo administración, sin execute para anon",
+      /revoke execute on function public\.metropolitano_sin_recargo_poner\(text, text, text\) from public, anon/.test(sql)
+      && /revoke execute on function public\.metropolitano_sin_recargo_quitar\(text\) from public, anon/.test(sql)
+      && (sql.match(/if not coalesce\(\(select public\.soy_admin\(\)\), false\) then/g) || []).length === 2, ultimaSin);
+  }
+}
 if (ultimaPersona && ultimaInscribir) {
   const sqlP = fs.readFileSync(path.join(MIG, ultimaPersona), "utf8");
   const cuerpo = sqlP.slice(sqlP.indexOf("create or replace function interno.metropolitano_persona"), sqlP.indexOf("create or replace function public.metropolitano_inscribir") > 0 ? sqlP.indexOf("create or replace function public.metropolitano_inscribir") : undefined);
@@ -387,6 +409,9 @@ const FILAS_FIDE = [
       anotado.licencias = [];
       await p.route("**/rest/v1/rpc/fca_licencia_estado", (r) => { const b = JSON.parse(r.request().postData()); anotado.licencias.push(b);
         r.fulfill({ contentType: "application/json", body: JSON.stringify({ fecha: "2026-12-01", estado: { "6400555": "sin", "6400777": "sin" }[b.p_fide] || "con" }) }); });
+      // ¿Va sin recargo? (metropolitano_sin_recargo_es): nadie de las pruebas, pero se anota a quién se preguntó.
+      anotado.sinRecargo = [];
+      await p.route("**/rest/v1/rpc/metropolitano_sin_recargo_es", (r) => { anotado.sinRecargo.push(JSON.parse(r.request().postData())); r.fulfill({ contentType: "application/json", body: "false" }); });
       await p.route("**/storage/v1/object/**", (r) => { anotado.subidos.push(decodeURIComponent(new URL(r.request().url()).pathname)); r.fulfill({ contentType: "application/json", body: '{"Key":"x"}' }); });
       // Dónde se queda la gente (metropolitano_embudo_anotar): se anota aquí, nunca en la base real.
       anotado.embudo = [];
@@ -454,6 +479,8 @@ const FILAS_FIDE = [
     cierto("a la jugadora de CRC se le pregunta a la base la licencia de la FCA por su ID FIDE (solo el número), dice que está activa y no se le cobra",
       JSON.stringify(anotado.licencias[0]) === JSON.stringify({ p_fide: "6400000" }) && /Licencia FCA activa/.test(await t1.locator("[data-licencia]").textContent())
       && await t1.locator("[data-licencia]").isVisible() && (await t1.locator("[data-licencia]").getAttribute("data-cobra")) === "no", JSON.stringify(anotado.licencias));
+    cierto("y se le pregunta a la base si va sin el recargo de la tardía, por su ID FIDE",
+      anotado.sinRecargo.some((b) => JSON.stringify(b) === JSON.stringify({ p_fide: "6400000" })), JSON.stringify(anotado.sinRecargo));
     await llenar(t1, { nacimiento: "2010-05-02" });
     cierto("avisa si la fecha no cuadra con el año de FIDE", /2013/.test(await t1.locator("[data-aviso-nac]").textContent()));
     await llenar(t1, { nacimiento: "2013-05-02" });
@@ -2390,6 +2417,14 @@ const FILAS_FIDE = [
         aplica: ["inscripcion", "alimentacion", "parqueo"].filter((k) => k in pcs), creado: "2026-11-04T17:00:00Z", anulado: false, usado_por: null, usado_en: null }];
       codigosLista = nuevos.concat(codigosLista);
       r.fulfill({ contentType: "application/json", body: JSON.stringify(nuevos) }); });
+    let sinRecLista = [{ fide_id: fila.fide_id, nombre: "Ana Mora", nota: "Se inscribió con su <b>club</b>", creado: "2026-12-17T20:00:00Z" }];
+    let sinRecPuesto = null, sinRecQuitado = null;
+    await a.route("**/rest/v1/metropolitano_sin_recargo**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(sinRecLista) }));
+    await a.route("**/rest/v1/rpc/metropolitano_sin_recargo_poner", (r) => { sinRecPuesto = JSON.parse(r.request().postData());
+      const n = { fide_id: sinRecPuesto.p_fide, nombre: sinRecPuesto.p_nombre, nota: sinRecPuesto.p_nota, creado: "2026-12-17T21:00:00Z" };
+      sinRecLista = [n].concat(sinRecLista); r.fulfill({ contentType: "application/json", body: JSON.stringify(n) }); });
+    await a.route("**/rest/v1/rpc/metropolitano_sin_recargo_quitar", (r) => { sinRecQuitado = JSON.parse(r.request().postData());
+      sinRecLista = sinRecLista.filter((x) => x.fide_id !== sinRecQuitado.p_fide); r.fulfill({ status: 204, body: "" }); });
     let driveEnviado = false;
     await a.route("**/functions/v1/metropolitano-drive", (r) => { const b = JSON.parse(r.request().postData());
       if (b.accion === "enviar") driveEnviado = true;
@@ -2670,6 +2705,24 @@ const FILAS_FIDE = [
     igual("generar códigos llama a la base con el porcentaje de cada cosa, cuántos y la nota", creados, { p_porcentajes: { inscripcion: 30, parqueo: 100 }, p_cantidad: 3, p_nota: "Torneo de navidad" });
     cierto("y la lista dice cuánto descuenta cada código en cada cosa", /Inscripción 30 % · Parqueo 100 % \(gratis\)/.test(await a.textContent("#codigos-filas")) && /Inscripción 100 % \(gratis\)/.test(await a.textContent("#codigos-filas")), await a.textContent("#codigos-filas"));
     cierto("y el nuevo sale libre, con su botón de anular", /Libre: sin usar/.test(await a.textContent("#codigos-filas")) && (await a.locator("#codigos-filas button:has-text('Anular')").count()) === 1);
+    // Sin recargo por inscripción tardía (17/12/2026): la lista dice si ya se inscribió, y se agrega y se quita.
+    await a.waitForFunction(() => /Ana Mora/.test(document.getElementById("sinrec-filas").textContent));
+    cierto("la lista sin recargo dice quién ya se inscribió, con su código y su monto, y la nota va como texto",
+      /MET-0012 · \$87\.00/.test(await a.textContent("#sinrec-filas")) && /<b>club<\/b>/.test(await a.textContent("#sinrec-filas")), await a.textContent("#sinrec-filas"));
+    await a.fill("#sinrec-fide", "12a");
+    await a.click("#sinrec-agregar");
+    cierto("un ID FIDE que no son números no se manda", sinRecPuesto === null && /de 4 a 10 números/.test(await a.textContent("#sinrec-msg")));
+    await a.fill("#sinrec-fide", "6503365");
+    await a.fill("#sinrec-nombre", "Jesús Moreno");
+    await a.fill("#sinrec-nota", "Se inscribió con su club el 15/12");
+    await a.click("#sinrec-agregar");
+    await a.waitForFunction(() => /6503365/.test(document.getElementById("sinrec-filas").textContent));
+    igual("agregar llama a la base con el ID FIDE, el nombre y la nota", sinRecPuesto, { p_fide: "6503365", p_nombre: "Jesús Moreno", p_nota: "Se inscribió con su club el 15/12" });
+    cierto("y quien no se ha inscrito sale así", /Todavía no se inscribe/.test(await a.textContent("#sinrec-filas")));
+    await a.click("#sinrec-filas button[aria-label='Quitar de la lista sin recargo el ID FIDE 6503365']");
+    await a.click("dialog.avisos-dialogo button:has-text('Quitar de la lista')");
+    await a.waitForFunction(() => !/6503365/.test(document.getElementById("sinrec-filas").textContent));
+    igual("quitar pide confirmación y llama a la base con el ID FIDE", sinRecQuitado, { p_fide: "6503365" });
     await a.selectOption("#filas select", "verificado");
     await a.click("#filas button:has-text('Guardar')");
     await a.waitForFunction(() => /Verificado/.test(document.querySelector("#filas td:last-child span").textContent));

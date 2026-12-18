@@ -228,7 +228,8 @@
       if (!T) continue;
       let monto = metodo === "paypal" ? T.paypal : T.usd;
       const notas = [];
-      if (T.clasico && est.recargo) { monto = monto * (1 + RECARGO); notas.push("+30 % por inscripción tardía"); }
+      // `sinRecargo`: su ID FIDE está en metropolitano_sin_recargo (se apuntó a tiempo por otro lado; 17/12/2026).
+      if (T.clasico && est.recargo && !o.sinRecargo) { monto = monto * (1 + RECARGO); notas.push("+30 % por inscripción tardía"); }
       if (T.clasico && senior) { monto = monto * (1 - DESCUENTO_SENIOR); notas.push("−10 % senior"); }
       if (titulado) { monto = 0; notas.push("gratis por título " + String(o.titulo).toUpperCase()); }
       monto = redondear(monto);
