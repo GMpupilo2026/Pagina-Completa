@@ -266,3 +266,14 @@ html.mo-widget .metro-org .mo-vistas, html.mo-widget .metro-org .mo-ritmo, html.
 .mo-check-casilla { width: 1.25rem; height: 1.25rem; flex-shrink: 0; accent-color: var(--mo-barra); cursor: pointer; }
 .mo-check-texto { flex: 1; min-width: 12rem; cursor: pointer; }
 .mo-check-casilla:focus-visible { outline: 3px solid var(--mo-barra); outline-offset: 2px; }
+
+/* Quién ayuda con los materiales (metropolitano-materiales.html). */
+.metro-org #ayudantes { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .6rem; }
+.metro-org .mo-ayudante { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding-bottom: .6rem; border-bottom: 1px solid var(--mo-line); }
+.metro-org .mo-ayudante-datos { border: 2px solid var(--mo-ok); background: var(--mo-ok-bg); border-radius: .6rem; padding: .9rem 1rem; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.metro-org .mo-ayudante-datos:focus-visible { outline: 3px solid var(--mo-barra); outline-offset: 2px; }
+.metro-org .mo-ayudante-dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem 1rem; margin: 0; }
+.metro-org .mo-ayudante-dl dt { color: var(--mo-muted); }
+.metro-org .mo-ayudante-dl dd { margin: 0; }
+.metro-org .mo-clave { font-family: ui-monospace, Consolas, monospace; font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
+.metro-org .mo-ayudante-texto { width: 100%; font-size: .85rem; resize: vertical; }

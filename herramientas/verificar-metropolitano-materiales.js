@@ -14,6 +14,11 @@
  *   3. La página del equipo, en un navegador, con la base doblada.
  *   4. La vista de solo mirar, con la red doblada.
  *
+ * Y los ayudantes (18/12/2026): quien no es del equipo y lleva la lista. En la
+ * base, que solo marquen y anoten por funciones de una columna; en la página,
+ * que no vean agregar ni quitar, y que quien coordina cree su usuario y vea la
+ * contraseña una vez.
+ *
  * Ver «Los materiales del Metropolitano» en docs/decisiones/cuentas-y-formularios.md.
  *
  * Uso:  node herramientas/verificar-todo.js metropolitano-materiales
@@ -32,6 +37,8 @@ const TOKEN = "ab".repeat(32);
 const KARINA = "00000000-0000-4000-8000-00000000000a";
 const ADMIN = "00000000-0000-4000-8000-00000000000b";
 const AJENO = "00000000-0000-4000-8000-00000000000c";
+const AYUDA = "00000000-0000-4000-8000-00000000000d";
+const MIGRACION_AYUDANTES = fs.readdirSync(path.join(__dirname, "..", "supabase/migraciones")).find((f) => /_metropolitano_materiales_ayudantes\.sql$/.test(f));
 const XSS = "Banderas <img src=x onerror=\"window.__inyectado=1\">";
 
 let fallos = 0;
@@ -78,6 +85,41 @@ function laBase() {
     "y los datos las traen, sin abrirle nada nuevo a nadie");
 }
 
+function losAyudantes() {
+  console.log("\n=== Los ayudantes, en la base ===");
+  const sql = MIGRACION_AYUDANTES ? fs.readFileSync(path.join(RAIZ, "supabase/migraciones", MIGRACION_AYUDANTES), "utf8") : "";
+  ok(!!sql, "está la migración de los ayudantes", MIGRACION_AYUDANTES);
+  const cuerpo = (n) => { const a = sql.indexOf("function " + n + "("); return a < 0 ? "" : sql.slice(a, sql.indexOf("$$;", a)); };
+  ok(/alter table public\.metropolitano_materiales_ayudantes enable row level security/.test(sql) && /revoke all on public\.metropolitano_materiales_ayudantes from public, anon, authenticated/.test(sql)
+    && !/create policy \w+ on public\.metropolitano_materiales_ayudantes/.test(sql), "la lista de ayudantes: RLS, ningún permiso, ninguna política");
+  ok(/create trigger auditar after insert or update or delete on public\.metropolitano_materiales_ayudantes[^;]*interno\.auditar\(\)/.test(sql)
+    && /"metropolitano_materiales_ayudantes"/.test(fs.readFileSync(path.join(RAIZ, "herramientas/verificar-auditoria.js"), "utf8")), "reparte un permiso: auditoría y VIGILADAS");
+  const pols = [...sql.matchAll(/create policy (\w+) on public\.(\w+)\s+for (\w+)[^;]*;/g)];
+  ok(pols.length === 1 && pols[0][2] === "metropolitano_equipo_checklist" && pols[0][3] === "select" && /\(select interno\.metropolitano_materiales_ayuda\(\)\)/.test(pols[0][0]),
+    "a los ayudantes solo se les abre VER la checklist; escribir directo sigue siendo del equipo", pols.map((p) => p[1] + ":" + p[3]).join());
+  ok(!/on public\.metropolitano_materiales\s+for/.test(sql) && !/grant [^;]* on public\.metropolitano_materiales\b/.test(sql), "las políticas de la lista de materiales no se tocan");
+  const marcar = cuerpo("public.metropolitano_materiales_marcar"), hay = cuerpo("public.metropolitano_materiales_hay");
+  ok(/coalesce\(\(select interno\.metropolitano_materiales_ayuda\(\)\), false\)/.test(marcar) && /update public\.metropolitano_equipo_checklist set listo = p_listo where id = p_id/.test(marcar),
+    "marcar: quien ayuda, y solo la columna «listo»");
+  ok(/coalesce\(\(select interno\.metropolitano_materiales_ayuda\(\)\), false\)/.test(hay) && /update public\.metropolitano_materiales set tenemos = p_tenemos where id = p_id/.test(hay) && /not between 0 and 100000/.test(hay),
+    "anotar: quien ayuda, solo «tenemos», de 0 a 100 000");
+  for (const f of ["metropolitano_materiales_ayudante_agregar", "metropolitano_materiales_ayudante_quitar", "metropolitano_materiales_ayudantes_ver"]) {
+    ok(new RegExp("revoke execute on function public\\." + f + "\\([^)]*\\) from public, anon").test(sql) && /coalesce\(\(select interno\.metropolitano_coordina\(\)\), false\)/.test(cuerpo("public." + f)),
+      f + "(): solo quien coordina, con el permiso envuelto en coalesce");
+  }
+  const eq = cuerpo("public.metropolitano_materiales_equipo");
+  ok(/metropolitano_materiales_ayuda\(\)/.test(eq) && /'edita', coalesce\(\(select interno\.metropolitano_en_equipo\(\)\), false\)/.test(eq), "la página abre para quien ayuda y dice si edita (solo el equipo)");
+  ok(!/to anon/.test(sql), "nada nuevo para quien no tiene sesión");
+  const ef = fs.readFileSync(path.join(RAIZ, "supabase/functions/metropolitano-materiales-usuario/index.ts"), "utf8");
+  ok(/callerClient\.rpc\("metropolitano_materiales_equipo"\)/.test(ef) && /yo\.coordina !== true/.test(ef) && ef.indexOf("coordina !== true") < ef.indexOf("createClient(SUPABASE_URL, SERVICE_ROLE_KEY);"),
+    "la Edge Function pregunta si coordina con la sesión de quien llama, antes de usar la clave de servicio sola");
+  ok(/callerClient\.rpc\("metropolitano_materiales_ayudante_agregar"/.test(ef) && /deleteUser\(creada\.user\.id\)/.test(ef), "agrega con la sesión de quien coordina y, si no puede, borra la cuenta recién creada");
+  ok(/usuarioLibre\(/.test(ef) && /crearConContrasena\(adminClient, usuario, clave, nombre, true\)/.test(ef), "usuario sin correo con desempate y contraseña provisional (al entrar pide cambiarla)");
+  ok(/equipo \|\| perfil\.is_admin \|\| !esCorreoInterno\(perfil\.email\)/.test(ef), "una contraseña nueva solo a un ayudante sin correo, nunca a alguien del equipo ni de administración");
+  ok(/"metropolitano-materiales-usuario": \["usuario-alumno\.ts"\]/.test(fs.readFileSync(path.join(RAIZ, "herramientas/funciones-armar.js"), "utf8"))
+    && /^metropolitano-materiales-usuario\s+true\s/m.test(fs.readFileSync(path.join(RAIZ, "supabase/esquema/funciones-desplegadas.txt"), "utf8")), "está en el armado y en las desplegadas, con verify_jwt");
+}
+
 function laCuenta() {
   console.log("\n=== La cuenta ===");
   const R = require(path.join(RAIZ, "js/metropolitano-reglas.js"));
@@ -106,6 +148,10 @@ function cliente(yo) {
   return `(() => {
   const YO = ${JSON.stringify(yo)};
   const equipo = { "${KARINA}": false };
+  const ayudantes = [{ persona_id: "${AYUDA}", nombre: "Ana Mora", usuario: "ana.mora", agregado_en: new Date().toISOString(), entro: true }];
+  const ayuda = (id) => enEquipo(id) || ayudantes.some((a) => a.persona_id === id);
+  const checklist = [{ id: 1, nombre: "Impresora", cantidad: null, listo: false, orden: 10 }, { id: 2, nombre: "Tabletas", cantidad: "4", listo: true, orden: 20 }];
+  window.__invocar = [];
   const admin = (id) => id === "${ADMIN}";
   const enEquipo = (id) => admin(id) || id in equipo;
   const coordina = (id) => admin(id) || equipo[id] === true;
@@ -121,19 +167,49 @@ function cliente(yo) {
   const bien = (d) => Promise.resolve({ data: d, error: null });
   const funciones = {
     metropolitano_materiales_equipo() {
-      if (!enEquipo(YO)) return bien({ ok: false });
-      return bien({ ok: true, coordina: coordina(YO), al_dia: new Date().toISOString(), inscritos: { A: 40, B: 61, U14: 22, BLITZ: 90 }, materiales: materiales.slice().sort((a, b) => a.orden - b.orden || a.id - b.id) });
+      if (!ayuda(YO)) return bien({ ok: false });
+      return bien({ ok: true, edita: enEquipo(YO), coordina: coordina(YO), al_dia: new Date().toISOString(), inscritos: { A: 40, B: 61, U14: 22, BLITZ: 90 }, materiales: materiales.slice().sort((a, b) => a.orden - b.orden || a.id - b.id) });
     },
     metropolitano_materiales_enlaces_ver() { return bien(coordina(YO) ? enlaces : []); },
     metropolitano_materiales_enlace_crear({ p_para }) {
       if (!coordina(YO)) return mal("Solo quien coordina comparte los materiales del Metropolitano.");
       const token = "${TOKEN}"; enlaces.push({ token, para: p_para, creado: new Date().toISOString(), visitas: 0 }); return bien(token);
     },
+    metropolitano_materiales_marcar({ p_id, p_listo }) {
+      if (!ayuda(YO)) return mal("Solo quien ayuda con los materiales del Metropolitano marca la lista.");
+      checklist.filter((c) => c.id === p_id).forEach((c) => { c.listo = p_listo; }); return bien(null);
+    },
+    metropolitano_materiales_hay({ p_id, p_tenemos }) {
+      if (!ayuda(YO)) return mal("Solo quien ayuda con los materiales del Metropolitano anota cuántos hay.");
+      materiales.filter((m) => m.id === p_id).forEach((m) => { m.tenemos = p_tenemos; }); return bien(null);
+    },
+    metropolitano_materiales_ayudantes_ver() { return coordina(YO) ? bien(ayudantes.slice()) : mal("solo quien coordina"); },
+    metropolitano_materiales_ayudante_quitar({ p_persona }) {
+      if (!coordina(YO)) return mal("Solo quien coordina quita ayudantes de los materiales.");
+      const i = ayudantes.findIndex((a) => a.persona_id === p_persona); if (i >= 0) ayudantes.splice(i, 1); return bien(null);
+    },
     metropolitano_materiales_enlace_apagar({ p_token }) { const i = enlaces.findIndex((e) => e.token === p_token); if (i >= 0) enlaces.splice(i, 1); return bien(null); },
   };
   // El doble apunta los filtros y los resuelve al final (como PostgREST).
   function tabla(nombre) {
     const q = { op: null, fila: null, filtros: [] };
+    if (nombre === "metropolitano_equipo_checklist") {
+      // Leer: el equipo y quien ayuda (la política de ver). Escribir directo: solo el equipo.
+      const c = {
+        select() { q.op = "select"; return c; }, order() { return c; },
+        insert(f) { q.op = "insert"; q.fila = f; return c; }, update(f) { q.op = "update"; q.fila = f; return c; }, delete() { q.op = "delete"; return c; },
+        eq(k, v) { q.filtros.push([k, v]); return c; },
+        then(res, rej) {
+          window.__llamadas.push({ tabla: nombre, op: q.op, fila: q.fila, filtros: q.filtros });
+          if (q.op === "select") return bien(ayuda(YO) ? checklist.map((x) => Object.assign({}, x)) : []).then(res, rej);
+          if (!enEquipo(YO)) return mal("new row violates row-level security policy").then(res, rej);
+          if (q.op === "insert") checklist.push(Object.assign({ id: nid++, listo: false }, q.fila));
+          if (q.op === "delete") for (let i = checklist.length - 1; i >= 0; i--) if (q.filtros.every(([k, v]) => checklist[i][k] === v)) checklist.splice(i, 1);
+          return bien(null).then(res, rej);
+        },
+      };
+      return c;
+    }
     const b = {
       insert(f) { q.op = "insert"; q.fila = f; return b; },
       update(f) { q.op = "update"; q.fila = f; return b; },
@@ -156,6 +232,19 @@ function cliente(yo) {
     auth: { getSession: async () => ({ data: { session: YO ? { user: { id: YO } } : null } }), getUser: async () => ({ data: { user: YO ? { id: YO } : null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
     rpc(fn, args) { window.__llamadas.push({ rpc: fn, args }); return funciones[fn] ? funciones[fn](args || {}) : bien(null); },
     from: tabla,
+    functions: {
+      async invoke(fn, { body }) {
+        window.__invocar.push({ fn, body });
+        if (!coordina(YO)) return { data: { error: "Solo quien coordina el Metropolitano crea usuarios de los materiales" }, error: null };
+        if (body.accion === "crear") {
+          const id = "00000000-0000-4000-8000-0000000000" + String(nid++).padStart(2, "0");
+          ayudantes.push({ persona_id: id, nombre: body.nombre, usuario: "luis.vargas", agregado_en: new Date().toISOString(), entro: false });
+          return { data: { ok: true, nombre: body.nombre, usuario: "luis.vargas", clave: "torre-alfil-4821" }, error: null };
+        }
+        if (body.accion === "clave") return { data: { ok: true, nombre: "Ana Mora", usuario: "ana.mora", clave: "dama-jaque-0007" }, error: null };
+        return { data: { error: "No sé qué hacer con eso" }, error: null };
+      },
+    },
     channel() { const c = { on: () => c, subscribe: () => c, unsubscribe() {} }; return c; },
     removeChannel() {},
   };
@@ -281,6 +370,81 @@ async function laPaginaDelEquipo(browser) {
   await x.ctx.close();
 }
 
+async function losAyudantesEnLaPagina(browser) {
+  console.log("\n=== Los ayudantes, en la página ===");
+  let x = await abrirEquipo(browser, AYUDA);
+  let page = x.page;
+  ok(await vis(page, "#app"), "quien ayuda (sin ser del equipo) ve la página");
+  ok(!(await vis(page, "#nuevo")) && !(await vis(page, "#form-checklist")) && !(await vis(page, "#compartir")) && !(await vis(page, "#quien-ayuda")),
+    "no ve «Agregar un material», ni agregar a la lista, ni compartir, ni quién ayuda");
+  ok((await page.$$('#tabla button[aria-label^="Editar"], #tabla button[aria-label^="Quitar"], #checklist-lista button')).length === 0, "ni un «Editar» ni un «Quitar»");
+  ok(/Agregar o quitar cosas de la lista lo hace el equipo/.test(await page.textContent("#checklist-ayuda")), "y se le dice qué puede hacer");
+  ok(!(await page.$("#metro-paginas")), "ni la barra de las otras páginas del Metropolitano (le saldría el candado en todas)");
+  ok((await page.textContent("#checklist-cuenta")).trim() === "1 de 2 listas", "ve la checklist del equipo: 1 de 2", await page.textContent("#checklist-cuenta"));
+  await page.check("#chk-1");
+  await page.waitForTimeout(200);
+  let ll = await page.evaluate("window.__llamadas");
+  ok(ll.some((l) => l.rpc === "metropolitano_materiales_marcar" && l.args.p_id === 1 && l.args.p_listo === true) && !ll.some((l) => l.tabla === "metropolitano_equipo_checklist" && l.op === "update"),
+    "marcar va por la función (solo «listo»), no a la tabla");
+  ok((await page.textContent("#checklist-cuenta")).trim() === "2 de 2 listas" && /Listo: «Impresora»/.test(await page.textContent("#estado")), "y queda marcado, dicho");
+  await page.click('button[aria-label="Anotar cuántos Sillas hay"]');
+  await page.waitForTimeout(150);
+  const campo = await page.$(".avisos-dialogo input, dialog input");
+  ok(!!campo, "«Anotar cuántos hay» pregunta el número en la página, no con prompt()");
+  if (campo) { await campo.fill("100"); await page.click('button:has-text("Guardar")'); }
+  await page.waitForTimeout(250);
+  ll = await page.evaluate("window.__llamadas");
+  ok(ll.some((l) => l.rpc === "metropolitano_materiales_hay" && l.args.p_id === 2 && l.args.p_tenemos === 100) && !ll.some((l) => l.tabla === "metropolitano_materiales"),
+    "anotar va por la función (solo «tenemos»), no a la tabla");
+  const t = await filas(page);
+  ok(t[1][3] === "100" && /Faltan 28/.test(t[1][4]), "y la tabla lo pone al día: hay 100 sillas, faltan 28", JSON.stringify(t[1]));
+  ok(!x.errores.length, "sin errores de JavaScript", x.errores.join(" | "));
+  if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, "metropolitano-materiales-ayudante.png"), fullPage: true });
+  await x.ctx.close();
+
+  x = await abrirEquipo(browser, KARINA);
+  ok(!(await vis(x.page, "#quien-ayuda")) && (await x.page.$$('#checklist-lista button[aria-label^="Quitar"]')).length === 2, "Karina (equipo, no coordina): quita de la checklist pero no crea usuarios");
+  await x.ctx.close();
+
+  x = await abrirEquipo(browser, ADMIN);
+  page = x.page;
+  ok(await vis(page, "#quien-ayuda"), "quien coordina ve «Quién ayuda con los materiales»");
+  ok(/Ana Mora/.test(await page.textContent("#ayudantes")) && /Usuario: ana\.mora · ya entró/.test(await page.textContent("#ayudantes")), "con cada ayudante, su usuario y si ya entró");
+  await page.fill("#ayudante-nombre", "Luis");
+  await page.click("#ayudante-crear");
+  ok(/nombre y el apellido/.test(await page.textContent("#ayudante-msg")) && !(await page.evaluate("window.__invocar.length")), "sin apellido no se crea y se dice por qué");
+  await page.fill("#ayudante-nombre", "  Luis   <b>Vargas</b> ");
+  await page.click("#ayudante-crear");
+  await page.waitForTimeout(250);
+  const inv = (await page.evaluate("window.__invocar"))[0];
+  ok(inv && inv.fn === "metropolitano-materiales-usuario" && inv.body.accion === "crear" && inv.body.nombre === "Luis <b>Vargas</b>", "llama a la Edge Function con el nombre limpio de espacios", JSON.stringify(inv));
+  ok(await vis(page, "#ayudante-datos") && /luis\.vargas/.test(await page.textContent("#ayudante-datos")) && /torre-alfil-4821/.test(await page.textContent("#ayudante-datos")) && !(await page.$("#ayudante-datos b")),
+    "muestra el usuario y la contraseña (el nombre, como texto)");
+  const msg = await page.inputValue("#ayudante-texto");
+  ok(/metropolitano-materiales\.html/.test(msg) && /Usuario: luis\.vargas/.test(msg) && /Contraseña: torre-alfil-4821/.test(msg), "y el mensaje para mandarle, con la página, el usuario y la contraseña", msg);
+  ok(/Luis <b>Vargas<\/b>/.test(await page.textContent("#ayudantes")) && (await page.inputValue("#ayudante-nombre")) === "", "queda en la lista y el campo se vacía");
+  await page.click('button[aria-label="Nueva contraseña para Ana Mora"]');
+  await page.waitForTimeout(150);
+  await page.click('button:has-text("Ponerle otra contraseña")');
+  await page.waitForTimeout(250);
+  ok(/dama-jaque-0007/.test(await page.textContent("#ayudante-datos")) && (await page.evaluate("window.__invocar"))[1].body.accion === "clave", "«Nueva contraseña» pregunta antes y muestra la nueva");
+  await page.click('button[aria-label="Quitar a Ana Mora"]');
+  await page.waitForTimeout(150);
+  await page.click('button:has-text("Quitar a Ana Mora")');
+  await page.waitForTimeout(250);
+  ok(!/Ana Mora/.test(await page.textContent("#ayudantes")), "y se quita de a uno, con confirmación");
+  const colores = await page.$eval("#ayudante-datos", (n) => [getComputedStyle(n).color, getComputedStyle(n).backgroundColor]);
+  ok(colores[0] !== colores[1], "el recuadro de la contraseña se lee", colores.join(" / "));
+  ok(!x.errores.length, "sin errores de JavaScript", x.errores.join(" | "));
+  if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, "metropolitano-materiales-coordina.png"), fullPage: true });
+  await x.ctx.close();
+
+  x = await abrirEquipo(browser, AYUDA, { width: 375, height: 800 });
+  const ancho = await x.page.evaluate(() => document.documentElement.scrollWidth);
+  ok(ancho <= 375, "en el celular de quien ayuda no desborda (" + ancho + " px)");
+  await x.ctx.close();
+}
+
 const DATOS = () => ({
   ok: true, para: "Estadio <b>Nacional</b>", al_dia: new Date().toISOString(), inscritos: { A: 40, B: 61, U14: 22, BLITZ: 90 },
   materiales: [{ id: 1, nombre: "Tableros", detalle: null, calculo: "por_mesa", por_mesa: 2, cantidad: 0, repuesto: 5, tenemos: 10, orden: 30 }],
@@ -351,10 +515,11 @@ async function laVista(browser) {
 
 (async () => {
   laBase();
+  losAyudantes();
   laCuenta();
   if (process.argv.includes("--sin-navegador")) { console.log(fallos ? "\n✗ " + fallos + " fallo(s)" : "\n✓ todo bien (sin navegador)"); process.exit(fallos ? 1 : 0); }
   const browser = await chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined });
-  try { await laPaginaDelEquipo(browser); await laVista(browser); } catch (e) { mal("la prueba se cayó", e.stack); }
+  try { await laPaginaDelEquipo(browser); await losAyudantesEnLaPagina(browser); await laVista(browser); } catch (e) { mal("la prueba se cayó", e.stack); }
   await browser.close();
   console.log(fallos ? "\n✗ " + fallos + " fallo(s)" : "\n✓ todo bien");
   process.exit(fallos ? 1 : 0);

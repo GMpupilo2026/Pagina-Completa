@@ -52,6 +52,8 @@ const VIGILADAS = [
   "metropolitano_pareo_enlaces",
   // Los enlaces de solo mirar los materiales (metropolitano-materiales.html).
   "metropolitano_materiales_enlaces",
+  // Quién ayuda con los materiales sin ser del equipo (metropolitano-materiales.html).
+  "metropolitano_materiales_ayudantes",
   // A qué profesor se le asigna un grupo de un proyecto (y con eso, sus planes).
   "proyecto_grupos",
   "acceso_config", "paquetes_acceso", "paquete_alumnos", "pruebas_gratis", "cuentas_temporales",

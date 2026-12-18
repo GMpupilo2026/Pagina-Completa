@@ -27,7 +27,7 @@
         <div class="mo-candado">
             <div>
                 <p class="text-5xl mb-3" aria-hidden="true">🔒</p>
-                <p>Esta página es del equipo organizador del Torneo Metropolitano 2026. Si te toca ayudar a organizarlo, pídele a la administración que te agregue al equipo.</p>
+                <p>Esta página es del equipo organizador del Torneo Metropolitano 2026. Si te toca ayudar a organizarlo, pídele a quien coordina que te cree un usuario.</p>
                 <a href="clases.html" class="mo-enlace inline-block mt-4">← Volver a la Academia</a>
             </div>
         </div>
@@ -89,7 +89,7 @@
 
             <section id="checklist-equipo" class="mo-panel" aria-labelledby="checklist-titulo">
                 <h2 id="checklist-titulo">Lo que lleva el equipo al torneo</h2>
-                <p class="mo-persona-dato mb-2">Lo que el equipo lleva de la casa. Quien del equipo lo tenga listo lo marca.</p>
+                <p id="checklist-ayuda" class="mo-persona-dato mb-2">Lo que el equipo lleva de la casa. Quien lo tenga listo lo marca.</p>
                 <p id="checklist-cuenta" class="mo-persona-nombre mb-2" aria-live="polite"></p>
                 <ul id="checklist-lista" class="mo-checklist"></ul>
                 <form id="form-checklist" class="mo-form">
@@ -98,6 +98,19 @@
                     <label class="mo-campo" for="chk-cantidad"><span>Cuántos (opcional)</span>
                         <input id="chk-cantidad" class="mo-caja" maxlength="40" placeholder="Por ejemplo: 4"></label>
                     <button type="submit" class="mo-primario">Agregar a la lista</button>
+                </form>
+            </section>
+
+            <section id="quien-ayuda" class="mo-panel hidden" aria-labelledby="quien-ayuda-titulo">
+                <h2 id="quien-ayuda-titulo">Quién ayuda con los materiales</h2>
+                <p class="mo-persona-dato mb-2">Un usuario para quien lleva el control de la lista sin ser del equipo organizador: ve esta página, marca lo que está listo y anota cuántos hay de cada material. No ve la organización, el albergue ni la tesorería, y no puede agregar ni quitar materiales. No necesita correo: entra con su usuario y la contraseña que le des.</p>
+                <ul id="ayudantes"></ul>
+                <div id="ayudante-datos" class="mo-ayudante-datos hidden" tabindex="-1" role="status"></div>
+                <form id="form-ayudante" class="mo-form" novalidate>
+                    <label class="mo-campo" for="ayudante-nombre"><span>Nombre y apellido</span>
+                        <input id="ayudante-nombre" class="mo-caja" maxlength="100" required autocomplete="off" placeholder="Por ejemplo: Ana Mora Solís"></label>
+                    <p id="ayudante-msg" class="mo-det" role="alert"></p>
+                    <button type="submit" id="ayudante-crear" class="mo-primario">Crear el usuario</button>
                 </form>
             </section>
 
