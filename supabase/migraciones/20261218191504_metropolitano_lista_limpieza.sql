@@ -33,7 +33,16 @@ insert into public.metropolitano_equipo_checklist (nombre, cantidad, orden, list
   ('Escobas', null, 10, 'limpieza'),
   ('Detergente', null, 20, 'limpieza'),
   ('Papel higiénico', null, 30, 'limpieza'),
-  ('Trapeador', null, 40, 'limpieza');
+  ('Trapeador', null, 40, 'limpieza'),
+  -- Sugeridas por Claude y aceptadas por el dueño el mismo día.
+  ('Bolsas de basura', null, 50, 'limpieza'),
+  ('Basureros', null, 60, 'limpieza'),
+  ('Jabón de manos', null, 70, 'limpieza'),
+  ('Toallas de papel', null, 80, 'limpieza'),
+  ('Alcohol en gel', null, 90, 'limpieza'),
+  ('Desinfectante o cloro', null, 100, 'limpieza'),
+  ('Trapos', null, 110, 'limpieza'),
+  ('Pala para recoger', null, 120, 'limpieza');
 
 -- ---------------------------------------------------------------- las observaciones
 alter table public.metropolitano_equipo_checklist

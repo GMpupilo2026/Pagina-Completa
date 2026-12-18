@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261218183039
+# al-dia-con: 20261218191504
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2304,8 +2304,10 @@ columna  metropolitano_equipo_checklist.cantidad  text
 columna  metropolitano_equipo_checklist.editado  timestamp with time zone
 columna  metropolitano_equipo_checklist.editado_por  uuid
 columna  metropolitano_equipo_checklist.id  bigint
+columna  metropolitano_equipo_checklist.lista  text
 columna  metropolitano_equipo_checklist.listo  boolean
 columna  metropolitano_equipo_checklist.nombre  text
+columna  metropolitano_equipo_checklist.nota  text
 columna  metropolitano_equipo_checklist.orden  integer
 columna  metropolitano_fp_controles.anulado_motivo  text
 columna  metropolitano_fp_controles.contactado  timestamp with time zone
@@ -4418,6 +4420,7 @@ funcion  metropolitano_materiales_enlaces_ver()  definer  anon=false  auth=true
 funcion  metropolitano_materiales_equipo()  definer  anon=false  auth=true
 funcion  metropolitano_materiales_hay(p_id bigint, p_tenemos integer)  definer  anon=false  auth=true
 funcion  metropolitano_materiales_marcar(p_id bigint, p_listo boolean)  definer  anon=false  auth=true
+funcion  metropolitano_materiales_nota(p_id bigint, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_materiales_ver(p_token text)  definer  anon=true  auth=true
 funcion  metropolitano_menu_admin()  definer  anon=false  auth=true
 funcion  metropolitano_menu_guardar(p jsonb)  definer  anon=false  auth=true
