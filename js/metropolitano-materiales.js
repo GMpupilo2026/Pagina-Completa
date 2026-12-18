@@ -11,6 +11,12 @@
  * metropolitano_materiales lo decide, no esta página). Los enlaces de solo
  * mirar los crea y los apaga quien coordina.
  *
+ * Quien AYUDA con los materiales sin ser del equipo (datos.edita = false) solo
+ * marca la checklist y anota cuántos hay: las dos cosas van por funciones de
+ * la base (metropolitano_materiales_marcar / _hay), que es la que decide. Sus
+ * cuentas las crea quien coordina, en «Quién ayuda con los materiales», con la
+ * Edge Function metropolitano-materiales-usuario.
+ *
  * Ver «Los materiales del Metropolitano» en docs/decisiones/cuentas-y-formularios.md.
  */
 (function () {
@@ -43,10 +49,12 @@
   function pintar() {
     const r = M.pintarResumen($("cifras"), datos);
     $("cuando").textContent = r.texto;
-    M.pintarTabla($("tabla"), datos, (m, td) => {
-      td.append(boton("Editar", null, () => abrirForm(m), "Editar " + m.nombre),
-        boton("Quitar", "mo-enlace mo-peligro", () => quitar(m), "Quitar " + m.nombre));
-    });
+    M.pintarTabla($("tabla"), datos, datos.edita
+      ? (m, td) => {
+          td.append(boton("Editar", null, () => abrirForm(m), "Editar " + m.nombre),
+            boton("Quitar", "mo-enlace mo-peligro", () => quitar(m), "Quitar " + m.nombre));
+        }
+      : (m, td) => { td.append(boton("Anotar cuántos hay", null, () => anotarHay(m), "Anotar cuántos " + m.nombre + " hay")); });
     $("al-dia").textContent = "Al día: " + H.fechaHora(datos.al_dia, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   }
 
@@ -155,6 +163,18 @@
     await refrescar();
   }
 
+  /* Quien ayuda: solo cuántos hay, por la función que toca esa columna. */
+  async function anotarHay(m) {
+    const txt = await window.Avisos.pedir("¿Cuántos " + m.nombre + " hay ya, en total?", { titulo: "Anotar cuántos hay", etiqueta: "Cuántos hay", valor: String(m.tenemos || 0), inputmode: "numeric", aceptar: "Guardar" });
+    if (txt === null) return;
+    const n = Number(String(txt).trim());
+    if (!Number.isInteger(n) || n < 0 || n > 100000) { window.Avisos.avisar("Cuántos hay: un número entero, de 0 en adelante.", { tipo: "error" }); return; }
+    const r = await window.sb.rpc("metropolitano_materiales_hay", { p_id: m.id, p_tenemos: n });
+    if (r.error) { window.Avisos.avisar("No se pudo guardar: " + r.error.message, { tipo: "error" }); return; }
+    $("estado").textContent = "Anotado: hay " + n + " de «" + m.nombre + "».";
+    await refrescar();
+  }
+
   async function quitar(m) {
     const ok = await window.Avisos.confirmar("«" + m.nombre + "» sale de la lista para todo el equipo y del enlace de solo mirar. Si después hace falta, se vuelve a agregar.", { titulo: "Quitar un material", aceptar: "Quitar «" + m.nombre + "»", peligro: true });
     if (!ok) return;
@@ -228,14 +248,16 @@
       lab.append(el("span", "mo-persona-nombre", it.nombre));
       if (it.cantidad) lab.append(el("span", "mo-det", " · " + it.cantidad));
       cb.addEventListener("change", () => marcarItem(it, cb));
-      li.append(cb, lab, boton("Quitar", "mo-enlace mo-peligro", () => quitarItem(it), "Quitar " + it.nombre));
+      li.append(cb, lab);
+      if (datos.edita) li.append(boton("Quitar", "mo-enlace mo-peligro", () => quitarItem(it), "Quitar " + it.nombre));
       ul.append(li);
     });
     pintarCuenta();
   }
   async function marcarItem(it, cb) {
     const listo = cb.checked;
-    const r = await window.sb.from("metropolitano_equipo_checklist").update({ listo }).eq("id", it.id);
+    // Por la función: la usan el equipo y quien ayuda, y solo toca «listo».
+    const r = await window.sb.rpc("metropolitano_materiales_marcar", { p_id: it.id, p_listo: listo });
     if (r.error) { cb.checked = !listo; window.Avisos.avisar("No se pudo marcar: " + r.error.message, { tipo: "error" }); return; }
     it.listo = listo;
     pintarCuenta();
@@ -266,11 +288,87 @@
     $("chk-nombre").focus();
   }
 
+  /* ===================== Quién ayuda con los materiales ===================== */
+  const PAGINA = () => new URL("metropolitano-materiales.html", location.href).href;
+  async function llamarUsuario(body) {
+    const { data, error } = await window.sb.functions.invoke("metropolitano-materiales-usuario", { body });
+    let msg = data && data.error;
+    if (error && !msg) { try { msg = (await error.context.json()).error; } catch (e) { msg = error.message; } }
+    if (msg || !data || !data.ok) { window.Avisos.avisar("No se pudo: " + (msg || "intenta de nuevo en un momento"), { tipo: "error" }); return null; }
+    return data;
+  }
+  /* Usuario y contraseña se ven UNA vez: la base no la guarda en claro. */
+  function mostrarDatos(d, nueva) {
+    const caja = $("ayudante-datos"); caja.textContent = "";
+    const texto = "Hola, " + String(d.nombre || "").split(" ")[0] + ". Para llevar la lista de materiales del Metropolitano 2026:\n"
+      + "1. Entra a " + PAGINA() + "\n2. Usuario: " + d.usuario + "\n3. Contraseña: " + d.clave + "\n"
+      + "La primera vez te pide cambiar la contraseña por una tuya.";
+    caja.append(el("p", "mo-persona-nombre", (nueva ? "Usuario creado para " : "Contraseña nueva para ") + d.nombre + "."),
+      el("p", "mo-persona-dato", "Dáselos ahora: la contraseña no se vuelve a ver. Si la pierde, toca «Nueva contraseña»."));
+    const dl = el("dl", "mo-ayudante-dl");
+    dl.append(el("dt", null, "Usuario"), el("dd", "mo-clave", d.usuario), el("dt", null, "Contraseña"), el("dd", "mo-clave", d.clave));
+    caja.append(dl);
+    const ta = el("textarea", "mo-caja mo-ayudante-texto"); ta.readOnly = true; ta.rows = 5; ta.value = texto; ta.id = "ayudante-texto";
+    const lt = el("label", "sr-only", "Mensaje para mandarle"); lt.htmlFor = ta.id;
+    caja.append(lt, ta, boton("Copiar el mensaje", null, async () => {
+      try { await navigator.clipboard.writeText(texto); $("estado").textContent = "Mensaje copiado: pégalo en el WhatsApp."; }
+      catch (x) { ta.focus(); ta.select(); $("estado").textContent = "Selecciónalo y cópialo con Ctrl+C."; }
+    }));
+    caja.classList.remove("hidden");
+    caja.focus();
+  }
+  async function pintarAyudantes() {
+    const ul = $("ayudantes"); ul.textContent = "";
+    const { data, error } = await window.sb.rpc("metropolitano_materiales_ayudantes_ver");
+    if (error) { ul.append(el("li", "mo-det", error.message)); return; }
+    if (!(data || []).length) { ul.append(el("li", "mo-persona-dato", "Todavía nadie: crea el primer usuario abajo.")); return; }
+    data.forEach((a) => {
+      const li = el("li", "mo-ayudante");
+      const quien = el("div");
+      quien.append(el("p", "mo-persona-nombre", a.nombre),
+        el("p", "mo-persona-dato", "Usuario: " + a.usuario + " · " + (a.entro ? "ya entró" : "todavía no ha entrado")));
+      const acc = el("div", "mo-acciones");
+      if (!/@/.test(a.usuario)) {
+        acc.append(boton("Nueva contraseña", null, async (ev) => {
+          const ok = await window.Avisos.confirmar("La contraseña de " + a.nombre + " deja de servir y se le pone una nueva, que ves una sola vez.", { titulo: "Nueva contraseña", aceptar: "Ponerle otra contraseña" });
+          if (!ok) return;
+          ev.target.disabled = true;
+          const d = await llamarUsuario({ accion: "clave", persona_id: a.persona_id });
+          ev.target.disabled = false;
+          if (d) mostrarDatos(d, false);
+        }, "Nueva contraseña para " + a.nombre));
+      }
+      acc.append(boton("Quitar", "mo-enlace mo-peligro", async () => {
+        const ok = await window.Avisos.confirmar(a.nombre + " deja de ver los materiales y de marcar la lista. Su cuenta sigue existiendo: si vuelve a ayudar, la agregas otra vez.", { titulo: "Quitar a un ayudante", aceptar: "Quitar a " + a.nombre, peligro: true });
+        if (!ok) return;
+        const r = await window.sb.rpc("metropolitano_materiales_ayudante_quitar", { p_persona: a.persona_id });
+        if (r.error) { window.Avisos.avisar(r.error.message, { tipo: "error" }); return; }
+        $("estado").textContent = a.nombre + " ya no ayuda con los materiales.";
+        pintarAyudantes();
+      }, "Quitar a " + a.nombre));
+      li.append(quien, acc);
+      ul.append(li);
+    });
+  }
+  async function crearAyudante(ev) {
+    ev.preventDefault();
+    const nombre = $("ayudante-nombre").value.replace(/\s+/g, " ").trim();
+    if (nombre.split(" ").length < 2) { $("ayudante-msg").textContent = "Escribe el nombre y el apellido."; $("ayudante-nombre").focus(); return; }
+    $("ayudante-msg").textContent = "";
+    const b = $("ayudante-crear"); b.disabled = true; b.textContent = "Creando…";
+    const d = await llamarUsuario({ accion: "crear", nombre });
+    b.disabled = false; b.textContent = "Crear el usuario";
+    if (!d) return;
+    $("ayudante-nombre").value = "";
+    mostrarDatos(d, true);
+    pintarAyudantes();
+  }
+
   async function refrescar() {
     try { const d = await cargar(); if (d) { datos = d; pintar(); } } catch (e) { /* la próxima vez */ }
     await refrescarChecklist();
   }
-  const escribiendo = () => !$("form-material").classList.contains("hidden") || document.activeElement === $("enlace-para");
+  const escribiendo = () => !$("form-material").classList.contains("hidden") || [$("enlace-para"), $("ayudante-nombre")].includes(document.activeElement);
 
   async function iniciar() {
     const { data } = await window.sb.auth.getSession();
@@ -281,6 +379,16 @@
     $("app").classList.remove("hidden");
     pintar();
     await refrescarChecklist();
+    if (!datos.edita) {
+      // Quien ayuda: marca y anota; agregar y quitar es del equipo (y la base no lo deja).
+      $("nuevo").classList.add("hidden");
+      $("form-checklist").classList.add("hidden");
+      $("checklist-ayuda").textContent = "Marca lo que ya esté listo. Agregar o quitar cosas de la lista lo hace el equipo organizador.";
+      // La barra de las páginas del Metropolitano le llevaría a candados: esta es la única suya.
+      // La pone un script «defer»: puede no estar todavía.
+      const sinBarra = () => { const barra = $("metro-paginas"); if (barra) barra.remove(); };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sinBarra); else sinBarra();
+    }
     $("form-checklist").addEventListener("submit", agregarItem);
     $("nuevo").addEventListener("click", () => ($("form-material").classList.contains("hidden") ? abrirForm(null) : cerrarForm()));
     $("mat-cancelar").addEventListener("click", cerrarForm);
@@ -291,6 +399,9 @@
       $("compartir").classList.remove("hidden");
       $("form-enlace").addEventListener("submit", crearEnlace);
       pintarEnlaces();
+      $("quien-ayuda").classList.remove("hidden");
+      $("form-ayudante").addEventListener("submit", crearAyudante);
+      pintarAyudantes();
     }
     setInterval(() => { if (!document.hidden && !escribiendo()) refrescar(); }, 60000);
   }

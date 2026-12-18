@@ -152,6 +152,9 @@ const FUNCIONES = {
   // Los celulares de la organización del Metropolitano: su cuenta va en el
   // dominio sin buzón. Ver su cabecera.
   "metropolitano-dispositivos": ["usuario-alumno.ts"],
+  // Los usuarios de quien ayuda con los materiales del Metropolitano: sin
+  // correo, en el dominio sin buzón. Ver su cabecera.
+  "metropolitano-materiales-usuario": ["usuario-alumno.ts"],
   // Las cámaras del Metropolitano (LiveKit y la grabación a R2): no usa nada
   // compartido. Ver su cabecera.
   "metropolitano-camaras": [],

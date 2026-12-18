@@ -4571,6 +4571,44 @@ la migración `20261209162048_metropolitano_materiales.sql`.
   color, con los colores de los chips de la checklist (ya medidos).
 - Lo revisa `verificar-metropolitano-materiales.js`.
 
+#### Los ayudantes de los materiales
+
+El 18/12/2026 el dueño pidió «hacer usuarios para que puedan llevar el
+control del check list» de `metropolitano-materiales.html`. Eligió que vean
+**solo los materiales** (no la organización, el albergue ni la tesorería) y
+que la cuenta la cree **quien coordina desde la misma página**, sin correo.
+Migración `*_metropolitano_materiales_ayudantes.sql` y Edge Function
+`metropolitano-materiales-usuario`.
+
+- **Un rol aparte, no el equipo.** `metropolitano_materiales_ayudantes`
+  (sin políticas, con auditoría y en VIGILADAS) dice quién ayuda;
+  `interno.metropolitano_materiales_ayuda()` es «el equipo o un ayudante».
+  Meterlos en `metropolitano_equipo` les habría abierto todo lo que mira
+  `metropolitano_en_equipo()`: la checklist de organización, el albergue…
+- **Marcar y anotar van por funciones de una columna**:
+  `metropolitano_materiales_marcar(id, listo)` y
+  `metropolitano_materiales_hay(id, tenemos)`. Las políticas de escritura de
+  las dos tablas siguen siendo solo del equipo, así que un ayudante no puede
+  renombrar, cambiar la cuenta ni quitar nada desde la consola. Al ayudante
+  solo se le abrió VER la checklist del equipo (la política de select). El
+  equipo también marca por la función: una sola vía.
+- `metropolitano_materiales_equipo()` abre para quien ayuda y devuelve
+  `edita` (solo el equipo): sin él la página esconde «Agregar un material»,
+  «Editar», «Quitar», agregar a la checklist y la barra de las páginas del
+  Metropolitano (le llevaría a candados en todas).
+- **La cuenta**: usuario `nombre.apellido` en el dominio sin buzón (con el
+  desempate de `usuarioLibre`) y contraseña provisional
+  («torre-alfil-4821»), devuelta UNA vez a quien coordina junto con un
+  mensaje para pegar en el WhatsApp. Al entrar, el sitio le pide cambiarla.
+  Si no se puede agregar a la lista, la función borra la cuenta recién
+  creada. «Nueva contraseña» le pone otra, solo a un ayudante con usuario sin
+  correo que no sea del equipo ni de administración. El permiso se pregunta
+  con `metropolitano_materiales_equipo()` (`coordina`) con el JWT de quien
+  llama, que pasa por la verificación en dos pasos.
+- La página ya estaba en `FUERA_DE_LA_ACADEMIA`: una cuenta sin paquete entra.
+- Lo revisa `verificar-metropolitano-materiales.js` (la base, la Edge
+  Function y la página como ayudante y como quien coordina).
+
 #### Adjuntos de las tareas y los inscritos que cubren los premios
 
 El 26/11/2026 el dueño pidió tres cosas para la organización
