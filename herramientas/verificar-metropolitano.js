@@ -54,6 +54,8 @@ igual("A + blitz en colones", pr({ torneos: ["A", "BLITZ"], metodo: "sinpe" }).c
 igual("B por PayPal", pr({ torneos: ["B"], metodo: "paypal" }).usd, 47.93);
 igual("recargo del 30 % el 17/12 solo en el clásico", pr({ torneos: ["B", "BLITZ"], metodo: "dolares", hoy: "2026-12-17" }).usd, 70.5);
 igual("sin recargo el 16/12", pr({ torneos: ["B"], metodo: "dolares", hoy: "2026-12-16" }).usd, 45);
+igual("sin recargo el 17/12 para un ID FIDE de la lista (se apuntó a tiempo por otro lado)", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", hoy: "2026-12-17", fideId: R.SIN_RECARGO_FIDE[1] }).usd, 87);
+igual("otro ID FIDE sí lleva el recargo el 17/12", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", hoy: "2026-12-17", fideId: "1234567" }).usd, 109.5);
 igual("senior: 10 % en el clásico, no en el blitz (PayPal)", pr({ torneos: ["B", "BLITZ"], metodo: "paypal", nacimiento: "1958-01-01" }).usd, 55.92);
 igual("senior por año: nacido el 31/12/1961 ya cuenta", pr({ torneos: ["B"], metodo: "dolares", nacimiento: "1961-12-31" }).usd, 40.5);
 igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimiento: "1962-01-01" }).usd, 45);
@@ -252,6 +254,16 @@ const definida = (re) => fs.readdirSync(MIG).filter((f) => f.endsWith(".sql")).s
 const ultimaPersona = definida(/create or replace function interno\.metropolitano_persona/);
 const ultimaInscribir = definida(/create or replace function public\.metropolitano_inscribir/);
 cierto("hay una migración que define interno.metropolitano_persona() y otra (o la misma) metropolitano_inscribir()", !!ultimaPersona && !!ultimaInscribir);
+// Los ID FIDE sin recargo (17/12/2026): la misma lista en la base (la migración más nueva que la pone) y en la página.
+{
+  const ultimaSin = definida(/v_recargo := hoy > date [^;]*v_fide = any \(array\[/);
+  cierto("hay una migración con los ID FIDE sin recargo", !!ultimaSin);
+  if (ultimaSin) {
+    const m = fs.readFileSync(path.join(MIG, ultimaSin), "utf8").match(/v_fide = any \(array\[([^\]]*)\]\)/);
+    const base = m ? m[1].split(",").map((x) => x.trim().replace(/^'|'$/g, "")) : [];
+    igual("los ID FIDE sin recargo son los mismos en la base y en la página", base.slice().sort(), R.SIN_RECARGO_FIDE.slice().sort());
+  }
+}
 if (ultimaPersona && ultimaInscribir) {
   const sqlP = fs.readFileSync(path.join(MIG, ultimaPersona), "utf8");
   const cuerpo = sqlP.slice(sqlP.indexOf("create or replace function interno.metropolitano_persona"), sqlP.indexOf("create or replace function public.metropolitano_inscribir") > 0 ? sqlP.indexOf("create or replace function public.metropolitano_inscribir") : undefined);

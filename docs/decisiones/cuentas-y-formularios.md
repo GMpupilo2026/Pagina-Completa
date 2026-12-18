@@ -1518,6 +1518,20 @@ lista de `js/paginas-admin.js`, zona Contenido). Verificador:
   función y comprueba que cada precio, fecha, tope y porcentaje sea el mismo de
   la página. Se rompió a propósito el precio del A y el tope de Elo solo en la
   página, y saltaron. Si la FCA cambia una cifra, se cambian las dos.
+- **Sin recargo para quien se apuntó a tiempo por otro lado** (pedido del
+  dueño, 17/12/2026: «habían inscrito pero no llenado el formulario»). Una
+  lista de ID FIDE a los que no se les cobra el 30 % de la tardía:
+  `SIN_RECARGO_FIDE` en `js/metropolitano-reglas.js` (la página la usa en
+  `precio()`, con el `fideId` que eligió la persona) y la misma lista en
+  `interno.metropolitano_persona()` (migración 20261218000147, que parcha la
+  función con un reemplazo de texto). `verificar-metropolitano.js` compara las
+  dos listas; se rompió un ID solo en la página y saltó. Va por ID FIDE porque
+  es lo que identifica a cada jugador y no se inscribe dos veces. Quienes ya se
+  habían inscrito con el recargo (Juan Marvez, MET-0442, y Carlos Murillo,
+  MET-0444) se corrigieron como lo hace «Corregir los datos del cobro», con el
+  motivo en `cobro_a_mano`. Para agregar a alguien: su ID FIDE en las dos
+  listas, con una migración nueva. El cambio de torneos con enlace
+  (`metropolitano_torneos_cambio`) no mira la lista.
 - **La persona valida su información en el gafete, antes de mandar.** «Revisar
   mi inscripción» esconde el formulario y enseña «Bienvenido/a al Torneo
   Metropolitano 2026» con su gafete (frente y dorso) y el resumen de todo lo
