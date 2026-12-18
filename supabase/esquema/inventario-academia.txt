@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261218191504
+# al-dia-con: 20261218193014
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -240,6 +240,7 @@ tabla  metropolitano_pareo_enlaces  rls=true
 tabla  metropolitano_parqueo  rls=true
 tabla  metropolitano_parqueo_entradas  rls=true
 tabla  metropolitano_plantillas  rls=true
+tabla  metropolitano_redes  rls=true
 tabla  metropolitano_sin_recargo  rls=true
 tabla  metropolitano_tareas  rls=true
 tabla  metropolitano_tareas_adjuntos  rls=true
@@ -2558,6 +2559,9 @@ columna  metropolitano_plantillas.creada_por  uuid
 columna  metropolitano_plantillas.id  bigint
 columna  metropolitano_plantillas.inicio  date
 columna  metropolitano_plantillas.nombre  text
+columna  metropolitano_redes.clave  text
+columna  metropolitano_redes.nombre  text
+columna  metropolitano_redes.orden  integer
 columna  metropolitano_sin_recargo.creado  timestamp with time zone
 columna  metropolitano_sin_recargo.creado_por  uuid
 columna  metropolitano_sin_recargo.fide_id  text
@@ -5150,6 +5154,7 @@ politica  metropolitano_movimientos  metropolitano_movimientos_ver  SELECT
 politica  metropolitano_parqueo  metropolitano_parqueo_ver  SELECT
 politica  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_ver  SELECT
 politica  metropolitano_plantillas  metropolitano_plantillas_ver  SELECT
+politica  metropolitano_redes  metropolitano_redes_ver  SELECT
 politica  metropolitano_sin_recargo  metropolitano_sin_recargo_ver  SELECT
 politica  metropolitano_tareas  metropolitano_tareas_ver  SELECT
 politica  metropolitano_tareas_adjuntos  metropolitano_adjuntos_ver  SELECT
@@ -6184,6 +6189,7 @@ indice  metropolitano_pareo_enlaces  metropolitano_pareo_enlaces_token_key
 indice  metropolitano_parqueo  metropolitano_parqueo_pkey
 indice  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_pkey
 indice  metropolitano_plantillas  metropolitano_plantillas_pkey
+indice  metropolitano_redes  metropolitano_redes_pkey
 indice  metropolitano_sin_recargo  metropolitano_sin_recargo_pkey
 indice  metropolitano_tareas  metropolitano_tareas_pkey
 indice  metropolitano_tareas  metropolitano_tareas_responsable
@@ -7451,6 +7457,7 @@ grant  metropolitano_movimientos  authenticated  UPDATE
 grant  metropolitano_parqueo  authenticated  SELECT
 grant  metropolitano_parqueo_entradas  authenticated  SELECT
 grant  metropolitano_plantillas  authenticated  SELECT
+grant  metropolitano_redes  authenticated  SELECT
 grant  metropolitano_sin_recargo  authenticated  SELECT
 grant  metropolitano_tareas  authenticated  SELECT
 grant  metropolitano_tareas_adjuntos  authenticated  SELECT

@@ -210,7 +210,8 @@ function cliente(yo) {
       range(a, b) {
         if (!enEquipo(YO)) return bien([]);
         const TABLAS = { metropolitano_tareas: tareas, metropolitano_tareas_historial: historial, metropolitano_tareas_adjuntos: adjuntos,
-          metropolitano_tareas_dependencias: deps, metropolitano_agenda: agenda, metropolitano_plantillas: plantillas };
+          metropolitano_tareas_dependencias: deps, metropolitano_agenda: agenda, metropolitano_plantillas: plantillas,
+          metropolitano_redes: [{ nombre: "Red-Prueba", clave: 'una;clave*1!', orden: 1 }, { nombre: "OTRA_RED", clave: "otraclave2", orden: 2 }] };
         let filas = (TABLAS[tabla] || []).filter((f) => filtros.every((p) => p(f)));
         if (orden) filas = filas.slice().sort((x, y) => (x[orden] > y[orden] ? 1 : -1) * (asc ? 1 : -1));
         return bien(filas.slice(a, b + 1).map((f) => Object.assign({}, f)));
@@ -504,6 +505,26 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   if (process.env.FOTOS) await p.screenshot({ path: require("path").join(process.env.FOTOS, "metropolitano-widget.png") });
   igual("sin errores en la consola", w.errores, []);
   await w.ctx.close();
+
+  console.log("\nLas redes de internet, en el celular");
+  const r = await abrir(browser, KARINA, "#internet", { width: 375, height: 780 });
+  await r.page.waitForSelector("#redes li");
+  igual("#internet abre las redes directo, sin la checklist", [await seVe(r.page, "#vista-internet"), await seVe(r.page, "#vista-checklist")], [true, false]);
+  igual("y baja hasta ellas: el título queda a la vista", await r.page.waitForFunction(() => { const y = document.getElementById("internet-titulo").getBoundingClientRect().top; return y > 0 && y < 400; }, null, { timeout: 5000 }).then(() => true, () => r.page.evaluate(() => document.getElementById("internet-titulo").getBoundingClientRect().top)), true);
+  igual("cada red con su nombre, su clave escrita y su QR", await r.page.$$eval("#redes li", (l) => l.map((x) => [x.querySelector("h3").textContent, x.querySelector("code").textContent, x.querySelector("svg").checkVisibility()])),
+    [["Red-Prueba", "una;clave*1!", true], ["OTRA_RED", "otraclave2", true]]);
+  igual("el QR lleva la clave escapada", await r.page.evaluate(() => {
+    const d = (t) => window.QrSvg.dibujar(t, "x").querySelector("path").getAttribute("d");
+    return document.querySelector("#redes path").getAttribute("d") === d("WIFI:T:WPA;S:Red-Prueba;P:una\\;clave*1!;;");
+  }), true);
+  igual("no desborda el celular", await r.page.evaluate(() => document.documentElement.scrollWidth <= 375), true);
+  await r.page.click('.mo-vista[data-vista="checklist"]');
+  await r.page.click('#metro-paginas a[href$="#internet"]');
+  await r.page.waitForFunction(() => document.getElementById("vista-internet").checkVisibility());
+  igual("la barra de páginas la abre con la página ya abierta", await seVe(r.page, "#vista-internet"), true);
+  if (process.env.FOTOS) await r.page.locator("#vista-internet").screenshot({ path: require("path").join(process.env.FOTOS, "metropolitano-internet.png") });
+  igual("sin errores en la consola", r.errores, []);
+  await r.ctx.close();
 
   console.log("\nAlguien que no es del equipo");
   const x = await abrir(browser, AJENO);

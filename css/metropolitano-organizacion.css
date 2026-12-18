@@ -238,6 +238,16 @@ html.mo-widget .metro-org .mo-widget-abrir { display: inline-block; margin-botto
 html.mo-widget .metro-org .mo-vistas, html.mo-widget .metro-org .mo-ritmo, html.mo-widget .metro-org #pdf-checklist { display: none !important; }
 .metro-org fieldset.mo-form { border: 1px solid var(--mo-line); border-radius: .5rem; padding: .6rem .8rem; margin: 0; min-width: 0; }
 
+/* Las redes de internet: el QR siempre sobre blanco, también en modo oscuro */
+.metro-org .mo-redes { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.metro-org #vista-internet { scroll-margin-top: 6rem; }
+.metro-org .mo-red .mo-primario { justify-self: center; }
+.metro-org .mo-red { padding: 1rem; display: grid; gap: .6rem; justify-items: center; text-align: center; }
+.metro-org .mo-red h3 { margin: 0; font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
+.metro-org .mo-red-qr { width: 100%; max-width: 14rem; aspect-ratio: 1; background: #fff; border-radius: .5rem; overflow: hidden; }
+.metro-org .mo-red-clave { margin: 0; }
+.metro-org .mo-red-clave code { font-size: 1.1rem; font-weight: 700; user-select: all; overflow-wrap: anywhere; }
+
 /* Los materiales (metropolitano-materiales.html y su vista de solo mirar) */
 .metro-org .mo-materiales { display: grid; gap: 1rem; padding-top: 1.25rem; padding-bottom: 3.5rem; }
 .metro-org .mo-cifra-total { padding-left: 1.25rem; border-left: 2px solid rgba(255, 255, 255, .45); }
