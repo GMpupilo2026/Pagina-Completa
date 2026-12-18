@@ -356,7 +356,8 @@ export function correoPrevio(filas: Fila[], token?: string | null): Correo | nul
     "El tiempo de espera es de 30 minutos en los torneos clásicos y de 3 minutos en el blitz; después se pierde la partida.",
     ...(hosp ? ["Hospedaje: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. Trae tu propia ropa de cama: sábanas, almohada, cobija o saco de dormir y toalla."] : []),
     ...(juegaAlguien(act) ? [CONGRESILLO, FAIR_PLAY_CORTO] : []),
-    ...(parq ? ["Parqueo: llega todavía más temprano, porque la entrada de vehículos al Estadio puede atrasarse. En la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez."] : []),
+    // «Todavía más temprano» es respecto a los 30 minutos antes; a quien no lleva gafete no se le piden.
+    ...(parq ? ["Parqueo: llega " + (sinGafete(act) ? "con tiempo" : "todavía más temprano") + ", porque la entrada de vehículos al Estadio puede atrasarse. En la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez."] : []),
   ];
   const ul = (xs: string[]) => '<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">' + xs.map((c) => "<li>" + esc(c).replace(CONGRESILLO_MEET, '<a href="' + CONGRESILLO_MEET + '" style="color:#0b5cad;font-weight:bold">' + CONGRESILLO_MEET + "</a>") + "</li>").join("") + "</ul>";
   const html = marco("Nos vemos en el Metropolitano 2026",
@@ -443,7 +444,10 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
     const torneos = (x.torneos || []).filter((t) => TORNEOS[t]).map((t) => TORNEOS[t]);
     const r = (x.torneos || []).map((t) => PRIMERA_RONDA[t]).find((v) => !!v);
     const ronda = enlaceRonda(x);
-    return { x, torneos, primera: r ? "primera ronda: " + (r.nombre === "Ronda 1" ? "ronda 1" : r.nombre.toLowerCase()) + ", el " + DIA_LARGO(r.fecha) + " a las " + r.hora : "", ronda };
+    // La placa con la que entra al parqueo (pedido del dueño, 18/12/2026), con sus días.
+    const parqueo = x.parqueo && x.placa ? "Parqueo: entras con la placa " + x.placa + (x.placa2 ? " o la " + x.placa2 + " (un solo espacio: entra un vehículo a la vez)" : "")
+      + (x.parqueo_dias && x.parqueo_dias.length ? ", " + diasParqueo(x.parqueo_dias) : "") : "";
+    return { x, torneos, primera: r ? "primera ronda: " + (r.nombre === "Ronda 1" ? "ronda 1" : r.nombre.toLowerCase()) + ", el " + DIA_LARGO(r.fecha) + " a las " + r.hora : "", ronda, parqueo };
   });
   const enlace = enlaceCorregir(token);
   const intro = "Hola, " + p.nombre + ": la organización revisó la inscripción " + quien + " y ya está completa. No falta nada: todo está listo para el torneo.";
@@ -461,6 +465,7 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
       + `<p style="margin:0 0 4px;font-size:16px;font-weight:bold;color:#102a43">${esc(codigoDe(b.x))} · ${esc(nombreDe(b.x))}</p>`
       + (b.torneos.length ? `<p style="margin:0 0 4px;font-size:14px;color:#243b53">${esc(b.torneos.join(" · "))}</p>` : "")
       + (b.primera ? `<p style="margin:0 0 4px;font-size:14px;color:#243b53">${esc(b.primera)}</p>` : "")
+      + (b.parqueo ? `<p style="margin:0 0 4px;font-size:14px;color:#243b53">${esc(b.parqueo)}</p>` : "")
       + (b.ronda ? `<p style="margin:6px 0 0;font-size:14px"><a href="${esc(b.ronda)}" style="color:#0b5cad;font-weight:bold">Mi ronda y mi mesa →</a></p>` : "")
       + `</div>`).join("")
     + (mas ? `<p style="margin:12px 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>` : "")
@@ -470,7 +475,7 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
     + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
     + (enlace ? botonCorregir(enlace, "Ver mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Consultas: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
-  const texto = [intro, "", ...bloques.flatMap((b) => [codigoDe(b.x) + " · " + nombreDe(b.x), ...(b.torneos.length ? ["  " + b.torneos.join(" · ")] : []), ...(b.primera ? ["  " + b.primera] : []), ...(b.ronda ? ["  Mi ronda y mi mesa: " + b.ronda] : []), ""]),
+  const texto = [intro, "", ...bloques.flatMap((b) => [codigoDe(b.x) + " · " + nombreDe(b.x), ...(b.torneos.length ? ["  " + b.torneos.join(" · ")] : []), ...(b.primera ? ["  " + b.primera] : []), ...(b.parqueo ? ["  " + b.parqueo] : []), ...(b.ronda ? ["  Mi ronda y mi mesa: " + b.ronda] : []), ""]),
     ...(mas ? [mas] : []), ...(adjunto ? ["", adjunto] : []), ...(juegaAlguien(filas) ? ["", CONGRESILLO, "", FAIR_PLAY] : []), "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n").replace(/\n{3,}/g, "\n\n");
   return { para: String(p.correo).trim().toLowerCase(), asunto: "Todo listo para el Metropolitano 2026 · " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)), html, texto, ids: filas.map((x) => x.id) };
 }
