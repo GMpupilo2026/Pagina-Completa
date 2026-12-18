@@ -56,13 +56,18 @@ const WHATSAPP = "https://chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV";
 // la organización lo entrega en la mesa de acreditación; por eso hay que llegar antes. Y quien
 // trae parqueo, todavía antes: la fila para entrar al Estadio puede atrasarse.
 const LLEGADA = "Llega al menos 30 minutos antes de tu primera ronda: en la mesa de acreditación te entregamos tu credencial.";
-// Quien solo juega el Blitz no lleva gafete (pedido del dueño, 18/12/2026): llega igual con
-// tiempo, pero no hay credencial que entregarle. La misma regla que R.llevaGafete en
-// js/metropolitano-reglas.js (la función no carga los archivos del sitio).
-const LLEGADA_SIN_GAFETE = "Llega al menos 30 minutos antes de tu primera ronda.";
+// Quien solo juega el Blitz no lleva gafete (pedido del dueño, 18/12/2026), y tampoco le hace
+// falta «El torneo es del 26 al 30… Llega al menos 30 minutos antes…»: el día y la hora del
+// Blitz ya van en su tarjeta. Si nadie del envío lleva gafete, ese párrafo no sale (solo lo
+// del parqueo, si trae). La misma regla que R.llevaGafete en js/metropolitano-reglas.js (la
+// función no carga los archivos del sitio).
 const llevaGafete = (x: Fila) => x.rol !== "parqueo"
   && !((x.rol || "jugador") === "jugador" && (x.torneos || []).length > 0 && (x.torneos || []).every((t) => t === "BLITZ"));
-const llegada = (filas: Fila[]) => filas.some(llevaGafete) ? LLEGADA : LLEGADA_SIN_GAFETE;
+const sinGafete = (filas: Fila[]) => !filas.some(llevaGafete);
+// «El torneo es del 26 al 30… Llega al menos 30 minutos antes…», o vacío si nadie lleva gafete.
+const presentacion = (filas: Fila[], inicio: string) => sinGafete(filas)
+  ? (filas.some((x) => x.parqueo) ? "Si vienes con parqueo, llega con tiempo: la entrada de vehículos al Estadio puede atrasarse." : "")
+  : inicio + LLEGADA + llegadaDe(filas);
 const LLEGADA_PARQUEO = "Si vienes con parqueo, llega todavía más temprano: la entrada de vehículos al Estadio puede atrasarse y así no te afecta.";
 // Fair Play (pedido del dueño, 17/12/2026): los controles al azar se anuncian antes (FIDE lo
 // pide; ver «El sorteo de Fair Play» en docs/decisiones/juegos-y-torneos.md). Solo si alguien
@@ -202,7 +207,7 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
     // Quien compra solo el parqueo no lleva gafete: entra con la placa.
     + (filas.every((x) => x.rol === "parqueo")
       ? `<p style="margin:0 0 6px;font-size:14px;color:#243b53">El espacio queda apartado esos días cuando la organización verifica el pago. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse.</p>`
-      : `<p style="margin:0 0 6px;font-size:14px;color:#243b53">El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. ${esc(llegada(filas) + llegadaDe(filas))}</p>`)
+      : presentacion(filas, "") ? `<p style="margin:0 0 6px;font-size:14px;color:#243b53">${esc(presentacion(filas, "El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. "))}</p>` : "")
     + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
     + (enlace ? `<p style="margin:14px 0 6px;font-size:14px;color:#243b53">¿Algún dato está mal? Con este enlace corriges el teléfono, el correo, la emergencia, el viaje, las fechas del hospedaje y la alimentación, la foto o la placa, y subes otro comprobante. Guárdalo: es solo tuyo.</p>` + botonCorregir(enlace, "Corregir mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Si algún dato está mal o quieres corregir algo, responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
@@ -272,7 +277,7 @@ export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", no
     asunto = "Pago verificado: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización verificó el pago " + quien + " (" + dinero(total) + "). La inscripción quedó lista.";
     mas = filas.every((x) => x.rol === "parqueo") ? "Tu espacio de parqueo quedó apartado. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse."
-      : "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. " + llegada(filas) + llegadaDe(filas);
+      : presentacion(filas, "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. ");
   } else {
     asunto = "No pudimos verificar el pago: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización no pudo verificar el comprobante de pago " + quien + " (" + dinero(total) + ").";
@@ -283,10 +288,10 @@ export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", no
   const lista = `<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">` + codigos.map((c) => `<li>${esc(c)}</li>`).join("") + `</ul>`;
   const html = marco(estado === "verificado" ? "Pago verificado · Metropolitano 2026" : "Pago por corregir · Metropolitano 2026",
     `<p style="margin:0 0 12px;font-size:15px;color:#243b53">${esc(intro)}</p>` + lista
-    + `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>`
+    + (mas ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>` : "")
     + (estado === "rechazado" ? botonCorregir(enlace, "Subir otro comprobante") : botonCorregir(enlace, "Ver mi inscripción"))
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Cualquier consulta: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
-  const texto = [intro, "", ...codigos, "", mas, ...(enlace ? ["", (estado === "rechazado" ? "Subir otro comprobante: " : "Ver mi inscripción: ") + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
+  const texto = [intro, "", ...codigos, ...(mas ? ["", mas] : []), ...(enlace ? ["", (estado === "rechazado" ? "Subir otro comprobante: " : "Ver mi inscripción: ") + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
   return { para: String(p.correo).trim().toLowerCase(), asunto, html, texto, ids: [p.id] };
 }
 
@@ -347,7 +352,7 @@ export function correoPrevio(filas: Fila[], token?: string | null): Correo | nul
   const asunto = "Nos vemos en el Metropolitano 2026: lo que necesitas saber" + (p.delegacion ? " (delegación " + p.delegacion + ")" : "");
   const intro = "Hola, " + p.nombre + ": ya casi empieza el XLVII Torneo Internacional Metropolitano 2026, del 26 al 30 de diciembre en el Estadio Nacional (La Sabana, San José). Esto es lo de la inscripción" + (quien ? " " + quien : "") + ":";
   const llevar = [
-    ...(act.every((x) => x.rol === "parqueo") ? [] : [llegada(act)]),
+    ...(sinGafete(act) ? [] : [LLEGADA]),
     "El tiempo de espera es de 30 minutos en los torneos clásicos y de 3 minutos en el blitz; después se pierde la partida.",
     ...(hosp ? ["Hospedaje: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. Trae tu propia ropa de cama: sábanas, almohada, cobija o saco de dormir y toalla."] : []),
     ...(juegaAlguien(act) ? [CONGRESILLO, FAIR_PLAY_CORTO] : []),
@@ -445,7 +450,8 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
   // Quien compra solo el parqueo no lleva gafete: entra con la placa (igual que en la confirmación).
   const mas = filas.every((x) => x.rol === "parqueo")
     ? "Guarda este correo. El espacio queda apartado esos días. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse."
-    : "Guarda este correo. El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. " + llegada(filas) + llegadaDe(filas);
+    : sinGafete(filas) ? presentacion(filas, "")
+    : "Guarda este correo. " + presentacion(filas, "El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. ");
   const adjunto = gafetes <= 0 ? ""
     : gafetes === 1 ? "Va adjunto tu gafete digital, en PDF, para que lo tengas en el celular. No hace falta imprimirlo."
     : "Van adjuntos los " + gafetes + " gafetes digitales de la inscripción, en PDF (uno por persona), para tenerlos en el celular. No hace falta imprimirlos.";
@@ -457,7 +463,7 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
       + (b.primera ? `<p style="margin:0 0 4px;font-size:14px;color:#243b53">${esc(b.primera)}</p>` : "")
       + (b.ronda ? `<p style="margin:6px 0 0;font-size:14px"><a href="${esc(b.ronda)}" style="color:#0b5cad;font-weight:bold">Mi ronda y mi mesa →</a></p>` : "")
       + `</div>`).join("")
-    + `<p style="margin:12px 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>`
+    + (mas ? `<p style="margin:12px 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>` : "")
     + (adjunto ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(adjunto)}</p>` : "")
     + (juegaAlguien(filas) ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53"><strong>Congresillo técnico:</strong> el viernes 25 de diciembre a las 19:00 (hora de Costa Rica), virtual, por Google Meet. <a href="${CONGRESILLO_MEET}" style="color:#0b5cad;font-weight:bold">Conectarme al congresillo</a> (${CONGRESILLO_MEET})</p>` : "")
     + (juegaAlguien(filas) ? `<p style="margin:0 0 14px;font-size:14px;color:#243b53;border-left:4px solid #0b5cad;padding:2px 0 2px 10px">${esc(FAIR_PLAY)}</p>` : "")
@@ -465,6 +471,6 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
     + (enlace ? botonCorregir(enlace, "Ver mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Consultas: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
   const texto = [intro, "", ...bloques.flatMap((b) => [codigoDe(b.x) + " · " + nombreDe(b.x), ...(b.torneos.length ? ["  " + b.torneos.join(" · ")] : []), ...(b.primera ? ["  " + b.primera] : []), ...(b.ronda ? ["  Mi ronda y mi mesa: " + b.ronda] : []), ""]),
-    mas, ...(adjunto ? ["", adjunto] : []), ...(juegaAlguien(filas) ? ["", CONGRESILLO, "", FAIR_PLAY] : []), "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
+    ...(mas ? [mas] : []), ...(adjunto ? ["", adjunto] : []), ...(juegaAlguien(filas) ? ["", CONGRESILLO, "", FAIR_PLAY] : []), "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n").replace(/\n{3,}/g, "\n\n");
   return { para: String(p.correo).trim().toLowerCase(), asunto: "Todo listo para el Metropolitano 2026 · " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)), html, texto, ids: filas.map((x) => x.id) };
 }
