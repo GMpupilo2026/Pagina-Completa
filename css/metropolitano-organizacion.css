@@ -287,3 +287,6 @@ html.mo-widget .metro-org .mo-vistas, html.mo-widget .metro-org .mo-ritmo, html.
 .metro-org .mo-ayudante-dl dd { margin: 0; }
 .metro-org .mo-clave { font-family: ui-monospace, Consolas, monospace; font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
 .metro-org .mo-ayudante-texto { width: 100%; font-size: .85rem; resize: vertical; }
+
+/* Las observaciones de cada cosa de las listas (metropolitano-materiales.html): debajo, a lo ancho. */
+.mo-check .mo-nota { flex-basis: 100%; margin: 0 0 0 2rem; padding: .35rem .6rem; border-left: 3px solid var(--mo-barra); background: var(--mo-chip); color: var(--mo-fg); font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }

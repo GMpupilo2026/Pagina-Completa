@@ -12,7 +12,7 @@
  * mirar los crea y los apaga quien coordina.
  *
  * Quien AYUDA con los materiales sin ser del equipo (datos.edita = false) solo
- * marca la checklist y anota cuántos hay: las dos cosas van por funciones de
+ * marca las listas, les escribe observaciones y anota cuántos hay: van por funciones de
  * la base (metropolitano_materiales_marcar / _hay), que es la que decide. Sus
  * cuentas las crea quien coordina, en «Quién ayuda con los materiales», con la
  * Edge Function metropolitano-materiales-usuario.
@@ -228,31 +228,47 @@
     pintarEnlaces();
   }
 
-  /* ===================== Lo que lleva el equipo al torneo ===================== */
+  /* ===================== Las listas: lo que lleva el equipo y la limpieza ===================== */
+  /* Una sola tabla (metropolitano_equipo_checklist) con su columna «lista», y un
+     solo código para pintarlas: marcar, quitar, las observaciones y los
+     permisos son los mismos. Cada lista tiene sus elementos en la página. */
+  const LISTAS = {
+    equipo: { cuenta: "checklist-cuenta", lista: "checklist-lista", form: "form-checklist", nombre: "chk-nombre", cantidad: "chk-cantidad", cual: "la lista del equipo" },
+    limpieza: { cuenta: "limpieza-cuenta", lista: "limpieza-lista", form: "form-limpieza", nombre: "limp-nombre", cantidad: "limp-cantidad", cual: "la lista de limpieza" },
+  };
   let checklist = [];
+  const deLista = (l) => checklist.filter((i) => (i.lista || "equipo") === l);
   async function cargarChecklist() {
-    const { data, error } = await window.sb.from("metropolitano_equipo_checklist").select("id,nombre,cantidad,listo,orden").order("orden", { ascending: true }).order("id", { ascending: true });
+    const { data, error } = await window.sb.from("metropolitano_equipo_checklist").select("id,nombre,cantidad,listo,orden,lista,nota").order("orden", { ascending: true }).order("id", { ascending: true });
     if (error) throw error;
     checklist = data || [];
   }
-  function pintarCuenta() {
-    const hechas = checklist.filter((i) => i.listo).length;
-    $("checklist-cuenta").textContent = checklist.length ? hechas + " de " + checklist.length + (checklist.length === 1 ? " lista" : " listas") : "Todavía no hay nada en la lista.";
+  function pintarCuenta(l) {
+    const items = deLista(l), hechas = items.filter((i) => i.listo).length;
+    $(LISTAS[l].cuenta).textContent = items.length ? hechas + " de " + items.length + (items.length === 1 ? " lista" : " listas") : "Todavía no hay nada en la lista.";
   }
   function pintarChecklist() {
-    const ul = $("checklist-lista"); ul.textContent = "";
-    checklist.forEach((it) => {
-      const li = el("li", "mo-check");
-      const cb = el("input", "mo-check-casilla"); cb.type = "checkbox"; cb.id = "chk-" + it.id; cb.checked = !!it.listo;
-      const lab = el("label", "mo-check-texto"); lab.htmlFor = cb.id;
-      lab.append(el("span", "mo-persona-nombre", it.nombre));
-      if (it.cantidad) lab.append(el("span", "mo-det", " · " + it.cantidad));
-      cb.addEventListener("change", () => marcarItem(it, cb));
-      li.append(cb, lab);
-      if (datos.edita) li.append(boton("Quitar", "mo-enlace mo-peligro", () => quitarItem(it), "Quitar " + it.nombre));
-      ul.append(li);
+    Object.keys(LISTAS).forEach((l) => {
+      const ul = $(LISTAS[l].lista); ul.textContent = "";
+      deLista(l).forEach((it) => {
+        const li = el("li", "mo-check");
+        const cb = el("input", "mo-check-casilla"); cb.type = "checkbox"; cb.id = "chk-" + it.id; cb.checked = !!it.listo;
+        const lab = el("label", "mo-check-texto"); lab.htmlFor = cb.id;
+        lab.append(el("span", "mo-persona-nombre", it.nombre));
+        if (it.cantidad) lab.append(el("span", "mo-det", " · " + it.cantidad));
+        cb.addEventListener("change", () => marcarItem(it, cb));
+        li.append(cb, lab);
+        li.append(boton(it.nota ? "Cambiar la observación" : "Observación", null, () => anotarItem(it), (it.nota ? "Cambiar la observación de " : "Escribir una observación para ") + it.nombre));
+        if (datos.edita) li.append(boton("Quitar", "mo-enlace mo-peligro", () => quitarItem(it), "Quitar " + it.nombre));
+        if (it.nota) {
+          const n = el("p", "mo-nota");
+          n.append(el("span", "sr-only", "Observación: "), document.createTextNode(it.nota));
+          li.append(n);
+        }
+        ul.append(li);
+      });
+      pintarCuenta(l);
     });
-    pintarCuenta();
   }
   async function marcarItem(it, cb) {
     const listo = cb.checked;
@@ -260,11 +276,22 @@
     const r = await window.sb.rpc("metropolitano_materiales_marcar", { p_id: it.id, p_listo: listo });
     if (r.error) { cb.checked = !listo; window.Avisos.avisar("No se pudo marcar: " + r.error.message, { tipo: "error" }); return; }
     it.listo = listo;
-    pintarCuenta();
+    pintarCuenta(it.lista || "equipo");
     $("estado").textContent = (listo ? "Listo: " : "Pendiente: ") + "«" + it.nombre + "».";
   }
+  /* Las observaciones: las escriben el equipo y quien ayuda; vacía, se borra. */
+  async function anotarItem(it) {
+    const txt = await window.Avisos.pedir("Lo que el resto tiene que saber de «" + it.nombre + "»: quién lo trae, dónde está, qué falta. Déjala vacía para borrarla.", { titulo: "Observación", etiqueta: "Observación (hasta 300 letras)", valor: it.nota || "", aceptar: "Guardar la observación" });
+    if (txt === null) return;
+    const nota = String(txt).trim();
+    if (nota.length > 300) { window.Avisos.avisar("La observación va hasta 300 letras (tiene " + nota.length + ").", { tipo: "error" }); return; }
+    const r = await window.sb.rpc("metropolitano_materiales_nota", { p_id: it.id, p_nota: nota });
+    if (r.error) { window.Avisos.avisar("No se pudo guardar: " + r.error.message, { tipo: "error" }); return; }
+    $("estado").textContent = nota ? "Observación guardada: «" + it.nombre + "»." : "Observación borrada: «" + it.nombre + "».";
+    await refrescarChecklist();
+  }
   async function quitarItem(it) {
-    const ok = await window.Avisos.confirmar("«" + it.nombre + "» sale de la lista del equipo.", { titulo: "Quitar de la lista", aceptar: "Quitar «" + it.nombre + "»", peligro: true });
+    const ok = await window.Avisos.confirmar("«" + it.nombre + "» sale de " + LISTAS[it.lista || "equipo"].cual + ".", { titulo: "Quitar de la lista", aceptar: "Quitar «" + it.nombre + "»", peligro: true });
     if (!ok) return;
     const r = await window.sb.from("metropolitano_equipo_checklist").delete().eq("id", it.id);
     if (r.error) { window.Avisos.avisar("No se pudo quitar: " + r.error.message, { tipo: "error" }); return; }
@@ -274,18 +301,19 @@
   async function refrescarChecklist() {
     try { await cargarChecklist(); pintarChecklist(); } catch (e) { /* la próxima vez */ }
   }
-  async function agregarItem(ev) {
+  async function agregarItem(l, ev) {
     ev.preventDefault();
-    const nombre = $("chk-nombre").value.trim();
-    const cantidad = $("chk-cantidad").value.trim();
-    if (!nombre) { $("chk-nombre").focus(); return; }
-    const orden = checklist.reduce((x, i) => Math.max(x, Number(i.orden) || 0), 0) + 10;
-    const r = await window.sb.from("metropolitano_equipo_checklist").insert({ nombre, cantidad: cantidad || null, orden });
+    const L = LISTAS[l];
+    const nombre = $(L.nombre).value.trim();
+    const cantidad = $(L.cantidad).value.trim();
+    if (!nombre) { $(L.nombre).focus(); return; }
+    const orden = deLista(l).reduce((x, i) => Math.max(x, Number(i.orden) || 0), 0) + 10;
+    const r = await window.sb.from("metropolitano_equipo_checklist").insert({ nombre, cantidad: cantidad || null, orden, lista: l });
     if (r.error) { window.Avisos.avisar("No se pudo agregar: " + r.error.message, { tipo: "error" }); return; }
-    $("chk-nombre").value = ""; $("chk-cantidad").value = "";
-    $("estado").textContent = "Agregado a la lista: «" + nombre + "».";
+    $(L.nombre).value = ""; $(L.cantidad).value = "";
+    $("estado").textContent = "Agregado a " + L.cual + ": «" + nombre + "».";
     await refrescarChecklist();
-    $("chk-nombre").focus();
+    $(L.nombre).focus();
   }
 
   /* ===================== Quién ayuda con los materiales ===================== */
@@ -383,13 +411,14 @@
       // Quien ayuda: marca y anota; agregar y quitar es del equipo (y la base no lo deja).
       $("nuevo").classList.add("hidden");
       $("form-checklist").classList.add("hidden");
-      $("checklist-ayuda").textContent = "Marca lo que ya esté listo. Agregar o quitar cosas de la lista lo hace el equipo organizador.";
+      $("form-limpieza").classList.add("hidden");
+      ["checklist-ayuda", "limpieza-ayuda"].forEach((id) => { $(id).textContent = "Marca lo que ya esté listo y deja en «Observación» lo que el resto tiene que saber. Agregar o quitar cosas de la lista lo hace el equipo organizador."; });
       // La barra de las páginas del Metropolitano le llevaría a candados: esta es la única suya.
       // La pone un script «defer»: puede no estar todavía.
       const sinBarra = () => { const barra = $("metro-paginas"); if (barra) barra.remove(); };
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sinBarra); else sinBarra();
     }
-    $("form-checklist").addEventListener("submit", agregarItem);
+    Object.keys(LISTAS).forEach((l) => $(LISTAS[l].form).addEventListener("submit", (ev) => agregarItem(l, ev)));
     $("nuevo").addEventListener("click", () => ($("form-material").classList.contains("hidden") ? abrirForm(null) : cerrarForm()));
     $("mat-cancelar").addEventListener("click", cerrarForm);
     $("extra-nuevo").addEventListener("click", () => renglonExtra(null).focus());

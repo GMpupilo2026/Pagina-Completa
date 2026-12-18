@@ -4623,6 +4623,26 @@ Migración `*_metropolitano_materiales_ayudantes.sql` y Edge Function
 - Lo revisa `verificar-metropolitano-materiales.js` (la base, la Edge
   Function y la página como ayudante y como quien coordina).
 
+#### La lista de limpieza y las observaciones
+
+El 18/12/2026 el dueño pidió «una lista de limpieza separado más abajo»
+(escobas, detergente, papel higiénico, trapeador), sumar a lo que lleva el
+equipo trípodes, una laptop, un reloj grande para la sala, cinta y cuerda de
+precaución y el botiquín, y «que se puedan colocar observaciones en cada uno
+para comunicar detalles». Migración `*_metropolitano_lista_limpieza.sql`.
+
+- **La limpieza es una columna, no una tabla**: `lista` ('equipo' o
+  'limpieza') en `metropolitano_equipo_checklist`. Así las políticas, el
+  sello, lo que ven los ayudantes y `metropolitano_materiales_marcar()` valen
+  igual para las dos, sin una segunda copia. La página pinta las dos con el
+  mismo código (`LISTAS` en `js/metropolitano-materiales.js`), cada una con su
+  cuenta y su formulario.
+- **Las observaciones** son la columna `nota` (hasta 300 letras; vacía es
+  null). Las escriben el equipo y los ayudantes con
+  `metropolitano_materiales_nota()`, que toca solo esa columna. Se ven debajo
+  de su cosa, como texto, para todos.
+- Lo revisa `verificar-metropolitano-materiales.js`.
+
 #### Adjuntos de las tareas y los inscritos que cubren los premios
 
 El 26/11/2026 el dueño pidió tres cosas para la organización

@@ -38,6 +38,7 @@ const KARINA = "00000000-0000-4000-8000-00000000000a";
 const ADMIN = "00000000-0000-4000-8000-00000000000b";
 const AJENO = "00000000-0000-4000-8000-00000000000c";
 const AYUDA = "00000000-0000-4000-8000-00000000000d";
+const MIGRACION_LIMPIEZA = fs.readdirSync(path.join(__dirname, "..", "supabase/migraciones")).find((f) => /_metropolitano_lista_limpieza\.sql$/.test(f));
 const MIGRACION_AYUDANTES = fs.readdirSync(path.join(__dirname, "..", "supabase/migraciones")).find((f) => /_metropolitano_materiales_ayudantes\.sql$/.test(f));
 const XSS = "Banderas <img src=x onerror=\"window.__inyectado=1\">";
 
@@ -120,6 +121,23 @@ function losAyudantes() {
     && /^metropolitano-materiales-usuario\s+true\s/m.test(fs.readFileSync(path.join(RAIZ, "supabase/esquema/funciones-desplegadas.txt"), "utf8")), "está en el armado y en las desplegadas, con verify_jwt");
 }
 
+function laLimpiezaYLasNotas() {
+  console.log("\n=== La lista de limpieza y las observaciones, en la base ===");
+  const sql = MIGRACION_LIMPIEZA ? fs.readFileSync(path.join(RAIZ, "supabase/migraciones", MIGRACION_LIMPIEZA), "utf8") : "";
+  ok(!!sql, "está la migración de la limpieza", MIGRACION_LIMPIEZA);
+  ok(/add column lista text not null default 'equipo' check \(lista in \('equipo', 'limpieza'\)\)/.test(sql) && !/create table/.test(sql) && !/create policy|drop policy/.test(sql),
+    "la limpieza es una columna de la misma tabla (con las mismas políticas), y lo que había queda en «equipo»");
+  const semilla = (sql.match(/insert into public\.metropolitano_equipo_checklist \([^)]*\) values([\s\S]*?);/) || [])[1] || "";
+  const en = (n, l) => semilla.split("\n").some((r) => r.includes("'" + n + "'") && r.includes("'" + l + "'"));
+  ok(["Trípodes", "Laptop", "Reloj grande para la sala", "Cinta y cuerda de precaución", "Botiquín de primeros auxilios"].every((n) => en(n, "equipo"))
+    && ["Escobas", "Detergente", "Papel higiénico", "Trapeador"].every((n) => en(n, "limpieza")), "las cinco cosas del equipo y las cuatro de limpieza que pidió el dueño, cada una en su lista");
+  ok(/add column nota text check \(nota is null or char_length\(nota\) between 1 and 300\)/.test(sql), "la observación: hasta 300 letras, nunca en blanco (vacía es null)");
+  const f = sql.slice(sql.indexOf("function public.metropolitano_materiales_nota("));
+  ok(/coalesce\(\(select interno\.metropolitano_materiales_ayuda\(\)\), false\)/.test(f) && /update public\.metropolitano_equipo_checklist set nota = v_nota where id = p_id/.test(f)
+    && /revoke execute on function public\.metropolitano_materiales_nota\(bigint, text\) from public, anon/.test(sql) && !/to anon/.test(sql),
+    "la escribe quien ayuda (equipo o ayudante), por una función que toca solo «nota»");
+}
+
 function laCuenta() {
   console.log("\n=== La cuenta ===");
   const R = require(path.join(RAIZ, "js/metropolitano-reglas.js"));
@@ -150,7 +168,8 @@ function cliente(yo) {
   const equipo = { "${KARINA}": false };
   const ayudantes = [{ persona_id: "${AYUDA}", nombre: "Ana Mora", usuario: "ana.mora", agregado_en: new Date().toISOString(), entro: true }];
   const ayuda = (id) => enEquipo(id) || ayudantes.some((a) => a.persona_id === id);
-  const checklist = [{ id: 1, nombre: "Impresora", cantidad: null, listo: false, orden: 10 }, { id: 2, nombre: "Tabletas", cantidad: "4", listo: true, orden: 20 }];
+  const checklist = [{ id: 1, nombre: "Impresora", cantidad: null, listo: false, orden: 10, lista: "equipo", nota: null }, { id: 2, nombre: "Tabletas", cantidad: "4", listo: true, orden: 20, lista: "equipo", nota: "Las trae Jean" },
+    { id: 3, nombre: "Escobas", cantidad: null, listo: false, orden: 10, lista: "limpieza", nota: null }];
   window.__invocar = [];
   const admin = (id) => id === "${ADMIN}";
   const enEquipo = (id) => admin(id) || id in equipo;
@@ -179,6 +198,10 @@ function cliente(yo) {
       if (!ayuda(YO)) return mal("Solo quien ayuda con los materiales del Metropolitano marca la lista.");
       checklist.filter((c) => c.id === p_id).forEach((c) => { c.listo = p_listo; }); return bien(null);
     },
+    metropolitano_materiales_nota({ p_id, p_nota }) {
+      if (!ayuda(YO)) return mal("Solo quien ayuda con los materiales del Metropolitano escribe observaciones.");
+      checklist.filter((c) => c.id === p_id).forEach((c) => { c.nota = String(p_nota || "").trim() || null; }); return bien(null);
+    },
     metropolitano_materiales_hay({ p_id, p_tenemos }) {
       if (!ayuda(YO)) return mal("Solo quien ayuda con los materiales del Metropolitano anota cuántos hay.");
       materiales.filter((m) => m.id === p_id).forEach((m) => { m.tenemos = p_tenemos; }); return bien(null);
@@ -203,7 +226,7 @@ function cliente(yo) {
           window.__llamadas.push({ tabla: nombre, op: q.op, fila: q.fila, filtros: q.filtros });
           if (q.op === "select") return bien(ayuda(YO) ? checklist.map((x) => Object.assign({}, x)) : []).then(res, rej);
           if (!enEquipo(YO)) return mal("new row violates row-level security policy").then(res, rej);
-          if (q.op === "insert") checklist.push(Object.assign({ id: nid++, listo: false }, q.fila));
+          if (q.op === "insert") checklist.push(Object.assign({ id: nid++, listo: false, lista: "equipo", nota: null }, q.fila));
           if (q.op === "delete") for (let i = checklist.length - 1; i >= 0; i--) if (q.filtros.every(([k, v]) => checklist[i][k] === v)) checklist.splice(i, 1);
           return bien(null).then(res, rej);
         },
@@ -377,10 +400,24 @@ async function losAyudantesEnLaPagina(browser) {
   ok(await vis(page, "#app"), "quien ayuda (sin ser del equipo) ve la página");
   ok(!(await vis(page, "#nuevo")) && !(await vis(page, "#form-checklist")) && !(await vis(page, "#compartir")) && !(await vis(page, "#quien-ayuda")),
     "no ve «Agregar un material», ni agregar a la lista, ni compartir, ni quién ayuda");
-  ok((await page.$$('#tabla button[aria-label^="Editar"], #tabla button[aria-label^="Quitar"], #checklist-lista button')).length === 0, "ni un «Editar» ni un «Quitar»");
+  ok((await page.$$('#tabla button[aria-label^="Editar"], #tabla button[aria-label^="Quitar"], .mo-checklist button[aria-label^="Quitar"]')).length === 0, "ni un «Editar» ni un «Quitar»");
   ok(/Agregar o quitar cosas de la lista lo hace el equipo/.test(await page.textContent("#checklist-ayuda")), "y se le dice qué puede hacer");
   ok(!(await page.$("#metro-paginas")), "ni la barra de las otras páginas del Metropolitano (le saldría el candado en todas)");
   ok((await page.textContent("#checklist-cuenta")).trim() === "1 de 2 listas", "ve la checklist del equipo: 1 de 2", await page.textContent("#checklist-cuenta"));
+  ok(await vis(page, "#checklist-limpieza") && (await page.textContent("#limpieza-cuenta")).trim() === "0 de 1 lista" && /Escobas/.test(await page.textContent("#limpieza-lista")) && !/Escobas/.test(await page.textContent("#checklist-lista")),
+    "la limpieza va aparte, más abajo: «Escobas» está en la suya y no en la del equipo", await page.textContent("#limpieza-cuenta"));
+  ok(!(await vis(page, "#form-limpieza")) && /deja en «Observación»/.test(await page.textContent("#limpieza-ayuda")), "quien ayuda no agrega a la limpieza, y se le dice qué puede hacer");
+  ok((await page.textContent("#checklist-lista .mo-nota")).includes("Observación: Las trae Jean"), "la observación se ve debajo de su cosa, dicha como observación al lector");
+  await page.click('button[aria-label="Escribir una observación para Escobas"]');
+  await page.waitForTimeout(150);
+  const nota = await page.$("dialog input");
+  ok(!!nota, "«Observación» la pide en la página, no con prompt()");
+  if (nota) { await nota.fill("Las presta el Estadio <img src=x onerror=\"window.__inyectado=1\">"); await page.click('button:has-text("Guardar la observación")'); }
+  await page.waitForTimeout(250);
+  const lln = await page.evaluate("window.__llamadas");
+  ok(lln.some((l) => l.rpc === "metropolitano_materiales_nota" && l.args.p_id === 3 && /^Las presta el Estadio/.test(l.args.p_nota)), "quien ayuda la guarda por la función (solo «nota»)");
+  ok(/Las presta el Estadio <img/.test(await page.textContent("#limpieza-lista")) && !(await page.$("#limpieza-lista img")) && !(await page.evaluate("window.__inyectado")) && await vis(page, 'button[aria-label="Cambiar la observación de Escobas"]'),
+    "se ve como texto y el botón pasa a «Cambiar la observación»");
   await page.check("#chk-1");
   await page.waitForTimeout(200);
   let ll = await page.evaluate("window.__llamadas");
@@ -404,6 +441,13 @@ async function losAyudantesEnLaPagina(browser) {
 
   x = await abrirEquipo(browser, KARINA);
   ok(!(await vis(x.page, "#quien-ayuda")) && (await x.page.$$('#checklist-lista button[aria-label^="Quitar"]')).length === 2, "Karina (equipo, no coordina): quita de la checklist pero no crea usuarios");
+  await x.page.fill("#limp-nombre", "Bolsas de basura");
+  await x.page.fill("#limp-cantidad", "2 paquetes");
+  await x.page.click('#form-limpieza button[type="submit"]');
+  await x.page.waitForTimeout(250);
+  const insl = (await x.page.evaluate("window.__llamadas")).find((l) => l.tabla === "metropolitano_equipo_checklist" && l.op === "insert");
+  ok(insl && insl.fila.lista === "limpieza" && insl.fila.orden === 20 && /Bolsas de basura · 2 paquetes/.test(await x.page.textContent("#limpieza-lista")) && !/Bolsas/.test(await x.page.textContent("#checklist-lista")),
+    "el equipo agrega a la limpieza: va con lista «limpieza», al final de la suya, y no sale en la del equipo", JSON.stringify(insl && insl.fila));
   await x.ctx.close();
 
   x = await abrirEquipo(browser, ADMIN);
@@ -516,6 +560,7 @@ async function laVista(browser) {
 (async () => {
   laBase();
   losAyudantes();
+  laLimpiezaYLasNotas();
   laCuenta();
   if (process.argv.includes("--sin-navegador")) { console.log(fallos ? "\n✗ " + fallos + " fallo(s)" : "\n✓ todo bien (sin navegador)"); process.exit(fallos ? 1 : 0); }
   const browser = await chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined });
