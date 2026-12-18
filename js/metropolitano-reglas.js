@@ -63,9 +63,6 @@
   const CIERRE_CLASICOS = "2026-12-20";   // del 17 al 20, con el 30 % de recargo
   const CIERRE_BLITZ = "2026-12-26";
   const RECARGO = 0.30;
-  // Sin el recargo: quienes se apuntaron a tiempo por otro lado y llenaron el formulario
-  // después (pedido del dueño, 17/12/2026). La misma lista que interno.metropolitano_persona().
-  const SIN_RECARGO_FIDE = ["6544339", "6504892", "6501079", "6502032", "6502458", "6503365"];
   const EDAD_SENIOR = 65;                 // «mayores de 65 años»: 10 % en los clásicos, contados por año
   const ANIO_TORNEO = 2026;
   const DESCUENTO_SENIOR = 0.10;
@@ -231,7 +228,8 @@
       if (!T) continue;
       let monto = metodo === "paypal" ? T.paypal : T.usd;
       const notas = [];
-      if (T.clasico && est.recargo && !SIN_RECARGO_FIDE.includes(String(o.fideId || ""))) { monto = monto * (1 + RECARGO); notas.push("+30 % por inscripción tardía"); }
+      // `sinRecargo`: su ID FIDE está en metropolitano_sin_recargo (se apuntó a tiempo por otro lado; 17/12/2026).
+      if (T.clasico && est.recargo && !o.sinRecargo) { monto = monto * (1 + RECARGO); notas.push("+30 % por inscripción tardía"); }
       if (T.clasico && senior) { monto = monto * (1 - DESCUENTO_SENIOR); notas.push("−10 % senior"); }
       if (titulado) { monto = 0; notas.push("gratis por título " + String(o.titulo).toUpperCase()); }
       monto = redondear(monto);
@@ -418,7 +416,7 @@
 
   const api = {
     TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
-    RECARGO, SIN_RECARGO_FIDE, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, porcentajesCodigo, soloInscripcion, nombresTorneos,
+    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, porcentajesCodigo, soloInscripcion, nombresTorneos,
     edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
   };
   // El tipo de cambio cambia al leerlo de la base: se lee siempre el de ahora.

@@ -1624,6 +1624,58 @@
     await cargarCodigos();
   });
 
+  /* ===================== Sin recargo por inscripción tardía ===================== */
+  // Los ID FIDE de metropolitano_sin_recargo (pedido del dueño, 17/12/2026): quien se apuntó a
+  // tiempo por otro lado no paga el 30 % de la tardía. La escriben metropolitano_sin_recargo_poner
+  // y _quitar (solo administración); la base cobra con la misma tabla.
+  let sinRecargo = [];
+  async function cargarSinRecargo() {
+    const { data, error } = await window.sb.from("metropolitano_sin_recargo").select("*").order("creado", { ascending: false }).range(0, 999);
+    if (error) { $("sinrec-msg").textContent = "No se pudo leer la lista."; return; }
+    sinRecargo = data || [];
+    pintarSinRecargo();
+  }
+  function pintarSinRecargo() {
+    const tb = $("sinrec-filas"); tb.textContent = "";
+    if (!sinRecargo.length) {
+      const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 5; td.className = "p-4 text-brand-500 dark:text-brand-300";
+      td.textContent = "Nadie en la lista: todos pagan el recargo del 17 al 20."; tr.append(td); tb.append(tr); return;
+    }
+    sinRecargo.forEach((s) => {
+      const tr = document.createElement("tr"); tr.className = "border-b border-brand-100 dark:border-brand-800";
+      // Si ya se inscribió (activa), con su código y su monto.
+      const ins = filas.find((x) => x.fide_id === s.fide_id && x.estado === "activa");
+      celda(tr, [texto(s.fide_id, "font-mono font-semibold")]);
+      celda(tr, [texto(s.nombre || "—")]);
+      celda(tr, [texto(s.nota || "—", "text-xs")]);
+      celda(tr, [texto(ins ? codigo(ins) + " · " + R.dinero(Number(ins.monto_usd) || 0) : "Todavía no se inscribe", "text-xs font-semibold")]);
+      const quitar = document.createElement("button"); quitar.type = "button"; quitar.className = "text-xs underline text-red-700 dark:text-red-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+      quitar.textContent = "Quitar"; quitar.setAttribute("aria-label", "Quitar de la lista sin recargo el ID FIDE " + s.fide_id);
+      quitar.addEventListener("click", async () => {
+        if (!(await window.Avisos.confirmar("El ID FIDE " + s.fide_id + (s.nombre ? " (" + s.nombre + ")" : "") + " vuelve a pagar el recargo si se inscribe del 17 al 20. Lo que ya pagó no cambia.", { titulo: "¿Quitar de la lista?", aceptar: "Quitar de la lista", peligro: true }))) return;
+        const { error } = await window.sb.rpc("metropolitano_sin_recargo_quitar", { p_fide: s.fide_id });
+        if (error) { $("sinrec-msg").textContent = "No se pudo quitar: " + error.message; return; }
+        $("sinrec-msg").textContent = "Listo: quitado.";
+        await cargarSinRecargo();
+      });
+      celda(tr, [quitar]);
+      tb.append(tr);
+    });
+  }
+  $("sinrec-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const fide = $("sinrec-fide").value.trim();
+    if (!/^[0-9]{4,10}$/.test(fide)) { $("sinrec-msg").textContent = "El ID FIDE son de 4 a 10 números."; $("sinrec-fide").focus(); return; }
+    $("sinrec-agregar").disabled = true; $("sinrec-msg").textContent = "Guardando…";
+    const { error } = await window.sb.rpc("metropolitano_sin_recargo_poner", { p_fide: fide, p_nombre: $("sinrec-nombre").value.trim(), p_nota: $("sinrec-nota").value.trim() });
+    $("sinrec-agregar").disabled = false;
+    if (error) { $("sinrec-msg").textContent = "No se pudo agregar: " + error.message; return; }
+    const ya = filas.find((x) => x.fide_id === fide && x.estado === "activa");
+    $("sinrec-msg").textContent = "Listo: el ID FIDE " + fide + " ya no paga el recargo." + (ya ? " Ojo: ya se inscribió (" + codigo(ya) + "); su monto se corrige en tesorería." : "");
+    $("sinrec-fide").value = ""; $("sinrec-nombre").value = ""; $("sinrec-nota").value = "";
+    await cargarSinRecargo();
+  });
+
   /* ===================== El parqueo ===================== */
   // Lo configura la base (metropolitano_parqueo_configurar, solo
   // administración): el precio por día en colones, los espacios POR DÍA y si
@@ -1824,6 +1876,7 @@
     $("app").classList.remove("hidden");
     await cargar();
     await cargarCodigos();
+    await cargarSinRecargo();
     cargarParqueo();
     cargarHospedaje();
     cargarLogistica();

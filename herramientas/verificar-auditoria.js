@@ -100,6 +100,8 @@ const VIGILADAS = [
   // La inscripción del Metropolitano 2026: cuánto se cobró y si el pago se dio por bueno.
   "metropolitano_inscripciones",
   "metropolitano_codigos",
+  // Los ID FIDE que se inscriben sin el recargo de la tardía (17/12/2026).
+  "metropolitano_sin_recargo",
   "metropolitano_parqueo",
   "metropolitano_hospedaje",
   "metropolitano_menu",

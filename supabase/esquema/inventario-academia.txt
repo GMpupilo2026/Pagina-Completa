@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261218000147
+# al-dia-con: 20261218001250
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -239,6 +239,7 @@ tabla  metropolitano_pareo_enlaces  rls=true
 tabla  metropolitano_parqueo  rls=true
 tabla  metropolitano_parqueo_entradas  rls=true
 tabla  metropolitano_plantillas  rls=true
+tabla  metropolitano_sin_recargo  rls=true
 tabla  metropolitano_tareas  rls=true
 tabla  metropolitano_tareas_adjuntos  rls=true
 tabla  metropolitano_tareas_dependencias  rls=true
@@ -2551,6 +2552,11 @@ columna  metropolitano_plantillas.creada_por  uuid
 columna  metropolitano_plantillas.id  bigint
 columna  metropolitano_plantillas.inicio  date
 columna  metropolitano_plantillas.nombre  text
+columna  metropolitano_sin_recargo.creado  timestamp with time zone
+columna  metropolitano_sin_recargo.creado_por  uuid
+columna  metropolitano_sin_recargo.fide_id  text
+columna  metropolitano_sin_recargo.nombre  text
+columna  metropolitano_sin_recargo.nota  text
 columna  metropolitano_tareas.activa  boolean
 columna  metropolitano_tareas.cambiada_en  timestamp with time zone
 columna  metropolitano_tareas.cambiada_por  uuid
@@ -4430,6 +4436,9 @@ funcion  metropolitano_previo_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_quien_viene()  definer  anon=true  auth=true
 funcion  metropolitano_recibe()  invoker  anon=true  auth=true
 funcion  metropolitano_revisar(p_id uuid, p_pago_estado text, p_estado text, p_nota text)  definer  anon=false  auth=true
+funcion  metropolitano_sin_recargo_es(p_fide text)  definer  anon=true  auth=true
+funcion  metropolitano_sin_recargo_poner(p_fide text, p_nombre text, p_nota text)  definer  anon=false  auth=true
+funcion  metropolitano_sin_recargo_quitar(p_fide text)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_asignar(p_id text, p_persona uuid)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_dependencias(p_id text, p_de text[])  definer  anon=false  auth=true
 funcion  metropolitano_tarea_esperar(p_id text, p_de text, p_volver date)  definer  anon=false  auth=true
@@ -5127,6 +5136,7 @@ politica  metropolitano_movimientos  metropolitano_movimientos_ver  SELECT
 politica  metropolitano_parqueo  metropolitano_parqueo_ver  SELECT
 politica  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_ver  SELECT
 politica  metropolitano_plantillas  metropolitano_plantillas_ver  SELECT
+politica  metropolitano_sin_recargo  metropolitano_sin_recargo_ver  SELECT
 politica  metropolitano_tareas  metropolitano_tareas_ver  SELECT
 politica  metropolitano_tareas_adjuntos  metropolitano_adjuntos_ver  SELECT
 politica  metropolitano_tareas_dependencias  metropolitano_dependencias_ver  SELECT
@@ -5550,6 +5560,7 @@ trigger  metropolitano_movimientos  auditar
 trigger  metropolitano_org_enlaces  auditar
 trigger  metropolitano_pareo_enlaces  auditar
 trigger  metropolitano_parqueo  auditar
+trigger  metropolitano_sin_recargo  auditar
 trigger  metropolitano_tesoreria  auditar
 trigger  metropolitano_transmision  auditar
 trigger  notas_alumno  notas_alumno_clase_propia
@@ -6157,6 +6168,7 @@ indice  metropolitano_pareo_enlaces  metropolitano_pareo_enlaces_token_key
 indice  metropolitano_parqueo  metropolitano_parqueo_pkey
 indice  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_pkey
 indice  metropolitano_plantillas  metropolitano_plantillas_pkey
+indice  metropolitano_sin_recargo  metropolitano_sin_recargo_pkey
 indice  metropolitano_tareas  metropolitano_tareas_pkey
 indice  metropolitano_tareas  metropolitano_tareas_responsable
 indice  metropolitano_tareas_adjuntos  metropolitano_adjuntos_tarea
@@ -7423,6 +7435,7 @@ grant  metropolitano_movimientos  authenticated  UPDATE
 grant  metropolitano_parqueo  authenticated  SELECT
 grant  metropolitano_parqueo_entradas  authenticated  SELECT
 grant  metropolitano_plantillas  authenticated  SELECT
+grant  metropolitano_sin_recargo  authenticated  SELECT
 grant  metropolitano_tareas  authenticated  SELECT
 grant  metropolitano_tareas_adjuntos  authenticated  SELECT
 grant  metropolitano_tareas_dependencias  authenticated  SELECT
