@@ -513,6 +513,14 @@ async function seVeEnTodas(browser) {
   const x = await abrirEquipo(browser, AYUDA);
   const { page } = x;
   const llega = (f, arg) => page.waitForFunction(f, arg, { timeout: 5000 }).then(() => true, () => false);
+  // Cada botón al lado de su cosa, y nada pegado al borde de la tarjeta.
+  const lugar = await page.evaluate(() => {
+    const li = document.getElementById("chk-2").closest("li"), r = (e) => e.getBoundingClientRect();
+    return { hueco: r(li.querySelector("button")).left - r(li.querySelector("label").lastElementChild).right,
+      borde: Math.min(...["checklist-equipo", "checklist-limpieza"].map((id) => r(document.querySelector("#" + id + " h2")).left - r(document.getElementById(id)).left)) };
+  });
+  ok(lugar.hueco >= 0 && lugar.hueco <= 24, "«Observación» va al lado del nombre, no en la otra orilla", lugar.hueco + " px");
+  ok(lugar.borde >= 12, "y el contenido no va pegado al borde de la tarjeta", lugar.borde + " px");
   await page.focus("#chk-2");
   await page.evaluate(() => window.__otraPersona("metropolitano_equipo_checklist", 1, { listo: true, nota: "La trae Karina" }));
   ok(await llega(() => document.getElementById("chk-1").checked && /La trae Karina/.test(document.getElementById("checklist-lista").textContent) && document.getElementById("checklist-cuenta").textContent === "2 de 2 listas"),
