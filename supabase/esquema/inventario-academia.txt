@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261218020211
+# al-dia-con: 20261218183039
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -230,6 +230,7 @@ tabla  metropolitano_guarda  rls=true
 tabla  metropolitano_hospedaje  rls=true
 tabla  metropolitano_inscripciones  rls=true
 tabla  metropolitano_materiales  rls=true
+tabla  metropolitano_materiales_ayudantes  rls=true
 tabla  metropolitano_materiales_enlaces  rls=true
 tabla  metropolitano_menu  rls=true
 tabla  metropolitano_menu_cocinas  rls=true
@@ -2487,6 +2488,9 @@ columna  metropolitano_materiales.orden  integer
 columna  metropolitano_materiales.por_mesa  numeric(6,2)
 columna  metropolitano_materiales.repuesto  integer
 columna  metropolitano_materiales.tenemos  integer
+columna  metropolitano_materiales_ayudantes.agregado_en  timestamp with time zone
+columna  metropolitano_materiales_ayudantes.agregado_por  uuid
+columna  metropolitano_materiales_ayudantes.persona_id  uuid
 columna  metropolitano_materiales_enlaces.creado  timestamp with time zone
 columna  metropolitano_materiales_enlaces.creado_por  uuid
 columna  metropolitano_materiales_enlaces.para  text
@@ -4189,6 +4193,7 @@ funcion  interno.metropolitano_juega_por_cr(p_rol text, p_fed text, p_origen tex
 funcion  interno.metropolitano_licencia_crc(p_rol text, p_titulo text, p_fed text, p_origen text, p_fide text, p_nacimiento text)  definer  anon=false  auth=false
 funcion  interno.metropolitano_licencia_reinicia()  invoker  anon=false  auth=false
 funcion  interno.metropolitano_material_sellar()  definer  anon=false  auth=false
+funcion  interno.metropolitano_materiales_ayuda()  definer  anon=false  auth=true
 funcion  interno.metropolitano_materiales_datos()  definer  anon=false  auth=false
 funcion  interno.metropolitano_menu_costo(p_comidas jsonb, p_menu jsonb, p_desde date, p_hasta date)  definer  anon=false  auth=false
 funcion  interno.metropolitano_menu_dias(p jsonb, p_comidas jsonb, p_desde date, p_hasta date)  definer  anon=false  auth=false
@@ -4404,10 +4409,15 @@ funcion  metropolitano_hospedaje_ver()  definer  anon=true  auth=true
 funcion  metropolitano_inscribir(p jsonb)  definer  anon=true  auth=true
 funcion  metropolitano_licencia_aviso_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_logistica()  definer  anon=false  auth=true
+funcion  metropolitano_materiales_ayudante_agregar(p_persona uuid)  definer  anon=false  auth=true
+funcion  metropolitano_materiales_ayudante_quitar(p_persona uuid)  definer  anon=false  auth=true
+funcion  metropolitano_materiales_ayudantes_ver()  definer  anon=false  auth=true
 funcion  metropolitano_materiales_enlace_apagar(p_token text)  definer  anon=false  auth=true
 funcion  metropolitano_materiales_enlace_crear(p_para text)  definer  anon=false  auth=true
 funcion  metropolitano_materiales_enlaces_ver()  definer  anon=false  auth=true
 funcion  metropolitano_materiales_equipo()  definer  anon=false  auth=true
+funcion  metropolitano_materiales_hay(p_id bigint, p_tenemos integer)  definer  anon=false  auth=true
+funcion  metropolitano_materiales_marcar(p_id bigint, p_listo boolean)  definer  anon=false  auth=true
 funcion  metropolitano_materiales_ver(p_token text)  definer  anon=true  auth=true
 funcion  metropolitano_menu_admin()  definer  anon=false  auth=true
 funcion  metropolitano_menu_guardar(p jsonb)  definer  anon=false  auth=true
@@ -5554,6 +5564,7 @@ trigger  metropolitano_inscripciones  metropolitano_licencia_reinicia
 trigger  metropolitano_inscripciones  metropolitano_menu_fijo
 trigger  metropolitano_inscripciones  metropolitano_pago_avisa
 trigger  metropolitano_materiales  sellar
+trigger  metropolitano_materiales_ayudantes  auditar
 trigger  metropolitano_materiales_enlaces  auditar
 trigger  metropolitano_menu  auditar
 trigger  metropolitano_menu_cocinas  auditar
@@ -6158,6 +6169,7 @@ indice  metropolitano_inscripciones  metropolitano_un_fide
 indice  metropolitano_inscripciones  metropolitano_una_placa
 indice  metropolitano_inscripciones  metropolitano_una_placa2
 indice  metropolitano_materiales  metropolitano_materiales_pkey
+indice  metropolitano_materiales_ayudantes  metropolitano_materiales_ayudantes_pkey
 indice  metropolitano_materiales_enlaces  metropolitano_materiales_enlaces_pkey
 indice  metropolitano_menu  metropolitano_menu_cocina
 indice  metropolitano_menu  metropolitano_menu_pkey
