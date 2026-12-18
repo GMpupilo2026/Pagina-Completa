@@ -4,8 +4,9 @@
  * Todo llega de una vez de public.metropolitano_materiales_equipo() (los
  * jugadores de cada torneo, solo números, y la lista). La cuenta de cuántos
  * hacen falta la hace js/metropolitano-materiales-calculo.js, la misma que ve
- * quien tiene el enlace de solo mirar. Se vuelve a leer cada minuto, salvo
- * mientras alguien escribe en el formulario.
+ * quien tiene el enlace de solo mirar. Se vuelve a leer apenas alguien cambia
+ * algo (Realtime) y, de respaldo, cada minuto, salvo mientras alguien escribe
+ * en el formulario.
  *
  * Cualquiera del equipo agrega, cambia y quita materiales (la RLS de
  * metropolitano_materiales lo decide, no esta página). Los enlaces de solo
@@ -245,7 +246,9 @@
   }
   function pintarCuenta(l) {
     const items = deLista(l), hechas = items.filter((i) => i.listo).length;
-    $(LISTAS[l].cuenta).textContent = items.length ? hechas + " de " + items.length + (items.length === 1 ? " lista" : " listas") : "Todavía no hay nada en la lista.";
+    const texto = items.length ? hechas + " de " + items.length + (items.length === 1 ? " lista" : " listas") : "Todavía no hay nada en la lista.";
+    // Es aria-live: solo se toca si cambió, para que el lector no la repita.
+    if ($(LISTAS[l].cuenta).textContent !== texto) $(LISTAS[l].cuenta).textContent = texto;
   }
   function pintarChecklist() {
     Object.keys(LISTAS).forEach((l) => {
@@ -258,7 +261,9 @@
         if (it.cantidad) lab.append(el("span", "mo-det", " · " + it.cantidad));
         cb.addEventListener("change", () => marcarItem(it, cb));
         li.append(cb, lab);
-        li.append(boton(it.nota ? "Cambiar la observación" : "Observación", null, () => anotarItem(it), (it.nota ? "Cambiar la observación de " : "Escribir una observación para ") + it.nombre));
+        const obs = boton(it.nota ? "Cambiar la observación" : "Observación", null, () => anotarItem(it), (it.nota ? "Cambiar la observación de " : "Escribir una observación para ") + it.nombre);
+        obs.id = "obs-" + it.id;   // su nombre cambia al anotar: el foco se busca por id
+        li.append(obs);
         if (datos.edita) li.append(boton("Quitar", "mo-enlace mo-peligro", () => quitarItem(it), "Quitar " + it.nombre));
         if (it.nota) {
           const n = el("p", "mo-nota");
@@ -299,7 +304,7 @@
     await refrescarChecklist();
   }
   async function refrescarChecklist() {
-    try { await cargarChecklist(); pintarChecklist(); } catch (e) { /* la próxima vez */ }
+    try { await cargarChecklist(); sinPerderElFoco(pintarChecklist); } catch (e) { /* la próxima vez */ }
   }
   async function agregarItem(l, ev) {
     ev.preventDefault();
@@ -392,9 +397,46 @@
     pintarAyudantes();
   }
 
+  /* Repintar borra y vuelve a hacer las filas: si el foco estaba en una (quien
+     va con teclado o lector), se le devuelve al mismo control. */
+  function sinPerderElFoco(pintarlo) {
+    const a = document.activeElement;
+    const enFila = a && a.closest && a.closest("#tabla, .mo-checklist");
+    const id = enFila && a.id, nombre = enFila && a.getAttribute("aria-label");
+    pintarlo();
+    if (!enFila || document.contains(a)) return;
+    const otra = id ? $(id) : nombre && [...document.querySelectorAll("#tabla button, .mo-checklist button")].find((b) => b.getAttribute("aria-label") === nombre);
+    if (otra) otra.focus({ preventScroll: true });
+  }
   async function refrescar() {
-    try { const d = await cargar(); if (d) { datos = d; pintar(); } } catch (e) { /* la próxima vez */ }
+    try { const d = await cargar(); if (d) { datos = d; sinPerderElFoco(pintar); } } catch (e) { /* la próxima vez */ }
     await refrescarChecklist();
+  }
+
+  /* ===================== Al instante ===================== */
+  /* Realtime solo avisa que algo cambió: se vuelve a leer todo por la vía de
+     siempre. Los avisos seguidos se juntan en una lectura; con la pestaña
+     escondida o un recuadro abierto, espera. */
+  let espera = null, leyendo = false, pendiente = false;
+  function avisado() {
+    pendiente = true;
+    if (!espera) espera = setTimeout(ponerseAlDia, 250);
+  }
+  async function ponerseAlDia() {
+    espera = null;
+    if (!pendiente || leyendo || document.hidden) return;
+    if (document.querySelector("dialog[open]")) { espera = setTimeout(ponerseAlDia, 500); return; }
+    pendiente = false; leyendo = true;
+    try { await refrescar(); } finally { leyendo = false; }
+    if (pendiente && !espera) espera = setTimeout(ponerseAlDia, 250);
+  }
+  function escuchar() {
+    window.sb.channel("metropolitano-materiales")
+      .on("postgres_changes", { event: "*", schema: "public", table: "metropolitano_materiales" }, avisado)
+      .on("postgres_changes", { event: "*", schema: "public", table: "metropolitano_equipo_checklist" }, avisado)
+      // Al conectarse (y al volver de un corte) se lee una vez: lo de en medio no llega.
+      .subscribe((estado) => { if (estado === "SUBSCRIBED") avisado(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) avisado(); });
   }
   const escribiendo = () => !$("form-material").classList.contains("hidden") || [$("enlace-para"), $("ayudante-nombre")].includes(document.activeElement);
 
@@ -432,7 +474,9 @@
       $("form-ayudante").addEventListener("submit", crearAyudante);
       pintarAyudantes();
     }
-    setInterval(() => { if (!document.hidden && !escribiendo()) refrescar(); }, 60000);
+    escuchar();
+    // De respaldo, y para los inscritos nuevos (esos no van por Realtime).
+    setInterval(() => { if (!document.hidden && !escribiendo()) avisado(); }, 60000);
   }
   iniciar();
 })();

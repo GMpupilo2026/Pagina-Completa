@@ -4643,6 +4643,28 @@ para comunicar detalles». Migración `*_metropolitano_lista_limpieza.sql`.
   de su cosa, como texto, para todos.
 - Lo revisa `verificar-metropolitano-materiales.js`.
 
+#### Las listas, al instante
+
+El 18/12/2026 el dueño pidió que «lo que se apunte en una se vea en todas», y
+al instante (antes, cada pantalla volvía a leer una vez por minuto). Migración
+`*_metropolitano_materiales_al_instante.sql`.
+
+- `metropolitano_materiales` y `metropolitano_equipo_checklist` están en
+  Realtime, cada una con su restrictiva `verificacion_en_dos_pasos`. Van sin
+  filtro (anotadas en `verificar-realtime-filtros.js`): la lista se ve entera
+  y la abren pocas personas.
+- **La página no usa la fila que llega**: se entera de que algo cambió y
+  vuelve a leer por la vía de siempre. Los avisos seguidos se juntan en una
+  lectura, y al conectarse o volver a la pestaña se lee una vez, porque lo que
+  pasó durante un corte no llega. Queda la lectura de cada minuto, de respaldo
+  y para los inscritos nuevos, que no van por Realtime.
+- **Ver `metropolitano_materiales` se abrió a los ayudantes**: Realtime solo le
+  avisa a quien puede leer la fila. Son los mismos datos que ya les daba
+  `metropolitano_materiales_equipo()`.
+- **Repintar no mueve el foco** (`sinPerderElFoco`) y espera si hay un recuadro
+  abierto: si no, cada marca de otra persona sacaba de su lugar a quien va con
+  teclado o lector de pantalla.
+
 #### Adjuntos de las tareas y los inscritos que cubren los premios
 
 El 26/11/2026 el dueño pidió tres cosas para la organización
