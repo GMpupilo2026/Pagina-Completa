@@ -57,6 +57,38 @@
     pintar();
   }
 
+  /* Las cifras de arriba se ponen al día solas cada minuto, sin recargar
+     (pedido del dueño, 17/12/2026: «irme actualizando esto»). Solo las cifras:
+     la tabla y sus filtros no se vuelven a pintar, para no mover lo que se está
+     escribiendo o mirando. No corre con la pestaña escondida, con una ventana
+     abierta ni con el foco en una ficha (se perdería el foco). */
+  const CADA = 60 * 1000;
+  let refrescando = false;
+  async function refrescarCifras() {
+    if (refrescando || document.hidden || document.querySelector("dialog[open]") || $("cifras").contains(document.activeElement)) return;
+    refrescando = true;
+    try {
+      const todas = [];
+      for (let desde = 0; ; desde += 1000) {
+        const { data, error } = await window.sb.from("metropolitano_inscripciones").select("*").order("numero").range(desde, desde + 999);
+        if (error) return;
+        todas.push(...data);
+        if (data.length < 1000) break;
+      }
+      if (document.querySelector("dialog[open]") || $("cifras").contains(document.activeElement)) return;
+      filas = todas;
+      cifras();
+    } finally { refrescando = false; }
+  }
+  function marcarHora() {
+    let p = $("cifras-al-dia");
+    if (!p) {
+      p = document.createElement("p"); p.id = "cifras-al-dia"; p.className = "text-xs text-brand-600 dark:text-brand-300 mb-6"; p.style.marginTop = "-1rem";
+      $("cifras").after(p);
+    }
+    p.textContent = "Las cifras se ponen al día solas cada minuto. Última vez: " + window.HoraCR.hora(new Date()) + ".";
+  }
+
   /* ===================== La licencia de la Federación =====================
      Pedido del dueño (1/12/2026): si cada jugador de Costa Rica tiene la licencia
      de la FCA al día, según la columna ACTIVO de la lista oficial de
@@ -143,9 +175,13 @@
       { k: "Sin ID FIDE", f: (x) => x.sin_fide },
       // Con la habitación que ya tiene en el albergue (pedido del dueño, 17/12/2026): se
       // vuelve a leer al abrir la lista, por si se asignó en otra pestaña.
-      { k: "Piden hospedaje", f: (x) => x.hospedaje, antes: leerHabitaciones,
-        det: (x) => detalleHospedaje(x, x.hospedaje_desde + " a " + x.hospedaje_hasta + (x.acompanantes ? " · " + x.acompanantes + " acompañantes" : "")) },
-      { k: "En espera del hospedaje", f: (x) => x.hospedaje_espera && !x.hospedaje },
+      // Las inscripciones no son las camas: debajo, cuántas personas duermen
+      // contando a los acompañantes (pedido del dueño, 17/12/2026).
+      { k: "Piden hospedaje", f: (x) => x.hospedaje, antes: leerHabitaciones, sub: personasHospedaje,
+        orden: (x) => String(9 - Math.min(9, Number(x.acompanantes) || 0)) + (x.apellidos || ""),
+        det: (x) => detalleHospedaje(x, x.hospedaje_desde + " a " + x.hospedaje_hasta) },
+      { k: "En espera del hospedaje", f: (x) => x.hospedaje_espera && !x.hospedaje, sub: personasHospedaje,
+        det: (x) => textoAcompanantes(x) || "Sin acompañantes" },
       { k: "Piden alimentación", f: (x) => x.comidas.length > 0, det: (x) => x.comidas.join(", ") + (x.dieta ? " · dieta: " + x.dieta : "") },
       { k: "Aún no saben si comerán", f: (x) => x.alimentacion === "tal_vez" },
       { k: "Con parqueo", f: (x) => x.parqueo, det: (x) => "Placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + " · " + diasParqueo(x) },
@@ -169,6 +205,7 @@
       const b = document.createElement("p"); b.className = "text-xl font-bold text-brand-800 dark:text-white"; b.textContent = c.v !== undefined ? c.v : n(c.f);
       d.append(a, b);
       let lista = act.filter(c.f);
+      if (c.sub) { const s = document.createElement("p"); s.className = "text-xs text-brand-600 dark:text-brand-200 mt-1"; s.dataset.sub = c.k; s.textContent = c.sub(lista); d.append(s); }
       if (c.orden) lista = lista.slice().sort((p, q) => c.orden(p).localeCompare(c.orden(q), "es"));
       ficha(d, c.k, lista, c.det, c.antes);
       caja.append(d);
@@ -189,6 +226,7 @@
     }
     normas(act, esCR);
     if (window.MetropolitanoBalance) window.MetropolitanoBalance.inscripciones(act);
+    marcarHora();
   }
 
   /* Titulados y normas (pedido del dueño, 9/12/2026: «la cantidad de titulados
@@ -1331,11 +1369,28 @@
     } catch (e) { /* sin habitaciones */ }
   }
   let lugarAlbergue = (num) => "Habitación " + num;
+  // «👥 Trae 2 acompañantes: Ana (madre), Luis (hermano)», o "" si viene solo.
+  function textoAcompanantes(x) {
+    const n = Number(x.acompanantes) || 0;
+    if (!n) return "";
+    const nombres = (x.acompanantes_detalle || []).map((a) => [a.nombre, a.parentesco && "(" + a.parentesco + ")"].filter(Boolean).join(" ")).filter(Boolean);
+    return "👥 Trae " + n + (n === 1 ? " acompañante" : " acompañantes") + (nombres.length ? ": " + nombres.join(", ") : "");
+  }
+  // «145 personas en total: 110 inscritos y 35 acompañantes (de 26 inscripciones)»
+  function personasHospedaje(lista) {
+    const ac = lista.reduce((t, x) => t + (Number(x.acompanantes) || 0), 0);
+    const con = lista.filter((x) => Number(x.acompanantes) > 0).length;
+    if (!ac) return lista.length === 1 ? "1 persona, sin acompañantes" : lista.length + " personas, sin acompañantes";
+    const pl = (k, uno, varios) => k + " " + (k === 1 ? uno : varios);
+    return pl(lista.length + ac, "persona", "personas") + " en total: " + pl(lista.length, "inscrito", "inscritos") + " y " + pl(ac, "acompañante", "acompañantes") + " (de " + pl(con, "inscripción", "inscripciones") + ")";
+  }
   // El detalle de «Piden hospedaje»: las fechas y, debajo, la habitación de cada
   // persona de la inscripción (o que todavía no tiene), escrita y no solo con color.
   function detalleHospedaje(x, fechas) {
     const caja = document.createElement("div"); caja.className = "text-xs space-y-1";
     caja.append(texto(fechas, "text-xs"));
+    const acomp = textoAcompanantes(x);
+    if (acomp) { const t = texto(acomp, "text-xs font-semibold"); t.dataset.acompanantes = String(x.acompanantes); caja.append(t); }
     if (!albergue) return caja;
     const gente = albergue.get(x.id) || [];
     if (!gente.length) return caja;
@@ -1823,6 +1878,8 @@
     if (!perfil || !perfil.is_admin) { $("denegado").classList.remove("hidden"); return; }
     $("app").classList.remove("hidden");
     await cargar();
+    setInterval(refrescarCifras, CADA);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refrescarCifras(); });
     await cargarCodigos();
     cargarParqueo();
     cargarHospedaje();

@@ -270,7 +270,22 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.locator('[data-cuarto="301"] text').first().click();
     const opciones = await p.locator("#cuarto-agregar option").allTextContents();
     cierto("en la 301 se ofrece a los tres por asignar", opciones.length === 4 && opciones.some((o) => /Dani Solano · H/.test(o)), opciones);
+    // Al agregar a alguien a mano, si trae acompañantes (pedido del dueño, 17/12/2026).
+    cierto("la lista ya dice quién trae acompañantes y quién es acompañante de quién",
+      opciones.some((o) => /^Ana Mora.*· trae 1 acompañante$/.test(o)) && opciones.some((o) => /^Luis Mora.*· acompañante de Ana Mora/.test(o)) && opciones.some((o) => /^Dani Solano(?!.*acompa)/.test(o)), opciones);
+    await p.selectOption("#cuarto-agregar", "i1:0");
+    const avisoAna = await p.textContent("#cuarto-agregar-compas");
+    cierto("al elegir a Ana, a la vista: trae 1 acompañante, quién es y que no tiene habitación",
+      /Ana Mora <b>Solís<\/b> trae 1 acompañante: ocupan 2 camas/.test(avisoAna) && /Luis Mora \(Esposo\).*sin habitación todavía/.test(avisoAna), avisoAna);
+    cierto("y la casilla para asignarlo también, marcada porque caben", await p.locator("#cuarto-agregar-juntos").evaluate((c) => c.checked && !c.disabled));
+    cierto("el aviso se ve de verdad", await p.locator("[data-aviso-compas]").evaluate((d) => d.checkVisibility()));
+    llamadas.length = 0;
+    await p.click("#cuarto button[type=submit]:has-text('Asignar aquí')");
+    await p.waitForFunction(() => /2 personas \(Ana Mora <b>Solís<\/b> y sus compañeros de inscripción\) quedaron en la 301/.test(document.getElementById("estado").textContent));
+    igual("con la casilla, Ana y Luis van juntos a la 301", llamadas.splice(0),
+      [["asignar", { p_inscripcion: "i1", p_persona: 0, p_cuarto: "301" }], ["asignar", { p_inscripcion: "i1", p_persona: 1, p_cuarto: "301" }]]);
     await p.selectOption("#cuarto-agregar", "i4:0");
+    cierto("al elegir a Dani dice que no trae acompañantes", /Dani Solano: no trae acompañantes/.test(await p.textContent("#cuarto-agregar-compas")) && (await p.locator("#cuarto-agregar-juntos").count()) === 0);
     await p.click("#cuarto button[type=submit]:has-text('Asignar aquí')");
     await p.waitForFunction(() => /Dani Solano quedó en la 301/.test(document.getElementById("estado").textContent));
     igual("«Asignar aquí» manda a Dani a la 301", llamadas.pop(), ["asignar", { p_inscripcion: "i4", p_persona: 0, p_cuarto: "301" }]);

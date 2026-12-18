@@ -5168,6 +5168,31 @@ también para saber que ya fue asignado».
   asigna en otra página y la lista no se queda con lo de cuando cargó. Sin
   permiso o sin red, solo salen las fechas.
 
+#### Las cifras del hospedaje cuentan personas y se ponen al día solas
+
+Pedido del dueño (17/12/2026): «irme actualizando esto» (las fichas «Piden
+hospedaje» y «En espera del hospedaje») y «darme vista, si voy a agregar a una
+persona, si trae acompañantes».
+
+- **Una inscripción no es una cama.** Debajo del número, las dos fichas dicen
+  cuántas personas son contando a los acompañantes («145 personas en total:
+  110 inscritos y 35 acompañantes (de 26 inscripciones)»). La lista de «Piden
+  hospedaje» pone primero a quienes traen más acompañantes y dice «👥 Trae 2
+  acompañantes: Ana (madre), Luis (hermano)».
+- **Las cifras se ponen al día solas cada minuto** (`refrescarCifras`), y al
+  volver a la pestaña. Solo las cifras: la tabla y sus filtros no se vuelven a
+  pintar, para no mover lo que se está escribiendo o mirando. No corre con la
+  pestaña escondida, con una ventana abierta ni con el foco en una ficha (se
+  perdería el foco). Debajo dice la hora de la última vez.
+- **En el albergue, al agregar a alguien a mano** a una habitación, la lista ya
+  dice «· trae 1 acompañante» o «· acompañante de Ana», y al elegirlo sale el
+  recuadro con quiénes vienen en su inscripción, sus noches y si ya tienen
+  habitación. Con la casilla «Asignar también aquí…» (marcada si caben todas
+  sus noches, apagada si no) van juntos. En «Agregar a alguien de más» sale el
+  mismo recuadro, sin casilla.
+- Lo revisan `verificar-metropolitano.js` y
+  `verificar-metropolitano-albergue.js`.
+
 #### Gente de más: colchón extra o compartiendo cama
 
 Pedido del dueño (17/12/2026): «permitirme agregar alguien más a las
