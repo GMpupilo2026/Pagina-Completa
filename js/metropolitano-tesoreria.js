@@ -201,7 +201,94 @@
       n.dataset.cobroAMano = ""; caja.append(n);
     }
     if (!v.anulado) caja.append(corregirCobro(v));
+    if (!v.anulado) { const s = sumarParqueo(v); if (s) caja.append(s); }
     return caja;
+  }
+
+  /* Sumar días de parqueo (pedido del dueño, 17/12/2026: «agrega el botón para
+     sumar días de parqueo»). El caso: alguien con parqueo del 27 al 30 pagó
+     aparte el 26 y no había cómo agregarlo. Solo a quien ya tiene parqueo y
+     solo suma. El monto que se muestra es una estimación con el precio del
+     parqueo; el que vale lo calcula metropolitano_tesoreria_parqueo() con las
+     reglas de la inscripción (invitado y árbitro sin costo, el código de
+     descuento) y revisa el cupo de cada día. */
+  let PARQUEO = null;
+  const listaDias = (dias) => { const d = (dias || []).slice().sort(); return d.length ? (d.length === 1 ? "1 día: " : d.length + " días: ") + new Intl.ListFormat("es", { type: "conjunction" }).format(d.map(diaCorto)) : "ningún día"; };
+  function estimarParqueo(x, n) {
+    const crcDia = PARQUEO && Number(PARQUEO.precio_crc_dia);
+    if (!crcDia || !n) return null;
+    if ((x.parqueo_dias || []).length && !(Number(x.parqueo_usd) > 0)) return { usd: 0, crc: 0 };
+    const pct = R.porcentajesCodigo(x.descuento_pct, x.descuento_aplica, x.descuento_porcentajes).parqueo;
+    const lista = redondear(n * crcDia / (Number(x.tipo_cambio) || R.TIPO_CAMBIO));
+    return { usd: redondear(lista - redondear(lista * pct / 100)), crc: Math.round(n * crcDia * (100 - pct) / 100) };
+  }
+  function sumarParqueo(v) {
+    const personas = v.personas.filter((x) => x.estado === "activa" && x.parqueo && R.DIAS_PARQUEO.some((d) => !(x.parqueo_dias || []).includes(d)));
+    if (!personas.length) return null;
+    const det = el("details", "border-t border-brand-200 dark:border-brand-800 pt-2 text-sm"); det.dataset.sumarParqueo = "";
+    det.append(el("summary", "cursor-pointer font-semibold", "Sumar días de parqueo"));
+    const form = el("form", "mt-2 space-y-3");
+    const quedan = {};
+    ((PARQUEO && PARQUEO.dias) || []).forEach((d) => { quedan[d.dia] = d.quedan; });
+    let sel = null;
+    if (personas.length > 1) {
+      sel = el("select", campo); sel.dataset.parqueoPersona = "";
+      personas.forEach((x) => { const o = el("option", null, codigo(x) + " · " + nombre(x)); o.value = x.id; sel.append(o); });
+      const l = el("label", "flex flex-col gap-1 text-xs font-semibold"); l.append(document.createTextNode("Persona"), sel); form.append(l);
+    }
+    const tiene = el("p", "text-xs text-brand-600 dark:text-brand-300"); tiene.dataset.parqueoTiene = "";
+    const fs = el("fieldset", "space-y-1");
+    fs.append(el("legend", "text-xs font-semibold mb-1", "Días que se suman"));
+    const caja = el("div", "flex flex-wrap gap-x-4 gap-y-1"); fs.append(caja);
+    const cuanto = el("p", "text-sm font-semibold"); cuanto.dataset.parqueoCuanto = ""; cuanto.setAttribute("aria-live", "polite");
+    const persona = () => personas.find((x) => x.id === (sel ? sel.value : personas[0].id));
+    const marcados = () => [...caja.querySelectorAll("input:checked")].map((c) => c.value);
+    const recalcular = () => {
+      const x = persona(), n = marcados().length, e = estimarParqueo(x, n);
+      cuanto.textContent = !n ? "Marca al menos un día." : !e ? "La base calcula el monto con el precio del parqueo."
+        : e.usd === 0 && e.crc === 0 ? "Sin costo: " + (n === 1 ? "el día nuevo no se cobra" : "los días nuevos no se cobran") + ", como su parqueo."
+        : "Se suma al cobro, aproximadamente: " + colones(e.crc) + " (" + R.dinero(e.usd) + ")" + (Number(x.iva_usd) > 0 ? ". Lleva factura con IVA: el IVA del parqueo se corrige aparte en «Corregir los datos del cobro»." : ".");
+    };
+    const dibujar = () => {
+      const x = persona();
+      tiene.textContent = codigo(x) + " · placa " + [x.placa, x.placa2].filter(Boolean).join(" o ") + " · ya tiene " + listaDias(x.parqueo_dias) + ".";
+      caja.textContent = "";
+      R.DIAS_PARQUEO.filter((d) => !(x.parqueo_dias || []).includes(d)).forEach((d) => {
+        const l = el("label", "inline-flex items-center gap-2");
+        const c = el("input"); c.type = "checkbox"; c.value = d; c.dataset.parqueoDia = d;
+        const lleno = d in quedan && quedan[d] <= 0;
+        if (lleno) c.disabled = true;
+        c.addEventListener("change", recalcular);
+        l.append(c, document.createTextNode(diaCorto(d) + (lleno ? " (lleno)" : d in quedan ? " (quedan " + quedan[d] + ")" : "")));
+        caja.append(l);
+      });
+      recalcular();
+    };
+    if (sel) sel.addEventListener("change", dibujar);
+    const mot = el("input", campo + " w-full"); mot.maxLength = 500; mot.dataset.parqueoMotivo = "";
+    mot.placeholder = "Por ejemplo: pagó el 26 por SINPE el 17/12";
+    const lm = el("label", "flex flex-col gap-1 text-xs font-semibold"); lm.append(document.createTextNode("Por qué los sumas (queda anotado)"), mot);
+    const g = el("button", "bg-accent-500 hover:bg-accent-600 text-brand-900 text-sm font-semibold px-3 py-1.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", "Sumar los días");
+    g.type = "submit";
+    form.append(tiene, fs, cuanto, lm, g);
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const x = persona(), dias = marcados();
+      if (!dias.length) { window.Avisos.avisar("Marca qué días de parqueo sumas.", { tipo: "error" }); return; }
+      if (!mot.value.trim()) { window.Avisos.avisar("Escribe por qué sumas los días: queda anotado.", { tipo: "error" }); mot.focus(); return; }
+      g.disabled = true;
+      const { data, error } = await window.sb.rpc("metropolitano_tesoreria_parqueo", { p_id: x.id, p_dias: dias, p_motivo: mot.value });
+      g.disabled = false;
+      if (error) { window.Avisos.avisar("No se pudieron sumar los días: " + error.message, { tipo: "error" }); return; }
+      const fila = filas.find((y) => y.id === data.id);
+      if (fila) Object.assign(fila, { parqueo_dias: data.parqueo_dias, parqueo_usd: data.parqueo_usd, monto_usd: data.monto_usd, monto_crc: data.monto_crc, pago_estado: data.pago_estado, cobro_a_mano: data.cobro_a_mano });
+      window.Avisos.avisar("Parqueo de " + codigo(x) + ": ahora " + listaDias(data.parqueo_dias) + ". Se sumó "
+        + (Number(data.sumado_crc) > 0 ? colones(data.sumado_crc) + " (" + R.dinero(Number(data.sumado_usd)) + ")" : "sin costo") + " al cobro.");
+      pintar();
+    });
+    det.append(form);
+    dibujar();
+    return det;
   }
 
   /* Corregir a mano los datos del cobro (pedido del dueño, 29/11/2026: «que
@@ -558,8 +645,11 @@
   /* ---------- arranque ---------- */
   ["f-texto", "f-estado", "f-metodo", "f-tesoreria", "f-anuladas"].forEach((id) => $(id).addEventListener("input", pintar));
   async function cargar() {
-    const { data, error } = await window.sb.rpc("metropolitano_tesoreria_pagos");
+    // Con el precio y los cupos del parqueo, para «Sumar días de parqueo» (sin ellos, decide la base).
+    const [{ data, error }, pq] = await Promise.all([window.sb.rpc("metropolitano_tesoreria_pagos"),
+      window.sb.rpc("metropolitano_parqueo_ver").then((r) => r, () => ({ error: true }))]);
     if (error) return error;
+    PARQUEO = !pq.error && pq.data && typeof pq.data === "object" ? pq.data : null;
     filas = Array.isArray(data) ? data : [];
     $("actualizado").textContent = "Al " + window.HoraCR.fechaHora(new Date()) + ".";
     pintar();

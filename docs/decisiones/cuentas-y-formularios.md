@@ -5825,6 +5825,30 @@ el 29/11/2026** («que tesorería pueda cambiar el estado del pago»): ver
   como el código de descuento. El historial completo está en la auditoría, que
   anota también el monto en colones, el método, la referencia, la fecha, la
   hora y `cobro_a_mano`.
+- **Tesorería suma días de parqueo** (pedido del dueño, 17/12/2026: «agrega el
+  botón para sumar días de parqueo»). El caso: Junior Sandoval tenía parqueo
+  del 27 al 30, pagó el 26 por SINPE, tesorería subió el comprobante y no
+  había ninguna pantalla que cambiara `parqueo_dias` después de inscribirse
+  (se arregló con SQL, migración `20261217193253`). Ahora la tarjeta trae
+  «Sumar días de parqueo», plegado dentro del cuadro que debe calzar, si
+  alguien del envío tiene parqueo y le faltan días. Ofrece solo los días que
+  le faltan, con cuántos espacios quedan (`metropolitano_parqueo_ver`), y el
+  día lleno no se puede marcar. `metropolitano_tesoreria_parqueo(p_id, p_dias,
+  p_motivo)` (tesorería o administración) **solo suma**: a una persona activa
+  que ya tiene parqueo (quien no lo tiene lo compra con «Solo el parqueo»),
+  días del 26 al 30 que no tenía, con el cupo revisado con la fila del parqueo
+  bloqueada. Cobra con las reglas de `metropolitano_inscribir`: sin costo si
+  su parqueo era sin costo (invitado GM, IM o WGM, o árbitro: `parqueo_usd` en
+  0); si no, `precio_crc_dia` por día, exacto en colones y en dólares al
+  `tipo_cambio` de su inscripción, menos el porcentaje del código para el
+  parqueo. Sube `parqueo_usd` (el precio de lista, como al inscribirse),
+  `monto_usd` y `monto_crc`. **El IVA no se suma**: si lleva factura con IVA,
+  la pantalla lo avisa y se corrige con «Corregir los datos del cobro». El
+  estado del pago no cambia (no sale correo), salvo que fuera «sin costo» y
+  ahora deba algo («por revisar»). El motivo es obligatorio y queda en
+  `cobro_a_mano` («Parqueo: se sumó el 26/12. …»). La auditoría anota también
+  `parqueo_dias` y `parqueo_usd`. El monto que muestra la pantalla es una
+  estimación; el que vale lo calcula la base y lo dice el aviso al terminar.
 - **Quién entra lo decide la base**: `metropolitano_tesoreria` (la lista; sin
   escritura desde afuera, con auditoría y en `VIGILADAS`; solo `SELECT` para
   `authenticated`, como `metropolitano_equipo`, porque nació con los permisos

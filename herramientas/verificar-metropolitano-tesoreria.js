@@ -23,6 +23,8 @@
  *     comprobante» los suma con quién y cuándo, el .zip los trae todos y
  *     administración quita uno agregado;
  *   - corregir a mano los datos del cobro (depósito, monto por persona, motivo);
+ *   - sumar días de parqueo a quien ya tiene (los que le faltan, el lleno no,
+ *     con la estimación del cobro y el motivo);
  *   - el Excel y el .zip de los comprobantes (con los días de parqueo);
  *   - la lista de tesorería solo la ve administración, y agregar va por correo.
  *
@@ -96,6 +98,12 @@ const FILAS = [
       r.fulfill({ contentType: "application/json", body: JSON.stringify([{ id: "b1", pago_metodo: cobroPedido.p_metodo, pago_referencia: cobroPedido.p_referencia, pago_fecha: cobroPedido.p_fecha,
         pago_hora: cobroPedido.p_hora + ":00", monto_usd: cobroPedido.p_montos[0].usd, monto_crc: cobroPedido.p_montos[0].crc, pago_estado: "verificado",
         cobro_a_mano: { por: "u-tes", en: "2026-11-29T22:00:00Z", motivo: cobroPedido.p_motivo, por_nombre: "Tesorero FCA" } }]) }); });
+    await t.route("**/rest/v1/rpc/metropolitano_parqueo_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ disponible: true, precio_crc_dia: 1500, precio_usd_dia: 3.26,
+      dias: [{ dia: "2026-12-26", quedan: 10 }, { dia: "2026-12-27", quedan: 10 }, { dia: "2026-12-28", quedan: 4 }, { dia: "2026-12-29", quedan: 9 }, { dia: "2026-12-30", quedan: 0 }] }) }));
+    let parqueoPedido = null;
+    await t.route("**/rest/v1/rpc/metropolitano_tesoreria_parqueo", (r) => { parqueoPedido = JSON.parse(r.request().postData());
+      r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "a2", parqueo_dias: ["2026-12-26", "2026-12-27", "2026-12-28"], parqueo_usd: 9.78, monto_usd: 48.26, monto_crc: 22200,
+        pago_estado: "por_revisar", sumado_usd: 3.26, sumado_crc: 1500, cobro_a_mano: { por: "u-tes", en: "2026-12-17T22:00:00Z", motivo: "Parqueo: se sumó el 28/12. " + parqueoPedido.p_motivo, por_nombre: "Tesorero FCA" } }) }); });
     await t.route("**/storage/v1/object/**", (r) => r.fulfill({ contentType: "image/png", body: fs.readFileSync(path.join(RAIZ, "img", "fca-logo.png")) }));
     await t.goto(BASE + "/metropolitano-tesoreria.html");
     await t.locator("#envios article").first().waitFor({ timeout: 10000 });
@@ -139,8 +147,8 @@ const FILAS = [
     cierto("y la fecha y la hora del depósito, en hora de Costa Rica", /27 de noviembre de 2026, 2:30\s?p\.\s?m\./.test(td), td.slice(0, 600));
     cierto("el comprobante se puede abrir y descargar", (await del.locator("text=⬇ Descargar").count()) >= 1);
     cierto("con los datos de la factura electrónica", /Factura electrónica/.test(td) && /3002291916/.test(td) && /Frente al parque/.test(td));
-    await del.locator("details:not([data-corregir-cobro]) > summary").click();
-    const det = await del.locator("details:not([data-corregir-cobro])").textContent();
+    await del.locator("details:not([data-corregir-cobro]):not([data-sumar-parqueo]) > summary").click();
+    const det = await del.locator("details:not([data-corregir-cobro]):not([data-sumar-parqueo])").textContent();
     cierto("y el detalle de cada persona: documento, lo que pidió (con su parqueo) y su monto", /Andrea Mora Solís/.test(det) && /1-1111-2222/.test(det) && /Parqueo 2 día\(s\): \$6\.52/.test(det) && /Metropolitano A/.test(det), det.slice(0, 500));
     cierto("tesorería no ve la lista de quién es de tesorería", !(await t.locator("#lista-tesoreria").isVisible()));
     const cif = await t.textContent("#cifras");
@@ -210,6 +218,27 @@ const FILAS = [
       { p_id: "b1", p_metodo: "sinpe", p_referencia: "SINPE 7788", p_fecha: "2026-11-26", p_hora: "09:05", p_montos: [{ id: "b1", usd: 50, crc: 23000 }], p_motivo: "El código era del 50 %" });
     const tb1 = await t.locator('#envios article[data-envio="b1"] [data-cotejo]').textContent();
     cierto("la tarjeta muestra el monto nuevo, quién lo corrigió y por qué", /\$50\.00/.test(tb1) && /Motivo: El código era del 50 %/.test(tb1) && /SINPE 7788/.test(tb1), tb1.slice(0, 400));
+    // Sumar días de parqueo: solo donde alguien tiene parqueo, solo los días que le faltan.
+    igual("«Sumar días de parqueo» solo en el envío con parqueo", [await t.locator('#envios article[data-envio="g1"] [data-sumar-parqueo]').count(),
+      await t.locator('#envios article[data-envio="b1"] [data-sumar-parqueo]').count()], [1, 0]);
+    const sp = t.locator('#envios article[data-envio="g1"] [data-sumar-parqueo]');
+    await sp.locator("summary").click();
+    cierto("dice qué placa y qué días ya tiene", /MET-0013 · placa BCD123 o MOT456 · ya tiene 2 días/.test(await sp.locator("[data-parqueo-tiene]").textContent()), await sp.locator("[data-parqueo-tiene]").textContent());
+    igual("ofrece solo los días que le faltan, y el lleno no se puede marcar", await sp.locator("[data-parqueo-dia]").evaluateAll((cs) => cs.map((c) => c.value + (c.disabled ? " lleno" : ""))),
+      ["2026-12-28", "2026-12-29", "2026-12-30 lleno"]);
+    await sp.locator('[data-parqueo-dia="2026-12-28"]').check();
+    const est = await sp.locator("[data-parqueo-cuanto]").textContent();
+    cierto("estima lo que se suma: ₡1 500 por día, en dólares al tipo de cambio", /₡1\s?500/.test(est) && /\$3\.26/.test(est), est);
+    await sp.locator("button:has-text('Sumar los días')").click();
+    await t.waitForTimeout(300);
+    igual("sin motivo no se suma", parqueoPedido, null);
+    await sp.locator("[data-parqueo-motivo]").fill("Pagó el 28 por SINPE");
+    await sp.locator("button:has-text('Sumar los días')").click();
+    await t.waitForFunction(() => /Parqueo, 3 días/.test(document.querySelector('#envios article[data-envio="g1"] [data-cotejo]').textContent));
+    igual("llama a metropolitano_tesoreria_parqueo con la persona, los días y el motivo", parqueoPedido, { p_id: "a2", p_dias: ["2026-12-28"], p_motivo: "Pagó el 28 por SINPE" });
+    const tg1 = await t.locator('#envios article[data-envio="g1"] [data-cotejo]').textContent();
+    cierto("la tarjeta queda con los 3 días, el monto nuevo y el motivo", /Parqueo, 3 días\$9\.78/.test(tg1) && /se sumó el 28\/12\. Pagó el 28 por SINPE/.test(tg1), tg1.slice(0, 900));
+    cierto("y avisa qué se sumó", /se sumó ₡1\s?500/i.test(await t.locator("body").textContent()));
     igual("sin errores en la página de tesorería", tErr, []);
     await t.close();
 
