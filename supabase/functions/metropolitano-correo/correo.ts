@@ -56,6 +56,13 @@ const WHATSAPP = "https://chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV";
 // la organización lo entrega en la mesa de acreditación; por eso hay que llegar antes. Y quien
 // trae parqueo, todavía antes: la fila para entrar al Estadio puede atrasarse.
 const LLEGADA = "Llega al menos 30 minutos antes de tu primera ronda: en la mesa de acreditación te entregamos tu credencial.";
+// Quien solo juega el Blitz no lleva gafete (pedido del dueño, 18/12/2026): llega igual con
+// tiempo, pero no hay credencial que entregarle. La misma regla que R.llevaGafete en
+// js/metropolitano-reglas.js (la función no carga los archivos del sitio).
+const LLEGADA_SIN_GAFETE = "Llega al menos 30 minutos antes de tu primera ronda.";
+const llevaGafete = (x: Fila) => x.rol !== "parqueo"
+  && !((x.rol || "jugador") === "jugador" && (x.torneos || []).length > 0 && (x.torneos || []).every((t) => t === "BLITZ"));
+const llegada = (filas: Fila[]) => filas.some(llevaGafete) ? LLEGADA : LLEGADA_SIN_GAFETE;
 const LLEGADA_PARQUEO = "Si vienes con parqueo, llega todavía más temprano: la entrada de vehículos al Estadio puede atrasarse y así no te afecta.";
 // Fair Play (pedido del dueño, 17/12/2026): los controles al azar se anuncian antes (FIDE lo
 // pide; ver «El sorteo de Fair Play» en docs/decisiones/juegos-y-torneos.md). Solo si alguien
@@ -195,7 +202,7 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
     // Quien compra solo el parqueo no lleva gafete: entra con la placa.
     + (filas.every((x) => x.rol === "parqueo")
       ? `<p style="margin:0 0 6px;font-size:14px;color:#243b53">El espacio queda apartado esos días cuando la organización verifica el pago. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse.</p>`
-      : `<p style="margin:0 0 6px;font-size:14px;color:#243b53">El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. ${esc(LLEGADA + llegadaDe(filas))}</p>`)
+      : `<p style="margin:0 0 6px;font-size:14px;color:#243b53">El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. ${esc(llegada(filas) + llegadaDe(filas))}</p>`)
     + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
     + (enlace ? `<p style="margin:14px 0 6px;font-size:14px;color:#243b53">¿Algún dato está mal? Con este enlace corriges el teléfono, el correo, la emergencia, el viaje, las fechas del hospedaje y la alimentación, la foto o la placa, y subes otro comprobante. Guárdalo: es solo tuyo.</p>` + botonCorregir(enlace, "Corregir mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Si algún dato está mal o quieres corregir algo, responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
@@ -265,7 +272,7 @@ export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", no
     asunto = "Pago verificado: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización verificó el pago " + quien + " (" + dinero(total) + "). La inscripción quedó lista.";
     mas = filas.every((x) => x.rol === "parqueo") ? "Tu espacio de parqueo quedó apartado. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse."
-      : "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. " + LLEGADA + llegadaDe(filas);
+      : "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. " + llegada(filas) + llegadaDe(filas);
   } else {
     asunto = "No pudimos verificar el pago: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización no pudo verificar el comprobante de pago " + quien + " (" + dinero(total) + ").";
@@ -340,7 +347,7 @@ export function correoPrevio(filas: Fila[], token?: string | null): Correo | nul
   const asunto = "Nos vemos en el Metropolitano 2026: lo que necesitas saber" + (p.delegacion ? " (delegación " + p.delegacion + ")" : "");
   const intro = "Hola, " + p.nombre + ": ya casi empieza el XLVII Torneo Internacional Metropolitano 2026, del 26 al 30 de diciembre en el Estadio Nacional (La Sabana, San José). Esto es lo de la inscripción" + (quien ? " " + quien : "") + ":";
   const llevar = [
-    ...(act.every((x) => x.rol === "parqueo") ? [] : [LLEGADA]),
+    ...(act.every((x) => x.rol === "parqueo") ? [] : [llegada(act)]),
     "El tiempo de espera es de 30 minutos en los torneos clásicos y de 3 minutos en el blitz; después se pierde la partida.",
     ...(hosp ? ["Hospedaje: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. Trae tu propia ropa de cama: sábanas, almohada, cobija o saco de dormir y toalla."] : []),
     ...(juegaAlguien(act) ? [CONGRESILLO, FAIR_PLAY_CORTO] : []),
@@ -438,7 +445,7 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
   // Quien compra solo el parqueo no lleva gafete: entra con la placa (igual que en la confirmación).
   const mas = filas.every((x) => x.rol === "parqueo")
     ? "Guarda este correo. El espacio queda apartado esos días. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse."
-    : "Guarda este correo. El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. " + LLEGADA + llegadaDe(filas);
+    : "Guarda este correo. El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. " + llegada(filas) + llegadaDe(filas);
   const adjunto = gafetes <= 0 ? ""
     : gafetes === 1 ? "Va adjunto tu gafete digital, en PDF, para que lo tengas en el celular. No hace falta imprimirlo."
     : "Van adjuntos los " + gafetes + " gafetes digitales de la inscripción, en PDF (uno por persona), para tenerlos en el celular. No hace falta imprimirlos.";

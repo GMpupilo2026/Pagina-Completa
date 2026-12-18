@@ -54,6 +54,13 @@
     parqueo: { nombre: "Solo parqueo", femenino: "Solo parqueo", color: null },
   };
   const rolDe = (rol, sexo) => (ROLES[rol] ? (sexo === "f" ? ROLES[rol].femenino : ROLES[rol].nombre) : "");
+  // Quién recibe gafete: todos menos quien compra solo el parqueo y el jugador que
+  // solo juega el Blitz (pedido del dueño, 18/12/2026).
+  const llevaGafete = (x) => {
+    if (!x || x.rol === "parqueo") return false;
+    const t = Array.isArray(x.torneos) ? x.torneos : [];
+    return !((x.rol || "jugador") === "jugador" && t.length > 0 && t.every((c) => c === "BLITZ"));
+  };
   const MAX_GRUPO = 80;
 
   const ELO_A = 1900;
@@ -415,7 +422,7 @@
   const colones = (crc) => "₡" + crc.toLocaleString("es-CR");
 
   const api = {
-    TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
+    TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, llevaGafete, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
     RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, porcentajesCodigo, soloInscripcion, nombresTorneos,
     edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
   };

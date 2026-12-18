@@ -2339,11 +2339,12 @@
     $("msg-enviar").textContent = "";
     const primero = envio.personas[0].datos;
     const varios = envio.personas.length > 1;
+    const algunGafete = envio.personas.some(conGafete);
     $("resumen-titulo").textContent = varios ? "Bienvenidos al Torneo Metropolitano 2026"
       : (primero.sexo === "f" ? "Bienvenida" : "Bienvenido") + " al Torneo Metropolitano 2026";
     $("resumen-sub").textContent = varios
-      ? "Esta es la información resumida de la delegación " + $("delegacion").value.trim() + ": " + envio.personas.length + " personas. Revisa a cada una: así queda su inscripción y así sale su gafete."
-      : "Esta es tu información resumida. Revísala bien: así queda la inscripción y así sale el gafete.";
+      ? "Esta es la información resumida de la delegación " + $("delegacion").value.trim() + ": " + envio.personas.length + " personas. Revisa a cada una: así queda su inscripción" + (algunGafete ? " y así sale su gafete." : ".")
+      : "Esta es tu información resumida. Revísala bien: así queda la inscripción" + (algunGafete ? " y así sale el gafete." : ".");
     $("confirmo-texto").textContent = varios ? "Revisé la información de cada persona y está correcta." : "Revisé la información y está correcta.";
     const caja = $("resumen-personas"); caja.textContent = "";
     envio.personas.forEach((x, i) => {
@@ -2360,8 +2361,14 @@
         return cv;
       });
       x.error = document.createElement("p"); x.error.className = "hidden text-sm " + ROJO; x.error.setAttribute("role", "alert");
-      // Quien compra solo el parqueo no tiene gafete.
-      if (soloParqueo()) cuerpo.append(x.error, resumenDe(x.datos, x.p)); else cuerpo.append(g, x.error, resumenDe(x.datos, x.p));
+      // Sin gafete: quien compra solo el parqueo y quien solo juega el Blitz (R.llevaGafete).
+      if (conGafete(x)) cuerpo.append(g, x.error, resumenDe(x.datos, x.p));
+      else if (soloParqueo()) cuerpo.append(x.error, resumenDe(x.datos, x.p));
+      else {
+        const sin = document.createElement("p"); sin.className = "text-sm"; sin.dataset.sinGafete = "";
+        sin.textContent = "Solo juega el Blitz: no lleva gafete.";
+        cuerpo.append(sin, x.error, resumenDe(x.datos, x.p));
+      }
       art.append(h, cuerpo); caja.append(art);
     });
     const tot = $("resumen-total"); tot.textContent = "";
@@ -2391,9 +2398,11 @@
     await pintarGafetes();
   }
 
+  // Quién lleva gafete: nadie que compra solo el parqueo ni quien solo juega el Blitz.
+  function conGafete(x) { return R.llevaGafete(x.datos); }
+
   async function pintarGafetes() {
-    if (soloParqueo()) return;
-    for (const x of envio.personas) {
+    for (const x of envio.personas.filter(conGafete)) {
       x.error.classList.add("hidden");
       try {
         await window.MetropolitanoGafete.dibujar(Object.assign({}, x.datos, { codigo: x.p.codigo, delegacion: esGrupo() ? $("delegacion").value.trim() : null }), (x.datos.rol === "acompanante" ? null : x.p.fotoImg), x.lienzos[0], x.lienzos[1]);
@@ -2479,7 +2488,8 @@
       borrarBorrador();
       $("validar").classList.add("hidden");
       $("listo").classList.remove("hidden");
-      $("bajar-gafete").hidden = soloParqueo();
+      const algunGafete = envio.personas.some(conGafete);
+      $("bajar-gafete").hidden = !algunGafete;
       envio.fecha = window.HoraCR.fechaHora(new Date().toISOString());
       envio.monto = Number(data.monto_usd) || 0;
       const varios = envio.personas.length > 1;
@@ -2497,7 +2507,10 @@
         ? (porSicop() ? "La organización coordina el pago por SICOP con el tesorero de la institución. "
           : "La organización revisa el comprobante de " + (enColonesAhora() && data.monto_crc != null ? R.colones(Number(data.monto_crc)) : R.dinero(Number(data.monto_usd))) + " y te avisa cuando quede verificado. ")
         : "La inscripción no tiene costo. ")
-        + "La organización te manda a " + correo + " el correo de confirmación con " + (varios ? "el código de cada persona" : "tu código") + " (si no lo ves, revisa el correo no deseado). El gafete ya está listo: revísalo aquí en digital y no tienes que imprimirlo.";
+        + "La organización te manda a " + correo + " el correo de confirmación con " + (varios ? "el código de cada persona" : "tu código") + " (si no lo ves, revisa el correo no deseado)."
+        + (!algunGafete ? " Quien solo juega el Blitz no lleva gafete."
+          : envio.personas.every(conGafete) ? " El gafete ya está listo: revísalo aquí en digital y no tienes que imprimirlo."
+          : " El gafete ya está listo: revísalo aquí en digital y no tienes que imprimirlo. Quien solo juega el Blitz no lleva gafete.");
       // El enlace para corregir: el secreto va detrás del #, que no viaja al servidor.
       if (data.enlace) {
         const url = new URL("metropolitano-mi-inscripcion.html", location.href);
@@ -2507,7 +2520,7 @@
       }
       msg.textContent = "";
       await pintarGafetes();
-      $("bajar-gafete").focus();
+      if (algunGafete) $("bajar-gafete").focus();
     } catch (e) {
       msg.className = "text-sm " + ROJO;
       msg.textContent = e.message || String(e);
@@ -2520,7 +2533,7 @@
     const b = $("bajar-gafete"); b.disabled = true;
     try {
       const del = esGrupo() ? $("delegacion").value.trim() : null;
-      const lista = envio.personas.map((x) => ({ x: Object.assign({}, x.datos, { codigo: x.p.codigo, delegacion: del }), foto: (x.datos.rol === "acompanante" ? null : x.p.fotoImg) }));
+      const lista = envio.personas.filter(conGafete).map((x) => ({ x: Object.assign({}, x.datos, { codigo: x.p.codigo, delegacion: del }), foto: (x.datos.rol === "acompanante" ? null : x.p.fotoImg) }));
       const bytes = await window.MetropolitanoGafete.pdfDe(lista, "Gafetes Metropolitano 2026");
       const primero = envio.personas[0].datos;
       const a = document.createElement("a");

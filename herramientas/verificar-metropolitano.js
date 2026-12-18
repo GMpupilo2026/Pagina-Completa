@@ -41,6 +41,10 @@ const igual = (n, a, b) => cierto(n, JSON.stringify(a) === JSON.stringify(b), "e
 
 /* ============================ 1. Las reglas ============================ */
 console.log("1. Las reglas");
+// Gafete (18/12/2026): no lo llevan quien compra solo el parqueo ni el jugador que solo juega el Blitz.
+igual("gafete: solo Blitz no, Blitz con un clásico sí, parqueo no, el resto sí",
+  [{ rol: "jugador", torneos: ["BLITZ"] }, { rol: "jugador", torneos: ["B", "BLITZ"] }, { rol: "parqueo", torneos: [] }, { rol: "entrenador", torneos: [] }, { rol: "acompanante" }, { rol: "jugador", torneos: ["U14"] }].map(R.llevaGafete),
+  [false, true, false, true, true, true]);
 igual("1950 nacido en 2013: A, U14 y blitz (no B)", R.elegibles(1950, "2013-05-02").si, ["A", "U14", "BLITZ"]);
 igual("1700 adulto: B y blitz", R.elegibles(1700, "1990-01-01").si, ["B", "BLITZ"]);
 igual("sin Elo, nacido el 1/1/2012: B, U14 y blitz", R.elegibles(null, "2012-01-01").si, ["B", "U14", "BLITZ"]);
@@ -138,6 +142,14 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     [listo.texto, prev.texto].every((t) => /Congresillo técnico: el viernes 25 de diciembre a las 19:00/.test(t) && t.includes("https://meet.google.com/bvg-ztii-hmm"))
     && [listo.html, prev.html].every((h) => h.includes('href="https://meet.google.com/bvg-ztii-hmm"')) && !/Congresillo/.test(soloParqueoListo.texto + soloParqueoListo.html), [listo.texto, prev.texto]);
   cierto("correo «todo listo»: con parqueo, pide llegar todavía más temprano por la entrada de vehículos", /Si vienes con parqueo, llega todavía más temprano/.test(listo.texto), listo.texto);
+  // Quien solo juega el Blitz no lleva gafete (18/12/2026): llega con tiempo, sin credencial que recoger.
+  const soloBlitz = Object.assign({}, listoOk[0], { rol: "jugador", torneos: ["BLITZ"], parqueo: false });
+  const soloBlitzListo = C.correoListo([soloBlitz], null);
+  const soloBlitzPrev = C.correoPrevio([soloBlitz], null);
+  cierto("correos de quien solo juega el Blitz: llega 30 minutos antes, sin credencial, y con Fair Play",
+    !!soloBlitzListo && /Llega al menos 30 minutos antes de tu primera ronda\./.test(soloBlitzListo.texto) && !/credencial/.test(soloBlitzListo.texto + soloBlitzListo.html) && /Fair Play/.test(soloBlitzListo.texto)
+    && !!soloBlitzPrev && !/credencial/.test(soloBlitzPrev.texto) && /Llega al menos 30 minutos antes de tu primera ronda\./.test(soloBlitzPrev.texto),
+    [soloBlitzListo && soloBlitzListo.texto, soloBlitzPrev && soloBlitzPrev.texto]);
   igual("correo «todo listo»: no sale si alguien no está aceptado o le falta algo", C.correoListo([Object.assign({}, ana, { aceptada: true, pendientes: ["foto"] }), Object.assign({}, pedro, { aceptada: true })], "cd".repeat(32)), null);
   igual("correo «todo listo»: no sale si una persona del envío no está aceptada", C.correoListo([Object.assign({}, ana, { aceptada: true }), Object.assign({}, pedro, { aceptada: false })], "cd".repeat(32)), null);
   cierto("correo «todo listo»: el asunto lleva el nombre del envío y marca a todas las personas como enviadas", listo.asunto === "Todo listo para el Metropolitano 2026 · delegación Club Ajedrez Heredia" && listo.ids.length === 3, listo && listo.asunto);
