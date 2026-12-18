@@ -2584,6 +2584,7 @@ const FILAS_FIDE = [
       return a.evaluate(() => { const d = document.getElementById("ventana-ficha");
         return { titulo: d.querySelector("h2").textContent, filas: [...d.querySelectorAll("tbody tr")].map((tr) => tr.textContent), html: d.innerHTML, texto: d.textContent }; });
     };
+    cierto("las cifras dicen que se ponen al día solas", /se ponen al día solas cada minuto\. Última vez: \d/.test(await a.textContent("#cifras-al-dia")), await a.textContent("#cifras-al-dia"));
     cierto("las fichas son botones que dicen que abren una ventana",
       await a.$$eval("#cifras [data-ficha]", (ds) => ds.length >= 26 && ds.every((d) => (d.tagName === "BUTTON" || d.getAttribute("role") === "button") && d.getAttribute("aria-haspopup") === "dialog" && d.tabIndex >= 0)));
     let vf = await abrirFicha("Pagos por revisar");
@@ -2602,7 +2603,12 @@ const FILAS_FIDE = [
       albergueVer = Object.assign({}, albergueVer, { personas: [
         { inscripcion: fila.id, persona: 0, nombre: "Ana", cuarto: "315", confirmada_en: "2026-12-17T10:00:00Z" },
         { inscripcion: fila.id, persona: 1, nombre: "Luis <b>Mora</b>", cuarto: null, confirmada_en: null }] });
+      // Las personas, no solo las inscripciones, y quién trae acompañantes (pedido del dueño, 17/12/2026).
+      const sub = await a.locator('#cifras [data-sub="Piden hospedaje"]');
+      cierto("la ficha dice cuántas personas duermen contando a los acompañantes",
+        /^2 personas en total: 1 inscrito y 1 acompañante \(de 1 inscripción\)$/.test(await sub.textContent()) && await sub.evaluate((e) => e.checkVisibility()), await sub.textContent());
       vf = await abrirFicha("Piden hospedaje");
+      cierto("y en la lista, quién trae acompañantes y quiénes son", /👥 Trae 1 acompañante: Luis Mora Rojas \(Padre\)/.test(vf.filas[0] || ""), JSON.stringify(vf.filas));
       cierto("«Piden hospedaje» dice la habitación de cada persona y quién no tiene todavía",
         /Quien se inscribió: Habitación 315 · ✓ confirmada/.test(vf.filas[0] || "") && /Luis <b>Mora<\/b>: sin habitación todavía/.test(vf.filas[0] || "") && vf.html.includes("Luis &lt;b&gt;Mora"), JSON.stringify(vf.filas));
       await a.keyboard.press("Escape");

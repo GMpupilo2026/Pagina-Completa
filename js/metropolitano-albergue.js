@@ -856,18 +856,89 @@
       const la = el("label", "text-xs font-semibold flex-1 min-w-[16rem]", "Agregar a alguien (solo salen quienes caben todas sus noches)");
       const sel = el("select", "block w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"); sel.id = "cuarto-agregar";
       sel.append(new Option(caben.length ? "Elige a una persona…" : "Nadie por asignar cabe aquí", ""));
-      caben.forEach((p) => sel.append(new Option(p.nombre + " · " + (sexoEf(p) === "f" ? "M" : sexoEf(p) === "m" ? "H" : "?") + " · " + (p.delegacion || "sin delegación") + " · " + diaCorto(p.desde) + "–" + diaCorto(p.hasta), clave(p))));
+      caben.forEach((p) => sel.append(new Option(p.nombre + " · " + (sexoEf(p) === "f" ? "M" : sexoEf(p) === "m" ? "H" : "?") + " · " + (p.delegacion || "sin delegación") + " · " + diaCorto(p.desde) + "–" + diaCorto(p.hasta) + etiquetaCompas(p), clave(p))));
       la.append(sel);
       const b = el("button", BOTON, "Asignar aquí"); b.type = "submit";
       fa.append(la, b);
+      // Al elegir a alguien, si trae acompañantes (o es acompañante de alguien), a
+      // la vista antes de asignar, con la casilla para meterlos juntos.
+      const aviso = el("div", "basis-full text-sm"); aviso.id = "cuarto-agregar-compas"; aviso.setAttribute("aria-live", "polite");
+      let juntos = null;
+      sel.addEventListener("change", () => {
+        const p = personas.find((x) => clave(x) === sel.value);
+        juntos = pintarAvisoCompas(aviso, p, c, true);
+      });
+      fa.append(aviso);
       fa.addEventListener("submit", (ev) => {
         ev.preventDefault();
         const p = personas.find((x) => clave(x) === sel.value);
-        if (p) asignar(p, c.numero, p.nombre + " quedó en " + lugar(c.numero) + " (sin confirmar).");
+        if (!p) return;
+        const sinCuarto = juntos && juntos.checked ? compasDe(p).filter((x) => !x.cuarto) : [];
+        if (sinCuarto.length) asignarVarios([p, ...sinCuarto], c.numero, (sinCuarto.length + 1) + " personas (" + p.nombre + " y sus compañeros de inscripción) quedaron en " + lugar(c.numero) + " (sin confirmar).");
+        else asignar(p, c.numero, p.nombre + " quedó en " + lugar(c.numero) + " (sin confirmar).");
       });
       caja.append(fa);
       if (!zona) caja.append(formExtra(c));
     }
+  }
+
+  /* Los acompañantes al agregar a alguien a mano (pedido del dueño, 17/12/2026:
+     «darme vista, si voy a agregar a una persona, si trae acompañantes»). Los
+     de una inscripción son quien se inscribió (persona 0) y sus acompañantes. */
+  const compasDe = (p) => personas.filter((x) => x.inscripcion === p.inscripcion && x.persona !== p.persona);
+  // Lo que se agrega al nombre en la lista para elegir: se ve antes de abrirla.
+  function etiquetaCompas(p) {
+    const otros = compasDe(p);
+    if (p.persona > 0) return " · acompañante de " + (p.acompanante_de || "otra persona");
+    return otros.length ? " · trae " + otros.length + (otros.length === 1 ? " acompañante" : " acompañantes") : "";
+  }
+  // ¿Caben todos (p y sus compañeros sin habitación) en c, cada noche?
+  function cabenJuntos(c, grupo) {
+    return NOCHES.every((n) => ocupadasLaNoche(c.numero, n, null) + grupo.filter((x) => duerme(x, n)).length <= c.capacidad);
+  }
+  // Pinta en `caja` quiénes vienen con p y dónde está cada uno. Con `casilla`,
+  // agrega «Asignar también a…» (marcada si caben). Devuelve la casilla o null.
+  function pintarAvisoCompas(caja, p, c, casilla) {
+    caja.textContent = "";
+    if (!p) return null;
+    const otros = compasDe(p);
+    if (!otros.length) { caja.append(el("p", "text-xs text-brand-600 dark:text-brand-300", p.nombre + ": no trae acompañantes en su inscripción.")); return null; }
+    const marco = el("div", "rounded-lg border-2 border-amber-700 p-2 space-y-1");
+    marco.style.background = "#fff1d6"; marco.style.color = "#1a1a1a";
+    marco.dataset.avisoCompas = String(otros.length);
+    const titulo = p.persona === 0
+      ? "👥 " + p.nombre + " trae " + otros.length + (otros.length === 1 ? " acompañante" : " acompañantes") + ": ocupan " + (otros.length + 1) + " camas en total."
+      : "👥 " + p.nombre + " es acompañante de " + (p.acompanante_de || "otra persona") + ": en su inscripción vienen " + (otros.length + 1) + " personas.";
+    marco.append(el("p", "font-semibold", titulo));
+    const ul = el("ul", "list-disc pl-5 text-xs");
+    otros.forEach((x) => {
+      const quien = x.persona === 0 ? x.nombre + " (quien se inscribió)" : x.nombre + (x.parentesco ? " (" + x.parentesco + ")" : "");
+      const e = edad(x.nacimiento);
+      ul.append(el("li", "", quien + (e != null ? " · " + e + " años" : "") + " · del " + diaCorto(x.desde) + " al " + diaCorto(x.hasta) + " · "
+        + (x.cuarto ? "ya está en " + lugar(x.cuarto) + (x.extra ? " (de más)" : "") : "sin habitación todavía")));
+    });
+    marco.append(ul);
+    const sinCuarto = otros.filter((x) => !x.cuarto);
+    let chk = null;
+    if (casilla && sinCuarto.length) {
+      const ok = cabenJuntos(c, [p, ...sinCuarto]);
+      const l = el("label", "flex items-center gap-2 text-xs font-semibold");
+      chk = el("input"); chk.type = "checkbox"; chk.id = "cuarto-agregar-juntos"; chk.checked = ok; chk.disabled = !ok;
+      l.append(chk, document.createTextNode(ok
+        ? "Asignar también aquí a " + (sinCuarto.length === 1 ? sinCuarto[0].nombre : "los " + sinCuarto.length + " sin habitación")
+        : "No caben todos aquí (" + (sinCuarto.length + 1) + " camas): se asigna solo a " + p.nombre));
+      marco.append(l);
+    }
+    caja.append(marco);
+    return chk;
+  }
+  async function asignarVarios(lista, num, hecho) {
+    for (const x of lista) {
+      const { error } = await window.sb.rpc("metropolitano_albergue_asignar", { p_inscripcion: x.inscripcion, p_persona: x.persona, p_cuarto: num });
+      if (error) { window.Avisos.avisar(x.nombre + ": " + error.message, { tipo: "error" }); await cargar(); return; }
+    }
+    $("estado").textContent = hecho;
+    await cargar();
   }
   // Alguien de más, aunque la habitación esté llena (pedido del dueño, 17/12/2026):
   // en un colchón extra o compartiendo cama (una familia de 3 en una de 2). No
@@ -882,7 +953,7 @@
     // Primero la gente de las inscripciones que ya están en esta habitación (la familia).
     const deAqui = new Set(enCuarto(c.numero).map((p) => p.inscripcion));
     sinCuarto.slice().sort((a, b) => (deAqui.has(b.inscripcion) - deAqui.has(a.inscripcion)) || a.nombre.localeCompare(b.nombre)).forEach((p) =>
-      sel.append(new Option((deAqui.has(p.inscripcion) ? "★ " : "") + p.nombre + " · " + rolTexto(p) + " · " + diaCorto(p.desde) + "–" + diaCorto(p.hasta), clave(p))));
+      sel.append(new Option((deAqui.has(p.inscripcion) ? "★ " : "") + p.nombre + " · " + rolTexto(p) + " · " + diaCorto(p.desde) + "–" + diaCorto(p.hasta) + (p.persona === 0 ? etiquetaCompas(p) : ""), clave(p))));
     lp.append(sel);
     const lc = el("label", "text-xs font-semibold", "Cómo");
     const como = el("select", "block bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"); como.id = "cuarto-extra-como";
@@ -890,6 +961,10 @@
     lc.append(como);
     const b = el("button", BOTON, "Agregar de más"); b.type = "submit";
     fx.append(lp, lc, b);
+    // También aquí, a la vista si trae acompañantes (sin casilla: cada uno va de más por su lado).
+    const aviso = el("div", "basis-full text-sm"); aviso.id = "cuarto-extra-compas"; aviso.setAttribute("aria-live", "polite");
+    sel.addEventListener("change", () => pintarAvisoCompas(aviso, personas.find((x) => clave(x) === sel.value), c, false));
+    fx.append(aviso);
     fx.addEventListener("submit", (ev) => {
       ev.preventDefault();
       const p = personas.find((x) => clave(x) === sel.value);
