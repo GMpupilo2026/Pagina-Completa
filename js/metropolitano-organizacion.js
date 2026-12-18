@@ -42,6 +42,7 @@
 
   let tareas = [];
   let historial = [];
+  let redes = [];          // las redes wifi del Estadio, con su clave
   let adjuntos = [];       // los archivos de cada tarea (bucket metropolitano-organizacion)
   let inscritos = [];      // jugadores por torneo (metropolitano_org_inscritos)
   let deps = [];           // de qué tarea depende cada una (metropolitano_tareas_dependencias)
@@ -90,7 +91,7 @@
 
   /* ---------------------------------------------------------------- datos */
   async function cargar() {
-    const [r1, r2, r3, r4, r5, r6, r7, r8] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7, r8, r9] = await Promise.all([
       window.sb.rpc("metropolitano_equipo_ver"),
       window.sb.from("metropolitano_tareas").select("*").eq("activa", true).order("orden").range(0, 999),
       window.sb.from("metropolitano_tareas_historial").select("*").order("en", { ascending: false }).range(0, 999),
@@ -99,6 +100,7 @@
       window.sb.from("metropolitano_tareas_dependencias").select("*").range(0, 999),
       window.sb.from("metropolitano_agenda").select("*").order("dia").order("inicio").range(0, 999),
       window.sb.from("metropolitano_plantillas").select("id,nombre,inicio,creada_por,creada_en").order("creada_en", { ascending: false }).range(0, 99),
+      window.sb.from("metropolitano_redes").select("*").order("orden").range(0, 99),
     ]);
     if (r1.error) throw r1.error;
     if (r2.error) throw r2.error;
@@ -109,6 +111,7 @@
     deps = r6.error ? [] : r6.data || [];
     agenda = r7.error ? [] : r7.data || [];
     plantillas = r8.error ? [] : r8.data || [];
+    redes = r9.error ? [] : r9.data || [];
     gente = {};
     (r1.data || []).forEach((p) => { gente[p.persona_id] = p; if (p.yo) yo = p.persona_id; });
     tareas = r2.data || [];
@@ -215,6 +218,7 @@
     pintarPresupuesto();
     pintarPlantillas();
     pintarAgenda();
+    pintarRedes();
     if (foco && $(foco)) $(foco).focus();
   }
 
@@ -1022,13 +1026,45 @@
     $("agenda-nueva").setAttribute("aria-expanded", "false");
   }
 
-  // Checklist o agenda (con #agenda en la dirección, para abrirla directo).
+  /* ---------------------------------------------------------------- internet */
+  // Lo que lee la cámara del celular para conectarse; \ ; , : " van escapados.
+  function textoWifi(r) {
+    const esc = (t) => String(t).replace(/([\\;,:"])/g, "\\$1");
+    return "WIFI:T:WPA;S:" + esc(r.nombre) + ";P:" + esc(r.clave) + ";;";
+  }
+  let redesPintadas = null;
+  function pintarRedes() {
+    // Cambian casi nunca: sin cambios no se repintan, para no quitarle el foco a «Copiar la clave».
+    const huella = JSON.stringify(redes);
+    if (huella === redesPintadas) return;
+    redesPintadas = huella;
+    const ul = $("redes"); ul.textContent = "";
+    $("redes-estado").textContent = redes.length ? "" : "No se pudieron cargar las redes, o todavía no hay ninguna.";
+    redes.forEach((r) => {
+      const li = el("li", "mo-panel mo-red");
+      const qr = el("div", "mo-red-qr");
+      const svg = window.QrSvg.dibujar(textoWifi(r), "Código QR para conectarse a la red " + r.nombre);
+      if (svg) qr.append(svg);
+      const clave = el("p", "mo-red-clave");
+      clave.append("Clave: ", el("code", null, r.clave));
+      const copiar = boton("Copiar la clave", "mo-primario", async () => {
+        try { await navigator.clipboard.writeText(r.clave); $("redes-estado").textContent = "Clave de " + r.nombre + " copiada."; }
+        catch (e) { $("redes-estado").textContent = "No se pudo copiar: mantén el dedo sobre la clave para seleccionarla."; }
+      });
+      copiar.setAttribute("aria-label", "Copiar la clave de " + r.nombre);
+      li.append(el("h3", null, r.nombre), qr, clave, copiar);
+      ul.append(li);
+    });
+  }
+
+  // Checklist, agenda o internet (con #agenda o #internet en la dirección, para abrirla directo).
   function ponerVista(v) {
     vista = v;
     document.querySelectorAll(".mo-vista").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.vista === v)));
     $("vista-checklist").classList.toggle("hidden", v !== "checklist");
     $("vista-agenda").classList.toggle("hidden", v !== "agenda");
-    try { history.replaceState(null, "", location.pathname + location.search + (v === "agenda" ? "#agenda" : "")); } catch (e) { /* sin historial */ }
+    $("vista-internet").classList.toggle("hidden", v !== "internet");
+    try { history.replaceState(null, "", location.pathname + location.search + (v === "checklist" ? "" : "#" + v)); } catch (e) { /* sin historial */ }
   }
 
   /* ---------------------------------------------------------------- controles */
@@ -1125,7 +1161,16 @@
       $("lista").before(abrir);
     }
     ponerFiltro(WIDGET ? "pendientes" : "todo");
-    if (!WIDGET && location.hash === "#agenda") ponerVista("agenda");
+    // El hash también cambia con la página abierta: «Internet» en la barra de páginas.
+    const vistaDelHash = () => { const v = location.hash.slice(1); if (!WIDGET && (v === "agenda" || v === "internet")) ponerVista(v);
+      // La barra de páginas ocupa la pantalla entera del celular: se baja hasta las redes,
+      // con la página ya completa (la barra entra después y las empujaría hacia abajo).
+      if (WIDGET || v !== "internet") return;
+      const bajar = () => $("vista-internet").scrollIntoView({ behavior: "instant" });
+      if (document.readyState === "complete") bajar(); else window.addEventListener("load", bajar, { once: true });
+    };
+    vistaDelHash();
+    window.addEventListener("hashchange", vistaDelHash);
     setInterval(async () => {
       if (document.hidden || escribiendo()) return;
       try { await cargar(); pintar(); } catch (e) { /* la próxima vez */ }

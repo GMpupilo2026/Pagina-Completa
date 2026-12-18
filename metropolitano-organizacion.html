@@ -50,6 +50,7 @@
             <div class="mo-ancho mo-fila" role="group" aria-label="Qué ver">
                 <button type="button" class="mo-vista" data-vista="checklist" aria-pressed="true" aria-controls="vista-checklist">Checklist</button>
                 <button type="button" class="mo-vista" data-vista="agenda" aria-pressed="false" aria-controls="vista-agenda">Agenda de los días del torneo</button>
+                <button type="button" class="mo-vista" data-vista="internet" aria-pressed="false" aria-controls="vista-internet"><span aria-hidden="true">📶</span> Internet</button>
             </div>
         </div>
 
@@ -156,6 +157,15 @@
                 <div id="agenda-lista"></div>
             </div>
         </div>
+
+        <div id="vista-internet" class="hidden">
+            <div class="mo-ancho mo-agenda">
+                <h2 id="internet-titulo">Internet en el Estadio</h2>
+                <p class="mo-persona-dato">Apunta la cámara del celular al código para conectarte, o copia la clave. Son del ICODER y solo las ve el equipo: no las publiques.</p>
+                <p id="redes-estado" class="mo-estado" role="status" aria-live="polite"></p>
+                <ul id="redes" class="mo-redes" aria-labelledby="internet-titulo"></ul>
+            </div>
+        </div>
     </div>
 
     </main>
@@ -172,6 +182,8 @@
     <script src="js/metropolitano-reglas.js"></script>
     <script src="js/marca-agua.js"></script>
     <script src="js/reporte-pdf.js"></script>
+    <script src="js/vendor/qrcode.js"></script>
+    <script src="js/qr-svg.js"></script>
     <script src="js/metropolitano-checklist.js"></script>
     <script src="js/metropolitano-organizacion.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>

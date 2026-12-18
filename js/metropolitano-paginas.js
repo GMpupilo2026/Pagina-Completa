@@ -36,6 +36,7 @@
       ["metropolitano-guarda.html", "🛍️", "Guarda de dispositivos"],
       ["metropolitano-parqueo.html", "🚗", "Acceso vehicular"],
       ["metropolitano-albergue.html", "🛏️", "Albergue"],
+      ["metropolitano-organizacion.html#internet", "📶", "Internet del Estadio"],
     ]],
     ["Organización", [
       ["metropolitano-organizacion.html", "✅", "Organización"],

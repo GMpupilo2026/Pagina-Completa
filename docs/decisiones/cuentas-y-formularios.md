@@ -4501,6 +4501,20 @@ para mirar» de `metropolitano-organizacion.html`
   administra) no crea enlaces ni ve los que hay. Lo repite
   `verificar-metropolitano-avance.js`.
 
+#### Las redes de internet del Estadio
+
+Pedido del dueño (18/12/2026): tener a mano las tres redes del ICODER. Van en
+la vista «Internet» de `metropolitano-organizacion.html` (`#internet`, con su
+botón en la barra de páginas del Metropolitano): el QR para la cámara, la clave
+escrita y «Copiar la clave».
+
+- **Las claves no están en el repositorio**, ni en la migración: viven en
+  `metropolitano_redes`, que solo lee el equipo (`interno.metropolitano_en_equipo()`).
+  No hay pantalla para cambiarlas: se cargan directo en la base.
+- El QR se arma de nombre y clave (`WIFI:T:WPA;…`), con `\ ; , : "` escapados:
+  sin eso, una clave con «;» se corta y el celular solo dice que no conecta.
+- Lo revisa `verificar-metropolitano-organizacion.js`, con redes inventadas.
+
 #### Los materiales del Metropolitano
 
 - **La checklist de lo que lleva el equipo** (12/12/2026) es otra tabla,
