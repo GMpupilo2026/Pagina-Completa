@@ -89,7 +89,7 @@
 
             <section id="checklist-equipo" class="mo-panel" aria-labelledby="checklist-titulo">
                 <h2 id="checklist-titulo">Lo que lleva el equipo al torneo</h2>
-                <p id="checklist-ayuda" class="mo-persona-dato mb-2">Lo que el equipo lleva de la casa. Quien lo tenga listo lo marca.</p>
+                <p id="checklist-ayuda" class="mo-persona-dato mb-2">Lo que el equipo lleva de la casa. Quien lo tenga listo lo marca, y en «Observación» deja lo que el resto tiene que saber.</p>
                 <p id="checklist-cuenta" class="mo-persona-nombre mb-2" aria-live="polite"></p>
                 <ul id="checklist-lista" class="mo-checklist"></ul>
                 <form id="form-checklist" class="mo-form">
@@ -98,6 +98,20 @@
                     <label class="mo-campo" for="chk-cantidad"><span>Cuántos (opcional)</span>
                         <input id="chk-cantidad" class="mo-caja" maxlength="40" placeholder="Por ejemplo: 4"></label>
                     <button type="submit" class="mo-primario">Agregar a la lista</button>
+                </form>
+            </section>
+
+            <section id="checklist-limpieza" class="mo-panel" aria-labelledby="limpieza-titulo">
+                <h2 id="limpieza-titulo">Limpieza</h2>
+                <p id="limpieza-ayuda" class="mo-persona-dato mb-2">Lo de la limpieza de la sala y los baños durante el torneo. Quien lo tenga listo lo marca.</p>
+                <p id="limpieza-cuenta" class="mo-persona-nombre mb-2" aria-live="polite"></p>
+                <ul id="limpieza-lista" class="mo-checklist"></ul>
+                <form id="form-limpieza" class="mo-form">
+                    <label class="mo-campo" for="limp-nombre"><span>Qué hace falta</span>
+                        <input id="limp-nombre" class="mo-caja" maxlength="80" required placeholder="Por ejemplo: bolsas de basura"></label>
+                    <label class="mo-campo" for="limp-cantidad"><span>Cuántos (opcional)</span>
+                        <input id="limp-cantidad" class="mo-caja" maxlength="40" placeholder="Por ejemplo: 2 paquetes"></label>
+                    <button type="submit" class="mo-primario">Agregar a la limpieza</button>
                 </form>
             </section>
 
