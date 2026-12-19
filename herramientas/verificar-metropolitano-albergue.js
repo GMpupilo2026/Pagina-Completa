@@ -255,6 +255,9 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     llamadas.length = 0;
     await p.selectOption("#cuarto-encargado-elegir", "");
     await p.waitForFunction(() => /La 315 vuelve al encargado automático/.test(document.getElementById("estado").textContent));
+    // Igual que al elegirla: el aviso sale antes del repintado, que se espera
+    // (sin esto, en el CI a veces se leía todavía a Caro).
+    await p.waitForFunction(() => { const e = document.querySelector("#cuarto-encargado [data-encargado]"); return e && e.dataset.encargado === "i2:0"; }, null, { timeout: 5000 }).catch(() => {});
     igual("«Automático» lo quita en la base y vuelve Beto", [llamadas, await p.locator("#cuarto-encargado [data-encargado]").getAttribute("data-encargado")],
       [[["encargado", { p_cuarto: "315", p_inscripcion: null, p_persona: null }]], "i2:0"]);
     igual("la 315 llena el 27: a nadie por asignar se le ofrece", await p.locator("#cuarto-agregar option").allTextContents(), ["Nadie por asignar cabe aquí"]);
