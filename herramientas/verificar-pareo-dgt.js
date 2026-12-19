@@ -373,6 +373,16 @@ async function pruebaPagina(browser) {
   await page.click("#form-lichess button[type=submit]");
   await page.waitForFunction(() => /No se conectó/.test(document.getElementById("lichess-estado").textContent));
   cierto("un token que Lichess no acepta se dice", /no aceptó el token/.test(await page.textContent("#lichess-estado")));
+
+  // Sale la ronda 3 ANTES de conectar Lichess (pasó en un torneo de verdad, el
+  // 19/12/2026): se baja el archivo, y la ronda queda sin crear en Lichess.
+  estado.leer = respuesta(3, DATOS.mesas);
+  const bajada = page.waitForEvent("download");
+  await page.click("#btn-revisar");
+  const archivo = await bajada;
+  await page.waitForFunction(() => /Impórtalo en LiveChess/.test(document.getElementById("bitacora").textContent));
+  igual("sin Lichess conectado, no se le pide nada a Lichess", lichess.filter((l) => l.ruta !== "/api/account").length, 0);
+
   await page.fill("#token", "lip_bueno");
   await page.click("#form-lichess button[type=submit]");
   await page.waitForFunction(() => /Conectado a Lichess como Organiza/.test(document.getElementById("lichess-estado").textContent));
@@ -380,11 +390,10 @@ async function pruebaPagina(browser) {
   cierto("el token de Lichess no va a la función para leer chess-results (solo para crear en Lichess)",
     pedidosFuncion.every((p) => !JSON.stringify(p).includes("lip_bueno") || p.body.accion === "lichess"));
 
-  // Sale la ronda 3: el archivo, el torneo y la ronda en Lichess.
-  estado.leer = respuesta(3, DATOS.mesas);
-  const bajada = page.waitForEvent("download");
-  await page.click("#btn-revisar");
-  const archivo = await bajada;
+  // Con Lichess ya conectado, «Crear los torneos en Lichess» crea también la
+  // ronda que ya estaba leída: antes se quedaba para siempre «esperando que se
+  // cree en Lichess», porque nunca se había intentado y no quedaba pendiente.
+  await page.click("#btn-crear-torneos");
   const contenido = fs.readFileSync(await archivo.path(), "utf8");
   igual("sale la ronda: se baja el archivo con su nombre", archivo.suggestedFilename(), "blitz-de-prueba-ronda-3.pgn");
   igual("con solo la mesa elegida (la 1)", contenido, DGT.pgn(respuesta(3, DATOS.mesas), { mesas: "1" }));

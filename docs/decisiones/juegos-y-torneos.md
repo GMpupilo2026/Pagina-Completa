@@ -21264,6 +21264,14 @@ formularios de Lichess) en `js/pareo/dgt.js`.
   (`/api/broadcast/round/{id}/push`): el pareo se ve en Lichess antes de la
   primera jugada. Si Lichess falla, la ronda queda pendiente y se vuelve a
   intentar en la revisión siguiente, sin volver a bajar el archivo.
+  **También si la ronda se leyó antes de conectar Lichess** (o de crear el
+  torneo): el 19/12/2026, en «Jaque en Pijamas II», la ronda 1 salió en
+  chess-results antes de pegar el token; no quedó «pendiente» porque nunca se
+  intentó, y la sección 5 se quedó «esperando que se cree en Lichess» con los
+  tableros jugando. Ahora la revisión crea la ronda actual que no tiene la suya
+  en Lichess, y «Crear los torneos en Lichess» revisa en el acto.
+  `verificar-pareo-dgt.js` lee la ronda sin Lichess y la espera creada al
+  conectarlo.
 - **La pestaña «Tournament» de LiveChess no se puede automatizar, y se
   ahorra lo que sí.** Título corto, nombre, lugar, país, control de tiempo y
   número de rondas se escriben a mano en LiveChess: no tiene API ni importación
