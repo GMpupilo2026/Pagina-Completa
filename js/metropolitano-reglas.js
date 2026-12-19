@@ -373,6 +373,38 @@
     (Array.isArray(aplica) && aplica.length ? aplica : ["inscripcion"]).forEach((k) => { if (k in r) r[k] = n; });
     return r;
   }
+  /* El recargo del 30 % por inscripción tardía que pagó una inscripción ya hecha
+     (pedido del dueño, 19/12/2026: «cuánto se ha recaudado por los recargos de
+     inscribirse luego del 16»). La base no lo guarda aparte: se saca de lo que
+     quedó. Solo jugadores que se inscribieron del 17 al 20 (`dia`, el día de
+     Costa Rica en que se inscribieron) en un clásico. `torneosUsd`: lo que pagó
+     por los torneos (sin comidas, parqueo, IVA ni licencia; el desglose de la
+     página). Como en precio(): el 30 % de cada clásico, con el −10 % senior; los
+     GM, IM y WGM no pagan. Si lo pagado se parece más a «sin recargo» (su ID FIDE
+     estaba en la lista sin recargo, o tesorería corrigió el monto), da 0. Lleva
+     el código de la inscripción (`pctInscripcion`) y el IVA (`ivaTasa`, la que
+     se le cobró: 0 sin factura). */
+  function recargoTardia(o) {
+    const torneos = Array.isArray(o.torneos) ? o.torneos : [];
+    if ((o.rol || "jugador") !== "jugador" || !o.dia || o.dia <= CIERRE_REGULAR || o.dia > CIERRE_CLASICOS) return 0;
+    if (TITULOS_GRATIS.includes(String(o.titulo || "").toUpperCase())) return 0;
+    const factor = 1 - Math.max(0, Math.min(100, Number(o.pctInscripcion) || 0)) / 100;
+    if (factor <= 0) return 0;
+    const senior = anio(o.nacimiento) !== null && ANIO_TORNEO - anio(o.nacimiento) >= EDAD_SENIOR;
+    const clave = o.metodo === "paypal" ? "paypal" : "usd";
+    let sin = 0, con = 0, otros = 0;
+    torneos.forEach((t) => {
+      const T = TORNEOS[t]; if (!T) return;
+      if (!T.clasico) { otros += T[clave]; return; }
+      let a = T[clave], b = T[clave] * (1 + RECARGO);
+      if (senior) { a *= 1 - DESCUENTO_SENIOR; b *= 1 - DESCUENTO_SENIOR; }
+      sin += redondear(a); con += redondear(b);
+    });
+    if (con <= sin) return 0;
+    const pagado = (Number(o.torneosUsd) || 0) / factor;
+    if (Math.abs(pagado - (con + otros)) >= Math.abs(pagado - (sin + otros))) return 0;
+    return redondear((con - sin) * factor * (1 + Math.max(0, Number(o.ivaTasa) || 0)));
+  }
   /* Lo que dice un código ya aplicado: «inscripción sin costo» (los de
      siempre), «50 % de descuento», «sin costo en el parqueo», «50 % de
      descuento en la alimentación y el parqueo». Con un porcentaje distinto en
@@ -423,7 +455,7 @@
 
   const api = {
     TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, llevaGafete, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
-    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, porcentajesCodigo, soloInscripcion, nombresTorneos,
+    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, porcentajesCodigo, soloInscripcion, nombresTorneos, recargoTardia,
     edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
   };
   // El tipo de cambio cambia al leerlo de la base: se lee siempre el de ahora.

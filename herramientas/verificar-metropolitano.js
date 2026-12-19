@@ -266,6 +266,20 @@ cierto("la cédula física son 9 dígitos y la jurídica 10", R.FACTURA_TIPOS.fi
 igual("FM paga", pr({ torneos: ["A"], metodo: "dolares", titulo: "FM" }).usd, 75);
 igual("plazos el 21/12: clásicos cerrados, blitz abierto", R.abierto("2026-12-21"), { clasicos: false, blitz: true, recargo: false });
 igual("plazos el 27/12: todo cerrado", R.abierto("2026-12-27").blitz, false);
+// El recargo que pagó una inscripción hecha (pedido del dueño, 19/12/2026): lo que pagó de más por el 30 % de los clásicos.
+{
+  const torneosDe = (o) => pr(Object.assign({ hoy: "2026-12-18" }, o)).lineas.filter((l) => R.TORNEOS[l.torneo]).reduce((s, l) => s + l.usd, 0);
+  const rec = (o, extra) => R.recargoTardia(Object.assign({ rol: "jugador", dia: "2026-12-18", torneos: o.torneos, nacimiento: o.nacimiento, titulo: o.titulo, metodo: o.metodo, torneosUsd: torneosDe(o) }, extra));
+  igual("recargo: el 30 % del A (el blitz no lleva)", rec({ torneos: ["A", "BLITZ"], metodo: "dolares" }), 22.5);
+  igual("recargo: quien se inscribió el 16 no pagó recargo", rec({ torneos: ["A"], metodo: "dolares" }, { dia: "2026-12-16" }), 0);
+  igual("recargo: el del ID FIDE sin recargo pagó el precio normal y da 0", rec({ torneos: ["A"], metodo: "dolares", sinRecargo: true }), 0);
+  igual("recargo: el senior, con su −10 %", rec({ torneos: ["B"], metodo: "dolares", nacimiento: "1950-03-01" }), 12.15);
+  igual("recargo: con un código del 50 % en la inscripción, la mitad", rec({ torneos: ["A", "BLITZ"], metodo: "dolares" }, { pctInscripcion: 50, torneosUsd: torneosDe({ torneos: ["A", "BLITZ"], metodo: "dolares" }) / 2 }), 11.25);
+  igual("recargo: con factura lleva su IVA", rec({ torneos: ["A"], metodo: "dolares" }, { ivaTasa: 0.13 }), 25.42);
+  igual("recargo: por PayPal, sobre el precio de PayPal", rec({ torneos: ["A"], metodo: "paypal" }), 23.96);
+  igual("recargo: el GM no paga nada, tampoco recargo", rec({ torneos: ["A"], metodo: "dolares", titulo: "GM" }), 0);
+  igual("recargo: un árbitro no paga recargo", R.recargoTardia({ rol: "arbitro", dia: "2026-12-18", torneos: [], torneosUsd: 0 }), 0);
+}
 
 /* ===================== 2. La página y la base, iguales ===================== */
 console.log("2. Las cifras de la página y las de la base");
@@ -2520,6 +2534,8 @@ const FILAS_FIDE = [
       cierto("las notas explican el ritmo corto y que el festival no da más normas de árbitro",
         /60 \+ 30 cuenta como ritmo estándar/.test(await a.textContent("#normas")) && /Unir los torneos en festival no da más normas/.test(await a.textContent("#normas")));
       cierto("la casilla «Titulados» está entre las cifras", (await a.locator('#cifras [data-ficha="Titulados"]').count()) === 1);
+      cierto("la casilla del recargo por inscripción tardía está entre las cifras, con su monto en dólares",
+        /^Recargo por inscripción tardía\$\d+\.\d\d\d+ inscripci/.test(await a.textContent('#cifras [data-ficha="Recargo por inscripción tardía"]')), await a.textContent('#cifras [data-ficha="Recargo por inscripción tardía"]'));
       await a.click("#normas-cerrar");
       await a.waitForFunction(() => !document.getElementById("normas-ventana").open);
     }
@@ -2692,7 +2708,7 @@ const FILAS_FIDE = [
     // El estado se vuelve a leer después del mensaje: esperarlo, no mirarlo de una.
     await a.waitForFunction(() => /No falta ninguna/.test(document.getElementById("drive-estado").textContent), null, { timeout: 5000 }).catch(() => {});
     cierto("«Mandar al Drive las que faltan» las manda y lo dice", driveEnviado && /No falta ninguna/.test(await a.textContent("#drive-estado")));
-    await a.waitForSelector("#codigos-filas tr");
+    await a.waitForSelector("#codigos-filas tr", { state: "attached" });
     await a.locator("#filas details summary").first().click();
     cierto("cada inscripción dice cómo va su correo de confirmación", /Correo de confirmación: Sin mandar/.test(await a.locator("#filas details").first().textContent()));
     // Desde el 10/12/2026 no sale ningún correo solo: «✉️ Enviar correo» pregunta cuál y a quién.
@@ -2728,6 +2744,11 @@ const FILAS_FIDE = [
     cierto("la lista de placas para la entrada trae cada placa, con cuál comparte el espacio, sus días y su inscripción", /^\uFEFF?Placa;Comparte el espacio con la placa;Días;Código;Apellidos/.test(placasCsv)
       && /BCD123;MOT456;[^;]*26[^;]*28[^;]*;MET-0012;/.test(placasCsv) && /MOT456;BCD123;[^;]*;MET-0012;/.test(placasCsv), placasCsv.slice(0, 300));
     cierto("los códigos dicen quién usó cada uno", /Usado por MET-0012 — Ana Mora Solis/.test(await a.textContent("#codigos-filas")), await a.textContent("#codigos-filas"));
+    // Los códigos van en su ventana, que abre la ficha «Códigos de descuento» (pedido del dueño, 19/12/2026).
+    igual("cerrada, la ventana de los códigos no ocupa la página", await a.$eval("#codigos-form", (f) => f.checkVisibility()), false);
+    await a.click('#cifras [data-abre-ventana="codigos"]');
+    await a.waitForFunction(() => { const d = document.getElementById("codigos-ventana"); return d.open && d.matches(":modal") && document.getElementById("codigos-form").checkVisibility(); });
+    cierto("la ficha «Códigos de descuento» abre su ventana", /Códigos de descuento/.test(await a.textContent("#codigos-titulo")));
     cierto("el porcentaje de una cosa sin marcar está apagado", await a.locator("#cod-pct-parqueo").isDisabled() && !(await a.locator("#cod-pct-inscripcion").isDisabled()));
     await a.fill("#cod-pct-inscripcion", "30");
     await a.fill("#cod-cantidad", "3");
@@ -2739,6 +2760,8 @@ const FILAS_FIDE = [
     igual("generar códigos llama a la base con el porcentaje de cada cosa, cuántos y la nota", creados, { p_porcentajes: { inscripcion: 30, parqueo: 100 }, p_cantidad: 3, p_nota: "Torneo de navidad" });
     cierto("y la lista dice cuánto descuenta cada código en cada cosa", /Inscripción 30 % · Parqueo 100 % \(gratis\)/.test(await a.textContent("#codigos-filas")) && /Inscripción 100 % \(gratis\)/.test(await a.textContent("#codigos-filas")), await a.textContent("#codigos-filas"));
     cierto("y el nuevo sale libre, con su botón de anular", /Libre: sin usar/.test(await a.textContent("#codigos-filas")) && (await a.locator("#codigos-filas button:has-text('Anular')").count()) === 1);
+    await a.click("#codigos-cerrar");
+    await a.waitForFunction(() => !document.getElementById("codigos-ventana").open);
     // Sin recargo por inscripción tardía (17/12/2026): la lista dice si ya se inscribió, y se agrega y se quita.
     await a.waitForFunction(() => /Ana Mora/.test(document.getElementById("sinrec-filas").textContent));
     cierto("la lista sin recargo dice quién ya se inscribió, con su código y su monto, y la nota va como texto",

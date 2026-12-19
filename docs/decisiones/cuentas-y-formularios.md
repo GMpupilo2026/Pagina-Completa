@@ -1539,6 +1539,20 @@ lista de `js/paginas-admin.js`, zona Contenido). Verificador:
   con el motivo en `cobro_a_mano`. La primera versión (migración
   20261218000147) tenía la lista escrita en la función y en la página; la
   reemplazó la tabla (20261218001250) la misma noche.
+- **Cuánto se recaudó por el recargo** (pedido del dueño, 19/12/2026): la
+  casilla «Recargo por inscripción tardía» de las cifras de
+  `metropolitano-inscritos.html`. La base no guarda el recargo aparte, así que
+  se saca de lo que quedó en cada fila (`R.recargoTardia()`): jugadores que se
+  inscribieron del 17 al 20 (día de Costa Rica) en un clásico; el 30 % de cada
+  clásico con el −10 % senior, al precio de PayPal si pagó por PayPal, con el
+  código de la inscripción y el IVA que se le cobró. Lo que pagó por los
+  torneos sale del desglose; si se parece más al precio sin recargo (estaba en
+  la lista o tesorería corrigió el monto), da 0. El número grande es lo de los
+  pagos verificados; debajo, lo que falta revisar; al tocarla, quiénes son.
+  Con los datos del 19/12: 11 de 21 jugadores tardíos lo pagaron.
+- **Los códigos de descuento, en su ventana** (pedido del dueño, 19/12/2026),
+  igual que «Títulos y normas» y el resumen por delegación: la ficha «Códigos
+  de descuento» abre `<dialog id="codigos-ventana">`.
 - **La persona valida su información en el gafete, antes de mandar.** «Revisar
   mi inscripción» esconde el formulario y enseña «Bienvenido/a al Torneo
   Metropolitano 2026» con su gafete (frente y dorso) y el resumen de todo lo

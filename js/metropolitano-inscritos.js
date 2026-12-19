@@ -170,10 +170,17 @@
         orden: (x) => String(window.NormasTorneo.TITULOS.indexOf(String(x.titulo).toUpperCase())) + (x.apellidos || "") },
       // La ficha que abre la ventana de Títulos y normas (pedido del dueño, 19/12/2026).
       { k: "Títulos y normas", ventana: "normas", sub: "Qué da cada torneo y a quién" },
+      // Los códigos de descuento, en su ventana (pedido del dueño, 19/12/2026).
+      { k: "Códigos de descuento", ventana: "codigos", sub: "Generar, ver quién usó cada uno y anular" },
       { k: "Pagos por revisar", f: (x) => x.pago_estado === "por_revisar", det: (x) => R.dinero(Number(x.monto_usd)) + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
       { k: "Pagos rechazados", f: (x) => x.pago_estado === "rechazado", det: (x) => x.nota_organizacion || "" },
       { k: "Aceptadas con algo pendiente", f: (x) => x.aceptada && pendientesDe(x).length > 0, det: (x) => "Falta: " + textoPendientes(x) },
       { k: "Ya llegaron (acreditados)", f: (x) => !!x.acreditado_en, det: (x) => "Llegó " + window.HoraCR.fechaHora(x.acreditado_en) },
+      // Lo recaudado por el 30 % de recargo de quien se inscribió del 17 al 20 (pedido del dueño,
+      // 19/12/2026): el número grande es lo de los pagos verificados; debajo, lo que falta revisar.
+      { k: "Recargo por inscripción tardía", v: R.dinero(sumaRecargo(act.filter((x) => x.pago_estado === "verificado"))),
+        f: (x) => x.pago_estado !== "rechazado" && recargoDe(x) > 0, sub: textoRecargo,
+        det: (x) => "Recargo " + R.dinero(recargoDe(x)) + " · " + PAGO[x.pago_estado].texto + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
       { k: "Cobrado y verificado", v: R.dinero(usd), f: (x) => x.pago_estado === "verificado", det: (x) => R.dinero(Number(x.monto_usd)) },
       { k: "Piden factura", f: (x) => !!x.factura, det: (x) => x.factura.nombre + (x.factura.exoneracion ? " · con exoneración del IVA" : "") },
       { k: "Sin ID FIDE", f: (x) => x.sin_fide },
@@ -234,6 +241,26 @@
     marcarHora();
   }
 
+  /* El recargo por inscripción tardía de una inscripción (las reglas, en
+     R.recargoTardia): lo que pagó por los torneos sale del desglose, y el IVA,
+     el que se le cobró. */
+  function recargoDe(x) {
+    if (x.rol !== "jugador" || !Number(x.monto_usd)) return 0;
+    const linea = desglose(x).find((l) => l.resto);
+    const total = Number(x.monto_usd) || 0, iva = Number(x.iva_usd) || 0, totalCrc = Number(x.monto_crc) || 0;
+    const tc = Number(x.tipo_cambio) || (totalCrc ? totalCrc / total : 0);
+    const base = total - iva - (tc ? (Number(x.licencia_crc) || 0) / tc : 0);
+    return R.recargoTardia({ rol: x.rol, dia: window.HoraCR.dia(x.creado), torneos: x.torneos, titulo: x.titulo, nacimiento: x.nacimiento, metodo: x.pago_metodo,
+      pctInscripcion: x.codigo_descuento ? R.porcentajesCodigo(x.descuento_pct, x.descuento_aplica, x.descuento_porcentajes).inscripcion : 0,
+      torneosUsd: linea ? linea.usd : 0, ivaTasa: iva && base > 0 ? iva / base : 0 });
+  }
+  const sumaRecargo = (lista) => Math.round(lista.reduce((s, x) => s + recargoDe(x), 0) * 100) / 100;
+  function textoRecargo(lista) {
+    const porRevisar = lista.filter((x) => x.pago_estado === "por_revisar");
+    return (lista.length === 1 ? "1 inscripción" : lista.length + " inscripciones") + " del 17 al 20 de diciembre (el monto es lo de los pagos verificados)"
+      + (porRevisar.length ? " · falta revisar " + R.dinero(sumaRecargo(porRevisar)) : "");
+  }
+
   /* Las fichas que abren una ventana con una sección entera, que así no ocupa la
      página: «Títulos y normas» (normas()) y «Resumen por delegación»
      (MetropolitanoDelegaciones.pintar), pedidos del dueño del 19/12/2026. Cada
@@ -249,7 +276,7 @@
     d.addEventListener("click", () => { const v = $(cual + "-ventana"); if (v && !v.open) v.showModal(); });
     return d;
   }
-  ["normas", "delegaciones"].forEach((cual) => { const b = $(cual + "-cerrar"); if (b) b.addEventListener("click", () => $(cual + "-ventana").close()); });
+  ["normas", "delegaciones", "codigos"].forEach((cual) => { const b = $(cual + "-cerrar"); if (b) b.addEventListener("click", () => $(cual + "-ventana").close()); });
 
   /* Titulados y normas (pedido del dueño, 9/12/2026: «la cantidad de titulados
      para revisar los requisitos de los torneos, qué normas da cada uno y si se

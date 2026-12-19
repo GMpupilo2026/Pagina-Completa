@@ -115,9 +115,14 @@
             </section>
 
             <!-- Los códigos de descuento: solo administración los genera, cada uno vale una vez
-                 (metropolitano_codigos_crear; los lee la RLS solo para quien administra). -->
-            <section class="mt-10" aria-labelledby="codigos-titulo">
-                <h2 id="codigos-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">🎟️</span> Códigos de descuento</h2>
+                 (metropolitano_codigos_crear; los lee la RLS solo para quien administra). Van en su
+                 ventana, que abre la ficha «Códigos de descuento» de las cifras (pedido del dueño, 19/12/2026). -->
+            <dialog id="codigos-ventana" aria-labelledby="codigos-titulo" class="w-[calc(100%-2rem)] max-w-7xl max-h-[85vh] rounded-2xl shadow-2xl p-0 bg-white dark:bg-brand-900 text-brand-800 dark:text-white backdrop:bg-black/50">
+                <div class="flex items-start justify-between gap-3 p-4 border-b border-brand-100 dark:border-brand-800 sticky top-0 z-10 bg-white dark:bg-brand-900">
+                    <h2 id="codigos-titulo" class="font-serif text-xl font-bold"><span aria-hidden="true">🎟️</span> Códigos de descuento</h2>
+                    <button type="button" id="codigos-cerrar" class="shrink-0 border border-brand-300 dark:border-brand-600 font-semibold px-3 py-1 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Cerrar</button>
+                </div>
+            <section class="p-4" aria-labelledby="codigos-titulo">
                 <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Para las inscripciones que dona la FCA (una rifa, un evento) o un descuento. Cada código sirve <strong>una sola vez</strong>: quien lo recibe lo escribe en su tarjeta de la inscripción y la base baja el monto. Sirve para lo que marques: la inscripción, la alimentación o el parqueo, a cualquier rol. Si deja todo en cero, no se le pide el pago.</p>
                 <form id="codigos-form" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 flex flex-wrap items-end gap-3">
                     <div><label for="cod-cantidad" class="block text-xs font-semibold mb-1">Cuántos</label><input id="cod-cantidad" type="number" min="1" max="100" value="1" class="w-24 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
@@ -137,6 +142,7 @@
                     </table>
                 </div>
             </section>
+            </dialog>
 
             <!-- Sin el recargo de la tardía (17/12/2026): los ID FIDE de metropolitano_sin_recargo,
                  que la base y el formulario miran al cobrar. -->
