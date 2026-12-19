@@ -70,6 +70,13 @@ const INSCRIPCIONES = [
     await p.route("**/rest/v1/metropolitano_inscripciones**", (r) => json(r, INSCRIPCIONES));
     await p.route("**/rest/v1/rpc/metropolitano_tipo_cambio", (r) => json(r, { venta: 445.11, fecha: "2026-12-15" }));
     await p.goto(BASE + "/metropolitano-inscritos.html");
+    // El resumen va en su ventana, que abre la ficha «Resumen por delegación» de las cifras (pedido del dueño, 19/12/2026).
+    await p.locator('#cifras [data-abre-ventana="delegaciones"]').waitFor({ timeout: 15000 });
+    igual("antes de tocar la ficha, el resumen no ocupa la página", await p.$eval("#delegaciones", (s) => s.checkVisibility()), false);
+    await p.click('#cifras [data-abre-ventana="delegaciones"]');
+    await p.waitForFunction(() => { const d = document.getElementById("delegaciones-ventana"); return d.open && d.matches(":modal") && d.checkVisibility(); });
+    igual("la ficha y la ventana dicen «Resumen por delegación»",
+      [await p.textContent('#cifras [data-abre-ventana="delegaciones"] p'), await p.textContent("#delegaciones-titulo")], ["Resumen por delegación", "Resumen por delegación"]);
     await p.locator("#delegaciones-tabla").waitFor({ timeout: 15000 });
     const limpio = (t) => t.replace(/\s+/g, " ").trim();
 
@@ -102,6 +109,9 @@ const INSCRIPCIONES = [
     igual("con las cifras de Talamanca", [col(t, "Personas"), col(t, "Total USD"), col(t, "Total CRC"), col(t, "Licencias CRC"), col(t, "Camas"), col(t, "Noches-cama"), col(t, "Vehículos"), col(t, "Parqueo CRC")],
       ["4", "130.43", "58058", "5000", "3", "18", "2", "15000"]);
 
+    await p.click("#delegaciones-cerrar");
+    await p.waitForFunction(() => !document.getElementById("delegaciones-ventana").open);
+
     console.log("   La lista agrupada");
     await p.selectOption("#f-vista", "delegacion");
     const titulos = await p.$$eval("#filas tr[data-delegacion], #filas tr[data-seccion]", (l) => l.map((tr) => tr.textContent.replace(/\s+/g, " ").trim()));
@@ -120,7 +130,9 @@ const INSCRIPCIONES = [
 
     console.log("   Ver en la lista");
     await p.selectOption("#f-vista", "");
+    await p.click('#cifras [data-abre-ventana="delegaciones"]');
     await p.click('#delegaciones button[aria-label="Ver la delegación Coto Brus en la lista"]');
+    igual("«Ver en la lista» cierra la ventana del resumen", await p.evaluate(() => document.getElementById("delegaciones-ventana").open), false);
     igual("agrupa por delegación", await p.inputValue("#f-vista"), "delegacion");
     igual("y lleva el foco al título de la delegación", await p.evaluate(() => document.activeElement && document.activeElement.id), "delegacion-" + G2);
     // El desplazamiento puede ser suave: se espera a que el título llegue (y no quede bajo el encabezado fijo).

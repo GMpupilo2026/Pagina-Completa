@@ -161,13 +161,15 @@
       { k: "Acompañantes", f: (x) => x.rol === "acompanante", det: (x) => (x.visita ? "Acompaña a " + x.visita : "") },
       { k: "Delegaciones", v: new Set(act.filter((x) => x.grupo).map((x) => x.agregado_a || x.grupo)).size, f: (x) => !!x.grupo,
         det: (x) => (x.delegacion || "Sin nombre") + (x.es_delegado ? " (delegado)" : ""), orden: (x) => (x.delegacion || "") + " " + (x.es_delegado ? 0 : 1) },
+      // El resumen por delegación, en su ventana (pedido del dueño, 19/12/2026).
+      { k: "Resumen por delegación", ventana: "delegaciones", sub: "Personas, pagos, hospedaje y más de cada una" },
       { k: "Autorizan publicidad", f: (x) => x.acepta_publicidad },
       { k: "Metropolitano A", torneo: "A" }, { k: "Metropolitano B", torneo: "B" }, { k: "U14", torneo: "U14" }, { k: "Blitz", torneo: "BLITZ" },
       { k: "Titulados", f: (x) => x.rol === "jugador" && window.NormasTorneo.TITULOS.includes(String(x.titulo || "").toUpperCase()),
         det: (x) => String(x.titulo).toUpperCase() + " · " + (x.federacion || "—") + " · Elo " + (x.elo_estandar || "—"),
         orden: (x) => String(window.NormasTorneo.TITULOS.indexOf(String(x.titulo).toUpperCase())) + (x.apellidos || "") },
       // La ficha que abre la ventana de Títulos y normas (pedido del dueño, 19/12/2026).
-      { k: "Títulos y normas", abreNormas: true },
+      { k: "Títulos y normas", ventana: "normas", sub: "Qué da cada torneo y a quién" },
       { k: "Pagos por revisar", f: (x) => x.pago_estado === "por_revisar", det: (x) => R.dinero(Number(x.monto_usd)) + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
       { k: "Pagos rechazados", f: (x) => x.pago_estado === "rechazado", det: (x) => x.nota_organizacion || "" },
       { k: "Aceptadas con algo pendiente", f: (x) => x.aceptada && pendientesDe(x).length > 0, det: (x) => "Falta: " + textoPendientes(x) },
@@ -202,7 +204,7 @@
         ficha(b, c.k, act.filter(f), (x) => "Elo " + (x.elo_estandar || "—") + (gratis(x) ? " · " + x.titulo + ", juega gratis" : ""));
         caja.append(b); return;
       }
-      if (c.abreNormas) { caja.append(fichaNormas(c.k)); return; }
+      if (c.ventana) { caja.append(fichaVentana(c.k, c.sub, c.ventana)); return; }
       const d = document.createElement("button"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3";
       const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = c.k;
       const b = document.createElement("p"); b.className = "text-xl font-bold text-brand-800 dark:text-white"; b.textContent = c.v !== undefined ? c.v : n(c.f);
@@ -232,21 +234,22 @@
     marcarHora();
   }
 
-  /* La ficha «Títulos y normas»: abre la ventana con todo lo de las normas, que
-     ya no ocupa la página (pedido del dueño, 19/12/2026). La ventana es un
-     <dialog> del HTML y su contenido lo pinta normas(). */
-  function fichaNormas(titulo) {
+  /* Las fichas que abren una ventana con una sección entera, que así no ocupa la
+     página: «Títulos y normas» (normas()) y «Resumen por delegación»
+     (MetropolitanoDelegaciones.pintar), pedidos del dueño del 19/12/2026. Cada
+     ventana es un <dialog id="<cual>-ventana"> del HTML, con su «Cerrar». */
+  function fichaVentana(titulo, sub, cual) {
     const d = document.createElement("button"); d.type = "button";
     d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3 text-left w-full cursor-pointer hover:ring-2 hover:ring-accent-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
-    d.dataset.abreNormas = "";
+    d.dataset.abreVentana = cual;
     d.setAttribute("aria-haspopup", "dialog");
     const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = titulo;
-    const b = document.createElement("p"); b.className = "text-sm font-semibold text-brand-800 dark:text-white mt-1"; b.textContent = "Qué da cada torneo y a quién";
+    const b = document.createElement("p"); b.className = "text-sm font-semibold text-brand-800 dark:text-white mt-1"; b.textContent = sub;
     d.append(a, b);
-    d.addEventListener("click", () => { const v = $("normas-ventana"); if (v && !v.open) v.showModal(); });
+    d.addEventListener("click", () => { const v = $(cual + "-ventana"); if (v && !v.open) v.showModal(); });
     return d;
   }
-  if ($("normas-cerrar")) $("normas-cerrar").addEventListener("click", () => $("normas-ventana").close());
+  ["normas", "delegaciones"].forEach((cual) => { const b = $(cual + "-cerrar"); if (b) b.addEventListener("click", () => $(cual + "-ventana").close()); });
 
   /* Titulados y normas (pedido del dueño, 9/12/2026: «la cantidad de titulados
      para revisar los requisitos de los torneos, qué normas da cada uno y si se
@@ -1205,6 +1208,8 @@
   }
   // «Ver en la lista», desde el resumen: agrupa por delegación y lleva a su título.
   function verDelegacionEnLista(r) {
+    // Primero se cierra la ventana del resumen: al cerrarse devuelve el foco a su ficha.
+    const v = $("delegaciones-ventana"); if (v && v.open) v.close();
     $("f-vista").value = "delegacion";
     pintar();
     const th = document.getElementById("delegacion-" + r.clave);

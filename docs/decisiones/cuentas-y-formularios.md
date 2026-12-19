@@ -3345,8 +3345,7 @@ la cuenta es una sola, `js/metropolitano-delegaciones.js`.
 - **Una delegación es su envío y los que se le agregaron después**: la clave es
   `agregado_a || grupo`, la misma de la cifra «Delegaciones». Cuentan las
   inscripciones activas. El nombre y el delegado salen del envío original.
-- **«Resumen por delegación»** (la sección `#delegaciones`, debajo de las
-  normas): una fila por delegación, por nombre, con el delegado (código y
+- **«Resumen por delegación»** (la sección `#delegaciones`): una fila por delegación, por nombre, con el delegado (código y
   teléfono), las personas por rol y por torneo, el total en dólares y colones
   (el `monto_usd`/`monto_crc` que ya quedó en cada fila: con la licencia, el
   parqueo, la alimentación, el IVA y cualquier corrección a mano de tesorería),
@@ -3358,7 +3357,11 @@ la cuenta es una sola, `js/metropolitano-delegaciones.js`.
   lo de las filas. El parqueo en colones es `parqueo_usd × tipo_cambio` de la
   fila redondeado a ₡50 (se cobró exacto en colones, de ₡50 en ₡50; sin
   redondear, la ida y vuelta por dólares daba ₡7 498 en vez de ₡7 500). «⬇ Resumen por delegación
-  (CSV)» trae lo mismo, cada cifra en su columna.
+  (CSV)» trae lo mismo, cada cifra en su columna. **Va en su ventana**, igual
+  que «Títulos y normas» (pedido del dueño, 19/12/2026: «la lista por
+  delegación que sea igual en una ficha»): la ficha «Resumen por delegación»,
+  al lado de «Delegaciones», abre `<dialog id="delegaciones-ventana">`, y
+  «Ver en la lista» la cierra antes de llevar el foco a la lista.
 - **«Agrupar la lista: Por delegación»**, al lado del conteo de la lista: un
   título por delegación con sus personas, el delegado, el total y cómo va el
   pago (de la delegación entera; si un filtro esconde a alguien, lo dice); el

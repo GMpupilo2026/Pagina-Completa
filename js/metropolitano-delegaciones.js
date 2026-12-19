@@ -132,13 +132,11 @@
     const o = opciones || {};
     caja.textContent = "";
     const lista = resumir(filas), t = total(lista);
-    const h = document.createElement("h2"); h.className = "font-serif text-xl font-bold text-brand-800 dark:text-white mb-1";
-    h.textContent = "Resumen por delegación";
     const intro = document.createElement("p"); intro.className = "text-xs text-brand-500 dark:text-brand-300 mb-3 max-w-3xl";
     intro.textContent = lista.length
       ? lista.length + (lista.length === 1 ? " delegación" : " delegaciones") + " con " + t.personas + " personas activas (cuentan también los que se agregaron después). El total es lo que se le dijo a cada persona que pagara: ya trae la licencia FCA, el parqueo, la alimentación y el IVA, que se desglosan al lado."
       : "Todavía no hay inscripciones de delegación.";
-    caja.append(h, intro);
+    caja.append(intro);
     if (!lista.length) return;
     const barra = document.createElement("div"); barra.className = "flex flex-wrap gap-2 mb-3";
     const bCsv = document.createElement("button"); bCsv.type = "button"; bCsv.id = "delegaciones-csv";
