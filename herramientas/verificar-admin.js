@@ -1067,6 +1067,10 @@ async function pruebaPdfs(browser) {
   igual("«Siguiente» pasa al siguiente archivo de la lista", await page.evaluate(() => document.querySelector("#vista-previa iframe").getAttribute("src")),
     curso0.lecciones[0].archivos[1].ruta + "#view=FitH");
   await page.keyboard.press("Escape");
+  // Con Esc el navegador cierra solo y el «close» llega un momento después:
+  // ahí se limpia el visor y el foco vuelve al botón. Se espera a que pase,
+  // si no ese foco tardío le quita el foco a la ficha de abajo (pasó en el CI).
+  await page.waitForFunction(() => !document.querySelector("#vista-previa iframe"), null, { timeout: 5000 }).catch(() => {});
   igual("Esc la cierra y el foco vuelve al botón que la abrió", await page.evaluate(() =>
     [document.getElementById("vista-previa").open, document.activeElement.hasAttribute("data-vista")]), [false, true]);
 
