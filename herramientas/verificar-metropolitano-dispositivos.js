@@ -66,8 +66,8 @@ console.log("=== En el código ===");
 
   const av = leer("js/acceso-vigente.js");
   const fuera = (/FUERA_DE_LA_ACADEMIA = new Set\(\[([^\]]*)\]/.exec(av) || [])[1] || "";
-  cierto("acceso-vigente.js deja a la cuenta de un celular en sus tres páginas", ["metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html"].every((p) => fuera.includes('"' + p + '"')), fuera);
-  cierto("las tres páginas cargan js/metropolitano-dispositivo.js", ["metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html"].every((p) => leer(p).includes('<script src="js/metropolitano-dispositivo.js"></script>')));
+  cierto("acceso-vigente.js deja a la cuenta de un celular en sus páginas", ["metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html", "metropolitano-porton.html"].every((p) => fuera.includes('"' + p + '"')), fuera);
+  cierto("sus páginas cargan js/metropolitano-dispositivo.js", ["metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html", "metropolitano-porton.html"].every((p) => leer(p).includes('<script src="js/metropolitano-dispositivo.js"></script>')));
   cierto("la Edge Function está en el armado (con usuario-alumno.ts)", /"metropolitano-dispositivos": \["usuario-alumno\.ts"\]/.test(leer("herramientas/funciones-armar.js")));
   cierto("y en la lista de desplegadas, con verify_jwt en false (vincular no tiene sesión)", /^metropolitano-dispositivos\s+false\s/m.test(leer("supabase/esquema/funciones-desplegadas.txt")));
   const man = JSON.parse(leer("manifest-metropolitano-celular.json"));

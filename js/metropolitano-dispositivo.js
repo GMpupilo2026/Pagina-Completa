@@ -37,7 +37,9 @@
  */
 window.MetroDispositivo = (function () {
   "use strict";
-  const PAGINAS = { guarda: "metropolitano-guarda.html", acreditacion: "metropolitano-acreditacion.html", porton: "metropolitano-parqueo.html", camara: "metropolitano-camara.html" };
+  const PAGINAS = { guarda: "metropolitano-guarda.html", acreditacion: "metropolitano-acreditacion.html", porton: "metropolitano-porton.html", camara: "metropolitano-camara.html" };
+  // Otras páginas que esa función también puede abrir: el portón, la lista completa.
+  const TAMBIEN = { porton: ["metropolitano-parqueo.html"] };
   const NOMBRES = { guarda: "Guarda de dispositivos", acreditacion: "Acreditación", porton: "Portón del parqueo", camara: "Cámara" };
   const CADA = 10000;
   const script = document.currentScript;
@@ -155,14 +157,15 @@ window.MetroDispositivo = (function () {
     ultimo = e;
     document.documentElement.classList.add("metro-celular");
     const destino = PAGINAS[e.funcion];
+    const enLaSuya = pagina() === destino || (TAMBIEN[e.funcion] || []).includes(pagina());
     // En otra página: a la de su función (la de vincular la lleva ella misma).
-    if (e.activo && destino && pagina() !== destino && pagina() !== "metropolitano-dispositivo.html") {
+    if (e.activo && destino && !enLaSuya && pagina() !== "metropolitano-dispositivo.html") {
       location.replace(destino);
       return;
     }
     franja(e);
     tapar(e.activo ? null : e);
-    mantenerDespierto(!!e.activo && pagina() === destino);
+    mantenerDespierto(!!e.activo && enLaSuya);
   }
 
   async function paso() {

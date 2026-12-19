@@ -585,14 +585,14 @@
      está en metropolitano_equipo, que puede ser un voluntario con cuenta de
      alumno y sin paquete; ver «La guarda de dispositivos»). Y la acreditación
      y el portón del parqueo (metropolitano-acreditacion.html y
-     metropolitano-parqueo.html), que con la guarda son las páginas de los
+     metropolitano-porton.html, con su lista en metropolitano-parqueo.html), que con la guarda son las páginas de los
      celulares de la organización: su cuenta es de rol 'arbitro' y sin esto
      se la mandaría al panel de arbitraje (ver «Los celulares de la
      organización»). Lo mismo la cámara (metropolitano-camara.html, la página
      del celular cámara) y la sala de control de las cámaras
      (metropolitano-camaras.html, que también ve el equipo; ver «Las cámaras
      del torneo»). */
-  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "metropolitano-materiales.html", "metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html", "metropolitano-camara.html", "metropolitano-camaras.html", "metropolitano-grabacion.html"]);
+  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "metropolitano-materiales.html", "metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html", "metropolitano-porton.html", "metropolitano-camara.html", "metropolitano-camaras.html", "metropolitano-grabacion.html"]);
 
   function paginaActual() {
     return (location.pathname.split("/").pop() || "index.html").replace(/(\.html)?$/, ".html");

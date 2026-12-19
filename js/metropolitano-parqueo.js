@@ -26,9 +26,10 @@
   const R = window.MetropolitanoReglas;
   const plano = window.MetroLectorQr.plano;
   const codigo = (x) => "MET-" + String(x.numero).padStart(4, "0");
-  const soloPlaca = (t) => String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  // La regla de quién entra, la misma del portón (js/metropolitano-placa.js).
+  const P = window.MetroPlaca;
+  const soloPlaca = P.limpia, placas = P.placas, diaCorto = P.diaCorto;
   const diaLargo = (d) => window.HoraCR.fecha(d, { weekday: "long", day: "numeric", month: "long" });
-  const diaCorto = (d) => window.HoraCR.fecha(d, { weekday: "short", day: "numeric", month: "short" });
 
   let filas = [];            // las inscripciones activas con parqueo
   let entradas = new Map();  // id de la inscripción → su entrada del día elegido
@@ -36,11 +37,10 @@
   let filtro = "faltan";     // faltan | entraron | todos
   const hoy = window.HoraCR.hoy();
   // El día que se mira: hoy, si es día de parqueo; si no, el próximo (o el último).
-  let dia = R.DIAS_PARQUEO.includes(hoy) ? hoy : (R.DIAS_PARQUEO.find((d) => d > hoy) || R.DIAS_PARQUEO[R.DIAS_PARQUEO.length - 1]);
+  let dia = P.diaDeParqueo(hoy);
 
-  const placas = (x) => [x.placa, x.placa2].filter(Boolean);
-  const aparto = (x) => (x.parqueo_dias || []).includes(dia);
-  const derecho = (x) => x.pago_verificado === true && aparto(x);
+  const aparto = (x) => P.aparto(x, dia);
+  const derecho = (x) => P.derecho(x, dia);
 
   async function cargar() {
     // Una función que devuelve un solo jsonb: no la corta el tope de mil filas.
@@ -109,13 +109,6 @@
       || plano([x.nombre, x.apellidos, x.nombre_fide, x.delegacion].join(" ")).includes(q));
   }
 
-  // Por qué alguien con parqueo NO entra el día elegido.
-  function motivo(x) {
-    if (!x.pago_verificado) return aparto(x) ? "El pago no está verificado: no tiene el espacio apartado." : "No apartó este día y el pago no está verificado.";
-    const dias = x.parqueo_dias || [];
-    return "No apartó este día. Sus días: " + (dias.length ? dias.map(diaCorto).join(", ") : "—") + ".";
-  }
-
   function nombreDe(x) {
     const p = document.createElement("p"); p.className = "text-sm text-brand-700 dark:text-brand-200";
     p.textContent = codigo(x) + " · " + x.nombre + " " + x.apellidos + " · " + (x.es_delegado ? "Delegado" : R.rolDe(x.rol, x.sexo)) + (x.delegacion ? " · " + x.delegacion : "");
@@ -159,7 +152,7 @@
   function filaSinDerecho(x) {
     const li = document.createElement("li");
     li.className = "bg-red-50 dark:bg-red-950 rounded-2xl shadow p-3 border-l-8 border-red-700";
-    li.append(placasDe(x), linea("⛔ NO TIENE DERECHO A ENTRAR " + (dia === hoy ? "HOY" : "ESE DÍA"), "font-extrabold text-red-800 dark:text-red-300 text-base"), linea(motivo(x), "text-red-800 dark:text-red-300"), nombreDe(x));
+    li.append(placasDe(x), linea("⛔ NO TIENE DERECHO A ENTRAR " + (dia === hoy ? "HOY" : "ESE DÍA"), "font-extrabold text-red-800 dark:text-red-300 text-base"), linea(P.motivo(x, dia), "text-red-800 dark:text-red-300"), nombreDe(x));
     return li;
   }
 
