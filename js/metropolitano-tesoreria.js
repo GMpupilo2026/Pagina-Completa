@@ -655,14 +655,25 @@
     pintar();
     return null;
   }
-  $("actualizar").addEventListener("click", cargar);
+  $("actualizar").addEventListener("click", async () => {
+    const error = await cargar();
+    if (error) window.Avisos.avisar("No se pudo actualizar: " + (error.message || "intenta de nuevo en un momento"), { tipo: "error" });
+  });
+  $("fallo-reintentar").addEventListener("click", () => window.location.reload());
   async function iniciar() {
     const { data } = await window.sb.auth.getSession();
     if (!data.session) { window.location.href = "login.html"; return; }
     yo = data.session.user.id;
     const error = await cargar();
     $("loading").classList.add("hidden");
-    if (error) { $("denegado").classList.remove("hidden"); return; }
+    // El candado es solo para quien no tiene permiso (42501). Cualquier otro error se dice como
+    // error: del 17 al 18/12/2026 la función estuvo rota y el candado lo escondió.
+    if (error && error.code === "42501") { $("denegado").classList.remove("hidden"); return; }
+    if (error) {
+      $("fallo-detalle").textContent = [error.code, error.message].filter(Boolean).join(": ");
+      $("fallo").classList.remove("hidden");
+      return;
+    }
     $("app").classList.remove("hidden");
     cargarLista();
   }
