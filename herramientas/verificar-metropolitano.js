@@ -2486,6 +2486,11 @@ const FILAS_FIDE = [
     // Titulados y normas (pedido del dueño, 9/12/2026): las reglas las prueba verificar-normas-torneo.js;
     // aquí, que se pinte una tarjeta por clásico y la del festival, y que el estado vaya escrito.
     {
+      // Va en su ventana, que abre la ficha «Títulos y normas» de las cifras (pedido del dueño, 19/12/2026).
+      igual("antes de tocar la ficha, las normas no ocupan la página", await a.$eval("#normas", (s) => s.checkVisibility()), false);
+      await a.click('#cifras [data-abre-normas]');
+      await a.waitForFunction(() => { const d = document.getElementById("normas-ventana"); return d.open && d.matches(":modal") && d.checkVisibility(); });
+      igual("la ficha dice «Títulos y normas» y la ventana también", [await a.textContent('#cifras [data-abre-normas] p'), await a.textContent("#normas-titulo")], ["Títulos y normas", "Títulos y normas"]);
       const nt = await a.$$eval("#normas [data-normas-torneo]", (ss) => ss.map((s) => ({ t: s.dataset.normasTorneo, ve: s.checkVisibility(),
         normas: [...s.querySelectorAll("[data-norma]")].map((li) => li.dataset.norma + ":" + li.dataset.estado),
         catC: (s.querySelector('[data-norma="catC"]') || {}).textContent || "", tit: (s.querySelector("[data-titulados]") || {}).textContent })));
@@ -2515,6 +2520,8 @@ const FILAS_FIDE = [
       cierto("las notas explican el ritmo corto y que el festival no da más normas de árbitro",
         /60 \+ 30 cuenta como ritmo estándar/.test(await a.textContent("#normas")) && /Unir los torneos en festival no da más normas/.test(await a.textContent("#normas")));
       cierto("la casilla «Titulados» está entre las cifras", (await a.locator('#cifras [data-ficha="Titulados"]').count()) === 1);
+      await a.click("#normas-cerrar");
+      await a.waitForFunction(() => !document.getElementById("normas-ventana").open);
     }
     igual("el pago sale también en colones, debajo de los dólares", await a.$eval("#filas [data-colones]", (s) => [s.textContent.replace(/\s/g, " "), s.previousElementSibling.textContent, s.checkVisibility()]), ["₡40 020", "$87.00", true]);
     // El desglose de lo que paga (pedido del dueño, 16/12/2026): plegado, y al abrirlo cada
@@ -2826,6 +2833,8 @@ const FILAS_FIDE = [
       await a.route("**/rest/v1/arbitros_cr_fide**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify([{ fide_id: 6400004, titulo: "FA" }, { fide_id: 6400005, titulo: "IA" }]) }));
       await a.evaluate(() => localStorage.removeItem("metropolitano-normas-arbitro-v1"));
       await a.reload();
+      await a.waitForSelector('#cifras [data-abre-normas]', { timeout: 15000 });
+      await a.click('#cifras [data-abre-normas]');
       await a.waitForSelector('#normas [data-dar-normas="A"]', { timeout: 15000 });
       const selEn = (t, i) => a.locator('#normas [data-dar-normas="' + t + '"] [data-arbitro="arb' + i + '"] select[id^="norma-"]');
       const selA = (i) => selEn("A", i);

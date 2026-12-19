@@ -166,6 +166,8 @@
       { k: "Titulados", f: (x) => x.rol === "jugador" && window.NormasTorneo.TITULOS.includes(String(x.titulo || "").toUpperCase()),
         det: (x) => String(x.titulo).toUpperCase() + " · " + (x.federacion || "—") + " · Elo " + (x.elo_estandar || "—"),
         orden: (x) => String(window.NormasTorneo.TITULOS.indexOf(String(x.titulo).toUpperCase())) + (x.apellidos || "") },
+      // La ficha que abre la ventana de Títulos y normas (pedido del dueño, 19/12/2026).
+      { k: "Títulos y normas", abreNormas: true },
       { k: "Pagos por revisar", f: (x) => x.pago_estado === "por_revisar", det: (x) => R.dinero(Number(x.monto_usd)) + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
       { k: "Pagos rechazados", f: (x) => x.pago_estado === "rechazado", det: (x) => x.nota_organizacion || "" },
       { k: "Aceptadas con algo pendiente", f: (x) => x.aceptada && pendientesDe(x).length > 0, det: (x) => "Falta: " + textoPendientes(x) },
@@ -200,6 +202,7 @@
         ficha(b, c.k, act.filter(f), (x) => "Elo " + (x.elo_estandar || "—") + (gratis(x) ? " · " + x.titulo + ", juega gratis" : ""));
         caja.append(b); return;
       }
+      if (c.abreNormas) { caja.append(fichaNormas(c.k)); return; }
       const d = document.createElement("button"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3";
       const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = c.k;
       const b = document.createElement("p"); b.className = "text-xl font-bold text-brand-800 dark:text-white"; b.textContent = c.v !== undefined ? c.v : n(c.f);
@@ -229,6 +232,22 @@
     marcarHora();
   }
 
+  /* La ficha «Títulos y normas»: abre la ventana con todo lo de las normas, que
+     ya no ocupa la página (pedido del dueño, 19/12/2026). La ventana es un
+     <dialog> del HTML y su contenido lo pinta normas(). */
+  function fichaNormas(titulo) {
+    const d = document.createElement("button"); d.type = "button";
+    d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3 text-left w-full cursor-pointer hover:ring-2 hover:ring-accent-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+    d.dataset.abreNormas = "";
+    d.setAttribute("aria-haspopup", "dialog");
+    const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = titulo;
+    const b = document.createElement("p"); b.className = "text-sm font-semibold text-brand-800 dark:text-white mt-1"; b.textContent = "Qué da cada torneo y a quién";
+    d.append(a, b);
+    d.addEventListener("click", () => { const v = $("normas-ventana"); if (v && !v.open) v.showModal(); });
+    return d;
+  }
+  if ($("normas-cerrar")) $("normas-cerrar").addEventListener("click", () => $("normas-ventana").close());
+
   /* Titulados y normas (pedido del dueño, 9/12/2026: «la cantidad de titulados
      para revisar los requisitos de los torneos, qué normas da cada uno y si se
      logra aplicar como categoría C»). Las reglas están en js/normas-torneo.js;
@@ -250,11 +269,10 @@
     const porDia = (t) => Math.max(0, ...Object.values(R.rondas(t).reduce((o, r) => { const d = r.inicio.slice(0, 10); o[d] = (o[d] || 0) + 1; return o; }, {})));
     const clasicos = Object.keys(R.TORNEOS).filter((t) => R.TORNEOS[t].clasico);
 
-    const h = document.createElement("h2"); h.className = "font-serif text-xl font-bold text-brand-800 dark:text-white mb-1"; h.textContent = "Titulados y normas";
     const intro = document.createElement("p"); intro.className = "text-xs text-brand-500 dark:text-brand-300 mb-3 max-w-3xl";
     intro.textContent = "Con los inscritos de hoy (sin los pagos rechazados), qué puede dar cada torneo. Las normas de jugador dicen si el campo las hace posibles en teoría: después dependen del pareo y los resultados. Las de árbitro y las categorías de torneo son las de FIDE B.06.1 y B.06.3.";
     const grilla = document.createElement("div"); grilla.className = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3";
-    caja.append(h, intro, datosCertificados(), grilla);
+    caja.append(intro, datosCertificados(), grilla);
 
     // El festival es A + B, y el U14 va aparte (decisión del dueño, 16/12/2026):
     // con el U14, sus jugadores sin Elo bajaban el porcentaje con Elo de la
