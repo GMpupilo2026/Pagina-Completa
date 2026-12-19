@@ -1882,9 +1882,13 @@ async function pruebaSiete(browser) {
   // 7. El informe del día, con un tablero que dejó de contestar.
   await p.evaluate(() => { window.__mudos = [10003]; });
   await esperarAviso("Tablero 10003 .*no contesta");
-  await p.evaluate(() => { window.__mudos = []; document.activeElement.blur(); });
+  // «A» con el tablero todavía callado: si vuelve a contestar antes, el
+  // «no contesta» se va y queda solo el aviso de su salud («Atención: … se
+  // cayó 1 vez»). En la máquina lenta del CI pasaba eso (PR #1810).
+  await p.evaluate(() => { document.activeElement.blur(); });
   await p.keyboard.press("a");
   igual("A va al aviso siguiente", await p.evaluate(() => document.activeElement.closest("#directo-alertas") ? document.activeElement.textContent.slice(0, 30) : null), "Problema: Tablero 10003 (Abier");
+  await p.evaluate(() => { window.__mudos = []; });
   await p.click("#btn-directo-informe");
   const lineas = await p.$$eval("#directo-informe-lista li", (l) => l.map((x) => x.textContent));
   igual("el informe: partidas de hoy (las que tienen jugadas), completas, por categoría y los avisos que salieron",

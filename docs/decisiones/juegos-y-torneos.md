@@ -21344,6 +21344,49 @@ foco al botón, y que una lectura sin ficha no borre la anterior. Rompiendo el
 filtro de los byes, el de las mesas, la pregunta por la licencia, la lectura de
 la ficha, el foco o `unirFicha()`, salta.
 
+### La sala en Torneos, sola
+
+El dueño preguntó el 19/12/2026 dónde se veían en la página las partidas que
+transmite Pareo para DGT: solo en Lichess. Para tenerlas en **Torneos**
+(`torneos-en-vivo.html` y la sala de cine, `transmision.html?torneo=<clave>`)
+había que crear a mano en `admin.html#torneos` una sala por cada categoría,
+pegando cada transmisión. Ahora, al crear el torneo en Lichess, la página crea
+también su sala (`js/pareo-dgt-sala.js`).
+
+- **Solo quien administra.** `salas_torneo` la escribe solo `soy_admin()` (ver
+  «Las salas de torneos se editan en administración»), así que a quien tiene
+  solo la licencia la casilla ni le sale: si le saliera, la RLS le rechazaría
+  cada sala con un error. No se abrió la tabla a la licencia: la portada de
+  Torneos es de Ajedrez Integral, y lo que sale ahí lo decide administración.
+- **Con su casilla**, «Publicar también cada torneo en Torneos», marcada de
+  entrada y recordada en esa computadora. **Solo con la transmisión pública**:
+  una «solo con el enlace» no se anuncia en una página que ve cualquiera, y la
+  casilla lo dice.
+- **La sala lleva la pizarra de chess-results** (`pizarras`, «Clasificación»):
+  se transmiten unas pocas mesas, y sin pizarra la sala sumaría esas y
+  mostraría una clasificación falsa (ver «Las posiciones oficiales vienen de
+  chess-results»). Además, el botón «Verlo directo en Lichess». Las partidas
+  salen con el mismo retraso que el público de Lichess: la sala de cine lee la
+  transmisión pública.
+- **Una sola sala por transmisión.** Antes de crearla se busca una con ese
+  `lichess_id` (la que se hizo a mano, o desde otra computadora) y, si está,
+  se anota esa. La creada queda en el torneo (`t.sala`, en `localStorage`):
+  otro clic o recargar no crea otra. «Crear los torneos en Lichess» con un
+  torneo que ya estaba en Lichess crea la sala que le falte.
+- **La dirección sale del nombre, por el final** (`SalasTorneo.claveDe(nombre,
+  { final: true })`, la misma función del editor de administración): las
+  categorías de un festival empiezan todas igual y por el principio quedaban
+  con la misma dirección; por el final, cada una lleva su categoría. Si ya la
+  usa otra sala (23505), `-2`, `-3`…
+- **Nunca frena a Lichess**: si la sala falla, la bitácora lo dice («Créala a
+  mano en Administración, Torneos») y la ronda sigue.
+- Lo prueba `verificar-pareo-dgt-sala.js` con el doble de `salas_torneo` (que
+  aplica la RLS y los check): las dos categorías con su dirección sin pisar una
+  ocupada, la pizarra, la sala hecha a mano, otro clic y recargar, la
+  transmisión «solo con el enlace», la casilla desmarcada y la cuenta con solo
+  la licencia. Rotos a propósito la pizarra, la búsqueda de la sala ya hecha,
+  la casilla para cualquiera y la transmisión no pública, salta.
+
 ### Probar sin tableros físicos
 
 Para ensayar el día del torneo entero —el pareo, LiveChess, la carpeta de
