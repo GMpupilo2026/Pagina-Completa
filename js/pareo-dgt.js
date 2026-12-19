@@ -353,6 +353,8 @@
             }
         }
         pintarLichess();
+        // La ronda que ya estaba leída se crea ahora, sin esperar la revisión de dentro de 30 s.
+        revisar();
     }
 
     // ------------------------------------------------------------ borrar en Lichess
@@ -578,8 +580,10 @@
         // pareo, y los resultados que el árbitro va anotando en chess-results
         // llegan solos a Lichess («Transmitir sin LiveChess» los toma de acá).
         if (yaHecha && que === "igual" && (!yaHecha.pareo || resultados(yaHecha.pareo) !== resultados(datos))) { yaHecha.pareo = pareoDe(datos); guardar(); }
-        // También si falta la copia privada de los árbitros (se marcó después, o Lichess falló esa vez).
-        if (que === "igual" && (yaHecha.lichessPendiente || (copiaPrivada() && yaHecha.lichess && !yaHecha.privadaEmpujada)) && estado.crearRondas && token && usuarioLichess) {
+        // También si falta la copia privada de los árbitros (se marcó después, o Lichess falló esa vez),
+        // y si la ronda se leyó antes de conectar Lichess o de crear el torneo: no quedó pendiente porque
+        // nunca se intentó, y sin esto se quedaba para siempre «esperando que se cree en Lichess».
+        if (que === "igual" && (yaHecha.lichessPendiente || !yaHecha.lichess || (copiaPrivada() && yaHecha.lichess && !yaHecha.privadaEmpujada)) && estado.crearRondas && token && usuarioLichess) {
             await intentarLichess(t, datos, yaHecha.pgn);
         }
         if (que === "esperar" || que === "igual") {
