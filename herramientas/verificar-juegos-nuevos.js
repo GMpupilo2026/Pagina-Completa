@@ -213,6 +213,24 @@ async function volcanes(browser) {
     ok("sin errores", errores.length === 0, errores);
     await ctx.close();
   }
+  /* La lava que tapaba al rey se enfría: pierde quien acaba de mover. Y en una
+     partida que ya había quedado con el rey a tiro, la jugada se guarda (antes
+     el motor se caía al rehacerla: el CI del 19/12/2026). */
+  for (const [quien, jugada, turno, termina] of [["u-bruno", "Th8", "b Kq - 4 9", true], ["u-ana", "g4", "w Kq - 4 10", false], ["u-ana", "Txe8", "w Kq - 4 10", true]]) {
+    const fen = "rnbqkbn1/1ppp3r/5p2/2P2Ppp/PP6/N3R3/3PP1PP/2BQKBNR " + turno;
+    const vs = { volcanes: [["a6", "b6", "c6", "d6"], ["e5", "a5", "h3", "d4"]], lava: [2, 2] };
+    const datos = { tablas: { profiles: PERFILES, game_rooms: [sala("volcanes", fen, { variant_state: vs, moves: [] })] } };
+    const { ctx, page, errores } = await abrir(browser, "/variante.html?room=r1", datos, quien);
+    await escribir(page, jugada);
+    const w = await page.evaluate(() => window.__escrituras.filter((e) => e.tabla === "game_rooms" && e.cambio.fen));
+    ok("lava fría y rey a tiro: " + jugada + " se guarda", w.length === 1, w);
+    if (termina) {
+      ok("y termina la partida: ganan las blancas, y queda dicho por qué", w[0] && w[0].cambio.status === "finished" && w[0].cambio.result === "white" && w[0].cambio.variant_state.fin.motivo === "lava", w[0]);
+      ok("el estado lo dice con palabras", /La lava se enfrió y dejó al rey sin protección/.test(await texto(page, "#status-banner")), await texto(page, "#status-banner"));
+    }
+    ok("sin errores", errores.length === 0, errores);
+    await ctx.close();
+  }
 }
 
 async function misiones(browser) {
