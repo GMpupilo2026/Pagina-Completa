@@ -89,16 +89,16 @@ const INSCRIPCIONES = [
     cierto("dice que la delegación vino en dos envíos", tala[0].includes("2 envíos"), tala[0]);
     cierto("4 personas, sin la anulada, con sus roles y torneos", tala[1].startsWith("4") && tala[1].includes("3 jugadores, 1 acompañante") && tala[1].includes("B 3") && tala[1].includes("Blitz 3"), tala[1]);
     cierto("el total en dólares y colones", tala[2].includes("$130.43") && tala[2].includes("₡58") && tala[2].includes("058"), tala[2]);
-    cierto("cómo va el pago y lo que falta revisar", tala[3].includes("1 verificado, 3 por revisar") && tala[3].includes("Falta revisar $101.93") && tala[3].includes("Sin el visto bueno de tesorería"), tala[3]);
+    cierto("cómo va el pago y lo que falta revisar", tala[3].includes("1 verificado, 3 por revisar") && tala[3].includes("Falta revisar $101.93 (₡45 372)") && tala[3].includes("Sin el visto bueno de tesorería"), tala[3]);
     cierto("las licencias FCA", tala[4].includes("1 ·") && tala[4].includes("5") && tala[4].includes("000"), tala[4]);
     cierto("el hospedaje: 3 camas (una con su acompañante), 18 noches-cama, del 25 al 31", /^3 camas · 18 noches-cama · 25 dic\.? al 31 dic\.?$/.test(tala[5]), tala[5]);
-    cierto("la alimentación y los que aún no saben", tala[6].includes("1 persona · $20.00") && tala[6].includes("1 aún no saben"), tala[6]);
+    cierto("la alimentación y los que aún no saben", tala[6].includes("1 persona · $20.00 (₡8 902)") && tala[6].includes("1 aún no saben"), tala[6]);
     cierto("el parqueo en colones, con los días y las placas", tala[7].includes("2 vehículos · 7 días") && tala[7].includes("₡15") && tala[7].includes("869694, ZLS332 o ABC123"), tala[7]);
     cierto("una delegación sin hospedaje ni parqueo lo dice", coto[5] === "No" && coto[7] === "No", coto);
     cierto("un delegado que no juega cuenta como delegado", coto[1].includes("1 jugador, 1 delegado") && coto[1].includes("A 1"), coto[1]);
     const total = await p.$eval("#delegaciones-tabla tfoot tr", (tr) => [...tr.children].map((c) => c.textContent.replace(/\s+/g, " ").trim()));
     cierto("la fila de totales suma las dos (6 personas, $205.43)", total[0] === "Total (2)" && total[1].startsWith("6") && total[2].includes("$205.43"), total);
-    cierto("y lo verificado de las dos ($103.50)", total[3].includes("Verificado $103.50") && total[3].includes("Falta revisar $101.93"), total[3]);
+    cierto("y lo verificado de las dos ($103.50)", total[3].includes("Verificado $103.50 (₡46 069)") && total[3].includes("Falta revisar $101.93 (₡45 372)"), total[3]);
 
     console.log("   El CSV");
     const [descarga] = await Promise.all([p.waitForEvent("download"), p.click("#delegaciones-csv")]);

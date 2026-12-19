@@ -48,6 +48,10 @@
   const usdDe = (m) => (m.moneda === "CRC" ? Number(m.monto) / Number(m.tipo_cambio) : Number(m.monto));
   const redondear = (v) => Math.round(v * 100) / 100;
   const dinero = (v) => (v < 0 ? "−" : "") + R.dinero(Math.abs(redondear(v)));
+  const enColones = (v) => (Math.round(v) < 0 ? "−" : "") + R.colones(Math.abs(Math.round(v)));
+  /* Una línea en colones (19/12/2026): lo que se cobró o se anotó en colones va
+     exacto (`crc`); lo demás, al tipo de cambio de hoy. */
+  const crcDe = (l) => (l.crc === undefined ? l.usd * R.TIPO_CAMBIO : l.crc);
   const colones = (v) => "₡" + Number(v).toLocaleString("es-CR", { maximumFractionDigits: 2 });
 
   async function leer() {
@@ -118,14 +122,15 @@
     const verificadas = act.filter((x) => x.pago_estado === "verificado");
     const cobrado = verificadas.reduce((s, x) => s + Number(x.monto_usd || 0), 0);
     const iva = verificadas.reduce((s, x) => s + Number(x.iva_usd || 0), 0);
+    const crc = (campo) => verificadas.reduce((s, x) => s + R.crcDe(x, campo), 0);
     const premios = Object.keys(R.PREMIOS).map((t) => [t, R.PREMIOS[t].reduce((s, p) => s + p[1], 0)]);
-    const out = [{ tipo: "ingreso", concepto: "Inscripciones cobradas y verificadas (" + verificadas.length + ")", usd: cobrado, auto: true }];
+    const out = [{ tipo: "ingreso", concepto: "Inscripciones cobradas y verificadas (" + verificadas.length + ")", usd: cobrado, crc: crc("monto_usd"), auto: true }];
     premios.forEach(([t, v]) => out.push({ tipo: "gasto", concepto: "Premios del " + (R.TORNEOS[t] ? R.TORNEOS[t].nombre : t) + " (de las bases)", usd: v, auto: true }));
-    if (iva > 0) out.push({ tipo: "gasto", concepto: "IVA de lo cobrado (es de Hacienda)", usd: iva, auto: true });
+    if (iva > 0) out.push({ tipo: "gasto", concepto: "IVA de lo cobrado (es de Hacienda)", usd: iva, crc: crc("iva_usd"), auto: true });
     arbitros().forEach((l) => out.push(Object.assign({ tipo: "gasto", auto: true }, l)));
     // Los puestos de los proveedores (ingreso, ya pagados) y la limpieza (gasto): js/metropolitano-proveedores.js (19/12/2026).
     if (window.MetropolitanoProveedores) window.MetropolitanoProveedores.lineas().forEach((l) => out.push(l));
-    (movimientos || []).forEach((m) => out.push({ tipo: m.tipo, concepto: m.concepto, usd: usdDe(m), mov: m }));
+    (movimientos || []).forEach((m) => out.push({ tipo: m.tipo, concepto: m.concepto, usd: usdDe(m), crc: m.moneda === "CRC" ? Number(m.monto) : undefined, mov: m }));
     return out;
   }
 
@@ -138,8 +143,11 @@
     const ingresos = ls.filter((l) => l.tipo === "ingreso").reduce((s, l) => s + l.usd, 0);
     const gastos = ls.filter((l) => l.tipo === "gasto").reduce((s, l) => s + l.usd, 0);
     const saldo = redondear(ingresos - gastos);
+    const enCrc = (tipo) => ls.filter((l) => l.tipo === tipo).reduce((s, l) => s + crcDe(l), 0);
+    const ingresosCrc = enCrc("ingreso"), gastosCrc = enCrc("gasto"), saldoCrc = ingresosCrc - gastosCrc;
     const porRevisar = act.filter((x) => x.pago_estado === "por_revisar");
     const pendiente = porRevisar.reduce((s, x) => s + Number(x.monto_usd || 0) - Number(x.iva_usd || 0), 0);
+    const pendienteCrc = porRevisar.reduce((s, x) => s + R.crcDe(x, "monto_usd") - R.crcDe(x, "iva_usd"), 0);
     const cubierto = saldo >= 0;
 
     const marco = el("div", "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4");
@@ -150,18 +158,18 @@
 
     // Las tres cifras.
     const grilla = el("div", "grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3");
-    const cifra = (titulo, valor, clase, extra) => {
+    const cifra = (titulo, valor, crc, clase, extra) => {
       const d = el("div", "rounded-xl p-3 " + clase);
-      d.append(el("p", "text-xs font-semibold", titulo), el("p", "text-2xl font-bold", valor));
+      d.append(el("p", "text-xs font-semibold", titulo), el("p", "text-2xl font-bold", valor), el("p", "text-sm font-semibold", enColones(crc)));
       if (extra) d.append(el("p", "text-xs font-bold", extra));
       grilla.append(d); return d;
     };
-    cifra("Ingresos", dinero(ingresos), "bg-brand-50 dark:bg-brand-950 text-brand-800 dark:text-white");
-    cifra("Gastos", dinero(gastos), "bg-brand-50 dark:bg-brand-950 text-brand-800 dark:text-white");
-    const s = cifra("Saldo", dinero(saldo), "border-2 " + (cubierto
+    cifra("Ingresos", dinero(ingresos), ingresosCrc, "bg-brand-50 dark:bg-brand-950 text-brand-800 dark:text-white");
+    cifra("Gastos", dinero(gastos), gastosCrc, "bg-brand-50 dark:bg-brand-950 text-brand-800 dark:text-white");
+    const s = cifra("Saldo", dinero(saldo), saldoCrc, "border-2 " + (cubierto
       ? "bg-green-100 border-green-700 text-green-900 dark:bg-green-900 dark:border-green-400 dark:text-green-100"
       : "bg-red-100 border-red-700 text-red-900 dark:bg-red-900 dark:border-red-400 dark:text-red-100"),
-    cubierto ? "✓ Cubierto: sobran " + dinero(saldo) : "Faltan " + dinero(-saldo) + " para cubrirlo todo");
+    cubierto ? "✓ Cubierto: sobran " + R.ambos(saldo, saldoCrc) : "Faltan " + R.ambos(-saldo, -saldoCrc) + " para cubrirlo todo");
     s.dataset.balance = cubierto ? "cubierto" : "faltan";
     s.setAttribute("aria-live", "polite");
     marco.append(grilla);
@@ -174,7 +182,7 @@
     const lleno = el("i", "block h-full " + (cubierto ? "bg-green-700 dark:bg-green-300" : "bg-red-700 dark:bg-red-300")); lleno.style.width = pct + "%";
     barra.append(lleno); marco.append(barra);
     marco.append(el("p", "text-xs text-brand-600 dark:text-brand-300 mb-3", "Los ingresos cubren el " + pct + " % de los gastos."
-      + (porRevisar.length ? (porRevisar.length === 1 ? " Si se verifica el pago por revisar (" : " Si se verifican los " + porRevisar.length + " pagos por revisar (") + dinero(pendiente) + " sin el IVA), el saldo quedaría en " + dinero(saldo + pendiente) + "." : "")));
+      + (porRevisar.length ? (porRevisar.length === 1 ? " Si se verifica el pago por revisar: " : " Si se verifican los " + porRevisar.length + " pagos por revisar: ") + R.ambos(redondear(pendiente), pendienteCrc) + " sin el IVA, el saldo quedaría en " + R.ambos(redondear(saldo + pendiente), saldoCrc + pendienteCrc) + "." : "")));
 
     // El detalle, línea por línea.
     const det = el("details", "mb-3");
@@ -194,6 +202,7 @@
       tr.append(el("td", "p-2 text-xs whitespace-nowrap", l.mov ? window.HoraCR.fecha(l.mov.fecha) : ""));
       const m = el("td", "p-2 whitespace-nowrap"); m.append(el("span", "block font-semibold", (l.tipo === "gasto" ? "−" : "+") + R.dinero(redondear(l.usd))));
       if (l.mov && l.mov.moneda === "CRC") m.append(el("span", "block text-xs", colones(l.mov.monto) + " a ₡" + Number(l.mov.tipo_cambio).toLocaleString("es-CR")));
+      else m.append(el("span", "block text-xs", enColones(crcDe(l))));
       tr.append(m);
       const a = el("td", "p-2");
       if (l.mov) {

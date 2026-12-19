@@ -150,7 +150,6 @@
   function cifras() {
     const act = filas.filter((x) => x.estado === "activa");
     const n = (f) => act.filter(f).length;
-    const usd = act.filter((x) => x.pago_estado === "verificado").reduce((s, x) => s + Number(x.monto_usd), 0);
     const esCR = (x) => /^costa rica$/i.test(x.pais_residencia);
     const deTorneo = (t) => (x) => x.rol === "jugador" && x.torneos.includes(t);
     const gratis = (x) => R.TITULOS_GRATIS.includes(String(x.titulo || "").toUpperCase());
@@ -163,17 +162,22 @@
     const verificadas = (l) => l.filter((x) => x.pago_estado === "verificado");
     const porRevisar = (l) => l.filter((x) => x.pago_estado === "por_revisar");
     const suma = (l, campo) => red(l.reduce((t, x) => t + (Number(x[campo]) || 0), 0));
-    const conRevisar = (texto, cobrado, revisar) => (!cobrado && !revisar ? "" : texto + " " + R.dinero(cobrado) + (revisar ? " · por revisar " + R.dinero(revisar) : ""));
-    const cobradoDe = (l) => conRevisar("Cobrado", suma(verificadas(l), "monto_usd"), suma(porRevisar(l), "monto_usd")) || "Sin cobros";
-    const parqueoCrc = (l) => l.reduce((t, x) => t + Math.round((Number(x.parqueo_usd) || 0) * (Number(x.tipo_cambio) || R.TIPO_CAMBIO) / 50) * 50, 0);
+    // Cada monto va en dólares y en colones (19/12/2026): los colones, los de cada inscripción con su tipo de cambio.
+    const sumaCrc = (l, campo) => l.reduce((t, x) => t + R.crcDe(x, campo), 0);
+    const monto = (l, campo) => R.ambos(suma(l, campo), sumaCrc(l, campo));
+    const conRevisar = (texto, l, campo) => {
+      const v = verificadas(l), r = porRevisar(l);
+      return !suma(v, campo) && !suma(r, campo) ? "" : texto + " " + monto(v, campo) + (suma(r, campo) ? " · por revisar " + monto(r, campo) : "");
+    };
+    const cobradoDe = (l) => conRevisar("Cobrado", l, "monto_usd") || "Sin cobros";
     const puestos = window.MetropolitanoProveedores;
     const plataArea = (area) => {
       if (!puestos) return "";
       const r = puestos.resumen(area);
       if (!r.leido) return "Leyendo…";
       if (area === "proveedor" || area === "patrocinador")
-        return (area === "proveedor" ? "Puestos" : "Aportes") + ": cobrado " + R.dinero(r.pagado) + (r.pendiente > 0 ? " · falta cobrar " + R.dinero(r.pendiente) : "");
-      return "Invertido " + R.dinero(r.total) + (r.pendiente > 0 ? " · falta pagar " + R.dinero(r.pendiente) : "");
+        return (area === "proveedor" ? "Puestos" : "Aportes") + ": cobrado " + R.ambos(r.pagado, r.pagadoCrc) + (r.pendiente > 0 ? " · falta cobrar " + R.ambos(r.pendiente, r.pendienteCrc) : "");
+      return "Invertido " + R.ambos(r.total, r.totalCrc) + (r.pendiente > 0 ? " · falta pagar " + R.ambos(r.pendiente, r.pendienteCrc) : "");
     };
     const datos = [
       { k: "Inscritos", f: () => true },
@@ -182,7 +186,7 @@
       { k: "Entrenadores", f: (x) => x.rol === "entrenador" },
       // Lo que se invierte en los árbitros: honorarios y comidas de Angie, la cuenta del balance.
       { k: "Árbitros", f: (x) => x.rol === "arbitro",
-        plata: () => (window.MetropolitanoBalance ? "Invertido " + R.dinero(window.MetropolitanoBalance.gastoArbitros(act)) + " (honorarios y comidas)" : "") },
+        plata: () => (window.MetropolitanoBalance ? "Invertido " + R.ambos(window.MetropolitanoBalance.gastoArbitros(act)) + " (honorarios y comidas)" : "") },
       { k: "Acompañantes", f: (x) => x.rol === "acompanante", det: (x) => (x.visita ? "Acompaña a " + x.visita : "") },
       { k: "Delegaciones", v: new Set(act.filter((x) => x.grupo).map((x) => x.agregado_a || x.grupo)).size, f: (x) => !!x.grupo,
         det: (x) => (x.delegacion || "Sin nombre") + (x.es_delegado ? " (delegado)" : ""), orden: (x) => (x.delegacion || "") + " " + (x.es_delegado ? 0 : 1) },
@@ -203,18 +207,18 @@
       { k: "Proveedores", ventana: "proveedores", sub: "Quién vende, qué y cuánto paga por el puesto", plata: () => plataArea("proveedor") },
       { k: "Patrocinadores", ventana: "patrocinadores", sub: "Quién patrocina y cuánto aporta", plata: () => plataArea("patrocinador") },
       { k: "Limpieza", ventana: "limpieza", sub: "Quién limpia, qué hace y cuánto se le paga", plata: () => plataArea("limpieza") },
-      { k: "Pagos por revisar", f: (x) => x.pago_estado === "por_revisar", plata: (l) => "Por revisar " + R.dinero(suma(l, "monto_usd")), det: (x) => R.dinero(Number(x.monto_usd)) + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
-      { k: "Pagos rechazados", f: (x) => x.pago_estado === "rechazado", plata: (l) => "Rechazado " + R.dinero(suma(l, "monto_usd")), det: (x) => x.nota_organizacion || "" },
+      { k: "Pagos por revisar", f: (x) => x.pago_estado === "por_revisar", plata: (l) => "Por revisar " + monto(l, "monto_usd"), det: (x) => monto([x], "monto_usd") + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
+      { k: "Pagos rechazados", f: (x) => x.pago_estado === "rechazado", plata: (l) => "Rechazado " + monto(l, "monto_usd"), det: (x) => x.nota_organizacion || "" },
       { k: "Aceptadas con algo pendiente", f: (x) => x.aceptada && pendientesDe(x).length > 0, det: (x) => "Falta: " + textoPendientes(x) },
       { k: "Ya llegaron (acreditados)", f: (x) => !!x.acreditado_en, det: (x) => "Llegó " + window.HoraCR.fechaHora(x.acreditado_en) },
       // Lo recaudado por el 30 % de recargo de quien se inscribió del 17 al 20 (pedido del dueño,
       // 19/12/2026): el número grande es lo de los pagos verificados; debajo, lo que falta revisar.
-      { k: "Recargo por inscripción tardía", v: R.dinero(sumaRecargo(act.filter((x) => x.pago_estado === "verificado"))),
+      { k: "Recargo por inscripción tardía", v: R.dinero(sumaRecargo(verificadas(act))), crc: sumaRecargoCrc(verificadas(act)),
         f: (x) => x.pago_estado !== "rechazado" && recargoDe(x) > 0, sub: textoRecargo, plata: null,
-        det: (x) => "Recargo " + R.dinero(recargoDe(x)) + " · " + PAGO[x.pago_estado].texto + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
-      { k: "Cobrado y verificado", v: R.dinero(usd), f: (x) => x.pago_estado === "verificado", det: (x) => R.dinero(Number(x.monto_usd)),
-        plata: (l) => (suma(l, "iva_usd") ? "Incluye " + R.dinero(suma(l, "iva_usd")) + " de IVA (de Hacienda)" : "Sin IVA") + " · por revisar " + R.dinero(suma(porRevisar(act), "monto_usd")) },
-      { k: "Piden factura", f: (x) => !!x.factura, plata: (l) => conRevisar("IVA cobrado", suma(verificadas(l), "iva_usd"), suma(porRevisar(l), "iva_usd")) || "Sin IVA cobrado", det: (x) => x.factura.nombre + (x.factura.exoneracion ? " · con exoneración del IVA" : "") },
+        det: (x) => "Recargo " + R.ambos(recargoDe(x), sumaRecargoCrc([x])) + " · " + PAGO[x.pago_estado].texto + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
+      { k: "Cobrado y verificado", v: R.dinero(suma(verificadas(act), "monto_usd")), crc: sumaCrc(verificadas(act), "monto_usd"), f: (x) => x.pago_estado === "verificado", det: (x) => monto([x], "monto_usd"),
+        plata: (l) => (suma(l, "iva_usd") ? "Incluye " + monto(l, "iva_usd") + " de IVA (de Hacienda)" : "Sin IVA") + " · por revisar " + monto(porRevisar(act), "monto_usd") },
+      { k: "Piden factura", f: (x) => !!x.factura, plata: (l) => conRevisar("IVA cobrado", l, "iva_usd") || "Sin IVA cobrado", det: (x) => x.factura.nombre + (x.factura.exoneracion ? " · con exoneración del IVA" : "") },
       { k: "Sin ID FIDE", f: (x) => x.sin_fide },
       // Con la habitación que ya tiene en el albergue (pedido del dueño, 17/12/2026): se
       // vuelve a leer al abrir la lista, por si se asignó en otra pestaña.
@@ -226,11 +230,10 @@
       { k: "En espera del hospedaje", f: (x) => x.hospedaje_espera && !x.hospedaje, sub: personasHospedaje, plata: null,
         det: (x) => textoAcompanantes(x) || "Sin acompañantes" },
       { k: "Piden alimentación", f: (x) => x.comidas.length > 0,
-        plata: (l) => conRevisar("Recaudado en alimentación", suma(verificadas(l), "comidas_usd"), suma(porRevisar(l), "comidas_usd")) || "Nada recaudado todavía", det: (x) => x.comidas.join(", ") + (x.dieta ? " · dieta: " + x.dieta : "") },
+        plata: (l) => conRevisar("Recaudado en alimentación", l, "comidas_usd") || "Nada recaudado todavía", det: (x) => x.comidas.join(", ") + (x.dieta ? " · dieta: " + x.dieta : "") },
       { k: "Aún no saben si comerán", f: (x) => x.alimentacion === "tal_vez", plata: null },
       { k: "Con parqueo", f: (x) => x.parqueo,
-        plata: (l) => { const v = verificadas(l), r = suma(porRevisar(l), "parqueo_usd");
-          return suma(v, "parqueo_usd") || r ? "Recaudado en parqueo " + R.colones(parqueoCrc(v)) + " (" + R.dinero(suma(v, "parqueo_usd")) + ")" + (r ? " · por revisar " + R.dinero(r) : "") : "Nada recaudado todavía"; }, det: (x) => "Placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + " · " + diasParqueo(x) },
+        plata: (l) => conRevisar("Recaudado en parqueo", l, "parqueo_usd") || "Nada recaudado todavía", det: (x) => "Placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + " · " + diasParqueo(x) },
       { k: "Sin el correo de confirmación", f: (x) => !x.confirmacion_en, plata: null, det: (x) => x.confirmacion_error || "Sale sola al inscribirse; si no salió, «✉️ Enviar correo»" },
       // Pidieron su enlace con el código y el correo: desde el 10/12/2026 se manda a mano («El enlace para corregir»).
       { k: "Pidieron su enlace", plata: null, f: (x) => !!x.enlace_pedido_en && (!x.enlace_enviado_en || x.enlace_pedido_en > x.enlace_enviado_en), det: (x) => "Lo pidió " + window.HoraCR.fechaHora(x.enlace_pedido_en) },
@@ -244,8 +247,10 @@
         const f = deTorneo(c.torneo);
         const b = casillaPremios(c.k, c.torneo, n((x) => f(x) && !gratis(x)), n(f));
         // Lo cobrado por las inscripciones de este torneo (de cada pago, la parte de este torneo).
-        const deEste = (l) => red(l.filter(f).reduce((t, x) => t + parteDelTorneo(x, c.torneo), 0));
-        b.append(lineaPlata(conRevisar("Inscripciones cobradas", deEste(verificadas(act)), deEste(porRevisar(act))) || "Nada cobrado todavía", c.k));
+        const deEste = (l) => l.filter(f).map((x) => parteDelTorneo(x, c.torneo)).reduce((t, p) => ({ usd: t.usd + p.usd, crc: t.crc + p.crc }), { usd: 0, crc: 0 });
+        const cob = deEste(verificadas(act)), rev = deEste(porRevisar(act));
+        b.append(lineaPlata(red(cob.usd) || red(rev.usd)
+          ? "Inscripciones cobradas " + R.ambos(red(cob.usd), cob.crc) + (red(rev.usd) ? " · por revisar " + R.ambos(red(rev.usd), rev.crc) : "") : "Nada cobrado todavía", c.k));
         ficha(b, c.k, act.filter(f), (x) => "Elo " + (x.elo_estandar || "—") + (gratis(x) ? " · " + x.titulo + ", juega gratis" : ""));
         caja.append(b); return;
       }
@@ -254,6 +259,7 @@
       const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = c.k;
       const b = document.createElement("p"); b.className = "text-xl font-bold text-brand-800 dark:text-white"; b.textContent = c.v !== undefined ? c.v : n(c.f);
       d.append(a, b);
+      if (c.crc !== undefined) { const e = document.createElement("p"); e.className = "text-sm font-semibold text-brand-800 dark:text-white"; e.dataset.crc = c.k; e.textContent = R.colones(c.crc); d.append(e); }
       let lista = act.filter(c.f);
       if (c.sub) { const s = document.createElement("p"); s.className = "text-xs text-brand-600 dark:text-brand-200 mt-1"; s.dataset.sub = c.k; s.textContent = c.sub(lista); d.append(s); }
       if (c.plata !== null) d.append(lineaPlata(c.plata ? c.plata(lista) : cobradoDe(lista), c.k));
@@ -288,13 +294,14 @@
     return p;
   }
   /* De lo que pagó una inscripción por sus torneos (el desglose), la parte de un
-     torneo: repartido según el precio de lista de cada uno. */
+     torneo, en dólares y en colones: repartido según el precio de lista de cada uno. */
   function parteDelTorneo(x, t) {
     const linea = desglose(x).find((l) => l.resto);
-    if (!linea || !R.TORNEOS[t]) return 0;
+    if (!linea || !R.TORNEOS[t]) return { usd: 0, crc: 0 };
     const clave = x.pago_metodo === "paypal" ? "paypal" : "usd";
     const total = (x.torneos || []).reduce((s, u) => s + (R.TORNEOS[u] ? R.TORNEOS[u][clave] : 0), 0);
-    return total ? linea.usd * R.TORNEOS[t][clave] / total : 0;
+    const parte = total ? R.TORNEOS[t][clave] / total : 0;
+    return { usd: linea.usd * parte, crc: (linea.crc !== undefined ? linea.crc : linea.usd * R.tipoCambioDe(x)) * parte };
   }
   // Cuando cambian los proveedores, los patrocinadores o la limpieza, las cifras dicen lo nuevo.
   window.addEventListener("metropolitano-proveedores", () => { if ($("cifras")) cifras(); });
@@ -315,10 +322,11 @@
       torneosUsd: linea ? linea.usd : 0, ivaTasa: iva && base > 0 ? iva / base : 0 });
   }
   const sumaRecargo = (lista) => Math.round(lista.reduce((s, x) => s + recargoDe(x), 0) * 100) / 100;
+  const sumaRecargoCrc = (lista) => Math.round(lista.reduce((s, x) => s + recargoDe(x) * R.tipoCambioDe(x), 0));
   function textoRecargo(lista) {
     const porRevisar = lista.filter((x) => x.pago_estado === "por_revisar");
     return (lista.length === 1 ? "1 inscripción" : lista.length + " inscripciones") + " del 17 al 20 de diciembre (el monto es lo de los pagos verificados)"
-      + (porRevisar.length ? " · falta revisar " + R.dinero(sumaRecargo(porRevisar)) : "");
+      + (porRevisar.length ? " · falta revisar " + R.ambos(sumaRecargo(porRevisar), sumaRecargoCrc(porRevisar)) : "");
   }
 
   /* Las fichas que abren una ventana con una sección entera, que así no ocupa la
@@ -920,7 +928,7 @@
     const a = document.createElement("p"); a.className = "text-xs font-semibold"; a.textContent = titulo;
     const b = document.createElement("p"); b.className = "text-xl font-bold"; b.textContent = todos;
     const m = document.createElement("p"); m.className = "text-xs";
-    m.textContent = (todos !== pagan ? pagan + " pagan · " : "") + "mínimo " + c.minimo + " para los premios (" + R.dinero(c.premios).replace(".00", "") + ")";
+    m.textContent = (todos !== pagan ? pagan + " pagan · " : "") + "mínimo " + c.minimo + " para los premios (" + R.dinero(c.premios).replace(".00", "") + ", " + R.colones(Math.round(c.premios * R.TIPO_CAMBIO)) + ")";
     const barra = document.createElement("div"); barra.className = "h-2 rounded-full bg-white/70 dark:bg-black/30 overflow-hidden my-1";
     barra.setAttribute("role", "progressbar"); barra.setAttribute("aria-valuemin", "0"); barra.setAttribute("aria-valuemax", String(c.minimo)); barra.setAttribute("aria-valuenow", String(Math.min(pagan, c.minimo)));
     barra.setAttribute("aria-label", titulo + ": " + pagan + " de " + c.minimo + " jugadores que pagan");
@@ -1062,11 +1070,11 @@
           ? [...new Set(x.comidas_dias.map((e) => e.dia))].map((d) => diaCorto(d) + ": " + x.comidas_dias.filter((e) => e.dia === d).map((e) => e.comida).join(", ")).join(" · ")
           : x.comidas.join(", ") + " del " + x.comidas_desde + " al " + x.comidas_hasta)
           : x.alimentacion === "tal_vez" && x.tal_vez ? "Aún no lo sabe (podría: " + x.tal_vez.comidas.join(", ") + " del " + x.tal_vez.desde + " al " + x.tal_vez.hasta + ")" : "No"],
-        ["Platos", (Array.isArray(x.menu) ? x.menu : []).map((m) => m.comida + (m.dia ? " del " + diaCorto(m.dia) : "") + ": " + m.nombre + " de " + (m.cocina || "la organización") + ", " + R.dinero(Number(m.precio_usd)) + " × " + m.dias + " días = " + R.dinero(Number(m.usd)))],
+        ["Platos", (Array.isArray(x.menu) ? x.menu : []).map((m) => m.comida + (m.dia ? " del " + diaCorto(m.dia) : "") + ": " + m.nombre + " de " + (m.cocina || "la organización") + ", " + R.dinero(Number(m.precio_usd)) + " × " + m.dias + " días = " + R.ambos(Number(m.usd), Number(m.usd) * R.tipoCambioDe(x)))],
         ["Dieta", x.dieta],
       ]],
       ["🚗", "Parqueo", [
-        ["¿Ocupa parqueo?", x.parqueo ? "Sí: " + (x.placa2 ? "Placas " + x.placa + " o " + x.placa2 + " (un espacio)" : "Placa " + x.placa) + " · " + (x.parqueo_dias || []).map(diaCorto).join(", ") + " (" + R.dinero(Number(x.parqueo_usd || 0)) + ")" : "No"],
+        ["¿Ocupa parqueo?", x.parqueo ? "Sí: " + (x.placa2 ? "Placas " + x.placa + " o " + x.placa2 + " (un espacio)" : "Placa " + x.placa) + " · " + (x.parqueo_dias || []).map(diaCorto).join(", ") + " · " + R.ambos(Number(x.parqueo_usd || 0), R.crcDe(x, "parqueo_usd")) : "No"],
       ]],
       ["✈️", "Viaje", [
         ["Viaje", x.viaje && [x.viaje.llegada && "llega " + x.viaje.llegada, x.viaje.salida && "sale " + x.viaje.salida, R.MEDIOS[x.viaje.medio], x.viaje.vuelo].filter(Boolean).join(" · ")],
@@ -1122,7 +1130,7 @@
     cab.append(texto(est.texto, "inline-block rounded px-2 py-1 text-sm font-bold " + est.clase, { pagoEstado: x.pago_estado }));
     const monto = Number(x.monto_usd)
       ? (Number(x.monto_crc) ? R.colones(Number(x.monto_crc)) + " (" + R.dinero(Number(x.monto_usd)) + ")" : R.dinero(Number(x.monto_usd)))
-        + (Number(x.iva_usd) ? " · incluye IVA " + R.dinero(Number(x.iva_usd)) : "")
+        + (Number(x.iva_usd) ? " · incluye IVA " + R.ambos(Number(x.iva_usd), R.crcDe(x, "iva_usd")) : "")
       : "Sin costo";
     cab.append(texto(monto, "inline text-sm font-bold"));
     cajas.Pago.querySelector("h2").after(cab);
@@ -1344,7 +1352,7 @@
       // También en colones (pedido del dueño, 5/12/2026): el monto_crc que quedó al inscribirse.
       celda(tr, [texto(Number(x.monto_usd) ? R.dinero(Number(x.monto_usd)) : "Sin costo", "font-semibold"),
         texto(Number(x.monto_usd) && Number(x.monto_crc) ? R.colones(Number(x.monto_crc)) : "", "font-semibold", { colones: "" }),
-        texto(Number(x.iva_usd) ? "incluye IVA " + R.dinero(Number(x.iva_usd)) + " · factura" : "", "text-xs"),
+        texto(Number(x.iva_usd) ? "incluye IVA " + R.ambos(Number(x.iva_usd), R.crcDe(x, "iva_usd")) + " · factura" : "", "text-xs"),
         texto(Number(x.licencia_crc) ? "incluye la licencia FCA de un torneo (" + R.colones(Number(x.licencia_crc)) + ")" : "", "text-xs font-semibold", { licenciaCobro: String(x.licencia_crc || 0) }),
         texto(x.pago_metodo ? R.METODOS[x.pago_metodo].nombre : "", "text-xs"), cajaDesglose(x)]);
       const archivos = document.createElement("div"); archivos.className = "flex gap-2";
@@ -1814,7 +1822,7 @@
       celda(tr, [texto(s.fide_id, "font-mono font-semibold")]);
       celda(tr, [texto(s.nombre || "—")]);
       celda(tr, [texto(s.nota || "—", "text-xs")]);
-      celda(tr, [texto(ins ? codigo(ins) + " · " + R.dinero(Number(ins.monto_usd) || 0) : "Todavía no se inscribe", "text-xs font-semibold")]);
+      celda(tr, [texto(ins ? codigo(ins) + " · " + R.ambos(Number(ins.monto_usd) || 0, R.crcDe(ins, "monto_usd")) : "Todavía no se inscribe", "text-xs font-semibold")]);
       const quitar = document.createElement("button"); quitar.type = "button"; quitar.className = "text-xs underline text-red-700 dark:text-red-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
       quitar.textContent = "Quitar"; quitar.setAttribute("aria-label", "Quitar de la lista sin recargo el ID FIDE " + s.fide_id);
       quitar.addEventListener("click", async () => {

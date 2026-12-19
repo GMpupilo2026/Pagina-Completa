@@ -2534,8 +2534,8 @@ const FILAS_FIDE = [
       cierto("las notas explican el ritmo corto y que el festival no da más normas de árbitro",
         /60 \+ 30 cuenta como ritmo estándar/.test(await a.textContent("#normas")) && /Unir los torneos en festival no da más normas/.test(await a.textContent("#normas")));
       cierto("la casilla «Titulados» está entre las cifras", (await a.locator('#cifras [data-ficha="Titulados"]').count()) === 1);
-      cierto("la casilla del recargo por inscripción tardía está entre las cifras, con su monto en dólares",
-        /^Recargo por inscripción tardía\$\d+\.\d\d\d+ inscripci/.test(await a.textContent('#cifras [data-ficha="Recargo por inscripción tardía"]')), await a.textContent('#cifras [data-ficha="Recargo por inscripción tardía"]'));
+      cierto("la casilla del recargo por inscripción tardía está entre las cifras, con su monto en dólares y en colones",
+        /^Recargo por inscripción tardía\$\d+\.\d\d₡[\d\s]*\d inscripci/.test(await a.textContent('#cifras [data-ficha="Recargo por inscripción tardía"]')), await a.textContent('#cifras [data-ficha="Recargo por inscripción tardía"]'));
       await a.click("#normas-cerrar");
       await a.waitForFunction(() => !document.getElementById("normas-ventana").open);
     }
@@ -2734,7 +2734,7 @@ const FILAS_FIDE = [
     cierto("el parqueo dice su precio por día en colones y cuántos espacios hay apartados cada día", /₡1\s?500 por día \(\$3\.26\), carro o moto; 1 espacios por día/.test(await a.textContent("#parq-estado"))
       && (await a.locator("#parq-dias li").allTextContents()).map((t) => /1 de 1 · lleno/.test(t) ? "lleno" : /0 de 1 · quedan 1/.test(t) ? "libre" : t).join() === "lleno,libre,lleno,libre,libre",
       [await a.textContent("#parq-estado"), await a.locator("#parq-dias li").allTextContents()]);
-    cierto("la ficha dice las dos placas, los días y el monto", /Placas BCD123 o MOT456 \(un espacio\) · .*26.*28.* \(\$6\.52\)/.test(await a.textContent("#filas")));
+    cierto("la ficha dice las dos placas, los días y el monto", /Placas BCD123 o MOT456 \(un espacio\) · .*26.*28.* · \$6\.52 \(₡3\s000\)/.test(await a.textContent("#filas")));
     await a.fill("#parq-precio", "2000"); await a.fill("#parq-cupos", "40");
     await a.click("#parq-guardar");
     await a.waitForFunction(() => /40 espacios por día/.test(document.getElementById("parq-estado").textContent));

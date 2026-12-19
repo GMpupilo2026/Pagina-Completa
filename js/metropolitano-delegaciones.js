@@ -25,10 +25,6 @@
     const a = Date.parse(desde + "T12:00:00Z"), b = Date.parse(hasta + "T12:00:00Z");
     return Number.isFinite(a) && Number.isFinite(b) && b > a ? Math.round((b - a) / 86400000) : 0;
   };
-  // El parqueo se cobró exacto en colones (el precio por día va de ₡50 en ₡50), pero la
-  // fila guarda los dólares: se vuelve a colones con su tipo de cambio y se redondea a
-  // ₡50, porque la conversión de ida y vuelta deja ₡7 498 donde se cobraron ₡7 500.
-  const parqueoCrc = (x) => Math.round(num(x.parqueo_usd) * (num(x.tipo_cambio) || 460) / 50) * 50;
 
   /* Una entrada por delegación, ordenadas por nombre. Las filas anuladas no cuentan. */
   function resumir(filas) {
@@ -47,10 +43,10 @@
         clave: k, nombre: nombre.trim(), personas: l.length, envios: new Set(l.map((x) => x.grupo)).size,
         delegado: { nombre: [del.nombre, del.apellidos].filter(Boolean).join(" "), telefono: del.telefono || "", correo: del.correo || "", codigo: "MET-" + String(del.numero).padStart(4, "0") },
         roles: {}, torneos: { A: 0, B: 0, U14: 0, BLITZ: 0 },
-        usd: 0, crc: 0, iva: 0, verificadoUsd: 0, porRevisarUsd: 0, rechazadoUsd: 0, pagos: {},
+        usd: 0, crc: 0, iva: 0, ivaCrc: 0, verificadoUsd: 0, porRevisarUsd: 0, rechazadoUsd: 0, verificadoCrc: 0, porRevisarCrc: 0, rechazadoCrc: 0, pagos: {},
         licencias: 0, licenciaCrc: 0,
         hospedaje: { personas: 0, camas: 0, nochesCama: 0, desde: "", hasta: "", espera: 0 },
-        comida: { personas: 0, usd: 0, talVez: 0 },
+        comida: { personas: 0, usd: 0, crc: 0, talVez: 0 },
         parqueo: { vehiculos: 0, dias: 0, usd: 0, crc: 0, placas: [] },
         tesoreria: l.every((x) => !num(x.monto_usd) || x.tesoreria_revisado_en),
         filas: l,
@@ -58,11 +54,11 @@
       l.forEach((x) => {
         r.roles[x.rol] = (r.roles[x.rol] || 0) + 1;
         if (x.rol === "jugador") (x.torneos || []).forEach((t) => { if (t in r.torneos) r.torneos[t]++; });
-        r.usd += num(x.monto_usd); r.crc += num(x.monto_crc); r.iva += num(x.iva_usd);
+        r.usd += num(x.monto_usd); r.crc += num(x.monto_crc); r.iva += num(x.iva_usd); r.ivaCrc += R.crcDe(x, "iva_usd");
         r.pagos[x.pago_estado] = (r.pagos[x.pago_estado] || 0) + 1;
-        if (x.pago_estado === "verificado") r.verificadoUsd += num(x.monto_usd);
-        else if (x.pago_estado === "por_revisar") r.porRevisarUsd += num(x.monto_usd);
-        else if (x.pago_estado === "rechazado") r.rechazadoUsd += num(x.monto_usd);
+        if (x.pago_estado === "verificado") { r.verificadoUsd += num(x.monto_usd); r.verificadoCrc += R.crcDe(x, "monto_usd"); }
+        else if (x.pago_estado === "por_revisar") { r.porRevisarUsd += num(x.monto_usd); r.porRevisarCrc += R.crcDe(x, "monto_usd"); }
+        else if (x.pago_estado === "rechazado") { r.rechazadoUsd += num(x.monto_usd); r.rechazadoCrc += R.crcDe(x, "monto_usd"); }
         if (num(x.licencia_crc)) { r.licencias++; r.licenciaCrc += num(x.licencia_crc); }
         if (x.hospedaje) {
           const camas = 1 + num(x.acompanantes), n = noches(x.hospedaje_desde, x.hospedaje_hasta);
@@ -70,11 +66,11 @@
           if (x.hospedaje_desde && (!r.hospedaje.desde || x.hospedaje_desde < r.hospedaje.desde)) r.hospedaje.desde = x.hospedaje_desde;
           if (x.hospedaje_hasta && x.hospedaje_hasta > r.hospedaje.hasta) r.hospedaje.hasta = x.hospedaje_hasta;
         } else if (x.hospedaje_espera) r.hospedaje.espera++;
-        if ((x.comidas || []).length) { r.comida.personas++; r.comida.usd += num(x.comidas_usd); }
+        if ((x.comidas || []).length) { r.comida.personas++; r.comida.usd += num(x.comidas_usd); r.comida.crc += R.crcDe(x, "comidas_usd"); }
         else if (x.alimentacion === "tal_vez") r.comida.talVez++;
         if (x.parqueo) {
           r.parqueo.vehiculos++; r.parqueo.dias += (x.parqueo_dias || []).length;
-          r.parqueo.usd += num(x.parqueo_usd); r.parqueo.crc += parqueoCrc(x);
+          r.parqueo.usd += num(x.parqueo_usd); r.parqueo.crc += R.crcDe(x, "parqueo_usd");
           r.parqueo.placas.push(x.placa + (x.placa2 ? " o " + x.placa2 : ""));
         }
       });
@@ -87,15 +83,15 @@
 
   /* La suma de todas, para la fila de totales. */
   function total(lista) {
-    const t = { personas: 0, roles: {}, torneos: { A: 0, B: 0, U14: 0, BLITZ: 0 }, usd: 0, crc: 0, verificadoUsd: 0, porRevisarUsd: 0, rechazadoUsd: 0,
-      licencias: 0, licenciaCrc: 0, hospedaje: { personas: 0, camas: 0, nochesCama: 0, espera: 0 }, comida: { personas: 0, usd: 0, talVez: 0 }, parqueo: { vehiculos: 0, dias: 0, usd: 0, crc: 0 } };
+    const t = { personas: 0, roles: {}, torneos: { A: 0, B: 0, U14: 0, BLITZ: 0 }, usd: 0, crc: 0, verificadoUsd: 0, porRevisarUsd: 0, rechazadoUsd: 0, verificadoCrc: 0, porRevisarCrc: 0, rechazadoCrc: 0,
+      licencias: 0, licenciaCrc: 0, hospedaje: { personas: 0, camas: 0, nochesCama: 0, espera: 0 }, comida: { personas: 0, usd: 0, crc: 0, talVez: 0 }, parqueo: { vehiculos: 0, dias: 0, usd: 0, crc: 0 } };
     lista.forEach((r) => {
       t.personas += r.personas;
       Object.entries(r.roles).forEach(([k, v]) => { t.roles[k] = (t.roles[k] || 0) + v; });
       Object.keys(t.torneos).forEach((k) => { t.torneos[k] += r.torneos[k]; });
-      ["usd", "crc", "verificadoUsd", "porRevisarUsd", "rechazadoUsd", "licencias", "licenciaCrc"].forEach((k) => { t[k] += r[k]; });
+      ["usd", "crc", "verificadoUsd", "porRevisarUsd", "rechazadoUsd", "verificadoCrc", "porRevisarCrc", "rechazadoCrc", "licencias", "licenciaCrc"].forEach((k) => { t[k] += r[k]; });
       ["personas", "camas", "nochesCama", "espera"].forEach((k) => { t.hospedaje[k] += r.hospedaje[k]; });
-      ["personas", "usd", "talVez"].forEach((k) => { t.comida[k] += r.comida[k]; });
+      ["personas", "usd", "crc", "talVez"].forEach((k) => { t.comida[k] += r.comida[k]; });
       ["vehiculos", "dias", "usd", "crc"].forEach((k) => { t.parqueo[k] += r.parqueo[k]; });
     });
     ["usd", "verificadoUsd", "porRevisarUsd", "rechazadoUsd"].forEach((k) => { t[k] = Math.round(t[k] * 100) / 100; });
@@ -112,7 +108,7 @@
   const textoPagos = (p) => Object.keys(PAGO).filter((k) => p[k]).map((k) => p[k] + " " + PAGO[k]).join(", ");
   const textoHospedaje = (h) => !h.personas ? (h.espera ? "No; " + h.espera + " en lista de espera" : "No")
     : h.camas + (h.camas === 1 ? " cama" : " camas") + " · " + h.nochesCama + " noches-cama" + (h.desde ? " · " + fechaCorta(h.desde) + " al " + fechaCorta(h.hasta) : "") + (h.espera ? " · " + h.espera + " en espera" : "");
-  const textoComida = (c) => (c.personas ? c.personas + (c.personas === 1 ? " persona" : " personas") + " · " + R.dinero(c.usd) : "No") + (c.talVez ? " · " + c.talVez + " aún no saben" : "");
+  const textoComida = (c) => (c.personas ? c.personas + (c.personas === 1 ? " persona" : " personas") + " · " + R.ambos(c.usd, c.crc) : "No") + (c.talVez ? " · " + c.talVez + " aún no saben" : "");
   const textoParqueo = (p) => (p.vehiculos ? p.vehiculos + (p.vehiculos === 1 ? " vehículo" : " vehículos") + " · " + p.dias + " días · " + R.colones(p.crc) : "No");
   const textoLicencias = (r) => (r.licencias ? r.licencias + " · " + R.colones(r.licenciaCrc) : "—");
 
@@ -165,8 +161,8 @@
         b.addEventListener("click", () => o.verEnLista(r)); th.append(b);
       }
       celda(tr, [String(r.personas), textoRoles(r.roles), textoTorneos(r.torneos)]);
-      celda(tr, [r.usd ? R.dinero(r.usd) : "Sin costo", r.crc ? R.colones(r.crc) : "", r.iva ? "incluye IVA " + R.dinero(r.iva) : ""], "whitespace-nowrap");
-      celda(tr, [textoPagos(r.pagos), r.porRevisarUsd ? "Falta revisar " + R.dinero(r.porRevisarUsd) : "", r.rechazadoUsd ? "Rechazado " + R.dinero(r.rechazadoUsd) : "",
+      celda(tr, [r.usd ? R.dinero(r.usd) : "Sin costo", r.crc ? R.colones(r.crc) : "", r.iva ? "incluye IVA " + R.ambos(r.iva, r.ivaCrc) : ""], "whitespace-nowrap");
+      celda(tr, [textoPagos(r.pagos), r.porRevisarUsd ? "Falta revisar " + R.ambos(r.porRevisarUsd, r.porRevisarCrc) : "", r.rechazadoUsd ? "Rechazado " + R.ambos(r.rechazadoUsd, r.rechazadoCrc) : "",
         r.usd ? (r.tesoreria ? "✓ Visto bueno de tesorería" : "Sin el visto bueno de tesorería") : ""]);
       celda(tr, [textoLicencias(r)]);
       celda(tr, [textoHospedaje(r.hospedaje)]);
@@ -179,7 +175,7 @@
     celda(trt, ["Total (" + lista.length + ")"], "", true);
     celda(trt, [String(t.personas), textoRoles(t.roles), textoTorneos(t.torneos)]);
     celda(trt, [R.dinero(t.usd), R.colones(t.crc)], "whitespace-nowrap");
-    celda(trt, ["Verificado " + R.dinero(t.verificadoUsd), t.porRevisarUsd ? "Falta revisar " + R.dinero(t.porRevisarUsd) : "", t.rechazadoUsd ? "Rechazado " + R.dinero(t.rechazadoUsd) : ""]);
+    celda(trt, ["Verificado " + R.ambos(t.verificadoUsd, t.verificadoCrc), t.porRevisarUsd ? "Falta revisar " + R.ambos(t.porRevisarUsd, t.porRevisarCrc) : "", t.rechazadoUsd ? "Rechazado " + R.ambos(t.rechazadoUsd, t.rechazadoCrc) : ""]);
     celda(trt, [textoLicencias(t)]);
     celda(trt, [textoHospedaje(t.hospedaje)]);
     celda(trt, [textoComida(t.comida)]);

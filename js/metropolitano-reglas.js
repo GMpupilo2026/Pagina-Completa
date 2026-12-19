@@ -452,11 +452,31 @@
 
   const dinero = (usd) => "$" + usd.toFixed(2);
   const colones = (crc) => "₡" + crc.toLocaleString("es-CR");
+  /* Un monto en dólares y, entre paréntesis, en colones (pedido del dueño,
+     19/12/2026: «agregar todos los montos en colones también»). Sin `crc`, al
+     tipo de cambio de hoy. */
+  const signo = (v) => (v < 0 ? "−" : "");
+  const ambos = (usd, crc) => {
+    const c = Math.round(crc === undefined ? usd * TIPO_CAMBIO : crc);
+    return signo(usd) + dinero(Math.abs(usd)) + " (" + signo(c) + colones(Math.abs(c)) + ")";
+  };
+  // El tipo de cambio de una inscripción: el de su día; si no lo trae, el que dan sus dos montos, o el de hoy.
+  const tipoCambioDe = (x) => Number(x.tipo_cambio) || (Number(x.monto_crc) && Number(x.monto_usd) ? Number(x.monto_crc) / Number(x.monto_usd) : 0) || TIPO_CAMBIO;
+  /* En colones, un monto en dólares de una inscripción (monto_usd, iva_usd,
+     comidas_usd, parqueo_usd). El total es el que quedó guardado; el parqueo se
+     cobró exacto de ₡50 en ₡50 y la ida y vuelta por dólares deja ₡7 498 donde
+     fueron ₡7 500, así que se redondea a ₡50. */
+  const crcDe = (x, campo) => {
+    const usd = Number(x[campo]) || 0;
+    if (campo === "monto_usd" && usd && Number(x.monto_crc)) return Number(x.monto_crc);
+    const c = usd * tipoCambioDe(x);
+    return campo === "parqueo_usd" ? Math.round(c / 50) * 50 : Math.round(c);
+  };
 
   const api = {
     TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, llevaGafete, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
     RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, porcentajesCodigo, soloInscripcion, nombresTorneos, recargoTardia,
-    edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
+    edad, elegibles, abierto, precio, dinero, colones, ambos, tipoCambioDe, crcDe, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
   };
   // El tipo de cambio cambia al leerlo de la base: se lee siempre el de ahora.
   Object.defineProperty(api, "TIPO_CAMBIO", { get: () => TIPO_CAMBIO, enumerable: true });
