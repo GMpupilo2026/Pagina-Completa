@@ -333,7 +333,7 @@ async function pruebaPagina(browser) {
       const [status, datos] = lichessContesta(body.ruta, "POST", "Bearer " + body.token, new URLSearchParams(body.form).toString(), "funcion");
       return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status, datos }) });
     }
-    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(estado.leer) });
+    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify((body.rd && estado.porRonda && estado.porRonda[body.rd]) || estado.leer) });
   });
   await ctx.route("https://lichess.org/**", (r) => {
     const q = r.request();
@@ -584,6 +584,20 @@ async function pruebaPagina(browser) {
   const rutas6 = lichess.slice(r6).map((l) => l.ruta).filter((x) => x !== "/api/account");
   cierto("la ronda que ya estaba en Lichess (la creó otra computadora) no se crea otra vez: se le empuja el pareo",
     !rutas6.includes("/broadcast/TOUR0001/new") && rutas6.includes("/api/broadcast/round/YAESTA01/push"), rutas6.join(" | "));
+
+  // chess-results da como última una ronda con solo jugadores «sin emparejar»
+  // (Swiss-Manager marcó a alguien para rondas futuras; pasó el 19/12/2026):
+  // la página baja hasta la última que tiene partidas, en vez de esperarla.
+  estado.rondasYa = [];
+  const sinEmparejar = [{ mesa: 9, blancas: DATOS.mesas[0].blancas, negras: null, sinRival: "sin emparejar", resultado: "" }];
+  estado.leer = respuesta(9, sinEmparejar);
+  estado.porRonda = { 7: respuesta(7, DATOS.mesas) };
+  const antesSeptima = pedidosFuncion.length;
+  const septima = page.waitForEvent("download");
+  await page.click("#btn-revisar");
+  igual("con la última ronda sin partidas, sale la última que sí tiene: la 7", (await septima).suggestedFilename(), "blitz-de-prueba-ronda-7.pgn");
+  igual("preguntando ronda por ronda hacia atrás", pedidosFuncion.slice(antesSeptima).filter((p) => p.body.rd).map((p) => p.body.rd).slice(0, 2), [8, 7]);
+  estado.porRonda = null;
 
   // Vigilar.
   await page.click("#btn-vigilar");

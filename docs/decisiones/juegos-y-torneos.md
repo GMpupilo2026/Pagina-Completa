@@ -21274,6 +21274,14 @@ formularios de Lichess) en `js/pareo/dgt.js`.
   en Lichess, y «Crear los torneos en Lichess» revisa en el acto.
   `verificar-pareo-dgt.js` lee la ronda sin Lichess y la espera creada al
   conectarlo.
+  **La «última ronda» de chess-results puede no tener partidas.** Ese mismo
+  día, con la ronda 2 en juego, chess-results daba como última emparejada la
+  5, con 4 jugadores «sin emparejar» y ninguna partida (Swiss-Manager ya los
+  había marcado para rondas futuras: un retiro, un bye pedido). La página se
+  quedaba esperando la 5 y los tableros, «Esperando la ronda», sin nombres.
+  Ahora `leerUltimaConPartidas()` baja ronda por ronda (hasta 10) hasta la
+  última que tiene partidas; el verificador lo prueba con una ronda 9 sin
+  partidas y la 7 con pareo.
 - **La pestaña «Tournament» de LiveChess no se puede automatizar, y se
   ahorra lo que sí.** Título corto, nombre, lugar, país, control de tiempo y
   número de rondas se escriben a mano en LiveChess: no tiene API ni importación
