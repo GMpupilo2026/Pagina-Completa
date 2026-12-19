@@ -3494,6 +3494,12 @@ cifras, una casilla «Titulados» (la lista con título, federación y Elo) y la
 sección «Titulados y normas»: una tarjeta por clásico (A, B, U14) y otra del
 festival (los tres juntos).
 
+- **Va en su ventana, no en la página** (pedido del dueño, 19/12/2026: «mete
+  esto en una ficha ahí mismo, que diga títulos y normas… así no le queda
+  todo ahí»). Entre las cifras hay una ficha «Títulos y normas» que abre el
+  `<dialog id="normas-ventana">` con todo lo de abajo; `#normas` vive adentro
+  y lo sigue pintando `normas()`. Cerrada, la sección no ocupa nada.
+
 - **«Categoría C» es la de la clasificación de árbitros** (FIDE B.06.3,
   vigente desde el 1/7/2026), no la categoría de Elo de un torneo de normas.
   Un torneo C (1.3.3.2c) tiene 9 rondas o más, **más de 150 participantes,
