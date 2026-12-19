@@ -564,8 +564,25 @@
         } catch (_) { /* se queda con lo que tenía */ }
     }
 
+    // La última ronda que tiene partidas. chess-results da como «la última
+    // emparejada» una ronda en la que solo hay jugadores «sin emparejar» cuando
+    // Swiss-Manager ya marcó a alguien para rondas que todavía no se juegan (un
+    // retiro, un bye pedido). Pasó el 19/12/2026 en «Jaque en Pijamas II»: se
+    // jugaba la 2 y chess-results decía la 5, con 4 jugadores sin rival y
+    // ninguna partida. La página se quedaba esperando la 5 y los tableros, sin
+    // nombres. Se baja ronda por ronda hasta la que tiene partidas.
+    async function leerUltimaConPartidas(tnr) {
+        const datos = await leerPareo(tnr);
+        if (!datos || !datos.ronda || PareoDGT.partidas(datos).length) return datos;
+        for (let rd = datos.ronda - 1; rd >= 1 && rd >= datos.ronda - 10; rd--) {
+            const antes = await leerPareo(tnr, rd);
+            if (antes && Number(antes.ronda) === rd && PareoDGT.partidas(antes).length) return antes;
+        }
+        return datos;
+    }
+
     async function revisarTorneo(t, opciones) {
-        const datos = await leerPareo(t.tnr);
+        const datos = await leerUltimaConPartidas(t.tnr);
         if (datos.torneo && (!t.nombre || t.nombre === "tnr" + t.tnr)) { t.nombre = datos.torneo; guardar(); pintarTorneos(); }
         const ficha = PareoDGT.unirFicha(t.ficha, datos.ficha);
         if (JSON.stringify(ficha) !== JSON.stringify(t.ficha || {})) { t.ficha = ficha; guardar(); }
