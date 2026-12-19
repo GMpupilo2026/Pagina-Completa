@@ -4,21 +4,29 @@
  *
  * Pedido del dueño (19/12/2026): «agrega una ficha que se llame proveedores,
  * que podamos agregar el proveedor, lo que vende, lo que pagan por el puesto,
- * y otra de limpieza similar».
+ * y otra de limpieza similar». Y después (19/12/2026): «agrega una ficha de
+ * patrocinadores igual que proveedores».
  *
  * Una sola tabla, public.metropolitano_proveedores, con `area`:
  *   - «proveedor»: vende en el torneo y le paga a la organización por el
  *     puesto (ingreso);
+ *   - «patrocinador»: aporta a la organización (ingreso);
  *   - «limpieza»: la organización le paga (gasto).
  * Solo administración la lee y la escribe, y cada cambio queda en la bitácora
  * de auditoría. Un monto en colones se pasa a dólares con el tipo de cambio de
  * venta del día en que se anota, y ese queda guardado (como en el balance).
  *
  * El balance (js/metropolitano-balance.js) los suma solo con lineas(): el
- * puesto de un proveedor entra como ingreso cuando está pagado, y la limpieza
+ * puesto de un proveedor y el aporte de un patrocinador entran como ingreso
+ * cuando están pagados, y la limpieza
  * sale como gasto siempre. resumen(area) da lo que dicen sus fichas. Cuando la
  * lista cambia, avisa con el evento «metropolitano-proveedores» para que la
  * página vuelva a pintar las cifras y el balance.
+ *
+ * La ventana de limpieza muestra además el rol del personal de apoyo (los
+ * días, los horarios y los puestos que mandó el dueño el 19/12/2026, en
+ * ROL_APOYO). El monto de cada fila se puede cambiar («Cambiar monto»): al
+ * anotar a alguien muchas veces todavía no se sabe cuánto se le paga.
  *
  * Todo lo que escribe la persona va por textContent. Ver «Proveedores y
  * limpieza del Metropolitano» en docs/decisiones/cuentas-y-formularios.md.
@@ -36,14 +44,75 @@
       pagado: "Ya pagó el puesto", pendiente: "Todavía no paga el puesto", tipo: "ingreso",
       ejemplo: "Café, repostería, libros de ajedrez…", vacio: "Todavía no hay proveedores. Agrega el primero arriba.",
       agregar: "Agregar el proveedor", nota: "Opcional: dónde va el puesto, cómo se paga…",
+      concepto: "Puesto de ", cobrado: "cobrado ", falta: "falta cobrar ", tabla: "Proveedores del Metropolitano 2026",
+      intro: "Quienes venden en el torneo y le pagan a la organización por su puesto. Lo que ya pagaron entra solo al balance como ingreso. Solo administración ve esta lista, y cada cambio queda en la bitácora.",
+    },
+    patrocinador: {
+      caja: "patrocinadores", nombre: "Patrocinador", detalle: "Lo que aporta o recibe", monto: "Lo que aporta",
+      pagado: "Ya lo aportó", pendiente: "Todavía no lo aporta", tipo: "ingreso",
+      ejemplo: "Logo en la camiseta, premios en especie…", vacio: "Todavía no hay patrocinadores. Agrega el primero arriba.",
+      agregar: "Agregar el patrocinador", nota: "Opcional: contacto, cómo y cuándo paga…",
+      concepto: "Patrocinio de ", cobrado: "cobrado ", falta: "falta cobrar ", tabla: "Patrocinadores del Metropolitano 2026",
+      intro: "Quienes patrocinan el torneo y lo que aportan. Lo que ya aportaron entra solo al balance como ingreso; un aporte en especie se anota con monto 0. Solo administración ve esta lista, y cada cambio queda en la bitácora.",
     },
     limpieza: {
       caja: "limpieza", nombre: "Quién limpia", detalle: "Lo que hace", monto: "Lo que se le paga",
       pagado: "Ya se le pagó", pendiente: "Todavía no se le paga", tipo: "gasto",
       ejemplo: "Limpieza de la sala y los baños, los 5 días…", vacio: "Todavía no hay nadie de limpieza. Agrega el primero arriba.",
       agregar: "Agregar a limpieza", nota: "Opcional: horario, cómo se le paga…",
+      concepto: "Limpieza: ", cobrado: "pagado ", falta: "falta pagar ", tabla: "Limpieza del Metropolitano 2026",
+      intro: "Quienes hacen la limpieza y lo que se les paga. Entra solo al balance como gasto (esté pagado o no, como los premios). Solo administración ve esta lista, y cada cambio queda en la bitácora.",
     },
   };
+
+  /* El rol del personal de apoyo (entrada y limpieza), tal como lo mandó el
+     dueño el 19/12/2026. Horas de Costa Rica. */
+  const SALA = "Sala de torneo y baños de jugadores", BANOS = "Baños de acompañantes y espacios";
+  const ROL_APOYO = [
+    { dia: "Jueves 24 de diciembre", antes: true, horario: "1:00 p.m. – 4:00 p.m.", personas: 2 },
+    { dia: "Viernes 25 de diciembre", antes: true, horario: "1:00 p.m. – 4:00 p.m.", personas: 2 },
+    { dia: "Sábado 26 de diciembre", puestos: [SALA, BANOS], personas: 3 },
+    { dia: "Domingo 27 de diciembre", puestos: [SALA, BANOS, "Apoyo en las otras áreas"], personas: 4 },
+    { dia: "Lunes 28 de diciembre", puestos: [SALA, BANOS, "Apoyo en las otras áreas (ese día llega más gente)"], personas: 4 },
+    { dia: "Martes 29 de diciembre", puestos: [SALA, BANOS, "Apoyo en las otras áreas (ese día llega más gente)"], personas: 4 },
+    { dia: "Miércoles 30 de diciembre", puestos: [SALA, BANOS, "Apoyo en las otras áreas (ese día llega más gente)"], personas: 4 },
+  ];
+  const ENTRADA = "7:30 a.m. – 5:00 p.m.", LIMPIEZA = "8:00 a.m. – 5:00 p.m.";
+
+  function rolApoyo() {
+    const d = el("details", "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4");
+    d.id = "limpieza-rol"; d.open = true;
+    const turnos = ROL_APOYO.reduce((t, x) => t + x.personas, 0);
+    d.append(el("summary", "font-semibold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded",
+      "Rol del personal de apoyo: " + turnos + " turnos en " + ROL_APOYO.length + " días"));
+    const env = el("div", "overflow-x-auto mt-3");
+    const t = el("table", "w-full text-sm");
+    t.append(el("caption", "sr-only", "Rol del personal de apoyo del Metropolitano 2026"));
+    const th = el("thead", "text-left text-xs uppercase tracking-wide text-brand-500 dark:text-brand-300 border-b border-brand-200 dark:border-brand-700");
+    const trh = el("tr");
+    ["Día", "Entrada", "Limpieza", "Personas"].forEach((x) => { const c = el("th", "p-2", x); c.scope = "col"; trh.append(c); });
+    th.append(trh);
+    const tb = el("tbody");
+    ROL_APOYO.forEach((x) => {
+      const tr = el("tr", "border-b border-brand-100 dark:border-brand-800 align-top");
+      const dia = el("th", "p-2 text-left font-semibold whitespace-nowrap", x.dia); dia.scope = "row";
+      if (x.antes) dia.append(el("span", "block text-xs font-normal text-brand-600 dark:text-brand-300", "Antes del torneo"));
+      const entrada = el("td", "p-2", x.antes ? "—" : "1 persona · " + ENTRADA);
+      const limpieza = el("td", "p-2");
+      if (x.antes) limpieza.textContent = x.personas + " personas · " + x.horario;
+      else {
+        limpieza.append(el("span", "block", x.puestos.length + " personas · " + LIMPIEZA));
+        const ol = el("ol", "list-decimal ms-5 text-brand-600 dark:text-brand-300");
+        x.puestos.forEach((q) => ol.append(el("li", "", q)));
+        limpieza.append(ol);
+      }
+      tr.append(dia, entrada, limpieza, el("td", "p-2 font-semibold", String(x.personas)));
+      tb.append(tr);
+    });
+    t.append(th, tb); env.append(t); d.append(env);
+    d.append(el("p", "text-xs text-brand-500 dark:text-brand-300 mt-2", "Horas de Costa Rica. La entrada abre a las 7:30 a.m.; la limpieza empieza a las 8:00 a.m."));
+    return d;
+  }
 
   const usdDe = (f) => (f.moneda === "CRC" ? Number(f.monto) / Number(f.tipo_cambio) : Number(f.monto));
   const redondear = (v) => Math.round(v * 100) / 100;
@@ -64,13 +133,13 @@
     return { n: de.length, total, pagado, pendiente: redondear(total - pagado), leido: filas !== null };
   }
 
-  // Para el balance: los puestos pagados (ingreso) y la limpieza (gasto).
+  // Para el balance: los puestos y patrocinios pagados (ingreso) y la limpieza (gasto).
   function lineas() {
     const out = [];
     (filas || []).forEach((f) => {
-      if (f.area === "proveedor" && !f.pagado) return;
       const A = AREAS[f.area]; if (!A) return;
-      out.push({ tipo: A.tipo, concepto: (f.area === "proveedor" ? "Puesto de " : "Limpieza: ") + f.nombre + (f.detalle ? " (" + f.detalle + ")" : ""), usd: usdDe(f), auto: true });
+      if (A.tipo === "ingreso" && !f.pagado) return;
+      out.push({ tipo: A.tipo, concepto: A.concepto + f.nombre + (f.detalle ? " (" + f.detalle + ")" : ""), usd: usdDe(f), auto: true });
     });
     return out;
   }
@@ -88,19 +157,19 @@
     if (!caja) return;
     caja.textContent = "";
     const r = resumen(area);
-    caja.append(el("p", "text-sm text-brand-600 dark:text-brand-300 mb-3 max-w-3xl", area === "proveedor"
-      ? "Quienes venden en el torneo y le pagan a la organización por su puesto. Lo que ya pagaron entra solo al balance como ingreso. Solo administración ve esta lista, y cada cambio queda en la bitácora."
-      : "Quienes hacen la limpieza y lo que se les paga. Entra solo al balance como gasto (esté pagado o no, como los premios). Solo administración ve esta lista, y cada cambio queda en la bitácora."));
+    caja.append(el("p", "text-sm text-brand-600 dark:text-brand-300 mb-3 max-w-3xl", A.intro));
     if (errorLectura) caja.append(el("p", "text-sm font-semibold text-red-700 dark:text-red-300 mb-2", "No se pudo leer la lista: " + errorLectura));
     const cifra = el("p", "text-sm font-semibold text-brand-800 dark:text-white mb-3");
     cifra.dataset.resumen = area;
-    cifra.textContent = (r.n === 1 ? "1 anotado" : r.n + " anotados") + " · total " + R.dinero(r.total) + " · " + (area === "proveedor" ? "cobrado " : "pagado ") + R.dinero(r.pagado)
-      + (r.pendiente > 0 ? " · " + (area === "proveedor" ? "falta cobrar " : "falta pagar ") + R.dinero(r.pendiente) : "");
-    caja.append(cifra, formulario(area));
+    cifra.textContent = (r.n === 1 ? "1 anotado" : r.n + " anotados") + " · total " + R.dinero(r.total) + " · " + A.cobrado + R.dinero(r.pagado)
+      + (r.pendiente > 0 ? " · " + A.falta + R.dinero(r.pendiente) : "");
+    caja.append(cifra);
+    if (area === "limpieza") caja.append(rolApoyo());
+    caja.append(formulario(area));
 
     const envoltura = el("div", "overflow-x-auto bg-white dark:bg-brand-900 rounded-2xl shadow-md");
     const tabla = el("table", "w-full text-sm");
-    const cap = el("caption", "sr-only", area === "proveedor" ? "Proveedores del Metropolitano 2026" : "Limpieza del Metropolitano 2026");
+    const cap = el("caption", "sr-only", A.tabla);
     const thead = el("thead", "text-left text-xs uppercase tracking-wide text-brand-500 dark:text-brand-300 border-b border-brand-200 dark:border-brand-700");
     const trh = el("tr");
     [A.nombre, A.detalle, A.monto, "Pago", ""].forEach((t, i) => { const th = el("th", "p-3"); th.scope = "col"; if (i === 4) th.append(el("span", "sr-only", "Acciones")); else th.textContent = t; trh.append(th); });
@@ -116,7 +185,12 @@
       if (f.telefono) c1.append(el("span", "block text-xs text-brand-600 dark:text-brand-300", f.telefono));
       if (f.nota) c1.append(el("span", "block text-xs text-brand-600 dark:text-brand-300", f.nota));
       const c2 = el("td", "p-3 align-top", f.detalle || "—");
-      const c3 = el("td", "p-3 align-top whitespace-nowrap font-semibold", textoMonto(f));
+      const c3 = el("td", "p-3 align-top whitespace-nowrap");
+      c3.append(el("span", "block font-semibold", textoMonto(f)));
+      const cambiar = el("button", "text-xs underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded", "Cambiar monto");
+      cambiar.type = "button"; cambiar.id = "prov-monto-" + f.id; cambiar.setAttribute("aria-label", "Cambiar el monto de «" + f.nombre + "»");
+      cambiar.addEventListener("click", () => cambiarMonto(f, cambiar));
+      c3.append(cambiar);
       const c4 = el("td", "p-3 align-top");
       const casilla = el("input"); casilla.type = "checkbox"; casilla.checked = !!f.pagado; casilla.id = "prov-pagado-" + f.id;
       const etiqueta = el("label", "flex items-center gap-2 text-sm"); etiqueta.htmlFor = casilla.id;
@@ -177,6 +251,20 @@
     if (error) { casilla.checked = !casilla.checked; casilla.disabled = false; window.Avisos.avisar("No se pudo guardar: " + error.message, { tipo: "error" }); return; }
     await recargar();
     const otra = $("prov-pagado-" + f.id); if (otra) otra.focus();
+  }
+
+  // El monto, en la misma moneda (y, en colones, con el tipo de cambio que ya tenía).
+  async function cambiarMonto(f, boton) {
+    const valor = await window.Avisos.pedir("Nuevo monto para «" + f.nombre + "», en " + (f.moneda === "CRC" ? "colones" : "dólares") + ".",
+      { titulo: "Cambiar el monto", etiqueta: f.moneda === "CRC" ? "Monto en colones (₡)" : "Monto en dólares ($)", valor: String(Number(f.monto)), inputmode: "decimal", aceptar: "Guardar el monto" });
+    if (valor === null) return;
+    const v = Number(String(valor).replace(/\s/g, "").replace(",", "."));
+    if (!(v >= 0) || String(valor).trim() === "") { window.Avisos.avisar("El monto tiene que ser un número de 0 en adelante.", { tipo: "error" }); return; }
+    boton.disabled = true;
+    const { error } = await window.sb.from("metropolitano_proveedores").update({ monto: redondear(v) }).eq("id", f.id);
+    if (error) { boton.disabled = false; window.Avisos.avisar("No se pudo guardar: " + error.message, { tipo: "error" }); return; }
+    await recargar();
+    const otro = $("prov-monto-" + f.id); if (otro) otro.focus();
   }
 
   async function borrar(f, boton) {

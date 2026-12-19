@@ -145,7 +145,7 @@
     const marco = el("div", "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4");
     marco.append(el("h2", "font-serif text-xl font-bold text-brand-800 dark:text-white mb-1", "Balance: ingresos y gastos"));
     marco.append(el("p", "text-xs text-brand-500 dark:text-brand-300 mb-3 max-w-3xl",
-      "Lo cobrado y verificado, los premios, el IVA, los árbitros inscritos (honorarios y comidas de Angie), los puestos pagados de los proveedores y la limpieza se suman solos; lo demás se anota abajo: no anotes a mano a los árbitros, sus comidas, los proveedores ni la limpieza. Los pagos por revisar no cuentan hasta verificarlos."));
+      "Lo cobrado y verificado, los premios, el IVA, los árbitros inscritos (honorarios y comidas de Angie), lo pagado por los proveedores y los patrocinadores, y la limpieza se suman solos; lo demás se anota abajo: no anotes a mano a los árbitros, sus comidas, los proveedores, los patrocinadores ni la limpieza. Los pagos por revisar no cuentan hasta verificarlos."));
     if (errorLectura) marco.append(el("p", "text-sm font-semibold text-red-700 dark:text-red-300 mb-2", "No se pudieron leer los gastos e ingresos anotados: " + errorLectura));
 
     // Las tres cifras.

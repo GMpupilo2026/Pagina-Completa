@@ -199,7 +199,41 @@ const FIJOS = PREMIOS + ARBITROS;
     await p.waitForFunction(() => document.querySelector('#cifras [data-plata="Limpieza"]').textContent === "Invertido $100.00", null, { timeout: 5000 }).catch(() => {});
     igual("marcarla pagada lo guarda", provCambios, [[2, { pagado: true }]]);
     igual("y la ficha ya no dice que falte pagar", await plata("Limpieza"), "Invertido $100.00");
+    cierto("la ventana de limpieza trae el rol del personal de apoyo (23 turnos en 7 días)", await p.locator("#limpieza-rol").isVisible()
+      && /23 turnos en 7 días/.test(await p.textContent("#limpieza-rol summary")), await p.textContent("#limpieza-rol summary"));
+    t = (await p.textContent("#limpieza-rol")).replace(/\s+/g, " ");
+    cierto("el rol dice horarios y puestos de cada día", t.includes("Jueves 24 de diciembre") && t.includes("1:00 p.m. – 4:00 p.m.") && t.includes("1 persona · 7:30 a.m. – 5:00 p.m.")
+      && t.includes("Baños de acompañantes y espacios") && t.includes("Apoyo en las otras áreas (ese día llega más gente)"), t);
+    await p.click("#limpieza-filas button[id^=prov-monto-]");
+    await p.locator("dialog input[name=valor]").fill("120");
+    await p.locator("dialog [data-avisos-aceptar]").click();
+    await p.waitForFunction(() => document.querySelector('#cifras [data-plata="Limpieza"]').textContent === "Invertido $120.00", null, { timeout: 5000 }).catch(() => {});
+    igual("«Cambiar monto» guarda el monto nuevo", provCambios.slice(1), [[2, { monto: 120 }]]);
+    igual("y la ficha y el balance lo usan", [await plata("Limpieza"), (await txt()).includes("Gastos$" + (FIJOS + 213 + 20) + ".00")], ["Invertido $120.00", true]);
     await p.click("#limpieza-cerrar");
+
+    console.log("   Patrocinadores");
+    await p.click('#cifras [data-abre-ventana="patrocinadores"]');
+    await p.locator("#patrocinadores-form").waitFor({ state: "visible", timeout: 5000 });
+    cierto("la ficha «Patrocinadores» abre su ventana", await p.evaluate(() => document.getElementById("patrocinadores-ventana").matches(":modal")));
+    await p.fill("#patrocinadores-nombre", "Ferretería Central");
+    await p.fill("#patrocinadores-detalle", "Logo en la camiseta");
+    await p.fill("#patrocinadores-monto", "150");
+    await p.selectOption("#patrocinadores-moneda", "USD");
+    await p.click("#patrocinadores-agregar");
+    await p.waitForFunction(() => document.querySelectorAll("#patrocinadores-filas tr[data-proveedor]").length === 1, null, { timeout: 5000 });
+    igual("el patrocinador se guarda en su área, sin pagar todavía", provInsertados.slice(2).map((f) => [f.area, f.nombre, f.detalle, f.monto, f.moneda, f.pagado]), [["patrocinador", "Ferretería Central", "Logo en la camiseta", 150, "USD", false]]);
+    cierto("las otras ventanas no lo muestran", (await p.textContent("#proveedores-filas")).indexOf("Ferretería") < 0 && (await p.textContent("#limpieza-filas")).indexOf("Ferretería") < 0);
+    await p.waitForFunction(() => /falta cobrar \$150\.00/.test(document.querySelector('#cifras [data-plata="Patrocinadores"]').textContent), null, { timeout: 5000 }).catch(() => {});
+    igual("la ficha dice lo que falta cobrar", await plata("Patrocinadores"), "Aportes: cobrado $0.00 · falta cobrar $150.00");
+    t = await txt();
+    cierto("sin pagar, no entra al balance", t.includes("Ingresos$253.00"), t);
+    await p.check("#patrocinadores-filas input[type=checkbox]");
+    await p.waitForFunction(() => document.getElementById("balance").textContent.replace(/\s+/g, " ").includes("Ingresos$403.00"), null, { timeout: 5000 }).catch(() => {});
+    t = await txt();
+    cierto("pagado, entra al balance como ingreso ($253 + $150)", t.includes("Ingresos$403.00"), t);
+    igual("y la ficha dice lo cobrado", await plata("Patrocinadores"), "Aportes: cobrado $150.00");
+    await p.click("#patrocinadores-cerrar");
     igual("sin errores en la página", errores, []);
   } finally { await nav.close(); }
   if (fallas) { console.log("\n✗ " + fallas + " fallas"); process.exit(1); }
