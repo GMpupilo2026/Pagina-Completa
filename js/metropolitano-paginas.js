@@ -34,6 +34,7 @@
     ["El día del torneo", [
       ["metropolitano-acreditacion.html", "🎫", "Acreditación"],
       ["metropolitano-guarda.html", "🛍️", "Guarda de dispositivos"],
+      ["metropolitano-porton.html", "🚧", "Portón: revisar placa"],
       ["metropolitano-parqueo.html", "🚗", "Acceso vehicular"],
       ["metropolitano-albergue.html", "🛏️", "Albergue"],
       ["metropolitano-organizacion.html#internet", "📶", "Internet del Estadio"],

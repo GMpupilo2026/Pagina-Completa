@@ -4985,6 +4985,40 @@ buscando a una persona a la vez: en el portón hace falta la LISTA del día.
 Verificador: `verificar-metropolitano-parqueo.js` (con el reloj de la página
 puesto el 27/12/2026).
 
+#### El portón: la placa y sí o no
+
+Pedido del dueño (18/12/2026): «una página para que el encargado del portón
+pueda solo escribir la placa y que le diga si tiene acceso o no, que sea algo
+rápido y eficiente». La lista del acceso vehicular sirve para ver y buscar,
+pero con cifras, días y filtros: con un carro esperando, eso estorba.
+`metropolitano-porton.html` (`js/metropolitano-porton.js`) hace una sola
+pregunta. Sin migración: usa las mismas funciones de la lista.
+
+- **Contesta sola**: con la placa completa, la pantalla se pone verde («SÍ
+  TIENE ACCESO») o roja («NO TIENE ACCESO», con el motivo), sin tocar nada. La
+  lista está en la memoria del celular y se pone al día cada 20 segundos, así
+  que la respuesta es inmediata y sigue saliendo si el internet se cae; la
+  pantalla dice entonces de qué hora es la lista.
+- **Nunca dice «no» sin saber**: sin lista, lo dice; con la placa a medias
+  ofrece las que coinciden; y un «no» vuelve a leer la lista, porque el pago se
+  pudo verificar hace un momento. Una placa con un carácter distinto de otra
+  registrada es «no», pero ofrece la parecida.
+- **Contestar y anotar son dos cosas**: la tecla de revisar nunca anota.
+  «Anotar que entró» es un toque aparte, lo guarda la base y deja lista la
+  siguiente placa.
+- **La regla es una sola** (`js/metropolitano-placa.js`), la misma de la lista
+  completa; al anotar decide la base.
+- **No lleva la barra de páginas del Metropolitano**, que en un celular
+  empujaba la placa fuera de la pantalla; la barra sí enlaza a ella. Desde aquí
+  se pasa a la lista completa, que tiene la cámara para el QR.
+- **Es la página de los celulares con la tarea «Portón del parqueo»** (antes,
+  la lista): esa tarea puede abrir las dos (`TAMBIEN` en
+  `js/metropolitano-dispositivo.js`).
+- Un día sin parqueo contesta por el próximo, lo avisa y no deja anotar: sirve
+  para practicar antes del torneo.
+
+Verificador: `verificar-metropolitano-porton.js`.
+
 #### El albergue, habitación por habitación
 
 Pedido del dueño (2/12/2026), desde los inscritos: «agrega una página

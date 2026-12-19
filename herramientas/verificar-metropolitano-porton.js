@@ -1,0 +1,201 @@
+#!/usr/bin/env node
+/* Verifica el portón del parqueo del Metropolitano 2026
+ * (metropolitano-porton.html, js/metropolitano-porton.js y la regla común,
+ * js/metropolitano-placa.js).
+ *
+ * Con un doble de Supabase (nunca la base real) y el reloj de la página puesto
+ * el 27/12/2026 a las 9:00 en Costa Rica:
+ *   - sin permiso (42501), el candado;
+ *   - con la placa completa contesta sola, sin tocar nada: verde si tiene
+ *     acceso; roja, con el motivo, si el pago no está verificado, si apartó
+ *     otro día, si no está en la lista o si el espacio ya se usó con la otra
+ *     placa; da igual con guion, espacio o minúsculas;
+ *   - con la placa a medias no dice ni sí ni no: ofrece las que coinciden;
+ *   - «Revisar» (o la tecla) contesta, y NO anota la entrada;
+ *   - «Anotar que entró» la manda a la base y deja lista la siguiente;
+ *   - sin la lista no dice que no; si el internet se cae después, sigue
+ *     contestando y dice de qué hora es la lista;
+ *   - un «no» vuelve a leer la lista: si el pago se acaba de verificar, pasa a sí;
+ *   - un día sin parqueo lo avisa y no deja anotar;
+ *   - contraste AA de las dos respuestas, texto de la gente como texto, y en el
+ *     celular la respuesta se ve sin bajar ni barra de lado.
+ *
+ * Ver «El portón: la placa y sí o no» en docs/decisiones/cuentas-y-formularios.md.
+ *
+ *   node herramientas/verificar-metropolitano-porton.js   (con el sitio en BASE_URL o en el 8777)
+ *   CAPTURAS=<carpeta> guarda las pantallas.
+ */
+"use strict";
+const path = require("path");
+const { chromium } = require("./lib/playwright-con-sesion");
+
+const BASE = process.env.BASE_URL || "http://localhost:8777";
+let fallas = 0;
+const cierto = (n, c, extra) => { if (c) console.log("  ✓ " + n); else { fallas++; console.log("  ✗ " + n + (extra !== undefined ? "\n      " + JSON.stringify(extra).slice(0, 600) : "")); } };
+const igual = (n, a, b) => cierto(n, JSON.stringify(a) === JSON.stringify(b), { obtenido: a, esperado: b });
+
+const HOY = "2026-12-27";
+const fila = (o) => Object.assign({ nombre_fide: null, sexo: "f", es_delegado: false, delegacion: null, parqueo: true, placa2: null, pago_verificado: true, rol: "jugador" }, o);
+const filasNuevas = () => [
+  fila({ id: "p1", numero: 41, nombre: "Rosa", apellidos: "Vega", placa: "BCD123", placa2: "MOT456", parqueo_dias: [HOY, "2026-12-28"] }),
+  fila({ id: "p2", numero: 42, nombre: "Juan", apellidos: "Solís <b>Rojas</b>", placa: "BCD789", parqueo_dias: [HOY] }),
+  fila({ id: "p3", numero: 43, nombre: "Eva", apellidos: "Ríos", placa: "QRS555", parqueo_dias: ["2026-12-28"] }),
+  fila({ id: "p4", numero: 44, nombre: "Leo", apellidos: "Mata", placa: "TUV111", parqueo_dias: [HOY], pago_verificado: false }),
+  fila({ id: "p5", numero: 45, nombre: "Ada", apellidos: "Cruz", placa: "123456", parqueo_dias: [HOY], delegacion: "Escazú" }),
+];
+const json = (r, cuerpo) => r.fulfill({ contentType: "application/json", body: JSON.stringify(cuerpo) });
+
+async function abrir(ctx, m, ahora) {
+  const p = await ctx.newPage();
+  p.errores = []; p.on("pageerror", (e) => p.errores.push(e.message));
+  if (ahora) { await p.clock.install({ time: new Date(ahora) }); }
+  await p.route("**/rest/v1/**", (r) => json(r, []));
+  await p.route("**/rest/v1/rpc/metropolitano_parqueo_lista", (r) => {
+    m.lecturas++;
+    if (m.caida) return r.abort();
+    if (m.sinPermiso) return r.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "42501", message: "No." }) });
+    json(r, m.filas);
+  });
+  await p.route("**/rest/v1/metropolitano_parqueo_entradas**", (r) => {
+    if (m.caida) return r.abort();
+    const dia = (/dia=eq\.([0-9-]+)/.exec(decodeURIComponent(r.request().url())) || [])[1];
+    json(r, m.entradas.filter((e) => e.dia === dia));
+  });
+  await p.route("**/rest/v1/rpc/metropolitano_parqueo_entrada", (r) => {
+    const q = JSON.parse(r.request().postData()); m.pedidas.push(q);
+    if (m.caida) return r.abort();
+    const x = m.filas.find((f) => f.placa === q.p_placa || f.placa2 === q.p_placa);
+    let e = m.entradas.find((y) => y.inscripcion === x.id && y.dia === HOY);
+    const nueva = !e;
+    if (nueva) { e = { inscripcion: x.id, dia: HOY, placa: q.p_placa, entro: HOY + "T15:00:00Z" }; m.entradas.push(e); }
+    const misma = e.placa === q.p_placa;
+    json(r, { id: x.id, dia: HOY, ok: misma, estado: nueva ? "entra" : misma ? "misma_placa" : "ya_ingreso", entro: e.entro, entro_placa: e.placa, error: misma ? null : "Ya ingresó ese cupo hoy, con la placa " + e.placa + "." });
+  });
+  await p.goto(BASE + "/metropolitano-porton.html");
+  return p;
+}
+const mundo = () => ({ filas: filasNuevas(), entradas: [], pedidas: [], lecturas: 0, caida: false, sinPermiso: false });
+const tipo = (p) => p.getAttribute("#respuesta", "data-tipo");
+const texto = (p) => p.textContent("#respuesta");
+const esperar = (p, t, re) => p.waitForFunction(([a, b]) => { const c = document.getElementById("respuesta"); return c.dataset.tipo === a && new RegExp(b).test(c.textContent); }, [t, re], { timeout: 8000 });
+const prueba = async (p, nombre, placa, t, re) => {
+  await p.fill("#placa", placa);
+  const ok = await esperar(p, t, re).then(() => true, () => false);
+  cierto(nombre, ok, { tipo: await tipo(p), texto: await texto(p) });
+};
+// El contraste de lo pintado de verdad.
+const contraste = (p) => p.evaluate(() => {
+  const n = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+  const l = (c) => { const [r, g, b] = n(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const c = getComputedStyle(document.getElementById("respuesta")); const a = l(c.color), b = l(c.backgroundColor);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+});
+
+(async () => {
+  const nav = await chromium.launch();
+  const captura = async (p, nombre) => { if (process.env.CAPTURAS) await p.screenshot({ path: path.join(process.env.CAPTURAS, nombre + ".png") }); };
+  try {
+    const ctx = await nav.newContext({ viewport: { width: 360, height: 740 }, serviceWorkers: "block" });
+    const AHORA = HOY + "T15:00:00Z";
+
+    console.log("   Sin permiso");
+    let m = Object.assign(mundo(), { sinPermiso: true });
+    let p = await abrir(ctx, m, AHORA);
+    await p.locator("#denegado").waitFor({ state: "visible", timeout: 25000 });
+    cierto("sin permiso, el candado y no la placa", !(await p.locator("#placa").isVisible()));
+    await p.close();
+
+    console.log("   La placa y sí o no");
+    m = mundo();
+    p = await abrir(ctx, m, AHORA);
+    await p.locator("#placa").waitFor({ state: "visible", timeout: 25000 });
+    cierto("el cursor ya está en la placa", await p.evaluate(() => document.activeElement.id === "placa"));
+    await prueba(p, "la placa a medias no contesta: ofrece las que coinciden", "BCD", "nada", "BCD123.*BCD789");
+    await captura(p, "a-medias");
+    await p.click('#respuesta [data-placa="BCD789"]');
+    cierto("tocar una la revisa: sí", (await tipo(p)) === "si" && /SÍ TIENE ACCESO/.test(await texto(p)));
+    cierto("lo escrito por la gente va como texto", /<b>Rojas<\/b>/.test(await texto(p)) && (await p.locator("#respuesta b").count()) === 0);
+    await prueba(p, "la placa completa contesta sola: sí", "BCD123", "si", "SÍ TIENE ACCESO.*BCD123.*Rosa Vega");
+    await captura(p, "si");
+    cierto("el verde tiene contraste AA", (await contraste(p)) >= 4.5, await contraste(p));
+    cierto("en el celular la respuesta y el botón se ven sin bajar", await p.evaluate(() => document.getElementById("anotar").getBoundingClientRect().bottom <= innerHeight && scrollY === 0), await p.evaluate(() => document.getElementById("anotar").getBoundingClientRect().bottom));
+    cierto("y sin barra de lado", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await prueba(p, "con guion, espacio y minúsculas es la misma", "bcd - 123", "si", "BCD123");
+    await prueba(p, "sin el pago verificado: no, y por qué", "TUV111", "no", "NO TIENE ACCESO.*pago no está verificado");
+    cierto("con un «no», sin botón para anotar", !(await p.locator("#anotar").isVisible()));
+    cierto("el rojo tiene contraste AA", (await contraste(p)) >= 4.5, await contraste(p));
+    await prueba(p, "apartó otro día: no, y dice cuáles", "QRS555", "no", "No apartó este día.*28");
+    await prueba(p, "una que no está: no", "ZZZ000", "no", "no está en la lista");
+    await captura(p, "no");
+    await prueba(p, "una letra mal: no, pero ofrece la parecida", "BCD124", "no", "Parecidas:.*BCD123");
+    await prueba(p, "CL123456 ofrece la 123456 registrada", "CL123456", "nada", "123456");
+    await prueba(p, "dos caracteres que no coinciden con nada: todavía no dice que no", "ZZ", "nada", "Sigue escribiendo");
+    await p.fill("#placa", "BCD1"); await p.press("#placa", "Enter");
+    cierto("«Revisar» con la placa a medias: no", (await tipo(p)) === "no", await texto(p));
+
+    console.log("   Anotar la entrada");
+    await p.fill("#placa", "BCD123"); await p.press("#placa", "Enter");
+    await esperar(p, "si", "BCD123");
+    igual("la tecla de revisar no anota nada", m.pedidas, []);
+    await p.click("#anotar");
+    await p.waitForFunction(() => /Anotada la entrada de BCD123/.test(document.getElementById("anotado").textContent));
+    igual("el botón la manda a la base con la placa", m.pedidas, [{ p_placa: "BCD123" }]);
+    cierto("y queda lista la siguiente", await p.evaluate(() => document.getElementById("placa").value === "" && document.activeElement.id === "placa"));
+    await prueba(p, "la misma placa otra vez: sí, y dice a qué hora entró", "BCD123", "si", "Ya había entrado hoy");
+    cierto("sin volver a anotarla", !(await p.locator("#anotar").isVisible()));
+    await prueba(p, "la otra placa del mismo espacio: no", "MOT456", "no", "ya se usó hoy: entró la placa BCD123");
+
+    console.log("   La lista al día y sin internet");
+    await p.fill("#placa", "");
+    m.filas.find((x) => x.id === "p4").pago_verificado = true;
+    await p.clock.runFor(5000);
+    await prueba(p, "si el pago se acaba de verificar, el «no» pasa solo a sí", "TUV111", "si", "Leo Mata");
+    m.caida = true;
+    await p.clock.runFor(21000);
+    await p.waitForFunction(() => /Sin conexión/.test(document.getElementById("lista-estado").textContent), null, { timeout: 8000 });
+    await prueba(p, "sin internet sigue contestando con la última lista", "123456", "si", "Ada Cruz · Escazú");
+    await p.click("#anotar");
+    await p.waitForFunction(() => /No se pudo anotar la entrada de 123456/.test(document.body.textContent), null, { timeout: 8000 });
+    cierto("si no se pudo anotar lo dice, y la placa sigue ahí", (await p.inputValue("#placa")) === "123456" && await p.locator("#anotar").isEnabled());
+    igual("sin errores en la página", p.errores, []);
+    await p.close();
+
+    m = Object.assign(mundo(), { caida: true });
+    p = await abrir(ctx, m, AHORA);
+    await p.locator("#placa").waitFor({ state: "visible", timeout: 25000 });
+    await prueba(p, "si nunca se pudo leer la lista, no dice que no", "BCD123", "nada", "Todavía no hay lista");
+    await p.close();
+
+    console.log("   Un día sin parqueo, y en oscuro");
+    m = mundo();
+    p = await abrir(ctx, m, "2026-12-20T15:00:00Z");
+    await p.locator("#placa").waitFor({ state: "visible", timeout: 25000 });
+    m.filas[0].parqueo_dias = ["2026-12-26"]; await p.clock.runFor(21000);
+    await prueba(p, "antes del torneo contesta por el primer día", "BCD123", "si", "SÍ TIENE ACCESO");
+    cierto("lo avisa y no deja anotar", /Hoy no hay parqueo.*26 de diciembre/.test(await p.textContent("#otro-dia")) && await p.locator("#otro-dia").isVisible() && !(await p.locator("#anotar").isVisible()));
+    await p.evaluate(() => document.documentElement.classList.add("dark"));
+    await p.clock.runFor(1000); await p.waitForTimeout(500);   // el cambio de color es gradual
+    await captura(p, "oscuro");
+    cierto("en oscuro, la respuesta también tiene contraste AA", (await contraste(p)) >= 4.5);
+    await p.close();
+
+    console.log("   El celular del portón");
+    m = mundo();
+    p = await ctx.newPage();
+    await p.route("**/rest/v1/**", (r) => json(r, []));
+    await p.route("**/rest/v1/rpc/metropolitano_dispositivo_yo", (r) => json(r, { numero: 3, nombre: "Portón", funcion: "porton", activo: true, sesion: true }));
+    await p.goto(BASE + "/metropolitano-guarda.html");
+    await p.waitForURL(/metropolitano-porton\.html$/, { timeout: 10000 }).catch(() => {});
+    cierto("el celular con la tarea del portón va a esta página", /metropolitano-porton\.html$/.test(p.url()), p.url());
+    await p.goto(BASE + "/metropolitano-parqueo.html");
+    await p.locator("#metro-celular").waitFor({ timeout: 10000 });
+    cierto("y también puede abrir la lista completa", /metropolitano-parqueo\.html$/.test(p.url()), p.url());
+    await p.close();
+  } finally {
+    await nav.close();
+  }
+  console.log(fallas ? "\n✗ " + fallas + " fallas" : "\n✓ Todo bien");
+  process.exit(fallas ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
+
+/*! rev bfb5bbb0d2d82f9f */
