@@ -69,8 +69,10 @@
                 notas: e.notas && typeof e.notas === "object" ? e.notas : {},
                 // Control de tiempo por categoría: { tnr: { min, inc } }, p. ej. 15+5.
                 controles: e.controles && typeof e.controles === "object" ? e.controles : {},
-                orden: Array.isArray(e.orden) ? e.orden.map(Number).filter(Boolean) : [] };
-        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {}, incidentes: [], controles: {}, orden: [] }; }
+                orden: Array.isArray(e.orden) ? e.orden.map(Number).filter(Boolean) : [],
+                // La partida de cada tablero mientras no se sabe la ronda: dir → { tnr, mesa, …partida }.
+                sinRonda: e.sinRonda && typeof e.sinRonda === "object" ? e.sinRonda : {} };
+        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {}, incidentes: [], controles: {}, orden: [], sinRonda: {} }; }
     }
     const estado = leer();
     function guardar() {
@@ -174,9 +176,11 @@
         return { tnr: a ? a.tnr : null, ronda: r ? r.ronda : 0 };
     }
 
+    // La partida que se jugaba sin saber la ronda (se recargó la página mientras tanto).
+    const sinRondaDe = (t, tnr) => { const g = estado.sinRonda[t.dir]; return g && tnr && g.tnr === tnr ? g : null; };
     function nuevoJuego(t, tnr, ronda) {
         const ahora = t.juego ? t.juego.partida.casillas() : t.casillas;
-        const guardada = tnr && ronda && estado.juegos[clave(tnr, ronda)] && estado.juegos[clave(tnr, ronda)][t.dir];
+        const guardada = tnr && (ronda ? estado.juegos[clave(tnr, ronda)] && estado.juegos[clave(tnr, ronda)][t.dir] : sinRondaDe(t, tnr));
         // Las piezas se volvieron a armar cuando la partida de antes ya tenía
         // jugadas: lo que se jugó desde entonces es de esta partida, aunque la
         // ronda haya llegado tarde (sin internet no se lee chess-results).
@@ -222,7 +226,21 @@
     function anotarJuego(t) {
         const j = t.juego;
         const a = asignacion(t.dir);
-        if (!j || !j.tnr || !j.ronda || !a || a.tnr !== j.tnr) return;
+        if (!j || !j.tnr || !a || a.tnr !== j.tnr) return;
+        // Sin ronda (chess-results todavía no la dio, o la página no la pudo leer):
+        // la partida se guarda igual, para no perderla si se recarga la página, y
+        // pasa a su ronda en cuanto llega (adoptar). El 19/12/2026 se perdió así la
+        // ronda 2 de «Jaque en Pijamas II»: solo estaba en la memoria de la pestaña.
+        if (!j.ronda) {
+            const jugadas = j.partida.jugadas().length;
+            const previa = estado.sinRonda[t.dir];
+            if (!jugadas) { if (previa) { delete estado.sinRonda[t.dir]; guardar(); } return; }
+            const g = Object.assign(j.partida.guardar(), { tnr: j.tnr, mesa: a.mesa });
+            if (JSON.stringify(previa) === JSON.stringify(g)) return;
+            estado.sinRonda[t.dir] = g;
+            guardar();
+            return;
+        }
         const k = clave(j.tnr, j.ronda);
         const g = Object.assign(j.partida.guardar(), { mesa: a.mesa }, j.propio ? { propio: j.propio } : {}, j.bandera ? { bandera: j.bandera } : {}, j.oficial ? { oficial: j.oficial } : {}, j.puesto ? { puesto: j.puesto } : {}, j.comentarios && Object.keys(j.comentarios).length ? { comentarios: j.comentarios } : {});
         estado.juegos[k] = estado.juegos[k] || {};
@@ -256,10 +274,27 @@
 
     // Antes de leer: ¿sigue en la partida que tiene? Cambia si cambió su
     // categoría, o si salió la ronda nueva y la de ahora no empezó o ya terminó.
+    // La partida que se empezó sin saber la ronda es de la ronda que acaba de
+    // llegar: se queda con sus jugadas y pasa a esa ronda (y de ahí a Lichess).
+    // No si en esa ronda este tablero ya tiene una partida con jugadas guardada.
+    function adoptar(t, obj) {
+        if (!t.juego || t.juego.ronda || !obj.ronda || t.juego.tnr !== obj.tnr) return false;
+        const ya = estado.juegos[clave(obj.tnr, obj.ronda)] && estado.juegos[clave(obj.tnr, obj.ronda)][t.dir];
+        if (ya && ya.jugadas && ya.jugadas.length) return false;
+        if (!t.juego.partida.jugadas().length) return false;
+        t.juego.ronda = obj.ronda;
+        delete estado.sinRonda[t.dir];
+        anotarJuego(t);
+        guardar();
+        pintarFila(t);
+        return true;
+    }
+
     function alDia(t) {
         const obj = rondaObjetivo(t);
         if (!t.juego || t.juego.tnr !== obj.tnr) { nuevoJuego(t, obj.tnr, obj.ronda); return; }
         if (t.juego.ronda === obj.ronda) return;
+        if (adoptar(t, obj)) return;
         const p = t.juego.partida;
         if (!p.jugadas().length || p.resultado() !== "*") { anotarJuego(t); nuevoJuego(t, obj.tnr, obj.ronda); }
     }
@@ -274,6 +309,7 @@
         anotarJuego(t);
         const obj = rondaObjetivo(t);
         if (!t.juego || t.juego.ronda === obj.ronda) return;
+        if (adoptar(t, obj)) return;
         const p = t.juego.partida;
         const armado = [DgtLector.colocacion(p.casillas()), DgtLector.colocacion(p.casillas().reverse())].includes(DgtLector.INICIAL);
         // También si las piezas ya se armaron y se está jugando la nueva

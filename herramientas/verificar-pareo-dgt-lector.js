@@ -639,6 +639,7 @@ async function pruebaPagina(browser) {
   const publicada = { 111: 1, 222: 1 };     // la última ronda de cada categoría en chess-results
   const anotados = {};                      // «tnr|ronda» → { mesa: "1 - 0" }: lo que el árbitro anotó en chess-results
   let sinInternet = false;                  // chess-results y Lichess no contestan
+  const sinPartidas = {};                   // tnr → true: chess-results contesta, pero sin ninguna partida en ninguna ronda
   p.on("pageerror", (e) => errores.push(String(e)));
   await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
   await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
@@ -655,6 +656,7 @@ async function pruebaPagina(browser) {
       const n = b.rd || publicada[b.tnr];
       const pareo = await p.evaluate(([c, n, m]) => window.__pareo(c, n, m), [cat, n, b.tnr === "111" ? 2 : 1]);
       for (const m of pareo.mesas) m.resultado = (anotados[b.tnr + "|" + n] || {})[m.mesa] || "";
+      if (sinPartidas[b.tnr]) pareo.mesas = [];
       return r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign(pareo, { leido_en: new Date().toISOString() })) });
     }
     return r.fulfill({ contentType: "application/json", body: "{}" });
@@ -776,6 +778,34 @@ async function pruebaPagina(browser) {
   cierto("y lo que se jugó sin internet en Sub-12 también llega",
     await esperarEmpuje("rondaA02", '1\\. Nf3 \\{ \\[%clk 0:04:55\\] \\} d5 \\{ \\[%clk 0:04:56\\] \\} 2\\. c4 \\{ \\[%clk 0:04:57\\] \\}'), (empujados.rondaA02 || "").slice(0, 400));
   igual("y el Abierto de la ronda 1 sigue con su 0-1 en Lichess", /\[Result "0-1"\]/.test(empujados.rondaB01 || ""), true);
+
+  // Una partida que se juega sin que la página sepa la ronda (chess-results
+  // contesta, pero sin ninguna partida): se guarda igual, sigue después de
+  // recargar y pasa entera a su ronda cuando llega. El 19/12/2026 se perdió así
+  // la ronda 2 de «Jaque en Pijamas II»: solo estaba en la memoria de la pestaña.
+  publicada[222] = 3;
+  sinPartidas[222] = true;
+  await p.click("#btn-revisar");
+  await p.waitForTimeout(1500);
+  await p.selectOption("#directo-tableros tr:nth-child(3) select[aria-label^='Resultado']", "1-0");
+  await esperarFila(3, 4, "^Esperando la ronda$");
+  await p.evaluate(() => { window.__armar(2); window.__jugar(2, "e4", 2); window.__jugar(2, "e5", 3); });
+  await esperarFila(3, 5, "2 · 1… e5");
+  await p.waitForFunction(() => /"e5/.test(JSON.stringify(JSON.parse(localStorage.getItem("pareo-dgt-directo")).sinRonda || {})), null, { timeout: 10000 });
+  cierto("sin saber la ronda, la partida se guarda en la computadora igual", true);
+  await p.evaluate(() => window.__guardarFens());
+  await p.waitForTimeout(500);
+  await p.reload({ waitUntil: "networkidle" });
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  await esperarFila(3, 5, "2 · 1… e5");
+  igual("después de recargar, sigue con sus jugadas, esperando la ronda", (await fila(3, 4)).trim(), "Esperando la ronda");
+  sinPartidas[222] = false;
+  await p.click("#btn-revisar");
+  await esperarFila(3, 4, "Abierto R3 blancas 1 – Abierto R3 negras 1 \\(ronda 3\\)");
+  cierto("cuando llega la ronda, la partida pasa a ella con sus jugadas", /2 · 1… e5/.test(await fila(3, 5)), await fila(3, 5));
+  cierto("y llega entera a Lichess, con los nombres de esa ronda",
+    await esperarEmpuje("rondaB02", '\\[White "Abierto R3 blancas 1"\\][\\s\\S]*1\\. e4 \\{ \\[%clk [\\d:]+\\] \\} e5'), (empujados.rondaB02 || "").slice(0, 400));
+  igual("y ya no queda como partida sin ronda", await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("pareo-dgt-directo")).sinRonda || {})), []);
 
   // Una mesa de una categoría, un tablero.
   await p.fill("#directo-tableros tr:nth-child(2) input[aria-label^='Mesa']", "1");

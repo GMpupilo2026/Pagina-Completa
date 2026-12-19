@@ -21282,6 +21282,17 @@ formularios de Lichess) en `js/pareo/dgt.js`.
   Ahora `leerUltimaConPartidas()` baja ronda por ronda (hasta 10) hasta la
   última que tiene partidas; el verificador lo prueba con una ronda 9 sin
   partidas y la 7 con pareo.
+  **Lo que se juega sin saber la ronda también se guarda.** Esa ronda 2 se
+  perdió entera: mientras el tablero decía «Esperando la ronda», la partida
+  (de ronda 0) solo vivía en la memoria de la pestaña (`anotarJuego` la
+  saltaba) y se recargó la página. Además, cuando la ronda llegaba, la
+  partida empezada no pasaba a ella hasta terminar, y al terminar se
+  descartaba. Ahora va a `estado.sinRonda[tablero]` (en la computadora, con
+  su categoría), vuelve al recargar, y `adoptar()` la pasa entera a la ronda
+  que llega (y de ahí a Lichess), salvo que ese tablero ya tenga en esa ronda
+  una partida con jugadas. `verificar-pareo-dgt-lector.js` lo prueba con
+  chess-results contestando sin partidas, una recarga en medio y la ronda que
+  llega después.
 - **La pestaña «Tournament» de LiveChess no se puede automatizar, y se
   ahorra lo que sí.** Título corto, nombre, lugar, país, control de tiempo y
   número de rondas se escriben a mano en LiveChess: no tiene API ni importación
