@@ -114,6 +114,23 @@
                 </div>
             </section>
 
+            <!-- Los proveedores (pagan por su puesto) y la limpieza (se le paga), cada uno en su ventana,
+                 que abre su ficha de las cifras: js/metropolitano-proveedores.js (pedido del dueño, 19/12/2026). -->
+            <dialog id="proveedores-ventana" aria-labelledby="proveedores-titulo" class="w-[calc(100%-2rem)] max-w-7xl max-h-[85vh] rounded-2xl shadow-2xl p-0 bg-white dark:bg-brand-900 text-brand-800 dark:text-white backdrop:bg-black/50">
+                <div class="flex items-start justify-between gap-3 p-4 border-b border-brand-100 dark:border-brand-800 sticky top-0 z-10 bg-white dark:bg-brand-900">
+                    <h2 id="proveedores-titulo" class="font-serif text-xl font-bold"><span aria-hidden="true">🛒</span> Proveedores</h2>
+                    <button type="button" id="proveedores-cerrar" class="shrink-0 border border-brand-300 dark:border-brand-600 font-semibold px-3 py-1 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Cerrar</button>
+                </div>
+                <section id="proveedores" class="p-4" aria-labelledby="proveedores-titulo"></section>
+            </dialog>
+            <dialog id="limpieza-ventana" aria-labelledby="limpieza-titulo" class="w-[calc(100%-2rem)] max-w-7xl max-h-[85vh] rounded-2xl shadow-2xl p-0 bg-white dark:bg-brand-900 text-brand-800 dark:text-white backdrop:bg-black/50">
+                <div class="flex items-start justify-between gap-3 p-4 border-b border-brand-100 dark:border-brand-800 sticky top-0 z-10 bg-white dark:bg-brand-900">
+                    <h2 id="limpieza-titulo" class="font-serif text-xl font-bold"><span aria-hidden="true">🧹</span> Limpieza</h2>
+                    <button type="button" id="limpieza-cerrar" class="shrink-0 border border-brand-300 dark:border-brand-600 font-semibold px-3 py-1 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Cerrar</button>
+                </div>
+                <section id="limpieza" class="p-4" aria-labelledby="limpieza-titulo"></section>
+            </dialog>
+
             <!-- Los códigos de descuento: solo administración los genera, cada uno vale una vez
                  (metropolitano_codigos_crear; los lee la RLS solo para quien administra). Van en su
                  ventana, que abre la ficha «Códigos de descuento» de las cifras (pedido del dueño, 19/12/2026). -->
@@ -301,6 +318,7 @@
     <script src="js/metropolitano-comprobante.js"></script>
     <script src="js/metropolitano-torneos-cambio.js"></script>
     <script src="js/metropolitano-alimentacion.js"></script>
+    <script src="js/metropolitano-proveedores.js"></script>
     <script src="js/metropolitano-balance.js"></script>
     <script src="js/metropolitano-delegaciones.js"></script>
     <script src="js/tabla-imagen.js"></script>

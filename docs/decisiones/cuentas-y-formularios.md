@@ -3500,7 +3500,58 @@ detalle línea por línea y el formulario para anotar.
   que se anota** (`metropolitano_tipo_cambio`, el mismo de la inscripción), y
   la base exige que lo traiga: el balance no se mueve cuando cambia el dólar.
 
+- **Las comidas de los árbitros se pasan a dólares con el tipo de cambio del
+  día**, y ese llega después de pintar las cifras: al fijarlo, el balance
+  avisa con el evento `metropolitano-tipo-cambio` y las cifras se vuelven a
+  pintar. Sin eso, la ficha «Árbitros» decía un monto con el tipo de cambio
+  de las bases (₡460) y el balance otro.
+
 Verificador: `metropolitano-balance`.
+
+### El dinero de cada ficha del Metropolitano
+
+Pedido del dueño (19/12/2026): «agregar en todas las fichas, en pequeño, los
+montos de esa área, ejemplo en parqueo, lo recaudado en parqueo, en
+arbitraje, lo invertido en arbitraje, y así con todas». Cada ficha de
+`cifras()` (`js/metropolitano-inscritos.js`) lleva debajo una línea chica
+(`[data-plata]`) con el dinero de su área:
+
+- **Lo cobrado sale de lo verificado**, y lo que espera revisión va aparte
+  («Cobrado $X · por revisar $Y»), igual que en el balance: un pago por
+  revisar no es plata todavía. Si no hay nada, «Sin cobros».
+- **Árbitros dice lo invertido** (honorarios y comidas), con la misma cuenta
+  del balance (`MetropolitanoBalance.gastoArbitros`), no una copia.
+- **Cada torneo dice lo cobrado por SUS inscripciones**: el pago de una
+  persona inscrita en dos torneos se reparte según el precio de lista de cada
+  uno (`parteDelTorneo`), y el parqueo, la alimentación y el IVA no cuentan.
+- **Parqueo, alimentación e IVA dicen lo recaudado en lo suyo**; el parqueo en
+  colones y en dólares, con el tipo de cambio guardado en cada inscripción.
+- **Lo que no mueve dinero no lleva línea** (`plata: null`): títulos y normas,
+  autorizan publicidad, el recargo (su número ya es el monto), el hospedaje
+  (no se cobra), «aún no saben», sin correo y pidieron su enlace.
+
+### Proveedores y limpieza del Metropolitano
+
+Mismo pedido: «agrega una ficha que se llame proveedores, que podamos agregar
+el proveedor, lo que vende, lo que pagan por el puesto, y otras de limpieza
+similar». Dos fichas que abren su ventana (`proveedores-ventana`,
+`limpieza-ventana`), pintadas por `js/metropolitano-proveedores.js`, sobre la
+tabla `public.metropolitano_proveedores` (migración
+`20261219183305_metropolitano_proveedores`), con una columna `area`.
+
+- **Proveedor es un ingreso; limpieza, un gasto.** «Limpieza similar» se
+  entendió como quién limpia, qué hace y cuánto se le paga.
+- **Un puesto entra al balance solo cuando está pagado; la limpieza entra
+  siempre** (pagada o no), como los premios: es plata que hay que pagar. Se
+  suman solos: no se anotan también a mano en el balance.
+- **Solo administración la lee y la escribe** (RLS con `soy_admin()`), y como
+  es dinero lleva `auditar` y está en `VIGILADAS`. Borrar pide confirmación.
+- **En colones se guarda el tipo de cambio de ese día**, como en los
+  movimientos del balance: lo exige la base.
+- Al agregar, marcar pagado o borrar, la página emite
+  `metropolitano-proveedores` y el balance y las cifras se vuelven a pintar.
+
+Verificador: `metropolitano-balance` (con un doble de la tabla en memoria).
 
 ### Titulados y normas del Metropolitano
 

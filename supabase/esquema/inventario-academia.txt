@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261219171353
+# al-dia-con: 20261219183305
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -240,6 +240,7 @@ tabla  metropolitano_pareo_enlaces  rls=true
 tabla  metropolitano_parqueo  rls=true
 tabla  metropolitano_parqueo_entradas  rls=true
 tabla  metropolitano_plantillas  rls=true
+tabla  metropolitano_proveedores  rls=true
 tabla  metropolitano_redes  rls=true
 tabla  metropolitano_sin_recargo  rls=true
 tabla  metropolitano_tareas  rls=true
@@ -2559,6 +2560,18 @@ columna  metropolitano_plantillas.creada_por  uuid
 columna  metropolitano_plantillas.id  bigint
 columna  metropolitano_plantillas.inicio  date
 columna  metropolitano_plantillas.nombre  text
+columna  metropolitano_proveedores.area  text
+columna  metropolitano_proveedores.creado_en  timestamp with time zone
+columna  metropolitano_proveedores.creado_por  uuid
+columna  metropolitano_proveedores.detalle  text
+columna  metropolitano_proveedores.id  bigint
+columna  metropolitano_proveedores.moneda  text
+columna  metropolitano_proveedores.monto  numeric(14,2)
+columna  metropolitano_proveedores.nombre  text
+columna  metropolitano_proveedores.nota  text
+columna  metropolitano_proveedores.pagado  boolean
+columna  metropolitano_proveedores.telefono  text
+columna  metropolitano_proveedores.tipo_cambio  numeric(10,2)
 columna  metropolitano_redes.clave  text
 columna  metropolitano_redes.nombre  text
 columna  metropolitano_redes.orden  integer
@@ -5156,6 +5169,10 @@ politica  metropolitano_movimientos  metropolitano_movimientos_ver  SELECT
 politica  metropolitano_parqueo  metropolitano_parqueo_ver  SELECT
 politica  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_ver  SELECT
 politica  metropolitano_plantillas  metropolitano_plantillas_ver  SELECT
+politica  metropolitano_proveedores  metropolitano_proveedores_agregar  INSERT
+politica  metropolitano_proveedores  metropolitano_proveedores_borrar  DELETE
+politica  metropolitano_proveedores  metropolitano_proveedores_cambiar  UPDATE
+politica  metropolitano_proveedores  metropolitano_proveedores_ver  SELECT
 politica  metropolitano_redes  metropolitano_redes_ver  SELECT
 politica  metropolitano_sin_recargo  metropolitano_sin_recargo_ver  SELECT
 politica  metropolitano_tareas  metropolitano_tareas_ver  SELECT
@@ -5582,6 +5599,7 @@ trigger  metropolitano_movimientos  auditar
 trigger  metropolitano_org_enlaces  auditar
 trigger  metropolitano_pareo_enlaces  auditar
 trigger  metropolitano_parqueo  auditar
+trigger  metropolitano_proveedores  auditar
 trigger  metropolitano_sin_recargo  auditar
 trigger  metropolitano_tesoreria  auditar
 trigger  metropolitano_transmision  auditar
@@ -6191,6 +6209,7 @@ indice  metropolitano_pareo_enlaces  metropolitano_pareo_enlaces_token_key
 indice  metropolitano_parqueo  metropolitano_parqueo_pkey
 indice  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_pkey
 indice  metropolitano_plantillas  metropolitano_plantillas_pkey
+indice  metropolitano_proveedores  metropolitano_proveedores_pkey
 indice  metropolitano_redes  metropolitano_redes_pkey
 indice  metropolitano_sin_recargo  metropolitano_sin_recargo_pkey
 indice  metropolitano_tareas  metropolitano_tareas_pkey
@@ -7461,6 +7480,13 @@ grant  metropolitano_movimientos  authenticated  UPDATE
 grant  metropolitano_parqueo  authenticated  SELECT
 grant  metropolitano_parqueo_entradas  authenticated  SELECT
 grant  metropolitano_plantillas  authenticated  SELECT
+grant  metropolitano_proveedores  authenticated  DELETE
+grant  metropolitano_proveedores  authenticated  INSERT
+grant  metropolitano_proveedores  authenticated  REFERENCES
+grant  metropolitano_proveedores  authenticated  SELECT
+grant  metropolitano_proveedores  authenticated  TRIGGER
+grant  metropolitano_proveedores  authenticated  TRUNCATE
+grant  metropolitano_proveedores  authenticated  UPDATE
 grant  metropolitano_redes  authenticated  SELECT
 grant  metropolitano_sin_recargo  authenticated  SELECT
 grant  metropolitano_tareas  authenticated  SELECT

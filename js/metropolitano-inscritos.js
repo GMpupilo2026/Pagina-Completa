@@ -154,51 +154,84 @@
     const esCR = (x) => /^costa rica$/i.test(x.pais_residencia);
     const deTorneo = (t) => (x) => x.rol === "jugador" && x.torneos.includes(t);
     const gratis = (x) => R.TITULOS_GRATIS.includes(String(x.titulo || "").toUpperCase());
+    /* El dinero de cada ficha, en pequeño (pedido del dueño, 19/12/2026: «en
+       todas las fichas, en pequeño, los montos de esa área»). Por omisión, lo
+       cobrado y verificado de esas inscripciones y lo que falta revisar; las de
+       un área con su propia plata dicen la suya (`plata`), y las que no mueven
+       dinero no dicen nada (`plata: null`). */
+    const red = (v) => Math.round(v * 100) / 100;
+    const verificadas = (l) => l.filter((x) => x.pago_estado === "verificado");
+    const porRevisar = (l) => l.filter((x) => x.pago_estado === "por_revisar");
+    const suma = (l, campo) => red(l.reduce((t, x) => t + (Number(x[campo]) || 0), 0));
+    const conRevisar = (texto, cobrado, revisar) => (!cobrado && !revisar ? "" : texto + " " + R.dinero(cobrado) + (revisar ? " · por revisar " + R.dinero(revisar) : ""));
+    const cobradoDe = (l) => conRevisar("Cobrado", suma(verificadas(l), "monto_usd"), suma(porRevisar(l), "monto_usd")) || "Sin cobros";
+    const parqueoCrc = (l) => l.reduce((t, x) => t + Math.round((Number(x.parqueo_usd) || 0) * (Number(x.tipo_cambio) || R.TIPO_CAMBIO) / 50) * 50, 0);
+    const puestos = window.MetropolitanoProveedores;
+    const plataArea = (area) => {
+      if (!puestos) return "";
+      const r = puestos.resumen(area);
+      if (!r.leido) return "Leyendo…";
+      return area === "proveedor"
+        ? "Puestos: cobrado " + R.dinero(r.pagado) + (r.pendiente > 0 ? " · falta cobrar " + R.dinero(r.pendiente) : "")
+        : "Invertido " + R.dinero(r.total) + (r.pendiente > 0 ? " · falta pagar " + R.dinero(r.pendiente) : "");
+    };
     const datos = [
       { k: "Inscritos", f: () => true },
-      { k: "Jugadores", f: (x) => x.rol === "jugador", det: (x) => "Elo " + (x.elo_estandar || "—") },
-      { k: "Entrenadores", f: (x) => x.rol === "entrenador" }, { k: "Árbitros", f: (x) => x.rol === "arbitro" },
+      { k: "Jugadores", f: (x) => x.rol === "jugador", det: (x) => "Elo " + (x.elo_estandar || "—"),
+        plata: (l) => cobradoDe(l) + (suma(verificadas(l), "licencia_crc") ? " · licencias FCA " + R.colones(suma(verificadas(l), "licencia_crc")) : "") },
+      { k: "Entrenadores", f: (x) => x.rol === "entrenador" },
+      // Lo que se invierte en los árbitros: honorarios y comidas de Angie, la cuenta del balance.
+      { k: "Árbitros", f: (x) => x.rol === "arbitro",
+        plata: () => (window.MetropolitanoBalance ? "Invertido " + R.dinero(window.MetropolitanoBalance.gastoArbitros(act)) + " (honorarios y comidas)" : "") },
       { k: "Acompañantes", f: (x) => x.rol === "acompanante", det: (x) => (x.visita ? "Acompaña a " + x.visita : "") },
       { k: "Delegaciones", v: new Set(act.filter((x) => x.grupo).map((x) => x.agregado_a || x.grupo)).size, f: (x) => !!x.grupo,
         det: (x) => (x.delegacion || "Sin nombre") + (x.es_delegado ? " (delegado)" : ""), orden: (x) => (x.delegacion || "") + " " + (x.es_delegado ? 0 : 1) },
       // El resumen por delegación, en su ventana (pedido del dueño, 19/12/2026).
-      { k: "Resumen por delegación", ventana: "delegaciones", sub: "Personas, pagos, hospedaje y más de cada una" },
-      { k: "Autorizan publicidad", f: (x) => x.acepta_publicidad },
+      { k: "Resumen por delegación", ventana: "delegaciones", sub: "Personas, pagos, hospedaje y más de cada una", plata: () => cobradoDe(act.filter((x) => !!x.grupo)) },
+      { k: "Autorizan publicidad", f: (x) => x.acepta_publicidad, plata: null },
       { k: "Metropolitano A", torneo: "A" }, { k: "Metropolitano B", torneo: "B" }, { k: "U14", torneo: "U14" }, { k: "Blitz", torneo: "BLITZ" },
       { k: "Titulados", f: (x) => x.rol === "jugador" && window.NormasTorneo.TITULOS.includes(String(x.titulo || "").toUpperCase()),
         det: (x) => String(x.titulo).toUpperCase() + " · " + (x.federacion || "—") + " · Elo " + (x.elo_estandar || "—"),
         orden: (x) => String(window.NormasTorneo.TITULOS.indexOf(String(x.titulo).toUpperCase())) + (x.apellidos || "") },
       // La ficha que abre la ventana de Títulos y normas (pedido del dueño, 19/12/2026).
-      { k: "Títulos y normas", ventana: "normas", sub: "Qué da cada torneo y a quién" },
+      { k: "Títulos y normas", ventana: "normas", sub: "Qué da cada torneo y a quién", plata: null },
       // Los códigos de descuento, en su ventana (pedido del dueño, 19/12/2026).
-      { k: "Códigos de descuento", ventana: "codigos", sub: "Generar, ver quién usó cada uno y anular" },
-      { k: "Pagos por revisar", f: (x) => x.pago_estado === "por_revisar", det: (x) => R.dinero(Number(x.monto_usd)) + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
-      { k: "Pagos rechazados", f: (x) => x.pago_estado === "rechazado", det: (x) => x.nota_organizacion || "" },
+      { k: "Códigos de descuento", ventana: "codigos", sub: "Generar, ver quién usó cada uno y anular",
+        plata: () => { const l = act.filter((x) => x.codigo_descuento); return l.length ? (l.length === 1 ? "1 usado" : l.length + " usados") + " · " + cobradoDe(l).toLowerCase() : "Ninguno usado todavía"; } },
+      // Proveedores (pagan por su puesto) y limpieza (se le paga): js/metropolitano-proveedores.js (19/12/2026).
+      { k: "Proveedores", ventana: "proveedores", sub: "Quién vende, qué y cuánto paga por el puesto", plata: () => plataArea("proveedor") },
+      { k: "Limpieza", ventana: "limpieza", sub: "Quién limpia, qué hace y cuánto se le paga", plata: () => plataArea("limpieza") },
+      { k: "Pagos por revisar", f: (x) => x.pago_estado === "por_revisar", plata: (l) => "Por revisar " + R.dinero(suma(l, "monto_usd")), det: (x) => R.dinero(Number(x.monto_usd)) + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
+      { k: "Pagos rechazados", f: (x) => x.pago_estado === "rechazado", plata: (l) => "Rechazado " + R.dinero(suma(l, "monto_usd")), det: (x) => x.nota_organizacion || "" },
       { k: "Aceptadas con algo pendiente", f: (x) => x.aceptada && pendientesDe(x).length > 0, det: (x) => "Falta: " + textoPendientes(x) },
       { k: "Ya llegaron (acreditados)", f: (x) => !!x.acreditado_en, det: (x) => "Llegó " + window.HoraCR.fechaHora(x.acreditado_en) },
       // Lo recaudado por el 30 % de recargo de quien se inscribió del 17 al 20 (pedido del dueño,
       // 19/12/2026): el número grande es lo de los pagos verificados; debajo, lo que falta revisar.
       { k: "Recargo por inscripción tardía", v: R.dinero(sumaRecargo(act.filter((x) => x.pago_estado === "verificado"))),
-        f: (x) => x.pago_estado !== "rechazado" && recargoDe(x) > 0, sub: textoRecargo,
+        f: (x) => x.pago_estado !== "rechazado" && recargoDe(x) > 0, sub: textoRecargo, plata: null,
         det: (x) => "Recargo " + R.dinero(recargoDe(x)) + " · " + PAGO[x.pago_estado].texto + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
-      { k: "Cobrado y verificado", v: R.dinero(usd), f: (x) => x.pago_estado === "verificado", det: (x) => R.dinero(Number(x.monto_usd)) },
-      { k: "Piden factura", f: (x) => !!x.factura, det: (x) => x.factura.nombre + (x.factura.exoneracion ? " · con exoneración del IVA" : "") },
+      { k: "Cobrado y verificado", v: R.dinero(usd), f: (x) => x.pago_estado === "verificado", det: (x) => R.dinero(Number(x.monto_usd)),
+        plata: (l) => (suma(l, "iva_usd") ? "Incluye " + R.dinero(suma(l, "iva_usd")) + " de IVA (de Hacienda)" : "Sin IVA") + " · por revisar " + R.dinero(suma(porRevisar(act), "monto_usd")) },
+      { k: "Piden factura", f: (x) => !!x.factura, plata: (l) => conRevisar("IVA cobrado", suma(verificadas(l), "iva_usd"), suma(porRevisar(l), "iva_usd")) || "Sin IVA cobrado", det: (x) => x.factura.nombre + (x.factura.exoneracion ? " · con exoneración del IVA" : "") },
       { k: "Sin ID FIDE", f: (x) => x.sin_fide },
       // Con la habitación que ya tiene en el albergue (pedido del dueño, 17/12/2026): se
       // vuelve a leer al abrir la lista, por si se asignó en otra pestaña.
       // Las inscripciones no son las camas: debajo, cuántas personas duermen
       // contando a los acompañantes (pedido del dueño, 17/12/2026).
-      { k: "Piden hospedaje", f: (x) => x.hospedaje, antes: leerHabitaciones, sub: personasHospedaje,
+      { k: "Piden hospedaje", f: (x) => x.hospedaje, antes: leerHabitaciones, sub: personasHospedaje, plata: null,
         orden: (x) => String(9 - Math.min(9, Number(x.acompanantes) || 0)) + (x.apellidos || ""),
         det: (x) => detalleHospedaje(x, x.hospedaje_desde + " a " + x.hospedaje_hasta) },
-      { k: "En espera del hospedaje", f: (x) => x.hospedaje_espera && !x.hospedaje, sub: personasHospedaje,
+      { k: "En espera del hospedaje", f: (x) => x.hospedaje_espera && !x.hospedaje, sub: personasHospedaje, plata: null,
         det: (x) => textoAcompanantes(x) || "Sin acompañantes" },
-      { k: "Piden alimentación", f: (x) => x.comidas.length > 0, det: (x) => x.comidas.join(", ") + (x.dieta ? " · dieta: " + x.dieta : "") },
-      { k: "Aún no saben si comerán", f: (x) => x.alimentacion === "tal_vez" },
-      { k: "Con parqueo", f: (x) => x.parqueo, det: (x) => "Placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + " · " + diasParqueo(x) },
-      { k: "Sin el correo de confirmación", f: (x) => !x.confirmacion_en, det: (x) => x.confirmacion_error || "Sale sola al inscribirse; si no salió, «✉️ Enviar correo»" },
+      { k: "Piden alimentación", f: (x) => x.comidas.length > 0,
+        plata: (l) => conRevisar("Recaudado en alimentación", suma(verificadas(l), "comidas_usd"), suma(porRevisar(l), "comidas_usd")) || "Nada recaudado todavía", det: (x) => x.comidas.join(", ") + (x.dieta ? " · dieta: " + x.dieta : "") },
+      { k: "Aún no saben si comerán", f: (x) => x.alimentacion === "tal_vez", plata: null },
+      { k: "Con parqueo", f: (x) => x.parqueo,
+        plata: (l) => { const v = verificadas(l), r = suma(porRevisar(l), "parqueo_usd");
+          return suma(v, "parqueo_usd") || r ? "Recaudado en parqueo " + R.colones(parqueoCrc(v)) + " (" + R.dinero(suma(v, "parqueo_usd")) + ")" + (r ? " · por revisar " + R.dinero(r) : "") : "Nada recaudado todavía"; }, det: (x) => "Placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + " · " + diasParqueo(x) },
+      { k: "Sin el correo de confirmación", f: (x) => !x.confirmacion_en, plata: null, det: (x) => x.confirmacion_error || "Sale sola al inscribirse; si no salió, «✉️ Enviar correo»" },
       // Pidieron su enlace con el código y el correo: desde el 10/12/2026 se manda a mano («El enlace para corregir»).
-      { k: "Pidieron su enlace", f: (x) => !!x.enlace_pedido_en && (!x.enlace_enviado_en || x.enlace_pedido_en > x.enlace_enviado_en), det: (x) => "Lo pidió " + window.HoraCR.fechaHora(x.enlace_pedido_en) },
+      { k: "Pidieron su enlace", plata: null, f: (x) => !!x.enlace_pedido_en && (!x.enlace_enviado_en || x.enlace_pedido_en > x.enlace_enviado_en), det: (x) => "Lo pidió " + window.HoraCR.fechaHora(x.enlace_pedido_en) },
       { k: "De otro país", f: (x) => !esCR(x), det: (x) => x.pais_residencia },
       { k: "Menores de edad", f: (x) => R.edad(x.nacimiento, R.INICIO) < 18, det: (x) => R.edad(x.nacimiento, R.INICIO) + " años" },
     ];
@@ -208,16 +241,20 @@
         // Los jugadores de un torneo que pagan (los GM, IM y WGM juegan gratis).
         const f = deTorneo(c.torneo);
         const b = casillaPremios(c.k, c.torneo, n((x) => f(x) && !gratis(x)), n(f));
+        // Lo cobrado por las inscripciones de este torneo (de cada pago, la parte de este torneo).
+        const deEste = (l) => red(l.filter(f).reduce((t, x) => t + parteDelTorneo(x, c.torneo), 0));
+        b.append(lineaPlata(conRevisar("Inscripciones cobradas", deEste(verificadas(act)), deEste(porRevisar(act))) || "Nada cobrado todavía", c.k));
         ficha(b, c.k, act.filter(f), (x) => "Elo " + (x.elo_estandar || "—") + (gratis(x) ? " · " + x.titulo + ", juega gratis" : ""));
         caja.append(b); return;
       }
-      if (c.ventana) { caja.append(fichaVentana(c.k, c.sub, c.ventana)); return; }
+      if (c.ventana) { const v = fichaVentana(c.k, c.sub, c.ventana); if (c.plata) v.append(lineaPlata(c.plata(), c.k)); caja.append(v); return; }
       const d = document.createElement("button"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3";
       const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = c.k;
       const b = document.createElement("p"); b.className = "text-xl font-bold text-brand-800 dark:text-white"; b.textContent = c.v !== undefined ? c.v : n(c.f);
       d.append(a, b);
       let lista = act.filter(c.f);
       if (c.sub) { const s = document.createElement("p"); s.className = "text-xs text-brand-600 dark:text-brand-200 mt-1"; s.dataset.sub = c.k; s.textContent = c.sub(lista); d.append(s); }
+      if (c.plata !== null) d.append(lineaPlata(c.plata ? c.plata(lista) : cobradoDe(lista), c.k));
       if (c.orden) lista = lista.slice().sort((p, q) => c.orden(p).localeCompare(c.orden(q), "es"));
       ficha(d, c.k, lista, c.det, c.antes);
       caja.append(d);
@@ -237,9 +274,30 @@
       caja.append(d);
     }
     normas(act, esCR);
+    if (puestos) puestos.iniciar();
     if (window.MetropolitanoBalance) window.MetropolitanoBalance.inscripciones(act);
     marcarHora();
   }
+
+  // La línea de dinero de una ficha, en pequeño, debajo de su cifra (19/12/2026).
+  function lineaPlata(texto, k) {
+    const p = document.createElement("p"); p.className = "text-xs mt-1 opacity-90"; p.dataset.plata = k;
+    p.textContent = texto || "";
+    return p;
+  }
+  /* De lo que pagó una inscripción por sus torneos (el desglose), la parte de un
+     torneo: repartido según el precio de lista de cada uno. */
+  function parteDelTorneo(x, t) {
+    const linea = desglose(x).find((l) => l.resto);
+    if (!linea || !R.TORNEOS[t]) return 0;
+    const clave = x.pago_metodo === "paypal" ? "paypal" : "usd";
+    const total = (x.torneos || []).reduce((s, u) => s + (R.TORNEOS[u] ? R.TORNEOS[u][clave] : 0), 0);
+    return total ? linea.usd * R.TORNEOS[t][clave] / total : 0;
+  }
+  // Cuando cambian los proveedores o la limpieza, las cifras dicen lo nuevo.
+  window.addEventListener("metropolitano-proveedores", () => { if ($("cifras")) cifras(); });
+  // Y cuando llega el tipo de cambio del día: lo invertido en árbitros incluye comidas en colones.
+  window.addEventListener("metropolitano-tipo-cambio", () => { if ($("cifras")) cifras(); });
 
   /* El recargo por inscripción tardía de una inscripción (las reglas, en
      R.recargoTardia): lo que pagó por los torneos sale del desglose, y el IVA,
@@ -276,7 +334,7 @@
     d.addEventListener("click", () => { const v = $(cual + "-ventana"); if (v && !v.open) v.showModal(); });
     return d;
   }
-  ["normas", "delegaciones", "codigos"].forEach((cual) => { const b = $(cual + "-cerrar"); if (b) b.addEventListener("click", () => $(cual + "-ventana").close()); });
+  ["normas", "delegaciones", "codigos", "proveedores", "limpieza"].forEach((cual) => { const b = $(cual + "-cerrar"); if (b) b.addEventListener("click", () => $(cual + "-ventana").close()); });
 
   /* Titulados y normas (pedido del dueño, 9/12/2026: «la cantidad de titulados
      para revisar los requisitos de los torneos, qué normas da cada uno y si se
