@@ -22,6 +22,13 @@
 // hasta MAX_TORNEOS números de torneo. Los números los pone la página
 // (MetropolitanoReglas.TORNEOS[t].chessResults, su única copia).
 //
+// TODAS LAS FILAS: chess-results corta la lista inicial y la clasificación en
+// 150 filas y pide tocar «Mostrar todo» para ver el resto. Cada pedido lleva
+// zeilen=99999 (todas las filas), como pareo-dgt, sala-jugadores y
+// pizarra-torneo: sin él, del jugador 151 en adelante salían como «Falta»
+// aunque ya estuvieran cargados. turdet=YES es por lo mismo: un torneo de más
+// de dos semanas pide tocar «Mostrar detalles».
+//
 // CACHÉ: lo leído se guarda en la memoria de la función FRESCO_MS, para que
 // varias personas con la página abierta no le pidan lo mismo a chess-results.
 //
@@ -78,7 +85,7 @@ async function leer(tnr: number): Promise<Lectura> {
   if (guardada && Date.now() - guardada.al < FRESCO_MS) return guardada.lectura;
   let lectura: Lectura;
   try {
-    const r = await fetch(`https://s3.chess-results.com/tnr${tnr}.aspx?lan=2&art=0&turdet=YES`, {
+    const r = await fetch(`https://s3.chess-results.com/tnr${tnr}.aspx?lan=2&art=0&turdet=YES&zeilen=99999`, {
       headers: { "User-Agent": AGENTE, "Accept-Language": "es" },
       signal: AbortSignal.timeout(12_000),
     });
@@ -107,7 +114,7 @@ async function pagina(tnr: number, art: 1 | 2): Promise<{ html: string | null; e
   if (g && Date.now() - g.al < FRESCO_MS) return g;
   let r: { al: number; html: string | null; error?: string };
   try {
-    const res = await fetch(`https://s3.chess-results.com/tnr${tnr}.aspx?lan=2&art=${art}&turdet=YES`, {
+    const res = await fetch(`https://s3.chess-results.com/tnr${tnr}.aspx?lan=2&art=${art}&turdet=YES&zeilen=99999`, {
       headers: { "User-Agent": AGENTE, "Accept-Language": "es" },
       signal: AbortSignal.timeout(12_000),
     });
