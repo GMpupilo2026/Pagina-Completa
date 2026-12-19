@@ -2488,9 +2488,9 @@ const FILAS_FIDE = [
     {
       // Va en su ventana, que abre la ficha «Títulos y normas» de las cifras (pedido del dueño, 19/12/2026).
       igual("antes de tocar la ficha, las normas no ocupan la página", await a.$eval("#normas", (s) => s.checkVisibility()), false);
-      await a.click('#cifras [data-abre-normas]');
+      await a.click('#cifras [data-abre-ventana="normas"]');
       await a.waitForFunction(() => { const d = document.getElementById("normas-ventana"); return d.open && d.matches(":modal") && d.checkVisibility(); });
-      igual("la ficha dice «Títulos y normas» y la ventana también", [await a.textContent('#cifras [data-abre-normas] p'), await a.textContent("#normas-titulo")], ["Títulos y normas", "Títulos y normas"]);
+      igual("la ficha dice «Títulos y normas» y la ventana también", [await a.textContent('#cifras [data-abre-ventana="normas"] p'), await a.textContent("#normas-titulo")], ["Títulos y normas", "Títulos y normas"]);
       const nt = await a.$$eval("#normas [data-normas-torneo]", (ss) => ss.map((s) => ({ t: s.dataset.normasTorneo, ve: s.checkVisibility(),
         normas: [...s.querySelectorAll("[data-norma]")].map((li) => li.dataset.norma + ":" + li.dataset.estado),
         catC: (s.querySelector('[data-norma="catC"]') || {}).textContent || "", tit: (s.querySelector("[data-titulados]") || {}).textContent })));
@@ -2833,8 +2833,8 @@ const FILAS_FIDE = [
       await a.route("**/rest/v1/arbitros_cr_fide**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify([{ fide_id: 6400004, titulo: "FA" }, { fide_id: 6400005, titulo: "IA" }]) }));
       await a.evaluate(() => localStorage.removeItem("metropolitano-normas-arbitro-v1"));
       await a.reload();
-      await a.waitForSelector('#cifras [data-abre-normas]', { timeout: 15000 });
-      await a.click('#cifras [data-abre-normas]');
+      await a.waitForSelector('#cifras [data-abre-ventana="normas"]', { timeout: 15000 });
+      await a.click('#cifras [data-abre-ventana="normas"]');
       await a.waitForSelector('#normas [data-dar-normas="A"]', { timeout: 15000 });
       const selEn = (t, i) => a.locator('#normas [data-dar-normas="' + t + '"] [data-arbitro="arb' + i + '"] select[id^="norma-"]');
       const selA = (i) => selEn("A", i);

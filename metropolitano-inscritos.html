@@ -50,8 +50,15 @@
                 <section id="normas" class="p-4" aria-labelledby="normas-titulo"></section>
             </dialog>
 
-            <!-- Las delegaciones juntas, con su resumen: js/metropolitano-delegaciones.js. -->
-            <section id="delegaciones" class="mb-6" aria-label="Resumen por delegación"></section>
+            <!-- Las delegaciones juntas, con su resumen: js/metropolitano-delegaciones.js. Va en su
+                 ventana, que abre la ficha «Resumen por delegación» de las cifras (pedido del dueño, 19/12/2026). -->
+            <dialog id="delegaciones-ventana" aria-labelledby="delegaciones-titulo" class="w-[calc(100%-2rem)] max-w-7xl max-h-[85vh] rounded-2xl shadow-2xl p-0 bg-white dark:bg-brand-900 text-brand-800 dark:text-white backdrop:bg-black/50">
+                <div class="flex items-start justify-between gap-3 p-4 border-b border-brand-100 dark:border-brand-800 sticky top-0 z-10 bg-white dark:bg-brand-900">
+                    <h2 id="delegaciones-titulo" class="font-serif text-xl font-bold">Resumen por delegación</h2>
+                    <button type="button" id="delegaciones-cerrar" class="shrink-0 border border-brand-300 dark:border-brand-600 font-semibold px-3 py-1 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Cerrar</button>
+                </div>
+                <section id="delegaciones" class="p-4" aria-labelledby="delegaciones-titulo"></section>
+            </dialog>
 
             <div class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 flex flex-wrap items-end gap-3">
                 <button type="button" id="filtros-boton" aria-expanded="false" aria-controls="filtros-caja" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Filtros <span id="filtros-cuenta" class="font-normal"></span> <span aria-hidden="true">▾</span></button>
