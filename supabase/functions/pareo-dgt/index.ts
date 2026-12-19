@@ -409,7 +409,7 @@ Deno.serve(async (req) => {
   if (rd !== null && !(Number.isInteger(rd) && rd >= 1 && rd <= 99)) return json({ error: "La ronda va de 1 a 99." }, 400);
 
   const base = `${CR_BASE}/tnr${tnr}.aspx?lan=2&turdet=YES`;
-  const urlPareo = base + "&art=2" + (rd ? "&rd=" + rd : "");
+  const urlPareo = base + "&art=2&zeilen=99999" + (rd ? "&rd=" + rd : "");
   const [pareo, lista] = await Promise.all([
     leer(admin, urlPareo, FRESCO_PAREO_MS, leerPareo),
     leer(admin, base + "&art=0&zeilen=99999", FRESCO_LISTA_MS, leerLista),

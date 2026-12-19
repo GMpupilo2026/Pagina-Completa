@@ -2643,6 +2643,17 @@ chess-results para que sea más fácil la actualización».
   (art=0, y art=1 y art=2 de lo público y las escenas) lleva
   `zeilen=99999`, como `pareo-dgt`, `sala-jugadores` y `pizarra-torneo`.
   `verificar-metropolitano-chess-results.js` exige las direcciones exactas.
+  El mismo día se revisó todo lo que lee chess-results y cortaban cinco
+  más: las banderas del Centroamericano (`_compartido/inscritos-fed.ts`
+  pedía `zeilen=0`, que **también corta en 150**: comprobado con la lista
+  del Centroamericano, tnr1494141), la lista y los pareos de
+  `centroamericano-fair-play`, los pareos de `pareo-dgt` y `sala-jugadores`
+  y `_compartido/pareos-publicos.ts`. Desde entonces
+  `verificar-chess-results-filas.js` lee las Edge Functions y
+  `herramientas/` y exige `zeilen=99999` en cada pedido de una lista
+  (no en la ficha de un jugador, art=9, ni en los enlaces que solo se
+  muestran). Los buscadores (`combo_anzahl_zeilen`) piden 250 o 1000
+  resultados a propósito y no cuentan.
 - **Las columnas se leen por el encabezado** (`lista-inicial.ts`, sin Deno al
   cargarse para probarlo con node): cada torneo pone las suyas.
 - **El cruce lo hace la página**, en tres pasadas y sin usar dos veces a nadie

@@ -610,7 +610,7 @@ async function leerTorneos(admin: Admin, torneos: EnlaceSala[]) {
     const base = "https://" + t.host + "/tnr" + t.tnr + ".aspx?lan=2&turdet=YES";
     const [clasif, ronda, cruzado] = await Promise.all([
       leer(admin, base + "&art=1&zeilen=99999", leerClasificacion),
-      leer(admin, base + "&art=2", leerRonda),
+      leer(admin, base + "&art=2&zeilen=99999", leerRonda),
       leer(admin, base + "&art=5&zeilen=99999", leerCruzado),
     ]);
     if (!clasif) return { tnr: t.tnr, url: base + "&art=1", error: "No se pudo leer chess-results ahora mismo." } as Record<string, unknown> & { tnr: string };

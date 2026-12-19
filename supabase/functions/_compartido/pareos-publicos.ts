@@ -51,7 +51,7 @@ export function leerPareos(html: string): Pareo[] {
 // Pide la página de una ronda y la lee. Lanza un Error si chess-results no contesta bien.
 export async function pareosPublicos(tnr: string, ronda: number, ms = 8000): Promise<Pareo[]> {
   if (!/^\d{1,8}$/.test(tnr) || !Number.isInteger(ronda) || ronda < 1 || ronda > 99) throw new Error("Torneo o ronda no válidos.");
-  const r = await fetch("https://s3.chess-results.com/tnr" + tnr + ".aspx?lan=2&art=2&rd=" + ronda + "&SNode=S0", {
+  const r = await fetch("https://s3.chess-results.com/tnr" + tnr + ".aspx?lan=2&art=2&rd=" + ronda + "&SNode=S0&zeilen=99999", {
     headers: { "User-Agent": "AjedrezIntegral-MisPareos/1.0" }, signal: AbortSignal.timeout(ms),
   });
   if (!r.ok) throw new Error("chess-results contestó " + r.status + ".");
