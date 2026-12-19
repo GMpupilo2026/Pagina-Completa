@@ -12,7 +12,10 @@
  * Lo que la página escribe queda en window.__escrituras, y
  * window.__quitarAdmin() le quita el permiso a la cuenta a mitad de camino.
  *
- *   dobleSalas({ salas, admin, falla, oficial })  → el texto del script
+ *   dobleSalas({ salas, admin, licencia, falla, oficial })  → el texto del script
+ *     licencia: una cuenta que NO administra pero tiene la licencia de las
+ *       herramientas de arbitraje (tengo_herramienta da true; soy_admin,
+ *       false), como quien usa Pareo para DGT sin administrar.
  *     falla: true hace que leer salas_torneo dé error.
  *     quiniela: { rondas, participantes } — la Edge Function quiniela, con
  *       las mismas reglas y mensajes que la base (quiniela_unirse,
@@ -33,7 +36,9 @@ function dobleSalas(opciones) {
 (function () {
   let ADMIN = ${JSON.stringify(!!o.admin)};
   const FALLA = ${JSON.stringify(!!o.falla)};
-  const USUARIO = ADMIN ? { id: "u-admin", is_admin: true, full_name: "Quien Administra", email: "admin@x.cr", role: "profesor" } : null;
+  const LICENCIA = ${JSON.stringify(!!o.licencia)};
+  const USUARIO = ADMIN ? { id: "u-admin", is_admin: true, full_name: "Quien Administra", email: "admin@x.cr", role: "profesor" }
+    : LICENCIA ? { id: "u-arbitro", is_admin: false, full_name: "Quien Arbitra", email: "arbitro@x.cr", role: "profesor" } : null;
   let salas = ${JSON.stringify(o.salas || [])};
   const OFICIAL = ${JSON.stringify(o.oficial || {})};
   const Q = ${JSON.stringify(o.quiniela || null)};
@@ -177,6 +182,8 @@ function dobleSalas(opciones) {
 
   function resolver(q) {
     if (q.tabla === "sala_anuncios" || /^rpc:sala_anuncio_/.test(q.tabla)) return resolverAnuncios(q);
+    if (q.tabla === "rpc:soy_admin") return { data: ADMIN, error: null };
+    if (q.tabla === "rpc:tengo_herramienta") return { data: ADMIN || LICENCIA, error: null };
     if (q.tabla === "rpc:quiniela_tabla") {
       // SECURITY INVOKER con RLS de solo admin: sin admin, vacía.
       return { data: ADMIN && Q ? tablaQuiniela() : [], error: null };

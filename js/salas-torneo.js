@@ -14,6 +14,10 @@
  *   SalasTorneo.ficha(sala)         → el <li> de la ficha (DOM, sin innerHTML)
  *   SalasTorneo.idDeLichess(texto)  → el id de 8 letras de una dirección de
  *                                     Lichess, y si es de torneo o de ronda
+ *   SalasTorneo.claveDe(texto)      → la dirección de una sala sacada de un
+ *                                     nombre (sin tildes, con guiones, 40 letras
+ *                                     como mucho, lo que pide la base); con
+ *                                     { final: true }, se guarda el final
  */
 (function () {
   "use strict";
@@ -269,7 +273,19 @@
     li.appendChild(estado);
   }
 
-  window.SalasTorneo = { listar, porClave, ficha, idDeLichess };
+  // La usan el editor de administración y Pareo para DGT (que crea la sala
+  // sola al crear la transmisión): una sola copia. Con { final: true }, si no
+  // cabe, se guarda el final y no el principio: los torneos de un festival
+  // empiezan todos igual y se distinguen por la categoría, al final.
+  function claveDe(texto, opciones) {
+    const todo = String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    if (todo.length <= 40) return todo;
+    if (opciones && opciones.final) return todo.slice(-40).replace(/^[^-]*-/, "");
+    return todo.slice(0, 40).replace(/-+$/, "");
+  }
+
+  window.SalasTorneo = { listar, porClave, ficha, idDeLichess, claveDe };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

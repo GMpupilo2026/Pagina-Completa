@@ -12,7 +12,9 @@
    - si hay un token de Lichess, crea el torneo de la transmisión (uno por
      torneo de chess-results) y cada ronda, y le empuja el mismo PGN para
      que el pareo se vea antes de la primera jugada. Las jugadas las sube
-     Lichess Broadcaster desde la carpeta de LiveChess.
+     Lichess Broadcaster desde la carpeta de LiveChess;
+   - si quien la usa administra, publica cada torneo en «Torneos» de la
+     página, con su sala de cine (js/pareo-dgt-sala.js).
 
    Lo que ya se hizo con cada torneo (qué rondas tienen archivo, sus ids en
    Lichess) queda en localStorage de esta computadora: al recargar no se
@@ -260,7 +262,25 @@
         guardar();
         pintarTorneos();
         anotar("«" + t.nombre + "»: torneo creado en Lichess.", { enlaces: [{ href: r.tour.url, texto: "Verlo en Lichess" }] });
+        salaEnTorneos(t);
         return t.lichess.id;
+    }
+
+    // La sala del torneo en «Torneos» de la página (js/pareo-dgt-sala.js: solo
+    // quien administra, con la casilla marcada y la transmisión pública). Nunca
+    // frena a Lichess: si falla, se anota y se crea a mano.
+    async function salaEnTorneos(t) {
+        if (!window.PareoDGTSala) return;
+        try {
+            const s = await PareoDGTSala.publicar(t, estado.visibilidad);
+            if (!s) return;
+            t.sala = { clave: s.clave };
+            guardar();
+            anotar("«" + t.nombre + "»: " + (s.yaEstaba ? "ya tenía su sala en Torneos de la página." : "publicado en Torneos de la página, con su sala de cine."),
+                { enlaces: [{ href: "transmision.html?torneo=" + encodeURIComponent(s.clave), texto: "Ver la sala" }] });
+        } catch (e) {
+            anotar("«" + t.nombre + "»: no se pudo publicar su sala en Torneos (" + e.message + "). Créala a mano en Administración, Torneos.", { error: true });
+        }
     }
 
     // La copia privada y sin atraso para los árbitros (si está marcada): el mismo torneo, otra vez, privado. Se crea
@@ -346,7 +366,7 @@
         $("btn-crear-torneos").disabled = true;
         for (const t of estado.torneos) {
             try {
-                if (t.lichess && t.lichess.id) { anotar("«" + t.nombre + "» ya estaba en Lichess.", { enlaces: [{ href: t.lichess.url, texto: "Verlo en Lichess" }] }); continue; }
+                if (t.lichess && t.lichess.id) { anotar("«" + t.nombre + "» ya estaba en Lichess.", { enlaces: [{ href: t.lichess.url, texto: "Verlo en Lichess" }] }); await salaEnTorneos(t); continue; }
                 await torneoLichess(t);
             } catch (e) {
                 anotar("«" + t.nombre + "»: no se pudo crear en Lichess. " + e.message + ".", { error: true });
