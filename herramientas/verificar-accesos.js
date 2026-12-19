@@ -492,6 +492,53 @@ async function pruebaControl(browser) {
     await page.close();
   }
   {
+    /* Quien no ve: la franja nacía como región viva ya llena y el lector no
+       la leía; los alumnos ciegos de ADAES no se enteraban de que se les
+       acabó el plan. Con la cuenta ciega el foco va al título del aviso. */
+    const cfg = base({ vigente: false, motivo: "vencido", exigido: true, hasta: "2027-02-15", paquete: "ADAES 2026" });
+    cfg.tablas.vision_personas = [{ persona_id: ALUMNA.id, vision: "ciego" }];
+    const { page } = await abrir(browser, "clases.html", cfg);
+    await page.waitForTimeout(900);
+    const foco = await page.evaluate(() => {
+      const e = document.activeElement;
+      return { id: e && e.id, tag: e && e.tagName, texto: e && e.textContent, ciego: document.documentElement.classList.contains("modo-ciego") };
+    });
+    igual("con la cuenta ciega, el panel es el adaptado", foco.ciego, true);
+    igual("y el foco va al título del aviso de acceso", [foco.tag, foco.id], ["H2", "acceso-franja-titulo"]);
+    cierto("que dice entero que el acceso venció", (foco.texto || "").includes("venció el 15 de febrero de 2027"), foco.texto);
+    igual("la franja es una sección nombrada por ese título (se llega con la H)",
+      await page.evaluate(() => { const f = document.getElementById("acceso-franja"); return f && f.tagName + "|" + f.getAttribute("aria-labelledby"); }),
+      "SECTION|acceso-franja-titulo");
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForTimeout(900);
+    igual("un acceso vencido se lee cada vez que vuelve al panel",
+      await page.evaluate(() => document.activeElement && document.activeElement.id), "acceso-franja-titulo");
+    await page.close();
+  }
+  {
+    // «Vence pronto», con la cuenta ciega: una vez al día, no cada vez.
+    const cfg = base({ vigente: true, motivo: "paquete", exigido: true, hasta: "2027-02-15", dias: 3, paquete: "ADAES 2026" });
+    cfg.tablas.vision_personas = [{ persona_id: ALUMNA.id, vision: "ciego" }];
+    const { page } = await abrir(browser, "clases.html", cfg);
+    await page.waitForTimeout(900);
+    igual("con la cuenta ciega, el «vence pronto» se lee al abrir el panel",
+      await page.evaluate(() => document.activeElement && document.activeElement.id), "acceso-franja-titulo");
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForTimeout(900);
+    const otraVez = await page.evaluate(() => ({ foco: document.activeElement && document.activeElement.id, franja: !!document.getElementById("acceso-franja") }));
+    igual("y al volver el mismo día la franja sigue, pero no le quita el foco otra vez", [otraVez.franja, otraVez.foco === "acceso-franja-titulo"], [true, false]);
+    await page.close();
+  }
+  {
+    // Sin la cuenta ciega, la franja no mueve el foco.
+    const cfg = base({ vigente: false, motivo: "vencido", exigido: true, hasta: "2027-02-15", paquete: "ADAES 2026" });
+    const { page } = await abrir(browser, "clases.html", cfg);
+    await page.waitForTimeout(900);
+    const r = await page.evaluate(() => ({ franja: !!document.getElementById("acceso-franja"), foco: document.activeElement && document.activeElement.id }));
+    igual("sin la cuenta ciega se pinta la franja y el foco no se mueve", [r.franja, r.foco === "acceso-franja-titulo"], [true, false]);
+    await page.close();
+  }
+  {
     // Otro paquete (aunque sea de San José, como la extensión) no lo ve.
     const cfg = base({ vigente: true, motivo: "paquete", exigido: true, hasta: "2099-01-01", dias: 3, paquete: "CCDR San José 2026 · extensión" });
     cfg.rpc.mi_whatsapp_de_contacto = "50683092291";

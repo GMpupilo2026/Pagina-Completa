@@ -1084,6 +1084,32 @@ WhatsApp escribir.
   caída no pueden dejar fuera a todos los que sí pagaron.
 - **La pantalla es solo la cara: el candado está en la base** (ver abajo).
 
+### El aviso del acceso, en el panel adaptado
+
+El 19/12/2026 el dueño pidió que a los alumnos ciegos de ADAES «se les lea el
+aviso» cuando se les acaba el plan. La franja del panel nacía con
+`role="status"` y el texto ya puesto, y **un lector de pantalla no lee una
+región viva que nace llena**: quien no ve se enteraba cuando una página ya no
+le dejaba hacer nada. Fuera del panel no pasaba (al tapar, el foco va al
+`<h1>` del aviso).
+
+- **La franja es una `<section>` nombrada por su título**, un `<h2>` con el
+  aviso entero («Tu acceso a la Academia venció el…»), así que se llega con la
+  H. Vale para todos; a la vista es la misma franja.
+- **Con la cuenta ciega (`modo-ciego`), el foco va a ese título al abrir el
+  panel**, y el lector lo lee entero; debajo están el costo y el WhatsApp. Lo
+  mismo la tarjeta del usuario apagado por cobro.
+- **Un acceso que ya no está activo se lee cada vez; el «vence pronto», una
+  vez al día por aviso** (`acceso_aviso_leido_v1` en localStorage, con el día
+  de Costa Rica y el texto): si no, durante la semana de aviso le quitaría el
+  foco cada vez que vuelve al panel.
+- **Si la marca de la base llega después** (un aparato sin la marca guardada),
+  se espera a `vision:cambio` de `js/vision-cuenta.js`.
+- Sin la cuenta ciega la franja no mueve el foco. Lo mide
+  `verificar-accesos.js` (cuenta ciega con el acceso vencido, con «vence
+  pronto» y al volver el mismo día, y sin la cuenta ciega); quitando el
+  `focus()` saltan 4 comprobaciones.
+
 ### Crear la cuenta no da acceso: la pantalla lo avisa
 
 **Ninguna de las puertas de alta suma al alumno a un paquete** (`create-student`,

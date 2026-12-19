@@ -207,23 +207,62 @@
     return p;
   }
 
+  /* Quien no ve tiene que ENTERARSE del aviso del panel. La franja llegaba
+     con `role="status"` y el texto ya puesto, y los lectores de pantalla no
+     leen una región viva que nace llena: los alumnos ciegos de ADAES se
+     enteraban de que se les acabó el plan cuando una página ya no les
+     dejaba hacer nada. Ahora el aviso es un título (se llega con la H) y,
+     con la cuenta ciega (`modo-ciego`, js/vision-cuenta.js), el foco va a
+     ese título al abrir el panel: el lector lo lee entero, y debajo están
+     el costo y el WhatsApp. Un acceso que ya no está activo se dice cada
+     vez; el «vence pronto» una vez al día por aviso, para no quitarle el
+     foco cada vez que vuelve al panel durante la semana. Si la marca de la
+     base llega después (sin nada guardado en el aparato), se espera a
+     `vision:cambio`. Ver «El aviso del acceso, en el panel adaptado» en
+     docs/decisiones/cobros-acceso-y-tienda.md. */
+  const CLAVE_LEIDO = "acceso_aviso_leido_v1";
+  function esCiego() { return document.documentElement.classList.contains("modo-ciego"); }
+  function leerAQuienNoVe(titulo, siempre) {
+    const llevar = () => {
+      if (!document.contains(titulo)) return;
+      if (!siempre) {
+        const marca = hoyCR() + "|" + titulo.textContent;
+        try {
+          if (localStorage.getItem(CLAVE_LEIDO) === marca) return;
+          localStorage.setItem(CLAVE_LEIDO, marca);
+        } catch (e) { /* sin localStorage: se lee igual */ }
+      }
+      titulo.tabIndex = -1;
+      titulo.focus();
+    };
+    if (esCiego()) { llevar(); return; }
+    const alCambiar = (e) => {
+      if (!e || !e.detail || e.detail.vision !== "ciego") return;
+      document.removeEventListener("vision:cambio", alCambiar);
+      llevar();
+    };
+    document.addEventListener("vision:cambio", alCambiar);
+  }
+
   function franja(texto, wa, urgente, modo) {
     const main = document.getElementById("main-content") || document.querySelector("main");
     if (!main) return;
-    const div = document.createElement("div");
+    const div = document.createElement("section");
     div.id = "acceso-franja";
-    div.setAttribute("role", "status");
     div.className = "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6";
     const caja = document.createElement("div");
     caja.className = urgente
       ? "rounded-2xl border-2 border-red-300 dark:border-red-700 bg-red-50 dark:bg-brand-900 p-4 text-brand-800 dark:text-brand-100"
       : "rounded-2xl border-2 border-accent-500 bg-accent-50 dark:bg-brand-900 p-4 text-brand-800 dark:text-brand-100";
-    const p = document.createElement("p");
-    p.className = "font-semibold";
-    p.textContent = texto;
-    caja.append(p, contacto(wa, modo));
+    const h = document.createElement("h2");
+    h.id = "acceso-franja-titulo";
+    h.className = "font-semibold text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 rounded";
+    h.textContent = texto;
+    div.setAttribute("aria-labelledby", h.id);
+    caja.append(h, contacto(wa, modo));
     div.append(caja);
     main.prepend(div);
+    leerAQuienNoVe(h, urgente);
   }
 
   function modoDe(a) {
@@ -472,9 +511,10 @@
     const div = document.createElement("div");
     div.id = "acceso-franja";
     div.className = "px-4 pt-6";
-    const { caja } = tarjetaApagado(sb, a, wa, true);
+    const { caja, h } = tarjetaApagado(sb, a, wa, true);
     div.append(caja);
     main.prepend(div);
+    leerAQuienNoVe(h, true);
   }
 
   function taparPorCobro(sb, a, wa) {
