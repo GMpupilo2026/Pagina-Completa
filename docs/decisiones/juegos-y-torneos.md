@@ -2789,6 +2789,23 @@ El motor es `Variantes.Volcanes` (`js/variantes-engines.js`), hijo de
   ese rey queda indefenso: también pierde. Sin esta regla, chess.js quedaba
   en una posición donde el bando que mueve puede «capturar» al rey. Si la
   erupción deja en jaque al que mueve, es un jaque normal.
+- **Si la lava que tapaba a un rey se enfría justo después de la jugada de su
+  bando, ese bando pierde** (`motivo: "lava"`, y la pantalla dice «La lava se
+  enfrió y dejó al rey sin protección»). Es la misma regla de la erupción que
+  lo destapa: estaba anunciado, el tablero dice cuánto le falta a la lava. La
+  regla no estaba, y quedaba una posición en la que el rival podía tomar al
+  rey (en 7 de 75 partidas al azar). Al rehacer las jugadas antes de guardar,
+  `jugarRapida()` probaba también esa captura, y sin rey chess.js busca el
+  enroque desde una casilla que no existe («Cannot read properties of
+  undefined (reading 'type')»): la jugada se veía en la pantalla propia y no
+  llegaba nunca a la base. Salió en el CI (19/12/2026) y parecía cosa de la
+  mala red, pero no lo era. Una partida que ya había quedado así se puede
+  terminar: tomar al rey la gana. Lo prueban `verificar-misiones-secretas.js`
+  y `verificar-juegos-nuevos.js` con la posición del CI.
+- **Si el motor se cae al rehacer la jugada propia**, `js/sala-juego.js` la da
+  por no guardada y se vuelve a leer la sala, en todas las modalidades; el
+  error se lanza aparte para que se siga viendo. Antes la página quedaba
+  «guardando» para siempre y no volvía a cargar el tablero.
 - **La captura al paso nunca queda anotada en una casilla con lava.** Un
   avance de dos que cruza un volcán que hace erupción en esa misma jugada
   (d7-d5 con volcán en d6) deja a chess.js anotando la captura al paso en d6;

@@ -444,6 +444,8 @@
        · Si la erupción deja atacado al rey de quien acaba de mover (le quita
          la pieza que lo tapaba), ese rey queda indefenso: pierde. Es como
          dejar el rey en jaque, y estaba anunciado.
+       · Lo mismo si la LAVA que lo tapaba se enfría justo después de su
+         jugada: también estaba anunciado (motivo "lava").
        · Después de la erupción, cada casilla queda con LAVA 2 o 4 medias
          jugadas (uno o dos turnos de cada uno, sorteado): ninguna pieza puede
          ir ahí mientras tanto, y la lava TAPA EL PASO como si fuera una
@@ -628,6 +630,13 @@
       if (lava) lava.casillas.forEach((s) => { const x = sombra.get(s); if (x && x.type === "p" && x.color === mv.color) sombra.remove(s); });
       this.game.load(sombra.fen());
       let san = Ciegas.sanEs(mv.san).replace(/[+#]$/, ""), gameOver = false, result = null, erupcion = null, motivo = null;
+      /* Tomar al rey solo se puede en una partida que quedó así antes de la
+         regla de la lava que se enfría (abajo): ahí termina. Seguir calculando
+         no se puede: sin rey, chess.js busca el enroque desde una casilla que
+         no existe y se cae («undefined.type»). */
+      if (mv.captured === "k") {
+        return { san: san + "#", gameOver: true, result: mv.color === "w" ? "white" : "black", captura: true, erupcion, motivo: "lava" };
+      }
       const grupo = this.erupcionEn(this.jugadas());
       if (grupo) {
         const casillas = grupo.map((c) => ({ casilla: c, pieza: this.game.get(c) || null }));
@@ -646,6 +655,10 @@
           this._arreglar();
           if (this._reyAtacado(mv.color)) { gameOver = true; result = mv.color === "w" ? "black" : "white"; erupcion.rey = "expuesto"; }
         }
+      }
+      // La lava que tapaba al rey de quien movió se enfrió con esta jugada.
+      if (!gameOver && lava && !this.lavaActiva() && this._reyAtacado(mv.color)) {
+        gameOver = true; result = mv.color === "w" ? "black" : "white"; motivo = "lava";
       }
       if (!gameOver) {
         /* Mate, ahogado y tablas se arman a mano: in_draw() reproduce la
