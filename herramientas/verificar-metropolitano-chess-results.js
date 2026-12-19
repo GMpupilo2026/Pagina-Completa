@@ -67,7 +67,7 @@ cierto("nunca usa la clave de servicio", !/SERVICE_ROLE/.test(fn));
 cierto("con cuenta, metropolitano_pareo_enlace_estado (equipo o administración)", /rpc\("metropolitano_pareo_enlace_estado"\)/.test(fn));
 cierto("con el enlace, metropolitano_pareo_lista_enlace con el token, y ok:true", /rpc\("metropolitano_pareo_lista_enlace", \{ p_token: token \}\)/.test(fn) && /\.ok !== true/.test(fn));
 const urls = fn.match(/https:\/\/[^\s"'`]+/g) || [];
-igual("solo pide a chess-results.com: art=0 (la lista) y, para el público, art=1 o art=2", urls, ["https://s3.chess-results.com/tnr${tnr}.aspx?lan=2&art=0&turdet=YES", "https://s3.chess-results.com/tnr${tnr}.aspx?lan=2&art=${art}&turdet=YES"]);
+igual("solo pide a chess-results.com: art=0 (la lista) y, para el público, art=1 o art=2, siempre con todas las filas (zeilen=99999: si no, corta en 150)", urls, ["https://s3.chess-results.com/tnr${tnr}.aspx?lan=2&art=0&turdet=YES&zeilen=99999", "https://s3.chess-results.com/tnr${tnr}.aspx?lan=2&art=${art}&turdet=YES&zeilen=99999"]);
 cierto("y art solo puede ser 1 (clasificación) o 2 (pareos)", /art: 1 \| 2/.test(fn) && /pagina\(tnr, 1\)/.test(fn) && /pagina\(tnr, 2\)/.test(fn));
 cierto("con un tope de torneos y solo números", /MAX_TORNEOS = \d+/.test(fn) && /Number\.isInteger\(t\)/.test(fn));
 const anotada = leer("supabase", "esquema", "funciones-desplegadas.txt").split("\n").find((l) => /^metropolitano-chess-results\s/.test(l));

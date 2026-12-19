@@ -2635,6 +2635,14 @@ chess-results para que sea más fácil la actualización».
   `metropolitano_pareo_lista_enlace(token)`. Solo pide art=0 de
   chess-results.com, de hasta 8 números, y guarda lo leído un minuto en su
   memoria. No hizo falta migración.
+- **Todas las filas, no las primeras 150** (lo notó el dueño, 19/12/2026):
+  chess-results muestra 150 filas y pide tocar «Mostrar todo» para el resto.
+  La función pedía la página sin `zeilen`, así que del jugador 151 en
+  adelante salían como «Falta» aunque ya estuvieran cargados, y no aparecían
+  en «En chess-results pero no en nuestro sistema». Ahora cada pedido
+  (art=0, y art=1 y art=2 de lo público y las escenas) lleva
+  `zeilen=99999`, como `pareo-dgt`, `sala-jugadores` y `pizarra-torneo`.
+  `verificar-metropolitano-chess-results.js` exige las direcciones exactas.
 - **Las columnas se leen por el encabezado** (`lista-inicial.ts`, sin Deno al
   cargarse para probarlo con node): cada torneo pone las suyas.
 - **El cruce lo hace la página**, en tres pasadas y sin usar dos veces a nadie
