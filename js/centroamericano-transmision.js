@@ -33,6 +33,7 @@
     const VENCE_DIAS = 10;                           // un QR de encargado dura 10 días (lo que dura un evento), como el de Fair Play
     const VENCE_PRACTICA_DIAS = 30;                  // el de práctica se da semanas antes del evento
     const MARGEN_RELOJ = 20;                         // s: lo que el reloj puede no cuadrar con lo registrado
+    const NO_REGISTRADA_S = 15;                      // s: el reloj que corre para quien ya jugó, desde cuándo es una jugada perdida
     const DETENIDO_S = 60, DETENIDO_URGENTE_S = 300; // el reloj detenido: a mirar al minuto, urgente a los 5
     const QUIETO_S = 25 * 60;                        // nadie mueve en 25 min
     const VIEJA_MS = 10 * 3600 * 1000;               // la primera jugada de hace más de 10 h: es de otra partida
@@ -219,7 +220,12 @@
             const reg = a.relojes.filter((x) => x.color === quienJugo && x.reloj != null).pop();
             const ahoraQuien = quienJugo === "blancas" ? r.blancas : r.negras;
             // `corre` dice de quién es el reloj que corre (LiveChess: run true = blancas, false = negras, null = detenido).
-            if (r.corre && r.corre === quienJugo && (ultimaMs == null || !r.hora || r.hora >= ultimaMs - 2000)) poner("reloj_no_coincide", "urgente", "El reloj corre para las " + quienJugo + ", pero en el tablero ellas ya jugaron y le toca a las " + turnoMov + ": se hizo una jugada que el tablero no registró (una pieza mal puesta o fuera de su casilla). Hay que acomodar el tablero como está la partida.", n + "c");
+            // Solo si sigue así NO_REGISTRADA_S: jugando rápido, el reloj se aprieta antes de que el tablero lea la jugada
+            // (y la lectura llega cada 10 s), y eso no es una jugada perdida. Lo que lleva corriendo ese reloj desde su
+            // jugada: lo que bajó desde lo registrado, más lo que pasó desde la lectura.
+            const corridoQuien = (reg && Number.isFinite(ahoraQuien) ? Math.max(0, reg.reloj - ahoraQuien) : 0) + (desde || 0);
+            if (r.corre && r.corre === quienJugo && corridoQuien < NO_REGISTRADA_S) { /* todavía puede llegar la jugada */ }
+            else if (r.corre && r.corre === quienJugo && (ultimaMs == null || !r.hora || r.hora >= ultimaMs - 2000)) poner("reloj_no_coincide", "urgente", "El reloj corre para las " + quienJugo + ", pero en el tablero ellas ya jugaron y le toca a las " + turnoMov + ": se hizo una jugada que el tablero no registró (una pieza mal puesta o fuera de su casilla). Hay que acomodar el tablero como está la partida.", n + "c");
             else if (reg && Number.isFinite(ahoraQuien) && (ultimaMs == null || !r.hora || r.hora >= ultimaMs - 2000)) {
                 if (ahoraQuien < reg.reloj - MARGEN_RELOJ) poner("reloj_no_coincide", "urgente", "El reloj de las " + quienJugo + " está corriendo (" + V.hms(ahoraQuien) + "), pero el tablero sigue esperando la jugada de las " + turnoMov + ": se hizo una jugada que el tablero no registró (una pieza mal puesta o fuera de su casilla). Hay que acomodar el tablero como está la partida.", n);
                 else if (ahoraQuien > reg.reloj + MARGEN_RELOJ + (rit.inc || 0)) poner("reloj_no_coincide", "revisar", "El reloj de las " + quienJugo + " marca " + V.hms(ahoraQuien) + " y con su última jugada marcaba " + V.hms(reg.reloj) + ": se le cambió el tiempo (una sanción, una corrección) o el reloj se reconfiguró. Confírmalo con el árbitro de la mesa.", n);

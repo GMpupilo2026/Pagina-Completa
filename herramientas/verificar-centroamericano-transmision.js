@@ -80,7 +80,10 @@ detenido.partida.reloj.hora = AHORA - 30 * 1000;
 ok("el reloj detenido hace 30 s (una pausa corta): no avisa", !tipos(detenido).includes("reloj_detenido"));
 // La jugada que el tablero no registró: el reloj corre para quien, según el tablero, ya jugó.
 const noRegistrada = tablero(pN); noRegistrada.partida.reloj = Object.assign({}, noRegistrada.partida.reloj, { corre: "negras", hora: pN.ultima + 1000 });
-ok("el reloj corre para quien ya jugó (el tablero no registró la jugada): urgente", tipos(noRegistrada).includes("reloj_no_coincide"));
+ok("jugando rápido: el reloj apretado hace 4 s y la jugada todavía no llega del tablero: no avisa", !tipos(noRegistrada, null, pN.ultima + 5000).includes("reloj_no_coincide"));
+ok("el reloj corre para quien ya jugó hace 20 s (el tablero no registró la jugada): urgente", TX.avisos(noRegistrada, Object.assign({}, CAT, { tableros: [noRegistrada] }), pN.ultima + 21000).some((x) => x.tipo === "reloj_no_coincide" && x.nivel === "urgente"));
+const noRegBaja = tablero(pN); noRegBaja.partida.reloj = Object.assign({}, noRegBaja.partida.reloj, { negras: pN.relojes.b - 18, corre: "negras", hora: pN.ultima + 18000 });
+ok("el reloj de quien ya jugó bajó 18 s desde su jugada (lectura recién llegada): urgente", tipos(noRegBaja, null, pN.ultima + 18500).includes("reloj_no_coincide"));
 // El reloj que no suma el incremento.
 const pSin = partida(NORMAL, { inc: 0 });
 ok("el reloj que no suma los 30 s: mal configurado", tipos(tablero(pSin)).includes("reloj_config"));

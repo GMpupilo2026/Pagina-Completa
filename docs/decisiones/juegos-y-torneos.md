@@ -13245,7 +13245,9 @@ cambiar los nombres de un tablero si la organización mueve a un jugador de mesa
   tablet). En rojo («Ir ya»): la categoría que no transmite o sin el pareo de la ronda en LiveChess, el tablero que dejó
   de transmitir con la partida en curso, una jugada imposible (chess.js no la acepta: pieza mal puesta, el tablero leyó
   mal), jugadas de hace más de 10 h (el tablero no se reinició entre rondas: pasó de verdad el 4/11), el reloj que no
-  llega, detenido más de 5 min, que corre para quien ya jugó según el tablero (**una jugada que el tablero no registró**)
+  llega, detenido más de 5 min, que corre para quien ya jugó según el tablero (**una jugada que el tablero no registró**; solo si
+  lleva así **15 s**: jugando rápido el reloj se aprieta antes de que el tablero lea la jugada, y avisaba sin que pasara
+  nada, lo vio el dueño el 19/12 en Jaque en Pijamas II)
   o cuyo tiempo bajó sin jugada, el que no suma el incremento (la mediana de lo que suma por jugada, con 3 o más) o
   empezó con más de lo que da el ritmo (el ritmo sale de `tournament.json` de LiveChess, también escrito en palabras:
   «Noventa (90) minutos…»), la bandera, la quíntuple y las 75 jugadas, ahogado y posición muerta, otros jugadores o
