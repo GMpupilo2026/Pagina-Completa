@@ -314,8 +314,13 @@ async function pruebaPagina(browser) {
   igual("el toque de otro torneo no hace nada", leidas() - antes, 1);
   antes = leidas();
   await page.clock.runFor(61000);
-  await page.waitForFunction(() => true);
-  ok(pedidos.filter((x) => x.id && x.id.startsWith("eq.")).length > antes, "al minuto vuelve a pedir el torneo abierto");
+  // El pedido de red sale después de que el reloj falso dispara el minuto y
+  // tarda un rato real: se espera a que llegue (hasta 5 s), no se mira en el
+  // acto. Mirando en el acto, con la máquina del CI cargada falló una vez
+  // (19/12/2026, PR #1814) sin que la página hiciera nada mal.
+  const pidioAlMinuto = () => pedidos.filter((x) => x.id && x.id.startsWith("eq.")).length > antes;
+  for (let i = 0; i < 50 && !pidioAlMinuto(); i++) await new Promise((r) => setTimeout(r, 100));
+  ok(pidioAlMinuto(), "al minuto vuelve a pedir el torneo abierto");
   ok(pedidos.every((x) => !/(^|,)\*($|,)|clave/.test(x.select)), "nunca pide «*» ni la clave", JSON.stringify(pedidos.map((x) => x.select)));
   await page.goto(BASE + "/torneos-pareo.html#t=99999999-9999-4999-8999-999999999999", { waitUntil: "networkidle" });
   await page.waitForFunction(() => /ya no está publicado/.test(document.getElementById("tp-contenido").textContent));

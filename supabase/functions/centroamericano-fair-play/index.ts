@@ -334,7 +334,7 @@ async function actualizar(servicio: any, rpc: Rpc) {
       const deEsa = (hechas ?? []).filter((h: { ronda: number }) => h.ronda === n);
       if (n < r.ronda && deEsa.length && deEsa.every((h: { resultado: string }) => h.resultado)) continue;
       try {
-        const html = await pedir("https://s3.chess-results.com/tnr" + r.tnr + ".aspx?lan=2&art=2&rd=" + n + "&SNode=S0") as string;
+        const html = await pedir("https://s3.chess-results.com/tnr" + r.tnr + ".aspx?lan=2&art=2&rd=" + n + "&SNode=S0&zeilen=99999") as string;
         const filas = leerPareos(html).map((p) => ({ tnr: r.tnr, ronda: n, ...p, leida: new Date().toISOString() }));
         if (filas.length) {
           const { error } = await servicio.from("centroamericano_fp_partidas").upsert(filas, { onConflict: "tnr,ronda,mesa" });
@@ -365,7 +365,7 @@ async function leerFide(servicio: any, tnrs: string[], errores: string[]) {
   let listas = 0;
   for (const tnr of tnrs.filter((t) => Date.now() - (ultima.get(t) ?? 0) > LISTA_CADA_MS).slice(0, 3)) {
     try {
-      const filas = leerFideIds(await pedir("https://s3.chess-results.com/tnr" + tnr + ".aspx?lan=2&art=0&SNode=S0") as string);
+      const filas = leerFideIds(await pedir("https://s3.chess-results.com/tnr" + tnr + ".aspx?lan=2&art=0&SNode=S0&zeilen=99999") as string);
       const unicas = new Map(filas.map((f) => [claveDe(f.nombre), f]));
       if (!unicas.size) continue;   // la página cambió o no tiene ID FIDE: no se borra lo que había
       const { error } = await servicio.from("centroamericano_fp_fide").upsert([...unicas].map(([clave, f]) => ({ tnr, clave: clave.slice(0, 120), nombre: f.nombre.slice(0, 120), fide_id: f.fide, leido: new Date().toISOString() })), { onConflict: "tnr,clave" });

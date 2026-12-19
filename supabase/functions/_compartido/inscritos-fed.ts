@@ -65,7 +65,7 @@ export function fedsDe(tnr: string, esperaMs = 6000): Promise<Map<string, string
   if (ya) return ya;
   const p = (async () => {
     try {
-      const r = await fetch("https://s3.chess-results.com/tnr" + tnr + ".aspx?lan=2&art=0&zeilen=0", { headers: { "User-Agent": "Mozilla/5.0 (compatible; AjedrezIntegral)" }, signal: AbortSignal.timeout(esperaMs) });
+      const r = await fetch("https://s3.chess-results.com/tnr" + tnr + ".aspx?lan=2&art=0&zeilen=99999", { headers: { "User-Agent": "Mozilla/5.0 (compatible; AjedrezIntegral)" }, signal: AbortSignal.timeout(esperaMs) });
       if (!r.ok) throw new Error("HTTP " + r.status);
       const mapa = fedsDeHtml(await r.text());
       if (!mapa.size) throw new Error("sin columna FED");
