@@ -130,6 +130,8 @@ async function pagina() {
   await page.click("#empezar");
   await page.waitForFunction(() => document.querySelectorAll("#respuestas li").length === 4);
   ok((await page.$$("#tablero > div")).length === 64, "el tablero tiene sus 64 casillas");
+  const altos = await page.$$eval("#tablero > div", (d) => d.map((x) => x.getBoundingClientRect().height));
+  ok(Math.max(...altos) - Math.min(...altos) < 1.5, "las ocho filas miden lo mismo, con o sin piezas", Math.min(...altos) + " a " + Math.max(...altos));
   const piezas = await page.$$eval("#tablero svg", (s) => s.length);
   ok(piezas >= 20 && piezas <= 32, "y las piezas de la posición", piezas);
   ok(/^Posición después de .*Juegan (blancas|negras)\.$|^Posición después de ninguna jugada/.test(await page.getAttribute("#tablero", "aria-label")), "la posición se dice en texto (para el lector)", await page.getAttribute("#tablero", "aria-label"));
