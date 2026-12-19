@@ -280,7 +280,8 @@
     const donde = el("p", "mt-3 text-sm font-bold text-brand-600 dark:text-brand-300", tx.donde(i + 1, lista.length, r, V.categoria(e.categoria)));
     const preg = el("h3", "cac-ejercicio-pregunta", tx.juegan(color) + ". " + tx.pregunta(e));
     preg.tabIndex = -1;
-    const tablero = el("div", "cac-ejercicio-tablero grid grid-cols-8 aspect-square");
+    // Las filas también se reparten: sin eso, las que no tienen piezas se encogen.
+    const tablero = el("div", "cac-ejercicio-tablero grid grid-cols-8 grid-rows-[repeat(8,minmax(0,1fr))] aspect-square");
     tablero.setAttribute("role", "group");
     tablero.setAttribute("aria-label", tx.tablero);
     const aviso = el("p", "cac-ejercicio-aviso");

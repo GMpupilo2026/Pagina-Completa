@@ -213,6 +213,15 @@ ok("una jugada es la única que gana: +3 contra +0,5 sí; contra +2 no; dos mate
     await p.click('#ejercicios [data-ejercicio="0"]');
     const e0 = PRUEBA.rondas["3"][0];
     ok("desde las negras, el tablero se ve al revés", await p.$eval(".cac-ejercicio-tablero [data-square]", (x) => x.dataset.square) === "h1");
+    const casillas = () => p.$$eval(".cac-ejercicio-tablero [data-square]", (xs) => {
+      const m = xs.map((x) => x.getBoundingClientRect()).flatMap((r) => [r.width, r.height]);
+      return { n: xs.length, min: Math.min(...m), max: Math.max(...m) };
+    });
+    for (const ancho of [1280, 430]) {
+      await p.setViewportSize({ width: ancho, height: 1000 });
+      const c8 = await casillas();
+      ok("las 64 casillas son cuadradas e iguales, con o sin piezas (a " + ancho + " px)", c8.n === 64 && c8.min > 20 && c8.max - c8.min < 1.5, JSON.stringify(c8));
+    }
     const tocar = async (u) => { await p.click('.cac-ejercicio-tablero [data-square="' + u.slice(0, 2) + '"]'); await p.click('.cac-ejercicio-tablero [data-square="' + u.slice(2, 4) + '"]'); };
     await tocar(e0.solucion[0]);
     await p.waitForTimeout(150);

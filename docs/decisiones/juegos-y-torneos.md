@@ -17985,7 +17985,10 @@ chess-results dice quién era.
   en cuántas.
 - **Se contesta** moviendo en el tablero (`js/tablero-pregunta.js`, que ahora
   se ve desde las negras con `orientacion: "b"`) o escribiendo la jugada
-  («Cf3», «enroque corto»).
+  («Cf3», «enroque corto»). Ese tablero reparte sus ocho filas
+  (`grid-rows-[repeat(8,minmax(0,1fr))]`) además de las columnas: sin eso, las
+  filas sin piezas salían encogidas y las otras estiradas. El verificador mide
+  las 64 casillas.
 - **Si no es la jugada**, lo dice y se vuelve a intentar.
 - **La pista** marca la pieza que se mueve.
 - **«Ver la solución»** la juega entera y no cuenta como resuelto.
