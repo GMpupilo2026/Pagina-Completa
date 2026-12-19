@@ -78,8 +78,19 @@ const FILAS = [
     await n.goto(BASE + "/metropolitano-tesoreria.html");
     await n.locator("#denegado").waitFor({ state: "visible", timeout: 10000 });
     cierto("sin permiso, el candado y nada de los pagos", await n.locator("#denegado").isVisible() && !(await n.locator("#app").isVisible()));
+    cierto("sin permiso, no dice que la base falló", !(await n.locator("#fallo").isVisible()));
     igual("sin errores sin permiso", nErr, []);
     await n.close();
+
+    // 1b. La base falla con otro error: se dice, sin el candado de «no tienes permiso».
+    const f = await ctx.newPage();
+    await f.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
+    await f.route("**/rest/v1/rpc/metropolitano_tesoreria_pagos", (r) => r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ code: "54023", message: "cannot pass more than 100 arguments to a function" }) }));
+    await f.goto(BASE + "/metropolitano-tesoreria.html");
+    await f.locator("#fallo, #denegado").filter({ visible: true }).first().waitFor({ timeout: 10000 });
+    cierto("si la base falla, lo dice y no muestra el candado", await f.locator("#fallo").isVisible() && !(await f.locator("#denegado").isVisible()) && !(await f.locator("#app").isVisible()));
+    cierto("y trae el detalle del error", /54023/.test(await f.textContent("#fallo-detalle")));
+    await f.close();
 
     // 2. Tesorería (no administración): ve los pagos, no la lista de tesorería.
     console.log("   Tesorería");

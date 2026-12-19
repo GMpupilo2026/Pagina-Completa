@@ -34,6 +34,18 @@
         </div>
     </div>
 
+    <!-- La base falló (no es falta de permiso): se dice, y no se manda a pedir acceso. -->
+    <div id="fallo" class="hidden" role="alert">
+        <div class="mo-candado">
+            <div>
+            <p class="text-5xl mb-3" aria-hidden="true">⚠️</p>
+            <p>No se pudieron cargar los pagos. No es un problema de tu permiso: vuelve a intentarlo y, si sigue igual, avísale a administración con este detalle.</p>
+            <p id="fallo-detalle" class="text-sm mt-3"></p>
+            <button type="button" id="fallo-reintentar" class="mo-enlace mt-4">Volver a intentar</button>
+            </div>
+        </div>
+    </div>
+
     <div id="app" class="hidden">
         <section class="mo-franja" aria-labelledby="titulo">
             <div class="mo-ancho">

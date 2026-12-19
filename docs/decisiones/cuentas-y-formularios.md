@@ -5814,6 +5814,17 @@ paga nada, solo «Sin costo».
 
 #### La página de tesorería
 
+**Más de 50 campos en un `jsonb_build_object`** (18/12/2026). La página le
+mostró el candado a todo el mundo, administración incluida, desde el 17/12:
+la migración `20261217190738` sumó un campo a `metropolitano_tesoreria_pagos()`
+y la llamada pasó de 100 argumentos, que es el tope de Postgres. La función se
+creó sin error (plpgsql no revisa la consulta hasta que corre) y contestaba
+54023; la página trataba cualquier error como falta de permiso. Ahora la fila
+son dos objetos unidos con `||`, y **el candado sale solo con 42501**: lo demás
+se dice como error, con su detalle y «Volver a intentar». El doble del
+verificador no puede ver una función rota, así que **después de una migración
+que cambia una función se la llama de verdad**, impersonando a quien la usa.
+
 Pedidos del dueño (28/11/2026): «una página aparte para que el tesorero de la
 federación pueda ir revisando también la información de pagos, donde se vea la
 información de la persona detallada y que le quede fácil descargar y verificar
