@@ -16,7 +16,14 @@
  *   - el saldo en rojo con «Faltan $X» escrito, y en verde con «Cubierto»;
  *   - anotar un gasto en colones lo guarda con el tipo de cambio y lo pasa a
  *     dólares; anotar un ingreso en dólares; borrar pide confirmación;
- *   - lo escrito por la persona va como texto.
+ *   - lo escrito por la persona va como texto;
+ *   - cada ficha dice, en pequeño, el dinero de su área (pedido del dueño,
+ *     19/12/2026): lo invertido en árbitros, lo recaudado en parqueo, lo
+ *     cobrado por cada torneo, lo por revisar…;
+ *   - las fichas «Proveedores» y «Limpieza» (metropolitano_proveedores en
+ *     memoria): agregar uno lo guarda con su área, su moneda y su tipo de
+ *     cambio; el puesto pagado entra al balance como ingreso y la limpieza sale
+ *     como gasto; marcarla pagada lo guarda.
  *
  * Ver «El balance del Metropolitano» en docs/decisiones/cuentas-y-formularios.md.
  *
@@ -36,7 +43,7 @@ const ins = (o) => Object.assign({
   monto_usd: 0, iva_usd: 0, pago_estado: "verificado", creado: "2026-12-01T15:00:00Z", foto: "f.jpg", acepta_publicidad: false,
 }, o);
 const INSCRIPCIONES = [
-  ins({ id: "i1", numero: 1, monto_usd: 100 }),
+  ins({ id: "i1", numero: 1, monto_usd: 100, parqueo: true, parqueo_usd: 6, tipo_cambio: 500, placa: "ABC123", parqueo_dias: ["2026-12-26", "2026-12-27"] }),
   ins({ id: "i2", numero: 2, nombre: "Luis", torneos: ["A"], clasico: "A", monto_usd: 113, iva_usd: 13 }),
   ins({ id: "i3", numero: 3, nombre: "Eva", sexo: "f", monto_usd: 50, pago_estado: "por_revisar" }),
   ins({ id: "i4", numero: 4, nombre: "Rita", rol: "arbitro", torneos: [], clasico: null, origen: "cr" }),
@@ -79,6 +86,15 @@ const FIJOS = PREMIOS + ARBITROS;
         return r.fulfill({ status: 204, body: "" });
       }
       return json(r, movs);
+    });
+    const provs = []; let sigProv = 1; const provInsertados = []; const provCambios = [];
+    await p.route("**/rest/v1/metropolitano_proveedores**", (r) => {
+      const q = r.request();
+      if (q.method() === "POST") { const fila = JSON.parse(q.postData()); provInsertados.push(fila); provs.push(Object.assign({ id: sigProv++ }, fila)); return json(r, [], 201); }
+      const id = Number((/id=eq\.(\d+)/.exec(q.url()) || [])[1]);
+      if (q.method() === "PATCH") { const cambio = JSON.parse(q.postData()); provCambios.push([id, cambio]); Object.assign(provs.find((f) => f.id === id) || {}, cambio); return r.fulfill({ status: 204, body: "" }); }
+      if (q.method() === "DELETE") { const i = provs.findIndex((f) => f.id === id); if (i >= 0) provs.splice(i, 1); return r.fulfill({ status: 204, body: "" }); }
+      return json(r, provs);
     });
     await p.goto(BASE + "/metropolitano-inscritos.html");
     await p.locator("#balance [data-balance]").waitFor({ timeout: 15000 });
@@ -133,6 +149,57 @@ const FIJOS = PREMIOS + ARBITROS;
     await p.locator("dialog [data-avisos-aceptar]").click();
     await p.waitForFunction(() => document.querySelector("#balance [data-balance]").dataset.balance === "faltan", null, { timeout: 5000 }).catch(() => {});
     igual("borrar pide confirmación y lo quita", movs.map((m) => m.concepto), ["Albergue <b>Estadio</b>"]);
+
+    console.log("   El dinero de cada ficha");
+    const plata = (k) => p.textContent('#cifras [data-plata="' + k + '"]');
+    igual("árbitros: lo invertido (honorarios y comidas, lo mismo que el balance)", await plata("Árbitros"), "Invertido $" + ARBITROS + ".00 (honorarios y comidas)");
+    cierto("parqueo: el monto en colones es ₡3 000", /^Recaudado en parqueo ₡3\s000 \(\$6\.00\)$/.test(await plata("Con parqueo")), await plata("Con parqueo"));
+    igual("pagos por revisar: cuánto falta revisar", await plata("Pagos por revisar"), "Por revisar $50.00");
+    igual("cobrado y verificado: el IVA que trae y lo por revisar", await plata("Cobrado y verificado"), "Incluye $13.00 de IVA (de Hacienda) · por revisar $50.00");
+    igual("cada torneo: lo cobrado por sus inscripciones (sin el parqueo) y lo por revisar", [await plata("Metropolitano A"), await plata("Metropolitano B")],
+      ["Inscripciones cobradas $100.00", "Inscripciones cobradas $94.00 · por revisar $50.00"]);
+    igual("inscritos: lo cobrado y lo por revisar", await plata("Inscritos"), "Cobrado $213.00 · por revisar $50.00");
+    igual("lo que no mueve dinero no dice monto", await p.locator('#cifras [data-plata="Pidieron su enlace"]').count(), 0);
+
+    console.log("   Proveedores y limpieza");
+    await p.click('#cifras [data-abre-ventana="proveedores"]');
+    await p.locator("#proveedores-form").waitFor({ state: "visible", timeout: 5000 });
+    cierto("la ficha «Proveedores» abre su ventana", await p.evaluate(() => document.getElementById("proveedores-ventana").matches(":modal")));
+    await p.fill("#proveedores-nombre", "Café <i>Rey</i>");
+    await p.fill("#proveedores-detalle", "Café y repostería");
+    await p.fill("#proveedores-monto", "20000");
+    await p.selectOption("#proveedores-moneda", "CRC");
+    await p.check("#proveedores-pagado");
+    await p.click("#proveedores-agregar");
+    await p.waitForFunction(() => document.querySelectorAll("#proveedores-filas tr[data-proveedor]").length === 1, null, { timeout: 5000 });
+    igual("agregar el proveedor guarda su área, lo que vende, el monto en colones con el tipo de cambio y si pagó",
+      provInsertados.map((f) => [f.area, f.nombre, f.detalle, f.monto, f.moneda, f.tipo_cambio, f.pagado]), [["proveedor", "Café <i>Rey</i>", "Café y repostería", 20000, "CRC", 500, true]]);
+    cierto("lo escrito va como texto", (await p.locator("#proveedores i").count()) === 0 && (await p.textContent("#proveedores-filas")).includes("Café <i>Rey</i>"));
+    cierto("la lista dice el monto en colones y en dólares", /₡20\s000 \(\$40\.00\)/.test(await p.textContent("#proveedores-filas")), await p.textContent("#proveedores-filas"));
+    await p.click("#proveedores-cerrar");
+    await p.waitForFunction(() => document.getElementById("balance").textContent.replace(/\s+/g, " ").includes("Ingresos$253.00"), null, { timeout: 5000 }).catch(() => {});
+    t = await txt();
+    cierto("el puesto pagado entra al balance como ingreso ($213 + $40)", t.includes("Ingresos$253.00"), t);
+    igual("y la ficha dice lo cobrado por los puestos", await plata("Proveedores"), "Puestos: cobrado $40.00");
+
+    await p.click('#cifras [data-abre-ventana="limpieza"]');
+    await p.locator("#limpieza-form").waitFor({ state: "visible", timeout: 5000 });
+    await p.fill("#limpieza-nombre", "Limpiezas Sol");
+    await p.fill("#limpieza-detalle", "La sala y los baños, los 5 días");
+    await p.fill("#limpieza-monto", "100");
+    await p.selectOption("#limpieza-moneda", "USD");
+    await p.click("#limpieza-agregar");
+    await p.waitForFunction(() => document.querySelectorAll("#limpieza-filas tr[data-proveedor]").length === 1, null, { timeout: 5000 });
+    igual("la limpieza se guarda en su área, en dólares y sin tipo de cambio", provInsertados.slice(1).map((f) => [f.area, f.monto, f.moneda, f.tipo_cambio, f.pagado]), [["limpieza", 100, "USD", null, false]]);
+    await p.waitForFunction(() => /falta pagar \$100\.00/.test(document.querySelector('#cifras [data-plata="Limpieza"]').textContent), null, { timeout: 5000 }).catch(() => {});
+    igual("la ficha de limpieza dice lo invertido y lo que falta pagar", await plata("Limpieza"), "Invertido $100.00 · falta pagar $100.00");
+    t = await txt();
+    cierto("la limpieza sale del balance como gasto, aunque no esté pagada", t.includes("Gastos$" + (FIJOS + 213) + ".00"), t);
+    await p.check("#limpieza-filas input[type=checkbox]");
+    await p.waitForFunction(() => document.querySelector('#cifras [data-plata="Limpieza"]').textContent === "Invertido $100.00", null, { timeout: 5000 }).catch(() => {});
+    igual("marcarla pagada lo guarda", provCambios, [[2, { pagado: true }]]);
+    igual("y la ficha ya no dice que falte pagar", await plata("Limpieza"), "Invertido $100.00");
+    await p.click("#limpieza-cerrar");
     igual("sin errores en la página", errores, []);
   } finally { await nav.close(); }
   if (fallas) { console.log("\n✗ " + fallas + " fallas"); process.exit(1); }

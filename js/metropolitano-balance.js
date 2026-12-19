@@ -20,6 +20,8 @@
  *     Angulo Cubero (pedido del dueño, 16/12/2026), es distinto: la
  *     federación le paga ₡800 000 y la organización le da las tres comidas
  *     de cada día, como a un extranjero (ARBITRO_PRINCIPAL, por su ID FIDE).
+ *   - los puestos pagados de los proveedores (ingreso) y la limpieza (gasto),
+ *     de js/metropolitano-proveedores.js (pedido del dueño, 19/12/2026).
  * Lo demás (el albergue, la comida del resto, un patrocinio) se anota a
  * mano en public.metropolitano_movimientos (solo administración; cada cambio
  * queda en la bitácora). Un monto en colones se pasa a dólares con el tipo de
@@ -58,7 +60,11 @@
   async function tipoDeCambio() {
     try {
       const { data, error } = await window.sb.rpc("metropolitano_tipo_cambio");
-      if (!error && data && typeof data === "object") R.fijarTipoCambio(data.venta, data.fecha);
+      if (!error && data && typeof data === "object") {
+        R.fijarTipoCambio(data.venta, data.fecha);
+        // Las fichas pasan las comidas de colones a dólares con este mismo tipo de cambio.
+        window.dispatchEvent(new Event("metropolitano-tipo-cambio"));
+      }
     } catch (e) { /* sin la base, el de las bases */ }
   }
 
@@ -117,6 +123,8 @@
     premios.forEach(([t, v]) => out.push({ tipo: "gasto", concepto: "Premios del " + (R.TORNEOS[t] ? R.TORNEOS[t].nombre : t) + " (de las bases)", usd: v, auto: true }));
     if (iva > 0) out.push({ tipo: "gasto", concepto: "IVA de lo cobrado (es de Hacienda)", usd: iva, auto: true });
     arbitros().forEach((l) => out.push(Object.assign({ tipo: "gasto", auto: true }, l)));
+    // Los puestos de los proveedores (ingreso, ya pagados) y la limpieza (gasto): js/metropolitano-proveedores.js (19/12/2026).
+    if (window.MetropolitanoProveedores) window.MetropolitanoProveedores.lineas().forEach((l) => out.push(l));
     (movimientos || []).forEach((m) => out.push({ tipo: m.tipo, concepto: m.concepto, usd: usdDe(m), mov: m }));
     return out;
   }
@@ -137,7 +145,7 @@
     const marco = el("div", "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4");
     marco.append(el("h2", "font-serif text-xl font-bold text-brand-800 dark:text-white mb-1", "Balance: ingresos y gastos"));
     marco.append(el("p", "text-xs text-brand-500 dark:text-brand-300 mb-3 max-w-3xl",
-      "Lo cobrado y verificado, los premios, el IVA y los árbitros inscritos (honorarios y comidas de Angie) se suman solos; lo demás se anota abajo: no anotes a mano a los árbitros ni sus comidas. Los pagos por revisar no cuentan hasta verificarlos."));
+      "Lo cobrado y verificado, los premios, el IVA, los árbitros inscritos (honorarios y comidas de Angie), los puestos pagados de los proveedores y la limpieza se suman solos; lo demás se anota abajo: no anotes a mano a los árbitros, sus comidas, los proveedores ni la limpieza. Los pagos por revisar no cuentan hasta verificarlos."));
     if (errorLectura) marco.append(el("p", "text-sm font-semibold text-red-700 dark:text-red-300 mb-2", "No se pudieron leer los gastos e ingresos anotados: " + errorLectura));
 
     // Las tres cifras.
@@ -259,7 +267,15 @@
     const otro = $("bal-concepto"); if (otro) otro.focus();
   }
 
-  window.MetropolitanoBalance = { inscripciones };
+  // Lo que la ficha «Árbitros» dice que se invierte en ellos: honorarios y comidas de Angie (19/12/2026).
+  function gastoArbitros(lista) {
+    const antes = act; act = lista || act;
+    try { return redondear(arbitros().reduce((s, l) => s + l.usd, 0)); } finally { act = antes; }
+  }
+  // Cuando cambian los proveedores o la limpieza, el balance se vuelve a pintar.
+  window.addEventListener("metropolitano-proveedores", () => { if (movimientos) pintar(); });
+
+  window.MetropolitanoBalance = { inscripciones, gastoArbitros };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
