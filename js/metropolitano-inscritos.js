@@ -171,9 +171,9 @@
       if (!puestos) return "";
       const r = puestos.resumen(area);
       if (!r.leido) return "Leyendo…";
-      return area === "proveedor"
-        ? "Puestos: cobrado " + R.dinero(r.pagado) + (r.pendiente > 0 ? " · falta cobrar " + R.dinero(r.pendiente) : "")
-        : "Invertido " + R.dinero(r.total) + (r.pendiente > 0 ? " · falta pagar " + R.dinero(r.pendiente) : "");
+      if (area === "proveedor" || area === "patrocinador")
+        return (area === "proveedor" ? "Puestos" : "Aportes") + ": cobrado " + R.dinero(r.pagado) + (r.pendiente > 0 ? " · falta cobrar " + R.dinero(r.pendiente) : "");
+      return "Invertido " + R.dinero(r.total) + (r.pendiente > 0 ? " · falta pagar " + R.dinero(r.pendiente) : "");
     };
     const datos = [
       { k: "Inscritos", f: () => true },
@@ -198,8 +198,10 @@
       // Los códigos de descuento, en su ventana (pedido del dueño, 19/12/2026).
       { k: "Códigos de descuento", ventana: "codigos", sub: "Generar, ver quién usó cada uno y anular",
         plata: () => { const l = act.filter((x) => x.codigo_descuento); return l.length ? (l.length === 1 ? "1 usado" : l.length + " usados") + " · " + cobradoDe(l).toLowerCase() : "Ninguno usado todavía"; } },
-      // Proveedores (pagan por su puesto) y limpieza (se le paga): js/metropolitano-proveedores.js (19/12/2026).
+      // Proveedores (pagan por su puesto), patrocinadores (aportan) y limpieza (se le paga):
+      // js/metropolitano-proveedores.js (19/12/2026).
       { k: "Proveedores", ventana: "proveedores", sub: "Quién vende, qué y cuánto paga por el puesto", plata: () => plataArea("proveedor") },
+      { k: "Patrocinadores", ventana: "patrocinadores", sub: "Quién patrocina y cuánto aporta", plata: () => plataArea("patrocinador") },
       { k: "Limpieza", ventana: "limpieza", sub: "Quién limpia, qué hace y cuánto se le paga", plata: () => plataArea("limpieza") },
       { k: "Pagos por revisar", f: (x) => x.pago_estado === "por_revisar", plata: (l) => "Por revisar " + R.dinero(suma(l, "monto_usd")), det: (x) => R.dinero(Number(x.monto_usd)) + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
       { k: "Pagos rechazados", f: (x) => x.pago_estado === "rechazado", plata: (l) => "Rechazado " + R.dinero(suma(l, "monto_usd")), det: (x) => x.nota_organizacion || "" },
@@ -294,7 +296,7 @@
     const total = (x.torneos || []).reduce((s, u) => s + (R.TORNEOS[u] ? R.TORNEOS[u][clave] : 0), 0);
     return total ? linea.usd * R.TORNEOS[t][clave] / total : 0;
   }
-  // Cuando cambian los proveedores o la limpieza, las cifras dicen lo nuevo.
+  // Cuando cambian los proveedores, los patrocinadores o la limpieza, las cifras dicen lo nuevo.
   window.addEventListener("metropolitano-proveedores", () => { if ($("cifras")) cifras(); });
   // Y cuando llega el tipo de cambio del día: lo invertido en árbitros incluye comidas en colones.
   window.addEventListener("metropolitano-tipo-cambio", () => { if ($("cifras")) cifras(); });
@@ -334,7 +336,7 @@
     d.addEventListener("click", () => { const v = $(cual + "-ventana"); if (v && !v.open) v.showModal(); });
     return d;
   }
-  ["normas", "delegaciones", "codigos", "proveedores", "limpieza"].forEach((cual) => { const b = $(cual + "-cerrar"); if (b) b.addEventListener("click", () => $(cual + "-ventana").close()); });
+  ["normas", "delegaciones", "codigos", "proveedores", "patrocinadores", "limpieza"].forEach((cual) => { const b = $(cual + "-cerrar"); if (b) b.addEventListener("click", () => $(cual + "-ventana").close()); });
 
   /* Titulados y normas (pedido del dueño, 9/12/2026: «la cantidad de titulados
      para revisar los requisitos de los torneos, qué normas da cada uno y si se

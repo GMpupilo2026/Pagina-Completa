@@ -3559,6 +3559,30 @@ tabla `public.metropolitano_proveedores` (migración
 - Al agregar, marcar pagado o borrar, la página emite
   `metropolitano-proveedores` y el balance y las cifras se vuelven a pintar.
 
+- **Patrocinadores, igual que proveedores** (pedido del dueño, 19/12/2026:
+  «agrega una ficha de patrocinadores igual que proveedores»): una tercera
+  área, `patrocinador`, en la misma tabla (migración
+  `20261219212303_metropolitano_patrocinadores`, que solo amplía el `check`
+  de `area`). Es un ingreso como el puesto de un proveedor: entra al balance
+  cuando está pagado («Patrocinio de …»), y su ficha dice «Aportes: cobrado
+  $X · falta cobrar $Y». Un aporte en especie se anota con monto 0. Lo que
+  cambia de un área a otra (textos, concepto del balance, si es ingreso o
+  gasto) vive en `AREAS` de `js/metropolitano-proveedores.js`: un área nueva
+  es una entrada más ahí, su `<dialog>` y su ficha en `cifras()`.
+
+- **El rol del personal de apoyo va en la ventana de limpieza** (lo mandó el
+  dueño el 19/12/2026, con el personal: Walter Orozco, Fátima Calderón
+  Rivera, Alejandra del Socorro García Robleto y Raichell Naomi Castillo
+  Portobanco). `ROL_APOYO` de `js/metropolitano-proveedores.js` tiene cada
+  día con sus horarios y puestos: el 24 y el 25, 2 personas de 1:00 a
+  4:00 p.m.; del 26 al 30, 1 persona en la entrada (7:30 a.m. a 5:00 p.m.)
+  y la limpieza de 8:00 a.m. a 5:00 p.m. (2 personas el 26, 3 del 27 en
+  adelante: sala y baños de jugadores, baños de acompañantes y espacios, y
+  apoyo en las otras áreas). En total, 23 turnos. Las cuatro personas se
+  cargaron en la base con monto 0, porque todavía no se sabía cuánto se les
+  paga; para eso está «Cambiar monto» en cada fila, que cambia el monto en
+  la misma moneda (en colones, con el tipo de cambio que ya tenía).
+
 Verificador: `metropolitano-balance` (con un doble de la tabla en memoria).
 
 ### Titulados y normas del Metropolitano
