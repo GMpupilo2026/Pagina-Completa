@@ -2030,6 +2030,17 @@ async function pruebaNube(browser) {
     [nube.dueno_id, nube.copia.tipo, Object.keys(nube.copia.claves).sort().join(","), JSON.stringify(nube).includes("lip_prueba")],
     ["a", "pareo-dgt-copia", "pareo-dgt,pareo-dgt-cortes,pareo-dgt-directo", false]);
   cierto("y lo dice, con la hora", /^Respaldo en la nube guardado a las .+\. Se guarda solo cada poco si algo cambió\.$/.test(await p.textContent("#directo-nube-estado")), await p.textContent("#directo-nube-estado"));
+  // Lo que sigue a la jugada (lo mandado a Lichess, el reloj) se guarda un
+  // momento después y es un cambio de verdad: en el CI, más lento, caía tras
+  // la subida de «e4» y daba una subida más (esperaba 2, salió 3, dos veces).
+  // Se espera a que el estado se asiente: un segundo entero sin subir. Si la
+  // página subiera sin parar, nunca se asienta y la comprobación falla igual.
+  for (let i = 0, n = -1; i < 10; i++) {
+    const ahora = await p.evaluate(() => window.__subidasNube);
+    if (ahora === n) break;
+    n = ahora;
+    await p.waitForTimeout(1000);
+  }
   const antes = await p.evaluate(() => window.__subidasNube);
   await p.waitForTimeout(1500);
   igual("si nada cambió, no vuelve a subir", await p.evaluate(() => window.__subidasNube), antes);
