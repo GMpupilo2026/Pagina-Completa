@@ -14,10 +14,14 @@
 
    Dos vistas en la misma sección:
    - Instructor (`arbitros_puedo_dar()` no vacío): abre su sala, elige tema y
-     diapositiva, admite o rechaza, lanza preguntas, muestra la respuesta, abre
-     el examen y ve las notas.
+     diapositiva (o vuelve a la portada), admite o rechaza, da la palabra,
+     lanza preguntas y los casos del Aula (js/arbitro-seminario/ejercicios.js),
+     decide si la respuesta se puede cambiar, muestra la respuesta, abre el
+     examen y ve las notas.
    - Árbitro: ve las salas abiertas que puede pedir, pide entrar, espera, y ya
-     admitido sigue la diapositiva, contesta y hace el examen.
+     admitido está en la clase: sigue la diapositiva, levanta la mano, contesta
+     encima de ella y hace el examen ilustrado. Con «sin distracciones» (lo
+     decide el instructor) la sala ocupa toda su ventana.
 
    Realtime escucha siempre con filtro (por sala o por persona). Las salas que
    se abren se buscan cada 20 s mientras la página está a la vista: no hay una
@@ -219,7 +223,7 @@
             const { art, marco } = lamina("sem-l-portada");
             marco.appendChild(el("p", "sem-l-seccion", "Ajedrez Integral · Arbitraje"));
             marco.appendChild(el("h3", "sem-diap-titulo sem-l-portada-titulo", tituloSala || "Seminario de Árbitro FIDE"));
-            marco.appendChild(el("p", "sem-l-portada-sub", "En un momento empieza: el instructor todavía no eligió qué mostrar."));
+            marco.appendChild(el("p", "sem-l-portada-sub", "En un momento empezamos."));
             const fig = instructor === INSTRUCTOR_IA ? avatarIA("sem-l-portada-avatar", POSES.portada) : null;
             if (fig) {
                 marco.appendChild(el("p", "sem-l-portada-instructor", "Instructor: " + INSTRUCTOR_IA));
@@ -331,7 +335,7 @@
         catch (e) { lista.textContent = "No se pudo ver si hay una sala abierta: " + errorDe(e); return; }
         const admitida = salas.find((s) => s.mi_estado === "admitido");
         if (admitida) { if (salaArbitro !== admitida.sala_id) entrarSala(admitida); return; }
-        if (salaArbitro) { salaArbitro = null; vistaArbitro(); return; }
+        if (salaArbitro) { salirDeSala(); return; }
         lista.textContent = "";
         if (!salas.length) {
             lista.appendChild(el("p", "sem-nota", "No hay ninguna sala abierta para ti. Cuando tu instructor abra el seminario, aparece aquí y puedes pedir entrar."));
@@ -345,6 +349,7 @@
                 fila.appendChild(el("p", "sem-estado", "⏳ Estás en la sala de espera. El instructor te deja entrar en cuanto te vea."));
             } else {
                 if (s.mi_estado === "rechazado") fila.appendChild(el("p", "sem-estado", "El instructor no te dejó entrar. Puedes volver a pedirlo."));
+                if (s.mi_estado === "salio") fila.appendChild(el("p", "sem-estado", "Saliste de la clase. Para volver, pide entrar otra vez."));
                 if (s.mi_estado === "sacado") fila.appendChild(el("p", "sem-estado", "El instructor te sacó de la sala. Puedes volver a pedir entrar."));
                 fila.appendChild(boton("Pedir entrar", "sem-btn", async (ev) => {
                     ev.currentTarget.disabled = true;
@@ -357,176 +362,540 @@
         });
     }
 
+    /* ---------------------------------------------------- el escenario
+       La diapositiva y, encima, la pregunta: las dos ocupan la misma celda de
+       una rejilla, así que la pregunta la tapa sin sacarla de la página y crece
+       lo que haga falta. Lo tapado queda `inert`: ni el tabulador ni el lector
+       de pantalla llegan a lo que no se ve. Con «Ver la diapositiva» la
+       pregunta se recoge y se vuelve a abrir, sin perder lo escrito. */
+    function escenario() {
+        const caja2 = el("div", "sem-escenario");
+        const vista = el("div", "sem-vista");
+        const capa = el("div", "sem-capa");
+        capa.hidden = true;
+        const tira = el("div", "sem-tira");
+        const alternar = boton("", "sem-btn sem-btn-sec sem-btn-chico", () => { recogida = !recogida; aplicar(); });
+        tira.appendChild(alternar);
+        tira.hidden = true;
+        caja2.append(vista, capa);
+        let hay = false, recogida = false;
+        const aplicar = () => {
+            const tapa = hay && !recogida;
+            capa.hidden = !tapa;
+            vista.inert = tapa;
+            vista.classList.toggle("sem-tapada", tapa);
+            tira.hidden = !hay;
+            alternar.textContent = recogida ? "Volver a la pregunta" : "Ver la diapositiva";
+        };
+        return { caja: caja2, vista, capa, tira,
+            pregunta(si, nueva) { hay = si; if (nueva || !si) recogida = false; aplicar(); } };
+    }
+
+    // El enunciado de una pregunta o de un caso: lo mismo para todos.
+    function enunciado(cont, p) {
+        if (p.detalle) cont.appendChild(el("p", "sem-nota", p.detalle));
+        String(p.escena || "").split("\n").filter(Boolean).forEach((x) => cont.appendChild(el("p", "sem-relato", x)));
+        if (/^[\w-]{11}$/.test(p.video || "")) {
+            const a = el("a", "sem-enlace", "▶ Ver el video en YouTube (se abre aparte)");
+            a.href = "https://www.youtube.com/watch?v=" + p.video; a.target = "_blank"; a.rel = "noopener";
+            const pa = el("p"); pa.appendChild(a); cont.appendChild(pa);
+        }
+        if (p.reloj) {
+            const r = el("dl", "sem-reloj");
+            [["Blancas", p.reloj.w, p.reloj.jw, "w"], ["Negras", p.reloj.b, p.reloj.jb, "b"]].forEach((x) => {
+                const d = el("div", p.reloj.turno === x[3] ? "sem-reloj-turno" : "");
+                d.append(el("dt", null, x[0]), el("dd", "sem-reloj-hora", x[1]), el("dd", null, x[2] + " jugadas" + (p.reloj.turno === x[3] ? " · le toca" : "")));
+                r.appendChild(d);
+            });
+            cont.appendChild(r);
+        }
+        if (p.tabla) cont.appendChild(tabla(p.tabla));
+        if (p.fen) pintarTablero(cont, p.fen, p.pie);
+        if (p.secuencia) secuencia(cont, p.secuencia);
+    }
+    function tabla(t) {
+        const caja2 = el("div", "sem-tabla");
+        caja2.tabIndex = 0;
+        caja2.setAttribute("role", "region");
+        caja2.setAttribute("aria-label", "Tabla del ejercicio");
+        const tb = el("table"), th = el("thead"), tr = el("tr");
+        t.columnas.forEach((c) => { const x = el("th", null, c); x.scope = "col"; tr.appendChild(x); });
+        th.appendChild(tr);
+        const cu = el("tbody");
+        t.filas.forEach((f) => { const r = el("tr"); f.forEach((c) => r.appendChild(el("td", null, c))); cu.appendChild(r); });
+        tb.append(th, cu);
+        caja2.appendChild(tb);
+        if (t.nota) caja2.appendChild(el("p", "sem-nota", t.nota));
+        return caja2;
+    }
+    function secuencia(cont, sec) {
+        const P = window.SeminarioEjercicios.posiciones(sec);
+        let k = 0;
+        const fig = el("div", "sem-secuencia");
+        const tab = el("div"), donde = el("p", "sem-estado");
+        donde.setAttribute("aria-live", "polite");
+        const ir = (n) => {
+            k = Math.max(0, Math.min(P.length - 1, n));
+            tab.textContent = "";
+            pintarTablero(tab, P[k].fen);
+            donde.textContent = P[k].texto + " (" + k + " de " + (P.length - 1) + ")";
+        };
+        const nav = el("div", "sem-fila sem-controles");
+        [["|◀", "Ir a la posición inicial", () => 0], ["◀", "Jugada anterior", () => k - 1], ["▶", "Jugada siguiente", () => k + 1], ["▶|", "Ir a la última jugada", () => P.length - 1]].forEach((x) => {
+            const b = boton(x[0], "sem-btn sem-btn-sec sem-btn-chico", () => ir(x[2]()));
+            b.setAttribute("aria-label", x[1]);
+            nav.appendChild(b);
+        });
+        fig.append(el("p", "sem-relato sem-jugadas", sec.jugadas), tab, nav, donde);
+        cont.appendChild(fig);
+        ir(0);
+    }
+    function explicacion(cont, texto) {
+        if (!texto) return;
+        const d = el("div", "sem-explica");
+        d.appendChild(el("p", "sem-explica-t", "Por qué"));
+        String(texto).split("\n").filter(Boolean).forEach((x) => d.appendChild(el("p", null, x)));
+        cont.appendChild(d);
+    }
+    // Los valores correctos de un caso de cálculo, campo por campo.
+    function valoresBuenos(cont, p, solucion) {
+        (solucion.alternativas || []).forEach((alt) => {
+            const d = el("div", "sem-valores");
+            if (alt.nombre) d.appendChild(el("p", "sem-explica-t", alt.nombre));
+            const ul = el("ul");
+            (p.campos || []).forEach((c) => ul.appendChild(el("li", null, (/ · /.test(c.grupo) ? c.grupo.split(" · ")[0] + ", " : "") + c.etiqueta + ": " + window.SeminarioEjercicios.textoEsperado(c, alt.valores[c.id]))));
+            d.appendChild(ul);
+            if (alt.comentario) d.appendChild(el("p", "sem-nota", alt.comentario));
+            cont.appendChild(d);
+        });
+    }
+
+    /* «Sin distracciones» lo decide el instructor (seminario_salas.sin_distracciones):
+       la sala ocupa toda la ventana y lo demás de la página queda inerte. No es
+       la pantalla completa del navegador, que solo la puede pedir la persona:
+       para eso está su botón. */
+    let apartados = [];
+    function enfocar(si) {
+        const sec = $("seminario-caja");
+        if (!sec || sec.classList.contains("sem-enfoque") === si) return;
+        sec.classList.toggle("sem-enfoque", si);
+        document.documentElement.classList.toggle("sem-sin-scroll", si);
+        if (si) {
+            for (let n = sec; n && n.parentElement && n !== document.body; n = n.parentElement) {
+                Array.from(n.parentElement.children).forEach((h) => { if (h !== n && !h.inert && !/^(SCRIPT|STYLE|LINK)$/.test(h.tagName)) { h.inert = true; apartados.push(h); } });
+            }
+        } else {
+            apartados.forEach((h) => { h.inert = false; });
+            apartados = [];
+            if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        }
+    }
+    function salirDeSala() { salaArbitro = null; enfocar(false); pararReloj("pregunta"); pararReloj("examen"); vistaArbitro(); }
+
     async function entrarSala(info) {
         salaArbitro = info.sala_id;
         clearInterval(sondeo);
         soltarCanales();
         caja.textContent = "";
-        const cab = el("div", "sem-cabecera");
-        cab.appendChild(el("h2", "sem-h2", "🎓 " + info.titulo));
-        const linea = lineaInstructor(info.instructor, ". Lo que él proyecta aparece aquí.");
-        const img = linea.querySelector && linea.querySelector("img");
-        if (img) { img.remove(); const otra = avatarIA("sem-avatar-chico", POSES.cabecera); if (otra) linea.prepend(otra); }
-        cab.appendChild(linea);
-        caja.appendChild(cab);
-        const vista = el("div", "sem-vista");
-        const preg = el("div", "sem-pregunta-caja");
-        preg.setAttribute("aria-live", "polite");
+        const cab = el("div", "sem-barra");
+        const quien = el("div", "sem-con-avatar");
+        if (info.instructor === INSTRUCTOR_IA) { const img = avatarIA("sem-avatar-barra", POSES.cabecera); if (img) quien.appendChild(img); }
+        const txt = el("div", "sem-con-avatar-txt");
+        txt.append(el("h2", "sem-h2 sem-barra-t", "🎓 " + info.titulo), el("p", "sem-nota sem-instructor", "Instructor: " + info.instructor));
+        quien.appendChild(txt);
+        const acciones = el("div", "sem-barra-acciones");
+        const mano = boton("🖐️ Levantar la mano", "sem-btn sem-mano");
+        mano.setAttribute("aria-pressed", "false");
+        const pantalla = boton("⛶ Pantalla completa", "sem-btn sem-btn-sec", () => {
+            if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+            else document.documentElement.requestFullscreen().catch(() => avisar("Tu navegador no dejó poner la pantalla completa."));
+        });
+        pantalla.hidden = !document.documentElement.requestFullscreen;
+        const salir = boton("Salir de la clase", "sem-btn sem-btn-sec", async () => {
+            const ok = window.Avisos && Avisos.confirmar
+                ? await Avisos.confirmar("Para volver tienes que pedir entrar y que el instructor te deje pasar.", { titulo: "¿Salir de la clase?", aceptar: "Salir de la clase", cancelar: "Quedarme" }) : true;
+            if (!ok) return;
+            try { await rpc("seminario_salir", { p_sala: info.sala_id }); } catch (e) { avisar("No se pudo salir: " + errorDe(e)); return; }
+            salirDeSala();
+        });
+        acciones.append(mano, pantalla, salir);
+        cab.append(quien, acciones);
+        const aviso = el("p", "sem-palabra");
+        aviso.setAttribute("role", "status");
+        const esc = escenario();
         const exam = el("div", "sem-examen-caja");
-        caja.append(vista, preg, exam);
+        caja.append(cab, aviso, esc.tira, esc.caja, exam);
+
+        // ---- la mano y la palabra
+        let arriba = false;
+        const pintarMano = async () => {
+            const r = await sb.from("seminario_manos").select("levantada_en,palabra_en").eq("sala_id", info.sala_id).eq("arbitro_id", yo).maybeSingle();
+            if (r.error) return;
+            const antes = arriba;
+            arriba = !!(r.data && r.data.levantada_en);
+            const palabra = !!(r.data && r.data.palabra_en);
+            mano.textContent = arriba ? "✋ Bajar la mano" : "🖐️ Levantar la mano";
+            mano.setAttribute("aria-pressed", String(arriba));
+            const dice = palabra ? "🎤 Tienes la palabra." : arriba ? "Tu mano está levantada: el instructor ya la ve." : antes ? "Tu mano está abajo." : "";
+            if (aviso.textContent !== dice) aviso.textContent = dice;
+            aviso.classList.toggle("sem-palabra-mia", palabra);
+        };
+        mano.addEventListener("click", async () => {
+            mano.disabled = true;
+            try { await rpc("seminario_mano", { p_sala: info.sala_id, p_arriba: !arriba }); await pintarMano(); }
+            catch (e) { avisar("No se pudo: " + errorDe(e)); }
+            mano.disabled = false;
+        });
+
         let ultima = null;
         const pintar = async () => {
             const r = await sb.from("seminario_salas").select("*").eq("id", info.sala_id).maybeSingle();
-            if (r.error || !r.data || r.data.cerrada_en) { salaArbitro = null; vistaArbitro(); return; }
-            const s = r.data;
-            if (!ultima || ultima.tema !== s.tema || ultima.diapositiva !== s.diapositiva) {
-                vista.replaceChildren(diapositiva(temaPorId(s.tema), s.diapositiva, info.titulo, info.instructor));
+            if (salaArbitro !== info.sala_id || r.error) return; // un corte de red no saca a nadie: se vuelve a mirar
+            if (!r.data || r.data.cerrada_en) { salirDeSala(); return; }
+            const s = r.data, u = ultima;
+            ultima = s; // antes de los await: dos avisos seguidos no pintan dos veces lo mismo
+            enfocar(!!s.sin_distracciones);
+            if (!u || u.tema !== s.tema || u.diapositiva !== s.diapositiva) {
+                esc.vista.replaceChildren(diapositiva(temaPorId(s.tema), s.diapositiva, info.titulo, info.instructor));
             }
-            if (!ultima || ultima.pregunta_id !== s.pregunta_id || ultima.correcta !== s.correcta || ultima.pregunta_hasta !== s.pregunta_hasta) {
-                await pintarPreguntaArbitro(preg, s);
+            if (!u || u.pregunta_id !== s.pregunta_id || u.correcta !== s.correcta || !u.solucion !== !s.solucion || u.pregunta_hasta !== s.pregunta_hasta) {
+                const nueva = !!s.pregunta_id && (!u || u.pregunta_id !== s.pregunta_id);
+                await pintarPreguntaArbitro(esc, s, nueva);
             }
-            if (!ultima || ultima.examen_abierto !== s.examen_abierto) await pintarExamen(exam, s);
-            ultima = s;
+            if (!u || u.examen_abierto !== s.examen_abierto) await pintarExamen(exam, s);
         };
         escuchar("sem-sala-" + info.sala_id, { event: "*", schema: "public", table: "seminario_salas", filter: "id=eq." + info.sala_id }, pintar);
+        escuchar("sem-mano-" + yo, { event: "*", schema: "public", table: "seminario_manos", filter: "arbitro_id=eq." + yo }, pintarMano);
         // Si lo sacan, su fila cambia: vuelve a la lista.
         escuchar("sem-yo-" + yo, { event: "*", schema: "public", table: "seminario_participantes", filter: "arbitro_id=eq." + yo }, (p) => {
-            if (p.new && p.new.sala_id === info.sala_id && p.new.estado !== "admitido") { salaArbitro = null; vistaArbitro(); }
+            if (p.new && p.new.sala_id === info.sala_id && p.new.estado !== "admitido") salirDeSala();
         });
+        // Realtime se puede cortar sin avisar: cada 15 s se mira la sala igual.
+        sondeo = setInterval(() => { if (!document.hidden) { pintar(); pintarMano(); } }, 15000);
         await pintar();
+        pintarMano();
     }
 
-    async function pintarPreguntaArbitro(cont, s) {
-        cont.textContent = "";
+    let turnoPregunta = 0;
+    async function pintarPreguntaArbitro(esc, s, nueva) {
+        const turno = ++turnoPregunta;
         pararReloj("pregunta");
-        if (!s.pregunta_id || !s.pregunta) return;
-        const mia = await sb.from("seminario_respuestas").select("opcion").eq("sala_id", s.id).eq("pregunta_id", s.pregunta_id).maybeSingle();
-        let elegida = mia.data ? mia.data.opcion : null;
+        if (!s.pregunta_id || !s.pregunta) { esc.capa.textContent = ""; esc.pregunta(false); return; }
+        const p = s.pregunta, cerrada = s.correcta != null || !!s.solucion;
+        const mia = await sb.from("seminario_respuestas").select("opcion,datos").eq("sala_id", s.id).eq("pregunta_id", s.pregunta_id).eq("arbitro_id", yo).maybeSingle();
+        if (turno !== turnoPregunta) return;
+        let elegida = mia.data && mia.data.opcion != null ? mia.data.opcion : null;
+        const misDatos = mia.data ? mia.data.datos : null;
+        let enviada = !!mia.data;
         const tiempo = el("span", "sem-tiempo");
-        const marco = marcoPregunta("Pregunta", s.pregunta.texto, tiempo);
-        const caja2 = marco.art;
-        const ops = el("div", "sem-opciones");
-        const abierta = s.correcta == null && new Date(s.pregunta_hasta).getTime() > Date.now();
-        const botones = (s.pregunta.opciones || []).map((o, i) => {
-            const letra = String.fromCharCode(65 + i);
-            const b = boton(letra + ". " + o, "sem-opcion");
-            b.setAttribute("aria-pressed", String(elegida === i));
-            if (s.correcta != null) {
-                if (i === s.correcta) { b.classList.add("sem-bien"); b.textContent += "  ✓ correcta"; }
-                else if (i === elegida) { b.classList.add("sem-mal"); b.textContent += "  ✗ tu respuesta"; }
+        const marco = marcoPregunta(p.titulo || "Pregunta", p.texto, tiempo);
+        const cuerpo = marco.cuerpo;
+        enunciado(cuerpo, p);
+        const abierta = !cerrada && new Date(s.pregunta_hasta).getTime() > Date.now();
+        const estado = el("p", "sem-estado");
+        estado.setAttribute("role", "status");
+        const letra = (i) => String.fromCharCode(65 + i);
+        const regla = s.puede_cambiar ? "Puedes cambiarla mientras corre el tiempo." : "Ya no se puede cambiar.";
+        let alAcabar = null;
+
+        if (p.campos) {
+            const E = window.SeminarioEjercicios;
+            const res = cerrada ? E.corregir(p, misDatos, s.solucion) : null;
+            const form = el("form", "sem-campos");
+            const ctrl = camposDe(form, p, misDatos || {}, res && enviada ? res.campos : null);
+            const enviar = boton(enviada && s.puede_cambiar ? "Cambiar mi respuesta" : "Enviar mi respuesta", "sem-btn");
+            enviar.type = "submit";
+            const cerrarForm = () => { ctrl.bloquear(true); enviar.hidden = true; };
+            const mandar = async () => {
+                const datos = ctrl.leer();
+                ctrl.bloquear(true); enviar.disabled = true;
+                try {
+                    await rpc("seminario_responder_caso", { p_sala: s.id, p_pregunta_id: s.pregunta_id, p_datos: datos });
+                    enviada = true;
+                    estado.textContent = "Respuesta enviada. " + regla;
+                    if (s.puede_cambiar) { ctrl.bloquear(false); enviar.disabled = false; enviar.textContent = "Cambiar mi respuesta"; } else cerrarForm();
+                } catch (e) { estado.textContent = "No se pudo enviar: " + errorDe(e); ctrl.bloquear(false); enviar.disabled = false; }
+            };
+            form.addEventListener("submit", async (ev) => {
+                ev.preventDefault();
+                const faltan = ctrl.faltan();
+                if (faltan && window.Avisos && Avisos.confirmar && !(await Avisos.confirmar((faltan === 1 ? "Te falta 1 dato." : "Te faltan " + faltan + " datos.") + (s.puede_cambiar ? "" : " Después no la puedes cambiar."), { titulo: "¿Enviar así?", aceptar: "Enviar así", cancelar: "Seguir" }))) return;
+                mandar();
+            });
+            if (!s.puede_cambiar && abierta && !enviada) form.appendChild(el("p", "sem-nota", "Revisa antes de enviar: la respuesta no se puede cambiar."));
+            form.appendChild(enviar);
+            cuerpo.append(form, estado);
+            if (!abierta || (enviada && !s.puede_cambiar)) cerrarForm();
+            if (abierta && enviada) estado.textContent = "Respuesta enviada. " + regla;
+            alAcabar = () => { if (!enviada && ctrl.faltan() < p.campos.length) mandar(); cerrarForm(); };
+            if (cerrada) {
+                estado.textContent = !enviada ? "No contestaste este caso." : res.ok ? "¡Bien! Todo correcto." : "Tienes " + res.bien + " de " + res.total + " bien.";
+                valoresBuenos(cuerpo, p, s.solucion);
             }
-            b.disabled = !abierta;
-            b.addEventListener("click", async () => {
+        } else {
+            const ops = el("div", "sem-opciones");
+            let marcada = elegida;
+            const enviar = boton("Enviar mi respuesta", "sem-btn");
+            const botones = (p.opciones || []).map((o, i) => {
+                const b = boton(letra(i) + ". " + o, "sem-opcion");
+                if (s.correcta != null) {
+                    if (i === s.correcta) { b.classList.add("sem-bien"); b.textContent += "  ✓ correcta"; }
+                    else if (i === elegida) { b.classList.add("sem-mal"); b.textContent += "  ✗ tu respuesta"; }
+                }
+                b.addEventListener("click", () => {
+                    marcada = i;
+                    pintarMarca();
+                    if (s.puede_cambiar) mandar();
+                    else { enviar.hidden = false; estado.textContent = "Elegiste la " + letra(i) + ". Envíala para que cuente: después no se puede cambiar."; }
+                });
+                ops.appendChild(b);
+                return b;
+            });
+            const pintarMarca = () => botones.forEach((x, k) => x.setAttribute("aria-pressed", String(k === marcada)));
+            const bloquear = (si) => botones.forEach((b) => { b.disabled = si; });
+            const mandar = async () => {
+                const i = marcada;
+                bloquear(true); enviar.disabled = true;
                 try {
                     await rpc("seminario_responder", { p_sala: s.id, p_pregunta_id: s.pregunta_id, p_opcion: i });
-                    elegida = i;
-                    botones.forEach((x, k) => x.setAttribute("aria-pressed", String(k === i)));
-                    estado.textContent = "Respuesta enviada: " + letra + ". Puedes cambiarla mientras corre el tiempo.";
-                } catch (e) { estado.textContent = "No se pudo enviar: " + errorDe(e); }
-            });
-            ops.appendChild(b);
-            return b;
-        });
-        marco.cuerpo.appendChild(ops);
-        const estado = el("p", "sem-estado");
-        marco.cuerpo.appendChild(estado);
-        if (s.correcta != null) {
-            estado.textContent = elegida == null ? "No contestaste esta pregunta." : (elegida === s.correcta ? "¡Bien! Acertaste." : "Esta vez no: la correcta está marcada.");
+                    elegida = i; enviada = true; enviar.hidden = true;
+                    estado.textContent = "Respuesta enviada: " + letra(i) + ". " + regla;
+                    if (s.puede_cambiar) bloquear(false);
+                } catch (e) { estado.textContent = "No se pudo enviar: " + errorDe(e); bloquear(false); enviar.disabled = false; }
+            };
+            enviar.addEventListener("click", mandar);
+            enviar.hidden = true;
+            pintarMarca();
+            bloquear(!abierta || (enviada && !s.puede_cambiar));
+            cuerpo.append(ops, estado, enviar);
+            if (abierta) estado.textContent = enviada ? "Respuesta enviada: " + letra(elegida) + ". " + regla : s.puede_cambiar ? "Elige una opción. " + regla : "Elige una opción y envíala. Después no se puede cambiar.";
+            alAcabar = () => { if (!enviada && marcada != null) mandar(); else bloquear(true); enviar.hidden = true; };
+            if (s.correcta != null) estado.textContent = !enviada ? "No contestaste esta pregunta." : elegida === s.correcta ? "¡Bien! Acertaste." : "Esta vez no: la correcta está marcada.";
+        }
+        if (cerrada) {
             tiempo.textContent = "Cerrada";
+            explicacion(cuerpo, s.solucion && s.solucion.explicacion);
         } else if (abierta) {
-            if (elegida != null) estado.textContent = "Respuesta enviada: " + String.fromCharCode(65 + elegida) + ".";
-            cuentaAtras("pregunta", tiempo, s.pregunta_hasta, () => { botones.forEach((b) => { b.disabled = true; }); estado.textContent = "Se acabó el tiempo. Espera a que el instructor muestre la respuesta."; });
+            cuentaAtras("pregunta", tiempo, s.pregunta_hasta, () => { alAcabar(); tiempo.textContent = "Tiempo terminado"; estado.textContent = "Se acabó el tiempo. Espera a que el instructor muestre la respuesta."; });
         } else {
             tiempo.textContent = "Tiempo terminado";
             estado.textContent = "Se acabó el tiempo. Espera a que el instructor muestre la respuesta.";
         }
-        cont.appendChild(caja2);
+        esc.capa.replaceChildren(marco.art);
+        esc.pregunta(true, nueva);
+        if (nueva) {
+            // Que quien usa teclado o lector llegue a la pregunta nueva (salvo que esté en el examen).
+            const h = marco.art.querySelector(".sem-l-titulo");
+            h.tabIndex = -1;
+            if (!document.querySelector(".sem-examen")) { h.focus({ preventScroll: true }); esc.caja.scrollIntoView({ block: "start", behavior: quieto() ? "auto" : "smooth" }); }
+        }
+    }
+
+    // El formulario de un caso de cálculo, agrupado.
+    function camposDe(form, p, datos, veredicto) {
+        const grupos = new Map(), ctrl = {};
+        if (p.ayuda) form.appendChild(el("p", "sem-nota", p.ayuda));
+        p.campos.forEach((c) => {
+            if (!grupos.has(c.grupo)) {
+                const fs = el("fieldset", "sem-grupo"); fs.appendChild(el("legend", null, c.grupo));
+                const g = el("div", "sem-entradas"); fs.appendChild(g); form.appendChild(fs); grupos.set(c.grupo, g);
+            }
+            const lab = el("label", "sem-campo" + (c.ancho ? " sem-campo-ancho" : ""), c.etiqueta);
+            let e;
+            if (c.tipo === "elige") {
+                e = el("select", "sem-input");
+                const v = el("option", null, "Elige…"); v.value = ""; e.appendChild(v);
+                c.opciones.forEach((o) => { const x = el("option", null, o.t); x.value = o.v; e.appendChild(x); });
+            } else {
+                e = el("input", "sem-input"); e.type = "text"; e.autocomplete = "off"; e.maxLength = 30;
+                if (c.tipo === "numero") e.inputMode = "decimal"; else e.placeholder = "0:00:00";
+            }
+            e.name = c.id;
+            if (datos[c.id] != null) e.value = datos[c.id];
+            lab.appendChild(e);
+            if (veredicto) lab.appendChild(el("span", "sem-marca " + (veredicto[c.id] ? "sem-marca-bien" : "sem-marca-mal"), veredicto[c.id] ? "✓ bien" : "✗ revisa"));
+            grupos.get(c.grupo).appendChild(lab);
+            ctrl[c.id] = e;
+        });
+        const ids = Object.keys(ctrl);
+        return {
+            leer() { const d = {}; ids.forEach((k) => { if (ctrl[k].value.trim()) d[k] = ctrl[k].value.trim(); }); return d; },
+            faltan: () => ids.filter((k) => !ctrl[k].value.trim()).length,
+            bloquear(si) { ids.forEach((k) => { ctrl[k].disabled = si; }); },
+        };
     }
 
     // ------------------------------------------------------------ examen
+    const APROBAR = 80;
+    const notaTexto = (n) => Number(n).toFixed(2).replace(".", ",");
+    const claveExamen = (id) => "seminario_examen_" + id + "_" + yo;
+
+    function imagenDe(q, clase) {
+        const caja2 = el("div", "sem-ex-img " + (clase || ""));
+        const I = window.SeminarioIlustraciones;
+        if (!q.imagen || !I || !I.conoce(q.imagen)) return caja2;
+        if (q.imagen.tipo === "tablero") {
+            caja2.classList.add("sem-ex-img-tab");
+            pintarTablero(caja2, q.imagen.fen, "");
+        } else caja2.innerHTML = I.svg(q.imagen); // dibujo propio de contenido.js, con todo el texto escapado
+        return caja2;
+    }
+    function tarjetaNota(nota, aciertos, total) {
+        const bien = Number(nota) >= APROBAR;
+        const t = el("div", "sem-ex-portada" + (bien ? " sem-ex-aprobado" : ""));
+        const txt = el("div", "sem-ex-portada-txt");
+        txt.append(el("p", "sem-l-seccion", "Examen de práctica"), el("h3", "sem-ex-titulo", bien ? "¡Aprobaste!" : "Todavía no, pero ya casi"),
+            el("p", "sem-nota-grande", "Tu nota: " + notaTexto(nota) + " / 100"),
+            el("p", "sem-ex-sub", aciertos + " de " + total + " correctas. Se aprueba con " + APROBAR + "."));
+        t.appendChild(txt);
+        const img = avatarIA("sem-ex-avatar", bien ? ["felicidades", "campeones", "excelente"] : ["tu-puedes", "a-repasar", "esfuerzate"]);
+        if (img) t.appendChild(img);
+        return t;
+    }
+
     async function pintarExamen(cont, s) {
-        cont.textContent = "";
         const hecha = await sb.from("seminario_examenes").select("aciertos,total,nota").eq("sala_id", s.id).eq("arbitro_id", yo).maybeSingle();
-        if (hecha.data) {
-            const t = el("div", "sem-tarjeta");
-            t.appendChild(el("h3", "sem-h3", "Examen de práctica"));
-            t.appendChild(el("p", "sem-nota-grande", "Tu nota: " + Number(hecha.data.nota).toFixed(2).replace(".", ",") + " / 100"));
-            t.appendChild(el("p", "sem-nota", hecha.data.aciertos + " de " + hecha.data.total + " correctas. " + (Number(hecha.data.nota) >= 80 ? "Aprobado (80 o más)." : "Para aprobar se necesita 80 o más.")));
-            cont.appendChild(t);
-            return;
-        }
+        cont.textContent = "";
+        pararReloj("examen");
+        if (hecha.data) { cont.appendChild(tarjetaNota(hecha.data.nota, hecha.data.aciertos, hecha.data.total)); return; }
         if (!s.examen_abierto) return;
-        const t = el("div", "sem-tarjeta");
-        t.appendChild(el("h3", "sem-h3", "Examen de práctica"));
-        t.appendChild(el("p", "sem-nota", EXAMEN_PREGUNTAS + " preguntas al azar, " + EXAMEN_MINUTOS + " minutos, cada una vale 4 puntos. Se aprueba con 80. Se entrega una sola vez."));
-        t.appendChild(boton("Empezar el examen", "sem-btn", () => hacerExamen(cont, s)));
+        const guardado = leerExamen(s.id);
+        const t = el("div", "sem-ex-portada");
+        const txt = el("div", "sem-ex-portada-txt");
+        txt.append(el("p", "sem-l-seccion", "Seminario de arbitraje"), el("h3", "sem-ex-titulo", "Examen de práctica"));
+        const datos = el("ul", "sem-ex-datos");
+        [["📝", EXAMEN_PREGUNTAS + " preguntas"], ["⏱️", EXAMEN_MINUTOS + " minutos"], ["🎯", "Se aprueba con " + APROBAR], ["📨", "Se entrega una vez"]].forEach((x) => {
+            const li = el("li"), i = el("span", null, x[0]); i.setAttribute("aria-hidden", "true"); li.append(i, document.createTextNode(" " + x[1])); datos.appendChild(li);
+        });
+        txt.appendChild(datos);
+        txt.appendChild(boton(guardado ? "Seguir con el examen" : "Empezar el examen", "sem-btn sem-btn-grande", () => hacerExamen(cont, s)));
+        t.appendChild(txt);
+        const img = avatarIA("sem-ex-avatar", ["arbitro", "reloj-de-ajedrez", "tu-puedes"]);
+        if (img) t.appendChild(img);
         cont.appendChild(t);
     }
 
+    // Lo contestado se guarda en esta pestaña: recargar no borra el examen ni devuelve el tiempo.
+    function leerExamen(id) {
+        try { const g = JSON.parse(sessionStorage.getItem(claveExamen(id)) || "null"); return g && g.preguntas.every((x) => C.examen[x.i]) ? g : null; } catch (e) { return null; }
+    }
+
+    /* Una pregunta a la vez, con su imagen: adelante, atrás o saltando por los
+       números. Se puede cambiar lo contestado hasta entregar. */
     function hacerExamen(cont, s) {
         const banco = C.examen;
-        const elegidas = barajar(banco.length).slice(0, Math.min(EXAMEN_PREGUNTAS, banco.length)).map((i) => {
-            const q = banco[i];
-            const orden = barajar(q.opciones.length);
-            return { q, orden, buena: orden.indexOf(q.correcta), resp: null };
-        });
+        let g = leerExamen(s.id);
+        if (!g) {
+            g = { hasta: Date.now() + EXAMEN_MINUTOS * 60000, preguntas: barajar(banco.length).slice(0, Math.min(EXAMEN_PREGUNTAS, banco.length)).map((i) => ({ i, orden: barajar(banco[i].opciones.length), resp: null })) };
+        }
+        const guardar = () => { try { sessionStorage.setItem(claveExamen(s.id), JSON.stringify(g)); } catch (e) { /* sin almacenamiento */ } };
+        guardar();
+        const elegidas = g.preguntas.map((x) => ({ g: x, q: banco[x.i], orden: x.orden, buena: x.orden.indexOf(banco[x.i].correcta) }));
         cont.textContent = "";
-        const form = el("form", "sem-tarjeta sem-examen");
-        const cab = el("div", "sem-fila");
-        cab.appendChild(el("h3", "sem-h3", "Examen de práctica"));
+        const form = el("form", "sem-examen");
+        const cab = el("div", "sem-ex-cab");
+        const cuenta = el("p", "sem-ex-cuenta");
+        cuenta.setAttribute("aria-live", "polite");
         const tiempo = el("span", "sem-tiempo");
-        cab.appendChild(tiempo);
-        form.appendChild(cab);
-        elegidas.forEach((x, n) => {
+        cab.append(el("h3", "sem-h3", "Examen de práctica"), cuenta, tiempo);
+        const barra = el("div", "sem-ex-barra"), lleno = el("div");
+        barra.setAttribute("aria-hidden", "true");
+        barra.appendChild(lleno);
+        form.append(cab, barra);
+        let actual = 0;
+        const hojas = elegidas.map((x, n) => {
             const fs = el("fieldset", "sem-examen-preg");
-            fs.appendChild(el("legend", "sem-diap-p", (n + 1) + ". " + x.q.texto));
+            const leg = el("legend", "sem-ex-texto", (n + 1) + ". " + x.q.texto);
+            leg.tabIndex = -1;
+            const dos = el("div", "sem-ex-dos"), ops = el("div", "sem-ex-ops");
             x.orden.forEach((oi, k) => {
                 const lab = el("label", "sem-examen-op");
                 const r = el("input");
-                r.type = "radio"; r.name = "p" + n; r.value = String(k);
-                r.addEventListener("change", () => { x.resp = k; });
-                lab.append(r, document.createTextNode(" " + String.fromCharCode(65 + k) + ". " + x.q.opciones[oi]));
-                fs.appendChild(lab);
+                r.type = "radio"; r.name = "p" + n; r.value = String(k); r.checked = x.g.resp === k;
+                r.addEventListener("change", () => { x.g.resp = k; guardar(); pintar(); });
+                const l = el("span", "sem-ex-letra", String.fromCharCode(65 + k));
+                l.setAttribute("aria-hidden", "true");
+                lab.append(r, l, el("span", "sem-ex-op-t", x.q.opciones[oi]));
+                ops.appendChild(lab);
             });
+            dos.append(imagenDe(x.q), ops);
+            fs.append(leg, dos);
             form.appendChild(fs);
+            return fs;
         });
+        const nav = el("div", "sem-fila sem-ex-nav");
+        const ant = boton("◀ Anterior", "sem-btn sem-btn-sec", () => ir(actual - 1));
+        const sig = boton("Siguiente ▶", "sem-btn", () => ir(actual + 1));
         const enviar = boton("Entregar el examen", "sem-btn");
         enviar.type = "submit";
-        form.appendChild(enviar);
+        nav.append(ant, sig, enviar);
+        const mapa = el("nav", "sem-ex-mapa");
+        mapa.setAttribute("aria-label", "Preguntas del examen");
+        const nums = elegidas.map((_, n) => { const b = boton(String(n + 1), "sem-ex-num", () => ir(n)); mapa.appendChild(b); return b; });
+        form.append(nav, mapa);
+        const pintar = () => {
+            const listas = elegidas.filter((x) => x.g.resp != null).length;
+            hojas.forEach((h, n) => { h.hidden = n !== actual; });
+            cuenta.textContent = "Pregunta " + (actual + 1) + " de " + elegidas.length + " · " + listas + (listas === 1 ? " contestada" : " contestadas");
+            lleno.style.width = listas * 100 / elegidas.length + "%";
+            ant.disabled = actual === 0;
+            sig.hidden = actual === elegidas.length - 1;
+            enviar.classList.toggle("sem-btn-sec", listas < elegidas.length);
+            nums.forEach((b, n) => {
+                const ya = elegidas[n].g.resp != null;
+                b.classList.toggle("sem-ex-num-ya", ya);
+                if (n === actual) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+                b.setAttribute("aria-label", "Pregunta " + (n + 1) + (ya ? ", contestada" : ", sin contestar"));
+            });
+        };
+        const ir = (n, sinFoco) => {
+            actual = Math.max(0, Math.min(elegidas.length - 1, n));
+            pintar();
+            if (sinFoco) return;
+            hojas[actual].querySelector("legend").focus({ preventScroll: true });
+            form.scrollIntoView({ block: "nearest" });
+        };
         let entregado = false;
         const entregar = async () => {
             if (entregado) return;
             entregado = true;
-            pararReloj("examen");
             enviar.disabled = true;
-            const aciertos = elegidas.filter((x) => x.resp === x.buena).length;
+            const aciertos = elegidas.filter((x) => x.g.resp === x.buena).length;
             let nota;
             try { nota = await rpc("seminario_entregar_examen", { p_sala: s.id, p_aciertos: aciertos, p_total: elegidas.length }); }
             catch (e) { avisar("No se pudo entregar: " + errorDe(e)); entregado = false; enviar.disabled = false; return; }
+            pararReloj("examen");
+            try { sessionStorage.removeItem(claveExamen(s.id)); } catch (e) { /* sin almacenamiento */ }
             cont.textContent = "";
-            const res = el("div", "sem-tarjeta");
-            res.appendChild(el("h3", "sem-h3", "Examen de práctica"));
-            res.appendChild(el("p", "sem-nota-grande", "Tu nota: " + Number(nota).toFixed(2).replace(".", ",") + " / 100"));
-            res.appendChild(el("p", "sem-nota", aciertos + " de " + elegidas.length + " correctas. " + (Number(nota) >= 80 ? "Aprobado." : "Para aprobar se necesita 80 o más.")));
+            cont.appendChild(tarjetaNota(nota, aciertos, elegidas.length));
+            cont.appendChild(el("h3", "sem-h3 sem-mt", "Repaso, pregunta por pregunta"));
             const ol = el("ol", "sem-revision");
             elegidas.forEach((x) => {
-                const li = el("li", x.resp === x.buena ? "sem-bien" : "sem-mal");
-                li.appendChild(el("p", null, (x.resp === x.buena ? "✓ " : "✗ ") + x.q.texto));
-                li.appendChild(el("p", "sem-nota", "Correcta: " + x.q.opciones[x.q.correcta] + (x.resp != null && x.resp !== x.buena ? " · Tu respuesta: " + x.q.opciones[x.orden[x.resp]] : x.resp == null ? " · Sin responder" : "")));
-                if (x.q.explicacion) li.appendChild(el("p", "sem-nota", x.q.explicacion));
+                const r = x.g.resp, ok = r === x.buena;
+                const li = el("li", ok ? "sem-bien" : "sem-mal"), t = el("div", "sem-rev-t");
+                t.appendChild(el("p", "sem-rev-q", (ok ? "✓ " : "✗ ") + x.q.texto));
+                t.appendChild(el("p", null, "Correcta: " + x.q.opciones[x.q.correcta] + (r != null && !ok ? " · Tu respuesta: " + x.q.opciones[x.orden[r]] : r == null ? " · Sin responder" : "")));
+                if (x.q.explicacion) t.appendChild(el("p", null, x.q.explicacion));
+                li.append(imagenDe(x.q, "sem-ex-img-chica"), t);
                 ol.appendChild(li);
             });
-            res.appendChild(ol);
-            cont.appendChild(res);
+            cont.appendChild(ol);
+            cont.scrollIntoView({ block: "start" });
         };
-        form.addEventListener("submit", (ev) => { ev.preventDefault(); entregar(); });
+        form.addEventListener("submit", async (ev) => {
+            ev.preventDefault();
+            const faltan = elegidas.filter((x) => x.g.resp == null).length;
+            if (window.Avisos && Avisos.confirmar && !(await Avisos.confirmar((faltan ? (faltan === 1 ? "Te falta 1 pregunta por contestar. " : "Te faltan " + faltan + " preguntas por contestar. ") : "") + "Se entrega una sola vez.", { titulo: "¿Entregar el examen?", aceptar: "Entregar el examen", cancelar: "Seguir revisando" }))) return;
+            entregar();
+        });
         cont.appendChild(form);
-        cuentaAtras("examen", tiempo, new Date(Date.now() + EXAMEN_MINUTOS * 60000).toISOString(), entregar);
+        ir(Math.max(0, elegidas.findIndex((x) => x.g.resp == null)));
+        cuentaAtras("examen", tiempo, new Date(g.hasta).toISOString(), entregar);
     }
 
     // ============================================================ INSTRUCTOR
     let sala = null;        // la fila de la sala abierta
-    let pregActual = null;  // { id, buena } de la pregunta lanzada (la buena, ya barajada)
+    let pregActual = null;  // { id, buena, solucion } de lo lanzado (la buena, ya barajada)
 
     const clave = (id) => "seminario_pregunta_" + id;
     function guardarPregunta() {
@@ -564,8 +933,12 @@
         if (r.data) sala = r.data;
     }
 
+    // Los cuadros de la consola que ya están en la página.
+    let esc = null, manosCaja = null, conteo = null, gente = [], reglasLanzar = null;
+
     function consola() {
         pregActual = leerPregunta();
+        conteo = null;
         const cab = el("div", "sem-cabecera sem-fila");
         cab.appendChild(el("h3", "sem-h3", "Abierta: " + sala.titulo));
         cab.appendChild(boton("Cerrar la sala", "sem-btn sem-btn-sec", async () => {
@@ -577,6 +950,16 @@
             vistaInstructor();
         }));
         caja.appendChild(cab);
+
+        // Cómo lo ven los estudiantes.
+        const enf = el("label", "sem-casilla"), chk = el("input");
+        chk.type = "checkbox"; chk.id = "sem-enfoque-chk"; chk.checked = !!sala.sin_distracciones;
+        enf.append(chk, document.createTextNode(" Los estudiantes ven solo la clase, sin distracciones (ocupa toda su ventana)"));
+        chk.addEventListener("change", async () => {
+            try { await rpc("seminario_enfoque", { p_sala: sala.id, p_activo: chk.checked }); }
+            catch (e) { chk.checked = !chk.checked; avisar("No se pudo cambiar: " + errorDe(e)); }
+        });
+        caja.appendChild(enf);
 
         const grilla = el("div", "sem-consola");
         const izq = el("div", "sem-col-proyecta");
@@ -595,14 +978,16 @@
             sel.appendChild(g);
         });
         sel.value = sala.tema || TEMAS[0].id;
+        const ini = boton("🏠 Portada", "sem-btn sem-btn-sec");
+        ini.setAttribute("aria-label", "Volver a la diapositiva de inicio");
         const ant = boton("◀ Anterior", "sem-btn sem-btn-sec");
         const sig = boton("Siguiente ▶", "sem-btn sem-btn-sec");
         const proyectar = boton("Proyectar este tema", "sem-btn");
-        ctrl.append(selLab, sel, proyectar, ant, sig);
+        ctrl.append(selLab, sel, proyectar, ini, ant, sig);
         izq.appendChild(ctrl);
-        const vista = el("div", "sem-vista");
-        izq.appendChild(vista);
-        const pregCaja = el("div", "sem-pregunta-caja");
+        esc = escenario();
+        izq.append(esc.tira, esc.caja);
+        const pregCaja = el("div", "sem-lanzar");
         izq.appendChild(pregCaja);
 
         const mostrar = async (tema, n) => {
@@ -610,35 +995,94 @@
             catch (e) { avisar("No se pudo proyectar: " + errorDe(e)); }
             pintarVista();
         };
+        let temaPintado;
+        const delTema = el("div");
         const pintarVista = () => {
             const t = temaPorId(sala.tema);
-            vista.replaceChildren(diapositiva(t, sala.diapositiva, sala.titulo, soyAdmin ? INSTRUCTOR_IA : null));
-            ant.disabled = !t || sala.diapositiva <= 0;
-            sig.disabled = !t || sala.diapositiva >= t.diapositivas.length - 1;
-            pintarPreguntasDelTema(pregCaja);
+            esc.vista.replaceChildren(diapositiva(t, sala.diapositiva, sala.titulo, soyAdmin ? INSTRUCTOR_IA : null));
+            // Antes de la primera diapositiva de cada tema está la portada.
+            ini.disabled = ant.disabled = !t;
+            sig.disabled = !!t && sala.diapositiva >= t.diapositivas.length - 1;
+            if (temaPintado !== sala.tema) { temaPintado = sala.tema; pintarPreguntasDelTema(delTema); }
         };
         proyectar.addEventListener("click", () => mostrar(sel.value, 0));
-        ant.addEventListener("click", () => mostrar(sala.tema, sala.diapositiva - 1));
-        sig.addEventListener("click", () => mostrar(sala.tema, sala.diapositiva + 1));
-        pintarVista();
+        ini.addEventListener("click", () => mostrar(null, 0));
+        ant.addEventListener("click", () => (sala.diapositiva > 0 ? mostrar(sala.tema, sala.diapositiva - 1) : mostrar(null, 0)));
+        sig.addEventListener("click", () => (temaPorId(sala.tema) ? mostrar(sala.tema, sala.diapositiva + 1) : mostrar(sel.value, 0)));
 
-        // La gente: sala de espera y admitidos.
-        const gente = el("div", "sem-gente");
-        gente.setAttribute("aria-live", "polite");
-        der.appendChild(gente);
+        // Lanzar: las reglas valen para lo que se lance, del tema o del Aula.
+        const reglas = el("div", "sem-tarjeta sem-reglas");
+        reglas.appendChild(el("h3", "sem-h3", "Preguntas y casos"));
+        const segLab = el("label", "sem-label", "Tiempo para contestar");
+        const seg = el("select", "sem-input");
+        seg.id = "sem-segundos"; segLab.htmlFor = "sem-segundos";
+        [["", "El sugerido de cada uno"], [30, "30 segundos"], [45, "45 segundos"], [60, "1 minuto"], [120, "2 minutos"], [180, "3 minutos"], [300, "5 minutos"], [600, "10 minutos"], [900, "15 minutos"], [1800, "30 minutos"]]
+            .forEach((x) => { const o = el("option", null, x[1]); o.value = String(x[0]); seg.appendChild(o); });
+        const camb = el("label", "sem-casilla"), cambChk = el("input");
+        cambChk.type = "checkbox"; cambChk.id = "sem-cambiar-chk";
+        camb.append(cambChk, document.createTextNode(" Dejar que cambien su respuesta mientras corre el tiempo"));
+        const fila1 = el("div", "sem-fila sem-controles sem-sin-margen");
+        fila1.append(segLab, seg);
+        reglas.append(fila1, camb);
+        reglasLanzar = { segundos: () => Number(seg.value) || 0, cambiar: () => cambChk.checked };
+        reglas.append(delTema, panelEjercicios());
+        pregCaja.appendChild(reglas);
+        pintarVista();
+        pintarConteo();
+
+        // La gente: manos, sala de espera y admitidos.
+        manosCaja = el("div", "sem-manos");
+        manosCaja.setAttribute("aria-live", "polite");
+        const cajaGente = el("div", "sem-gente");
+        cajaGente.setAttribute("aria-live", "polite");
         const examen = el("div", "sem-examen-instructor");
-        der.appendChild(examen);
-        const pintarGente = () => pintarParticipantes(gente);
+        der.append(manosCaja, cajaGente, examen);
+        const pintarGente = async () => { await pintarParticipantes(cajaGente); pintarManos(); };
         escuchar("sem-gente-" + sala.id, { event: "*", schema: "public", table: "seminario_participantes", filter: "sala_id=eq." + sala.id }, pintarGente);
+        escuchar("sem-manos-" + sala.id, { event: "*", schema: "public", table: "seminario_manos", filter: "sala_id=eq." + sala.id }, () => pintarManos());
         escuchar("sem-resp-" + sala.id, { event: "*", schema: "public", table: "seminario_respuestas", filter: "sala_id=eq." + sala.id }, () => pintarConteo());
         pintarGente();
         pintarExamenInstructor(examen);
+    }
+
+    // ---- las manos, en el orden en que se levantaron
+    async function pintarManos() {
+        const cont = manosCaja;
+        if (!cont || !sala) return;
+        const r = await sb.from("seminario_manos").select("arbitro_id,levantada_en,palabra_en").eq("sala_id", sala.id);
+        if (r.error) return;
+        const nombre = new Map(gente.filter((f) => f.estado === "admitido").map((f) => [f.arbitro_id, f.nombre]));
+        const filas = (r.data || []).filter((m) => nombre.has(m.arbitro_id));
+        const habla = filas.find((m) => m.palabra_en);
+        const manos = filas.filter((m) => m.levantada_en).sort((a, b) => (a.levantada_en < b.levantada_en ? -1 : 1));
+        const palabra = async (id, accion) => {
+            try { await rpc("seminario_palabra", { p_sala: sala.id, p_arbitro: id, p_accion: accion }); } catch (e) { avisar("No se pudo: " + errorDe(e)); }
+            pintarManos();
+        };
+        cont.textContent = "";
+        cont.appendChild(el("h3", "sem-h3", "Manos levantadas (" + manos.length + ")"));
+        if (habla) {
+            const f = el("div", "sem-persona sem-habla");
+            f.append(el("span", "sem-persona-nombre", "🎤 " + nombre.get(habla.arbitro_id) + " tiene la palabra"), boton("Terminar", "sem-btn sem-btn-sec sem-btn-chico", () => palabra(habla.arbitro_id, "quitar")));
+            cont.appendChild(f);
+        }
+        if (!manos.length) cont.appendChild(el("p", "sem-nota", "Nadie tiene la mano levantada."));
+        manos.forEach((m, i) => {
+            const n = nombre.get(m.arbitro_id), f = el("div", "sem-persona");
+            const dar = boton("Dar la palabra", "sem-btn sem-btn-chico", () => palabra(m.arbitro_id, "dar"));
+            dar.setAttribute("aria-label", "Dar la palabra a " + n);
+            const baja = boton("Bajar la mano", "sem-btn sem-btn-sec sem-btn-chico", () => palabra(m.arbitro_id, "quitar"));
+            baja.setAttribute("aria-label", "Bajar la mano de " + n);
+            f.append(el("span", "sem-persona-nombre", "✋ " + (i + 1) + ". " + n), dar, baja);
+            cont.appendChild(f);
+        });
     }
 
     async function pintarParticipantes(cont) {
         let filas;
         try { filas = (await rpc("seminario_participantes_de", { p_sala: sala.id })) || []; }
         catch (e) { cont.textContent = "No se pudo leer la sala de espera: " + errorDe(e); return; }
+        gente = filas;
         cont.textContent = "";
         const espera = filas.filter((f) => f.estado === "esperando");
         const dentro = filas.filter((f) => f.estado === "admitido");
@@ -679,91 +1123,199 @@
     }
 
     // Las preguntas del tema que se proyecta, para lanzarlas.
-    let conteoCaja = null;
     function pintarPreguntasDelTema(cont) {
         cont.textContent = "";
         const t = temaPorId(sala.tema);
-        const vivo = el("div", "sem-pregunta-viva");
-        cont.appendChild(vivo);
-        conteoCaja = vivo;
-        pintarConteo();
         if (!t || !t.preguntas.length) return;
-        const det = el("details", "sem-tarjeta");
+        const det = el("details", "sem-plegable sem-del-tema");
         det.appendChild(el("summary", "sem-h3", "Preguntas de este tema (" + t.preguntas.length + ")"));
-        const segLab = el("label", "sem-label", "Segundos para contestar");
-        const seg = el("input", "sem-input sem-input-chico");
-        seg.type = "number"; seg.min = "10"; seg.max = "300"; seg.value = "45"; seg.id = "sem-segundos";
-        segLab.htmlFor = "sem-segundos";
-        det.append(segLab, seg);
         t.preguntas.forEach((q, i) => {
             const fila = el("div", "sem-persona");
             fila.appendChild(el("span", "sem-persona-nombre", (i + 1) + ". " + q.texto));
-            fila.appendChild(boton("Lanzar", "sem-btn sem-btn-chico", () => lanzar(t, i, Number(seg.value) || 45)));
+            const pregunta = { tipo: "pregunta", titulo: "Pregunta · " + t.titulo, texto: q.texto, opciones: q.opciones };
+            if (q.fen) pregunta.fen = q.fen;
+            fila.appendChild(boton("Lanzar", "sem-btn sem-btn-chico", (ev) => lanzar({ id: t.id + "#" + (i + 1), segundos: 45, pregunta, correcta: q.correcta, solucion: { explicacion: q.explicacion || "" } }, ev.currentTarget)));
             det.appendChild(fila);
         });
         cont.appendChild(det);
     }
 
-    async function lanzar(t, i, segundos) {
-        const q = t.preguntas[i];
-        const orden = barajar(q.opciones.length);
-        const id = t.id + "#" + (i + 1) + "-" + Date.now().toString(36);
-        try {
-            await rpc("seminario_preguntar", { p_sala: sala.id, p_pregunta_id: id, p_texto: q.texto, p_opciones: orden.map((k) => q.opciones[k]), p_segundos: segundos });
-            pregActual = { id, buena: orden.indexOf(q.correcta), explicacion: q.explicacion || "", fen: q.fen || null };
-            guardarPregunta();
-            await recargarSala();
-        } catch (e) { avisar("No se pudo lanzar la pregunta: " + errorDe(e)); }
-        pintarConteo();
+    /* «Casos y prácticas»: todo el Aula de Arbitraje para lanzarlo acá. Se baja
+       al abrirlo (js/arbitro-seminario/ejercicios.js). */
+    function panelEjercicios() {
+        const det = el("details", "sem-plegable sem-casos");
+        det.appendChild(el("summary", "sem-h3", "Casos y prácticas del Aula de Arbitraje"));
+        const cont = el("div", "sem-casos-caja");
+        det.appendChild(cont);
+        let listo = false;
+        det.addEventListener("toggle", async () => {
+            if (!det.open || listo) return;
+            listo = true;
+            cont.textContent = "Cargando los casos…";
+            let todos;
+            try { todos = await window.SeminarioEjercicios.cargar(); }
+            catch (e) { listo = false; cont.textContent = "No se pudieron cargar los casos: " + errorDe(e) + ". Cierra y vuelve a abrir esta sección."; return; }
+            cont.textContent = "";
+            const grupos = [...new Set(todos.map((x) => x.grupo))];
+            const tipo = el("select", "sem-input"), tLab = el("label", "sem-label", "Tipo");
+            tipo.id = "sem-casos-tipo"; tLab.htmlFor = tipo.id;
+            grupos.forEach((g) => { const o = el("option", null, g + " (" + todos.filter((x) => x.grupo === g).length + ")"); o.value = g; tipo.appendChild(o); });
+            const bus = el("input", "sem-input"), bLab = el("label", "sem-label", "Buscar");
+            bus.type = "search"; bus.id = "sem-casos-buscar"; bLab.htmlFor = bus.id; bus.placeholder = "reloj, tablas, celular…";
+            const f = el("div", "sem-fila sem-controles sem-sin-margen");
+            f.append(tLab, tipo, bLab, bus);
+            const cuantos = el("p", "sem-nota"), lista = el("div");
+            cuantos.setAttribute("role", "status");
+            cont.append(f, cuantos, lista);
+            const llano = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+            const indice = new Map(todos.map((x) => [x, llano([x.titulo, x.nivel, x.pregunta.escena || "", x.pregunta.texto].join(" "))]));
+            let tope = 12;
+            const pintar = () => {
+                const pal = llano(bus.value).split(/\s+/).filter(Boolean);
+                const hay = todos.filter((x) => x.grupo === tipo.value && pal.every((p) => indice.get(x).includes(p)));
+                lista.textContent = "";
+                cuantos.textContent = hay.length ? hay.length + (hay.length === 1 ? " ejercicio." : " ejercicios.") : "Ninguno de este tipo dice eso. Prueba con otra palabra u otro tipo.";
+                hay.slice(0, tope).forEach((x) => lista.appendChild(filaEjercicio(x)));
+                if (hay.length > tope) lista.appendChild(boton("Ver más", "sem-btn sem-btn-sec", () => { tope += 24; pintar(); }));
+            };
+            const deNuevo = () => { tope = 12; pintar(); };
+            tipo.addEventListener("change", deNuevo);
+            bus.addEventListener("input", deNuevo);
+            pintar();
+        });
+        return det;
+    }
+    function filaEjercicio(x) {
+        const caja2 = el("div", "sem-caso");
+        const fila = el("div", "sem-persona");
+        const txt = el("span", "sem-persona-nombre", x.titulo);
+        if (x.nivel) txt.appendChild(el("span", "sem-chip", x.nivel));
+        const ver = boton("Ver", "sem-btn sem-btn-sec sem-btn-chico"), previa = el("div", "sem-previa");
+        previa.hidden = true;
+        ver.setAttribute("aria-expanded", "false");
+        ver.setAttribute("aria-label", "Ver antes de lanzar: " + x.titulo);
+        ver.addEventListener("click", () => {
+            previa.hidden = !previa.hidden;
+            ver.setAttribute("aria-expanded", String(!previa.hidden));
+            ver.textContent = previa.hidden ? "Ver" : "Ocultar";
+            if (previa.childElementCount) return;
+            const p = x.pregunta;
+            enunciado(previa, p);
+            previa.appendChild(el("p", "sem-estado", p.texto));
+            if (p.opciones) { const ul = el("ul", "sem-conteo"); p.opciones.forEach((o, k) => ul.appendChild(el("li", k === x.correcta ? "sem-bien" : "", o + (k === x.correcta ? "  ✓ correcta" : "")))); previa.appendChild(ul); }
+            if (p.campos) valoresBuenos(previa, p, x.solucion);
+            explicacion(previa, x.solucion.explicacion);
+        });
+        const va = boton("Lanzar", "sem-btn sem-btn-chico", (ev) => lanzar(x, ev.currentTarget));
+        va.setAttribute("aria-label", "Lanzar: " + x.titulo);
+        fila.append(txt, ver, va);
+        caja2.append(fila, previa);
+        return caja2;
     }
 
+    /* Lanza un ejercicio { id, segundos, pregunta, correcta, solucion }. La
+       solución NO sale de esta pestaña hasta «Mostrar la respuesta». */
+    async function lanzar(x, btn) {
+        if (sala.pregunta_id && sala.correcta == null && !sala.solucion && window.Avisos && Avisos.confirmar &&
+            !(await Avisos.confirmar("Hay una pregunta en curso. Si lanzas otra, la actual se quita.", { titulo: "¿Lanzar otra?", aceptar: "Lanzar esta", cancelar: "Seguir con la actual" }))) return;
+        if (btn) btn.disabled = true;
+        const pregunta = Object.assign({}, x.pregunta);
+        const id = x.id + "-" + Date.now().toString(36);
+        let buena = null;
+        if (pregunta.opciones) {
+            const orden = barajar(pregunta.opciones.length);
+            buena = orden.indexOf(x.correcta);
+            pregunta.opciones = orden.map((k) => x.pregunta.opciones[k]);
+        }
+        try {
+            await rpc("seminario_lanzar", { p_sala: sala.id, p_pregunta_id: id, p_pregunta: pregunta, p_segundos: reglasLanzar.segundos() || x.segundos, p_puede_cambiar: reglasLanzar.cambiar() });
+            pregActual = { id, buena, solucion: x.solucion };
+            guardarPregunta();
+            await pintarConteo();
+            esc.caja.scrollIntoView({ block: "nearest", behavior: quieto() ? "auto" : "smooth" });
+        } catch (e) { avisar("No se pudo lanzar: " + errorDe(e)); }
+        if (btn) btn.disabled = false;
+    }
+
+    /* La pregunta en curso, encima de la diapositiva. El enunciado se pinta una
+       vez por pregunta; con cada respuesta cambia solo el conteo, para no
+       devolver a cero el tablero que el instructor está recorriendo. */
+    let turnoConteo = 0;
     async function pintarConteo() {
-        const cont = conteoCaja;
-        if (!cont || !sala) return;
+        if (!esc || !sala) return;
+        const turno = ++turnoConteo;
         await recargarSala();
-        cont.textContent = "";
-        pararReloj("pregunta");
-        if (!sala.pregunta_id || !sala.pregunta) return;
-        const tiempo = el("span", "sem-tiempo");
-        const marco = marcoPregunta("Pregunta en curso", sala.pregunta.texto, tiempo);
-        const t = marco.cuerpo;
-        const conocida = pregActual && pregActual.id === sala.pregunta_id ? pregActual : null;
-        if (conocida && conocida.fen) pintarTablero(t, conocida.fen);
+        if (turno !== turnoConteo) return;
+        if (!sala.pregunta_id || !sala.pregunta) { pararReloj("pregunta"); conteo = null; esc.capa.textContent = ""; esc.pregunta(false); return; }
+        const id = sala.pregunta_id, p = sala.pregunta;
         let resp = [];
-        try { resp = (await rpc("seminario_respuestas_de", { p_sala: sala.id, p_pregunta_id: sala.pregunta_id })) || []; } catch (e) { /* sin conteo */ }
-        const ops = sala.pregunta.opciones || [];
-        const ul = el("ul", "sem-conteo");
-        ops.forEach((o, k) => {
-            const n = resp.filter((r) => r.opcion === k).length;
-            const li = el("li", sala.correcta === k ? "sem-bien" : "");
-            li.textContent = String.fromCharCode(65 + k) + ". " + o + " — " + n + (n === 1 ? " respuesta" : " respuestas") +
-                (conocida && conocida.buena === k ? "  (correcta)" : "");
-            ul.appendChild(li);
-        });
-        t.appendChild(ul);
-        t.appendChild(el("p", "sem-nota", resp.length + (resp.length === 1 ? " persona contestó." : " personas contestaron.")));
-        if (sala.correcta != null) {
-            tiempo.textContent = "Respuesta mostrada";
+        try { resp = (await rpc("seminario_respuestas_de", { p_sala: sala.id, p_pregunta_id: id })) || []; } catch (e) { /* sin conteo */ }
+        if (turno !== turnoConteo) return;
+        const nueva = !conteo || conteo.id !== id;
+        if (nueva) {
+            const tiempo = el("span", "sem-tiempo");
+            const marco = marcoPregunta(p.titulo || "Pregunta en curso", p.texto, tiempo);
+            enunciado(marco.cuerpo, p);
+            const res = el("div", "sem-resultado");
+            marco.cuerpo.appendChild(res);
+            marco.art.classList.add("sem-pregunta-viva");
+            esc.capa.replaceChildren(marco.art);
+            conteo = { id, tiempo, res };
+        }
+        esc.pregunta(true, nueva);
+        const t = conteo.res, tiempo = conteo.tiempo;
+        const conocida = pregActual && pregActual.id === id ? pregActual : null;
+        const mostrada = sala.correcta != null || !!sala.solucion;
+        const solucion = sala.solucion || (conocida && conocida.solucion) || {};
+        const dentro = gente.filter((f) => f.estado === "admitido").length;
+        t.textContent = "";
+        if (p.opciones) {
+            const buena = sala.correcta != null ? sala.correcta : conocida ? conocida.buena : null;
+            const ul = el("ul", "sem-conteo");
+            p.opciones.forEach((o, k) => {
+                const n = resp.filter((r) => r.opcion === k).length;
+                ul.appendChild(el("li", sala.correcta === k ? "sem-bien" : "", String.fromCharCode(65 + k) + ". " + o + " — " + n + (n === 1 ? " respuesta" : " respuestas") + (buena === k ? "  (correcta)" : "")));
+            });
+            t.appendChild(ul);
+        }
+        t.appendChild(el("p", "sem-nota", resp.length + (resp.length === 1 ? " persona contestó" : " personas contestaron") + (dentro ? " de " + dentro + " en la sala" : "") + ". " +
+            (sala.puede_cambiar ? "Pueden cambiar su respuesta." : "La respuesta no se puede cambiar.")));
+        // En un caso de cálculo el instructor ve desde ya cómo va cada uno.
+        if (resp.length && (mostrada || (p.campos && conocida))) {
             const quien = el("ul", "sem-quien");
-            resp.forEach((r) => quien.appendChild(el("li", r.opcion === sala.correcta ? "sem-bien" : "sem-mal", (r.opcion === sala.correcta ? "✓ " : "✗ ") + r.nombre + ": " + String.fromCharCode(65 + r.opcion))));
+            resp.forEach((r) => {
+                if (p.campos) {
+                    const c = window.SeminarioEjercicios.corregir(p, r.datos, solucion);
+                    quien.appendChild(el("li", c.ok ? "sem-bien" : "sem-mal", (c.ok ? "✓ " : "✗ ") + r.nombre + ": " + c.bien + " de " + c.total + " bien"));
+                } else {
+                    const ok = r.opcion === sala.correcta;
+                    quien.appendChild(el("li", ok ? "sem-bien" : "sem-mal", (ok ? "✓ " : "✗ ") + r.nombre + ": " + String.fromCharCode(65 + r.opcion)));
+                }
+            });
             t.appendChild(quien);
-            if (conocida && conocida.explicacion) t.appendChild(el("p", "sem-nota", conocida.explicacion));
+        }
+        const botones = el("div", "sem-fila sem-controles sem-sin-margen");
+        if (mostrada) {
+            pararReloj("pregunta");
+            tiempo.textContent = "Respuesta mostrada";
+            if (p.campos) valoresBuenos(t, p, solucion);
+            explicacion(t, solucion.explicacion);
         } else {
             cuentaAtras("pregunta", tiempo, sala.pregunta_hasta);
             if (conocida) {
-                t.appendChild(boton("Mostrar la respuesta", "sem-btn", async () => {
-                    try { await rpc("seminario_revelar", { p_sala: sala.id, p_correcta: conocida.buena }); } catch (e) { avisar(errorDe(e)); }
+                botones.appendChild(boton("Mostrar la respuesta", "sem-btn", async () => {
+                    try { await rpc("seminario_resolver", { p_sala: sala.id, p_correcta: conocida.buena, p_solucion: conocida.solucion || {} }); } catch (e) { avisar(errorDe(e)); }
                     pintarConteo();
                 }));
             } else {
                 t.appendChild(el("p", "sem-nota", "Esta pregunta se lanzó desde otra pestaña: vuelve a lanzarla para mostrar la respuesta."));
             }
         }
-        t.appendChild(boton("Quitar la pregunta", "sem-btn sem-btn-sec", async () => {
+        botones.appendChild(boton("Quitar la pregunta", "sem-btn sem-btn-sec", async () => {
             try { await rpc("seminario_quitar_pregunta", { p_sala: sala.id }); } catch (e) { avisar(errorDe(e)); }
             pintarConteo();
         }));
-        cont.appendChild(marco.art);
+        t.appendChild(botones);
     }
 
     async function pintarExamenInstructor(cont) {

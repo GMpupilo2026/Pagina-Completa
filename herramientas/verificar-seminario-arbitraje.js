@@ -9,7 +9,10 @@
  *    contestar;
  *  - una diapositiva o pregunta con una posición inventada (ilegal);
  *  - la pantalla manda la respuesta buena equivocada al barajar las opciones,
- *    o pinta el nombre de un árbitro como HTML.
+ *    o pinta el nombre de un árbitro como HTML;
+ *  - la pregunta deja de tapar la diapositiva, una respuesta fija se manda al
+ *    elegir, o la solución de un caso del Aula viaja con la pregunta
+ *    (migración seminario_como_clase).
  *
  * Primero lee las promesas en la migración y el contenido; después abre
  * arbitro.html con un Supabase de mentira, como instructor y como árbitro.
@@ -75,6 +78,33 @@ ok(/seminario_mia_abierta/.test(funcion("public.seminario_decidir")) && /seminar
 ok(/revoke execute on function interno\.seminario_puede_pedir\(uuid, uuid\) from public, anon, authenticated/.test(sql), "seminario_puede_pedir no la llama nadie de afuera");
 ok(/execute format\('revoke execute on function %s from public, anon', f\)/.test(sql), "las funciones públicas: revoke de public y anon");
 ok(/cron\.schedule\('cerrar-seminarios-inactivos'/.test(sql), "la sala sin movimiento se cierra sola");
+
+console.log("\nLa base (migración seminario_como_clase: la sala como una clase)");
+const mig2 = fs.readdirSync(path.join(RAIZ, "supabase", "migraciones")).filter((f) => /_seminario_como_clase\.sql$/.test(f));
+ok(mig2.length === 1, "hay una migración seminario_como_clase");
+const sql2 = mig2.length ? leer("supabase/migraciones/" + mig2[0]) : "";
+const sin2 = sql2.replace(/^\s*--.*$/gm, "");
+const funcion2 = (nombre) => (sql2.match(new RegExp("create or replace function " + nombre.replace(/\./g, "\\.") + "\\([\\s\\S]*?\\$function\\$;")) || [""])[0];
+ok(/puede_cambiar boolean not null default false/.test(sql2), "por defecto la respuesta NO se puede cambiar");
+ok(/sin_distracciones boolean not null default true/.test(sql2), "por defecto la clase va sin distracciones");
+ok(/num_nonnulls\(opcion, datos\) = 1/.test(sql2), "una respuesta es una opción o unos datos, nunca las dos ni ninguna");
+ok(/alter table public\.seminario_manos enable row level security/.test(sql2), "seminario_manos tiene RLS");
+ok(/create policy verificacion_en_dos_pasos on public\.seminario_manos as restrictive/.test(sql2), "seminario_manos: verificación en dos pasos (está en Realtime)");
+ok(/alter publication supabase_realtime add table public\.seminario_manos/.test(sql2), "seminario_manos está en Realtime");
+ok(!/create policy [a-z_]+ on public\.seminario_[a-z]+\s+for (insert|update|delete|all)/.test(sin2), "ninguna política de escritura nueva");
+ok(/revoke all on public\.seminario_manos from public, anon, authenticated/.test(sql2), "seminario_manos: nada para anon, y authenticated solo lee");
+const lanzarF = funcion2("public.seminario_lanzar");
+ok(/seminario_mia_abierta/.test(lanzarF) && /correcta = null/.test(lanzarF) && /solucion = null/.test(lanzarF), "lanzar: solo el instructor, y borra la buena y la solución anteriores");
+ok(/\?\| array\['correcta', 'solucion'/.test(lanzarF), "lanzar rechaza una pregunta que traiga la respuesta");
+const guardarF = funcion2("interno.seminario_guardar_respuesta");
+ok(/where s\.puede_cambiar/.test(guardarF) || /s\.puede_cambiar/.test(guardarF), "cambiar la respuesta solo si el instructor lo permitió");
+ok(/no se puede cambiar/.test(guardarF), "y si no, lo dice");
+ok(/seminario_admitido_en/.test(funcion2("public.seminario_mano")), "levantar la mano: solo admitido");
+ok(/seminario_mia_abierta/.test(funcion2("public.seminario_palabra")) && /seminario_mia_abierta/.test(funcion2("public.seminario_enfoque")), "dar la palabra y el enfoque: solo el instructor");
+ok(/revoke execute on function interno\.seminario_guardar_respuesta/.test(sql2), "seminario_guardar_respuesta no la llama nadie de afuera");
+["seminario_lanzar", "seminario_resolver", "seminario_enfoque", "seminario_palabra", "seminario_responder_caso", "seminario_mano", "seminario_salir"].forEach((f) =>
+  ok(new RegExp("revoke execute on function public\\." + f + "\\([^)]*\\) from public, anon").test(sql2) || new RegExp("'public\\." + f + "\\(").test(sql2), f + ": revoke de public y anon"));
+ok((sin2.match(/auth\.uid\(\)/g) || []).length === (sin2.match(/\(select auth\.uid\(\)\)/g) || []).length, "auth.uid() siempre envuelto en (select …)");
 
 // ---------------------------------------------------------------- el contenido
 console.log("\nEl contenido (js/arbitro-seminario/contenido.js)");
@@ -146,6 +176,8 @@ function cliente(c) {
               signOut: () => Promise.resolve({ error: null }) },
       from: (t) => chain(t === "profiles" ? C.perfil : (C.tablas && C.tablas[t]) || null),
       rpc: (nombre, args) => { window.__rpc.push([nombre, args || null]);
+        // Lo que una llamada cambia en la base (C.despues[nombre]), como lo cambiaría la base de verdad.
+        if (C.despues && C.despues[nombre]) Object.assign(C.rpc, C.despues[nombre]);
         if (nombre === "seminario_entregar_examen") return Promise.resolve({ data: Math.round(args.p_aciertos * 10000 / args.p_total) / 100, error: null });
         return Promise.resolve({ data: nombre in C.rpc ? C.rpc[nombre] : null, error: null }); },
       channel: () => canal, removeChannel: () => {},
@@ -169,7 +201,7 @@ const llamadas = (page, n) => page.evaluate((x) => window.__rpc.filter((r) => r[
 const NOMBRE_RARO = '<img src=x onerror="window.__xss=1">Luis';
 const ARB = { full_name: "Luis Mora", role: "arbitro", is_admin: false };
 const SALA = { id: "sala-1", instructor_id: "otro", titulo: "Seminario AF", cerrada_en: null, tema: "ilegal", diapositiva: 3,
-  pregunta_id: null, pregunta: null, pregunta_hasta: null, correcta: null, examen_abierto: false };
+  pregunta_id: null, pregunta: null, pregunta_hasta: null, correcta: null, solucion: null, examen_abierto: false, sin_distracciones: false, puede_cambiar: false };
 
 (async () => {
   const browser = await chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined });
@@ -197,53 +229,127 @@ const SALA = { id: "sala-1", instructor_id: "otro", titulo: "Seminario AF", cerr
     await c.close();
   }
 
-  console.log("\narbitro.html, árbitro admitido: diapositiva y pregunta");
+  const ADMITIDO = { mis_herramientas: [], mi_acceso: { vigente: false, motivo: "arbitro" },
+    seminario_salas_para_mi: [{ sala_id: "sala-1", titulo: "Seminario AF", instructor: "Oscar", abierta_en: "2026-11-16T10:00:00Z", mi_estado: "admitido" }] };
+  const confirmar = (page, texto) => page.click("dialog[open] button:has-text('" + texto + "')");
+
+  console.log("\narbitro.html, árbitro admitido: la pregunta encima de la diapositiva, sin cambiar la respuesta");
   {
     const hasta = new Date(Date.now() + 60000).toISOString();
-    const sala = Object.assign({}, SALA, { pregunta_id: "ilegal#1-x", pregunta: { texto: "¿Qué decide el árbitro?", opciones: ["Uno", "Dos", "Tres"] }, pregunta_hasta: hasta });
-    const { ctx: c, page, errores } = await abrir(browser, { perfil: ARB,
-      rpc: { mis_herramientas: [], mi_acceso: { vigente: false, motivo: "arbitro" },
-        seminario_salas_para_mi: [{ sala_id: "sala-1", titulo: "Seminario AF", instructor: "Oscar", abierta_en: "2026-11-16T10:00:00Z", mi_estado: "admitido" }] },
-      tablas: { seminario_salas: sala } });
-    await page.waitForSelector(".sem-diapositiva .sem-diap-titulo", { timeout: 15000 });
+    const sala = Object.assign({}, SALA, { pregunta_id: "ilegal#1-x", pregunta: { texto: "¿Qué decide el árbitro?", opciones: ["Uno", "Dos", "Tres"] }, pregunta_hasta: hasta, puede_cambiar: false });
+    const { ctx: c, page, errores } = await abrir(browser, { perfil: ARB, rpc: ADMITIDO, tablas: { seminario_salas: sala } });
+    await page.waitForSelector(".sem-vista .sem-diapositiva .sem-diap-titulo", { timeout: 15000 });
     const titulo = C.modulos[0].temas.find((t) => t.id === "ilegal").diapositivas[3].titulo;
-    igual("ve la diapositiva que proyecta el instructor", (await page.textContent(".sem-diap-titulo")).includes(titulo), true);
-    igual("el tablero de la diapositiva se pinta", await page.evaluate(() => document.querySelectorAll(".sem-diapositiva .example-board *").length > 20), true);
-    await page.waitForSelector(".sem-opcion", { timeout: 10000 });
+    igual("ve la diapositiva que proyecta el instructor", (await page.textContent(".sem-vista .sem-diap-titulo")).includes(titulo), true);
+    igual("el tablero de la diapositiva se pinta", await page.evaluate(() => document.querySelectorAll(".sem-vista .example-board *").length > 20), true);
+    await page.waitForSelector(".sem-capa .sem-opcion", { timeout: 10000 });
     igual("ve las tres opciones", await page.$$eval(".sem-opcion", (bs) => bs.length), 3);
+    // Encima: la pregunta empieza donde empieza la diapositiva y la tapa.
+    igual("la pregunta va ENCIMA de la diapositiva (misma celda) y lo tapado queda inerte", await page.evaluate(() => {
+      const v = document.querySelector(".sem-vista").getBoundingClientRect(), q = document.querySelector(".sem-capa").getBoundingClientRect();
+      return [q.top < v.top + 40, q.top < v.bottom, document.querySelector(".sem-vista").inert];
+    }), [true, true, true]);
     await page.click(".sem-opcion >> nth=1");
-    await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_responder"));
-    igual("contestar manda sala, pregunta y opción", await llamadas(page, "seminario_responder"), [{ p_sala: "sala-1", p_pregunta_id: "ilegal#1-x", p_opcion: 1 }]);
+    igual("elegir no manda nada todavía: hay que enviarla", (await llamadas(page, "seminario_responder")).length, 0);
     igual("la opción elegida queda marcada", await page.$$eval(".sem-opcion", (bs) => bs.map((b) => b.getAttribute("aria-pressed"))), ["false", "true", "false"]);
+    await page.click(".sem-capa button:has-text('Enviar mi respuesta')");
+    await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_responder"));
+    igual("«Enviar mi respuesta» manda sala, pregunta y opción", await llamadas(page, "seminario_responder"), [{ p_sala: "sala-1", p_pregunta_id: "ilegal#1-x", p_opcion: 1 }]);
+    await page.waitForFunction(() => document.querySelector(".sem-opcion").disabled);
+    igual("ya enviada, las opciones quedan cerradas", await page.$$eval(".sem-opcion", (bs) => bs.every((b) => b.disabled)), true);
+    await page.click("button:has-text('Ver la diapositiva')");
+    igual("«Ver la diapositiva» recoge la pregunta", await page.evaluate(() => [document.querySelector(".sem-capa").checkVisibility(), document.querySelector(".sem-vista").inert]), [false, false]);
+    await page.click("button:has-text('Volver a la pregunta')");
+    igual("y «Volver a la pregunta» la trae", await page.evaluate(() => document.querySelector(".sem-capa").checkVisibility()), true);
     igual("sin errores en la consola", errores, []);
     await c.close();
   }
 
-  console.log("\narbitro.html, árbitro admitido: el examen");
+  console.log("\narbitro.html, árbitro admitido: si el instructor lo permite, se cambia");
+  {
+    const sala = Object.assign({}, SALA, { pregunta_id: "p2", pregunta: { texto: "¿Y ahora?", opciones: ["Uno", "Dos"] }, pregunta_hasta: new Date(Date.now() + 60000).toISOString(), puede_cambiar: true });
+    const { ctx: c, page, errores } = await abrir(browser, { perfil: ARB, rpc: ADMITIDO, tablas: { seminario_salas: sala } });
+    await page.waitForSelector(".sem-capa .sem-opcion", { timeout: 15000 });
+    await page.click(".sem-opcion >> nth=0");
+    await page.waitForFunction(() => window.__rpc.filter((r) => r[0] === "seminario_responder").length === 1);
+    await page.waitForFunction(() => !document.querySelector(".sem-opcion").disabled);
+    await page.click(".sem-opcion >> nth=1");
+    await page.waitForFunction(() => window.__rpc.filter((r) => r[0] === "seminario_responder").length === 2);
+    igual("cada elección se manda sola", (await llamadas(page, "seminario_responder")).map((x) => x.p_opcion), [0, 1]);
+    igual("sin errores en la consola", errores, []);
+    await c.close();
+  }
+
+  console.log("\narbitro.html, árbitro admitido: un caso con campos");
+  {
+    const pregunta = { titulo: "Ajuste de reloj", texto: "¿Cómo quedan los relojes?", campos: [
+      { id: "w", grupo: "Los relojes", etiqueta: "Blancas (h:mm:ss)", tipo: "tiempo" },
+      { id: "decision", grupo: "La decisión", etiqueta: "¿Qué hace el árbitro?", tipo: "elige", opciones: [{ v: "a", t: "Sigue" }, { v: "b", t: "Para" }] }] };
+    const sala = Object.assign({}, SALA, { pregunta_id: "caso-1", pregunta, pregunta_hasta: new Date(Date.now() + 60000).toISOString(), puede_cambiar: false });
+    const { ctx: c, page, errores } = await abrir(browser, { perfil: ARB, rpc: ADMITIDO, tablas: { seminario_salas: sala } });
+    await page.waitForSelector(".sem-capa .sem-campos", { timeout: 15000 });
+    await page.fill(".sem-campos input[name=w]", "1:25:00");
+    await page.selectOption(".sem-campos select[name=decision]", "b");
+    await page.click(".sem-campos button:has-text('Enviar mi respuesta')");
+    await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_responder_caso"));
+    igual("manda los datos del caso", await llamadas(page, "seminario_responder_caso"), [{ p_sala: "sala-1", p_pregunta_id: "caso-1", p_datos: { w: "1:25:00", decision: "b" } }]);
+    igual("y los campos quedan cerrados", await page.$$eval(".sem-campos .sem-input", (xs) => xs.every((x) => x.disabled)), true);
+    igual("sin errores en la consola", errores, []);
+    await c.close();
+  }
+
+  console.log("\narbitro.html, árbitro admitido: sin distracciones, la mano y salir");
+  {
+    const sala = Object.assign({}, SALA, { sin_distracciones: true });
+    const { ctx: c, page, errores } = await abrir(browser, { perfil: ARB, rpc: Object.assign({ seminario_salir: null }, ADMITIDO), tablas: { seminario_salas: sala },
+      despues: { seminario_salir: { seminario_salas_para_mi: [Object.assign({}, ADMITIDO.seminario_salas_para_mi[0], { mi_estado: "salio" })] } } });
+    await page.waitForSelector("#seminario-caja.sem-enfoque", { timeout: 15000 });
+    igual("la sala ocupa toda la ventana y lo demás queda inerte", await page.evaluate(() => {
+      const r = document.getElementById("seminario-caja").getBoundingClientRect();
+      return [getComputedStyle(document.getElementById("seminario-caja")).position, r.top === 0 && Math.round(r.width) === innerWidth,
+        !!document.getElementById("herramientas-caja").closest("[inert]")];
+    }), ["fixed", true, true]);
+    await page.click("button:has-text('Levantar la mano')");
+    await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_mano"));
+    igual("«Levantar la mano» la levanta", await llamadas(page, "seminario_mano"), [{ p_sala: "sala-1", p_arriba: true }]);
+    await page.click("button:has-text('Salir de la clase')");
+    await confirmar(page, "Salir de la clase");
+    await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_salir"));
+    igual("«Salir de la clase» pide confirmar y sale", await llamadas(page, "seminario_salir"), [{ p_sala: "sala-1" }]);
+    await page.waitForFunction(() => !document.getElementById("seminario-caja").classList.contains("sem-enfoque"));
+    igual("al salir, la página vuelve a estar entera", await page.evaluate(() => !document.getElementById("herramientas-caja").closest("[inert]")), true);
+    await page.waitForSelector("text=Saliste de la clase");
+    igual("y la lista dice que salió", (await page.textContent("#seminario")).includes("Saliste de la clase"), true);
+    igual("sin errores en la consola", errores, []);
+    await c.close();
+  }
+
+  console.log("\narbitro.html, árbitro admitido: el examen, una pregunta a la vez y con dibujo");
   {
     const sala = Object.assign({}, SALA, { examen_abierto: true });
-    const { ctx: c, page, errores } = await abrir(browser, { perfil: ARB,
-      rpc: { mis_herramientas: [], mi_acceso: { vigente: false, motivo: "arbitro" },
-        seminario_salas_para_mi: [{ sala_id: "sala-1", titulo: "Seminario AF", instructor: "Oscar", abierta_en: "2026-11-16T10:00:00Z", mi_estado: "admitido" }] },
-      tablas: { seminario_salas: sala, seminario_examenes: null } });
+    const { ctx: c, page, errores } = await abrir(browser, { perfil: ARB, rpc: ADMITIDO, tablas: { seminario_salas: sala, seminario_examenes: null } });
     await page.waitForSelector("button:has-text('Empezar el examen')", { timeout: 15000 });
     await page.click("button:has-text('Empezar el examen')");
     igual("25 preguntas", await page.$$eval(".sem-examen-preg", (f) => f.length), 25);
-    // Contesta bien todas: la buena es la opción con el texto de `correcta`.
+    igual("se ve una sola a la vez", await page.$$eval(".sem-examen-preg", (f) => f.filter((x) => x.checkVisibility()).length), 1);
+    igual("cada pregunta trae su dibujo (o su tablero)", await page.$$eval(".sem-examen-preg .sem-ex-img", (xs) => xs.filter((x) => x.querySelector("svg, .example-board *")).length), 25);
     const banco = C.examen.map((q) => [q.texto, q.opciones[q.correcta]]);
-    await page.evaluate((b) => {
-      const mapa = new Map(b);
-      document.querySelectorAll(".sem-examen-preg").forEach((fs) => {
-        const texto = fs.querySelector("legend").textContent.replace(/^\d+\.\s/, "");
-        const buena = mapa.get(texto);
-        [...fs.querySelectorAll("label")].find((l) => l.textContent.slice(4) === buena).querySelector("input").click();
-      });
-    }, banco);
-    await page.click("button:has-text('Entregar el examen')");
+    for (let n = 0; n < 25; n++) {
+      await page.evaluate((b) => {
+        const fs = [...document.querySelectorAll(".sem-examen-preg")].find((x) => !x.hidden);
+        const buena = new Map(b).get(fs.querySelector("legend").textContent.replace(/^\d+\.\s/, ""));
+        [...fs.querySelectorAll("label")].find((l) => l.querySelector(".sem-ex-op-t").textContent === buena).querySelector("input").click();
+      }, banco);
+      if (n < 24) await page.click(".sem-ex-nav button:has-text('Siguiente')");
+    }
+    igual("el mapa marca las 25 contestadas", await page.$$eval(".sem-ex-num.sem-ex-num-ya", (b) => b.length), 25);
+    await page.click(".sem-ex-nav button:has-text('Entregar el examen')");
+    await confirmar(page, "Entregar el examen");
     await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_entregar_examen"));
     igual("todo bien: entrega 25 de 25", await llamadas(page, "seminario_entregar_examen"), [{ p_sala: "sala-1", p_aciertos: 25, p_total: 25 }]);
     await page.waitForSelector(".sem-nota-grande");
     igual("y enseña la nota exacta", (await page.textContent(".sem-nota-grande")).trim(), "Tu nota: 100,00 / 100");
+    igual("el repaso trae las 25 con su dibujo", await page.$$eval(".sem-revision li .sem-ex-img", (xs) => xs.length), 25);
     igual("sin errores en la consola", errores, []);
     await c.close();
   }
@@ -263,7 +369,7 @@ const SALA = { id: "sala-1", instructor_id: "otro", titulo: "Seminario AF", cerr
 
   console.log("\narbitro.html, instructor con la sala abierta");
   {
-    const sala = Object.assign({}, SALA, { instructor_id: "yo", tema: "tocada", diapositiva: 0 });
+    const sala = Object.assign({}, SALA, { instructor_id: "yo", tema: "tocada", diapositiva: 0, sin_distracciones: true, puede_cambiar: false });
     const { ctx: c, page, errores } = await abrir(browser, { perfil: ORG,
       rpc: { mis_herramientas: [], mi_acceso: { vigente: true, motivo: "equipo" }, arbitros_puedo_dar: ["pareo"],
         seminario_participantes_de: [
@@ -279,36 +385,59 @@ const SALA = { id: "sala-1", instructor_id: "otro", titulo: "Seminario AF", cerr
     igual("«Dejar entrar» admite a esa persona", await llamadas(page, "seminario_decidir"), [{ p_sala: "sala-1", p_arbitro: "a1", p_estado: "admitido" }]);
     await page.click("#seminario button:has-text('Siguiente')");
     await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_mostrar"));
-    igual("«Siguiente» proyecta la diapositiva 2 del tema", await llamadas(page, "seminario_mostrar"), [{ p_sala: "sala-1", p_tema: "tocada", p_diapositiva: 1 }]);
+    igual("«Siguiente» proyecta la diapositiva 2 del tema", (await llamadas(page, "seminario_mostrar"))[0], { p_sala: "sala-1", p_tema: "tocada", p_diapositiva: 1 });
+    await page.click("#seminario button:has-text('Portada')");
+    await page.waitForFunction(() => window.__rpc.filter((r) => r[0] === "seminario_mostrar").length === 2);
+    igual("«🏠 Portada» vuelve a la diapositiva de inicio", (await llamadas(page, "seminario_mostrar"))[1], { p_sala: "sala-1", p_tema: null, p_diapositiva: 0 });
+    igual("«sin distracciones» viene marcado como está la sala", await page.isChecked("#sem-enfoque-chk"), true);
+    await page.click("#sem-enfoque-chk");
+    await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_enfoque"));
+    igual("desmarcarlo lo apaga para los estudiantes", await llamadas(page, "seminario_enfoque"), [{ p_sala: "sala-1", p_activo: false }]);
+    igual("«dejar cambiar la respuesta» viene apagado", await page.isChecked("#sem-cambiar-chk"), false);
     // Lanzar la primera pregunta del tema: mismas opciones, barajadas, sin la buena.
-    await page.click("details.sem-tarjeta > summary");
-    await page.click("details.sem-tarjeta button:has-text('Lanzar') >> nth=0");
-    await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_preguntar"));
-    const lanz = (await llamadas(page, "seminario_preguntar"))[0];
+    await page.click("details.sem-del-tema > summary");
+    await page.click("details.sem-del-tema button:has-text('Lanzar') >> nth=0");
+    await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_lanzar"));
+    const lanz = (await llamadas(page, "seminario_lanzar"))[0];
     const q = C.modulos[0].temas[0].preguntas[0];
-    igual("lanza la pregunta con las mismas opciones (barajadas) y sin la buena",
-      [lanz.p_texto, lanz.p_opciones.slice().sort(), "p_correcta" in lanz, lanz.p_segundos], [q.texto, q.opciones.slice().sort(), false, 45]);
-    // «Mostrar la respuesta» tiene que mandar el índice de la buena YA barajada.
-    const buenaBarajada = lanz.p_opciones.indexOf(q.opciones[q.correcta]);
+    igual("lanza la pregunta con las mismas opciones (barajadas), sin la buena y sin dejar cambiar",
+      [lanz.p_pregunta.texto, lanz.p_pregunta.opciones.slice().sort(), "correcta" in lanz.p_pregunta, "solucion" in lanz.p_pregunta, lanz.p_segundos, lanz.p_puede_cambiar],
+      [q.texto, q.opciones.slice().sort(), false, false, 45, false]);
+    const buenaBarajada = lanz.p_pregunta.opciones.indexOf(q.opciones[q.correcta]);
     igual("recuerda la buena tal como quedó al barajar", await page.evaluate(() => JSON.parse(sessionStorage.getItem("seminario_pregunta_sala-1") || "{}").buena), buenaBarajada);
+    // Los casos del Aula: se bajan al abrir y se lanzan sin la respuesta.
+    await page.click("details.sem-casos > summary");
+    await page.waitForSelector("details.sem-casos .sem-caso button:has-text('Lanzar')", { timeout: 20000 });
+    await page.selectOption("#sem-casos-tipo", "Ajuste de reloj");
+    await page.click("#sem-segundos", { force: true });
+    await page.selectOption("#sem-segundos", "300");
+    await page.click("#sem-cambiar-chk");
+    await page.click("details.sem-casos .sem-caso button:has-text('Lanzar') >> nth=0");
+    await confirmar(page, "Lanzar esta").catch(() => {});
+    await page.waitForFunction(() => window.__rpc.filter((r) => r[0] === "seminario_lanzar").length === 2, null, { timeout: 10000 });
+    const caso = (await llamadas(page, "seminario_lanzar"))[1];
+    igual("un caso de reloj se lanza con sus campos, sin la solución, con el tiempo y la regla elegidos",
+      [Array.isArray(caso.p_pregunta.campos) && caso.p_pregunta.campos.length > 0, /"(correcta|solucion|valores|alternativas)"/.test(JSON.stringify(caso.p_pregunta)), caso.p_segundos, caso.p_puede_cambiar],
+      [true, false, 300, true]);
     igual("sin errores en la consola", errores, []);
     await c.close();
 
     // Con la pregunta ya en la sala (otra apertura, con la misma pestaña recordada).
-    const sala2 = Object.assign({}, sala, { pregunta_id: lanz.p_pregunta_id, pregunta: { texto: lanz.p_texto, opciones: lanz.p_opciones },
+    const sala2 = Object.assign({}, sala, { pregunta_id: lanz.p_pregunta_id, pregunta: lanz.p_pregunta,
       pregunta_hasta: new Date(Date.now() + 60000).toISOString() });
     const r2 = await abrir(browser, { perfil: ORG,
       rpc: { mis_herramientas: [], mi_acceso: { vigente: true, motivo: "equipo" }, arbitros_puedo_dar: ["pareo"], seminario_participantes_de: [],
-        seminario_respuestas_de: [{ arbitro_id: "a2", nombre: "Ana", opcion: buenaBarajada, respondida_en: "2026-11-16T10:05:00Z" }], seminario_examenes_de: [] },
+        seminario_respuestas_de: [{ arbitro_id: "a2", nombre: "Ana", opcion: buenaBarajada, datos: null, respondida_en: "2026-11-16T10:05:00Z" }], seminario_examenes_de: [] },
       tablas: { seminario_salas: sala2 } });
-    await r2.page.evaluate(([id, buena]) => sessionStorage.setItem("seminario_pregunta_sala-1", JSON.stringify({ id, buena, explicacion: "", fen: null })),
+    await r2.page.evaluate(([id, buena]) => sessionStorage.setItem("seminario_pregunta_sala-1", JSON.stringify({ id, buena, solucion: { explicacion: "Porque sí." } })),
       [lanz.p_pregunta_id, buenaBarajada]);
     await r2.page.reload({ waitUntil: "domcontentloaded" });
     await r2.page.waitForSelector("button:has-text('Mostrar la respuesta')", { timeout: 15000 });
-    igual("el conteo dice cuántos contestaron", (await r2.page.textContent(".sem-pregunta-viva")).includes("1 persona contestó"), true);
+    igual("el conteo va encima de la diapositiva y dice cuántos contestaron", (await r2.page.textContent(".sem-capa .sem-pregunta-viva")).includes("1 persona contestó"), true);
     await r2.page.click("button:has-text('Mostrar la respuesta')");
-    await r2.page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_revelar"));
-    igual("«Mostrar la respuesta» manda la buena tal como se barajó", await llamadas(r2.page, "seminario_revelar"), [{ p_sala: "sala-1", p_correcta: buenaBarajada }]);
+    await r2.page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_resolver"));
+    igual("«Mostrar la respuesta» manda la buena tal como se barajó, con su explicación", await llamadas(r2.page, "seminario_resolver"),
+      [{ p_sala: "sala-1", p_correcta: buenaBarajada, p_solucion: { explicacion: "Porque sí." } }]);
     igual("sin errores en la consola", r2.errores, []);
     await r2.ctx.close();
   }

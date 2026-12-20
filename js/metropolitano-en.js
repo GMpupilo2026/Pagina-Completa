@@ -57,6 +57,8 @@ window.MetropolitanoEN = {
     "Ajedrez": "Ajedrez",
     "Ajedrez Integral": "Ajedrez Integral",
     "Apelaciones": "Appeals",
+    "Árbitro principal": "Chief arbiter",
+    "Oscar Angulo Cubero, de Costa Rica, Árbitro Internacional de FIDE.": "Oscar Angulo Cubero, from Costa Rica, FIDE International Arbiter.",
     "Aprende a jugar": "Learn to play",
     "Artículos": "Articles",
     "Bajar el calendario": "Download the calendar",

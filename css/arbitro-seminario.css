@@ -188,10 +188,145 @@
 .sem-conteo li, .sem-quien li, .sem-revision li { border: 1px solid transparent; border-radius: .5rem; padding: .35rem .6rem; }
 .sem-revision li p + p { margin-top: .2rem; }
 
-.sem-examen-preg { border: 0; padding: .6rem 0; border-bottom: 1px solid rgb(var(--c-brand-100)); }
-.dark .sem-examen-preg { border-color: rgb(var(--c-brand-800)); }
-.sem-examen-preg legend { font-weight: 600; margin-bottom: .4rem; }
-.sem-examen-op { display: block; padding: .3rem 0; cursor: pointer; }
+/* El escenario: la diapositiva y, encima, la pregunta, en la misma celda de
+   una rejilla. La pregunta tapa la lámina y crece lo que haga falta; lo tapado
+   queda inert (js) y se apaga un poco para que se note que está detrás. */
+.sem-escenario { display: grid; margin-top: 1rem; }
+.sem-escenario > * { grid-area: 1 / 1; min-width: 0; }
+.sem-escenario .sem-vista { margin-top: 0; transition: filter .2s ease; }
+.sem-vista.sem-tapada { filter: brightness(.55) blur(1px); }
+.sem-capa { position: relative; z-index: 1; align-self: start; padding: clamp(.4rem, 2.5cqw, 2rem); }
+.sem-capa .sem-l-libre { margin-top: 0; box-shadow: 0 10px 40px rgba(0, 0, 0, .45); }
+.sem-l-titulo[tabindex="-1"]:focus { outline: none; }
+.sem-tira { display: flex; justify-content: flex-end; margin-top: .75rem; }
+@media (prefers-reduced-motion: reduce) { .sem-escenario .sem-vista { transition: none; } }
+
+/* El enunciado de un caso: relato, reloj, tabla, secuencia. */
+.sem-relato { font-size: max(1rem, 1.7cqw); line-height: 1.45; color: var(--tinta, inherit); }
+.sem-jugadas { font-weight: 700; }
+.sem-enlace { font-weight: 700; color: var(--azul, rgb(var(--c-brand-700))); text-decoration: underline; }
+.sem-reloj { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.sem-reloj > div { background: #fff; border: 2px solid #c5d6ea; border-radius: .7rem; padding: .6rem .8rem; color: var(--tinta, #14233a); }
+.sem-reloj > div.sem-reloj-turno { border: 3px solid var(--azul, #1d5c99); }
+.sem-reloj dt { font-weight: 700; }
+.sem-reloj-hora { font-size: max(1.4rem, 2.6cqw); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sem-tabla { overflow-x: auto; background: #fff; border-radius: .7rem; padding: .4rem; color: var(--tinta, #14233a); }
+.sem-tabla:focus-visible { outline: 3px solid rgb(var(--c-accent-500)); outline-offset: 2px; }
+.sem-tabla table { border-collapse: collapse; width: 100%; font-size: max(.85rem, 1.4cqw); font-variant-numeric: tabular-nums; }
+.sem-tabla th, .sem-tabla td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid #dbe4ee; white-space: nowrap; }
+.sem-tabla th { background: #e3edf8; }
+.sem-secuencia { display: flex; flex-direction: column; gap: .4rem; }
+.sem-l-libre .sem-secuencia .sem-diagrama { max-width: 16rem; }
+
+/* Los campos de un caso de cálculo. */
+.sem-campos { display: flex; flex-direction: column; gap: .7rem; }
+.sem-grupo { border: 1px solid #c5d6ea; border-radius: .7rem; padding: .5rem .8rem .7rem; background: #fff; color: var(--tinta, #14233a); }
+.sem-grupo legend { font-weight: 700; padding: 0 .3rem; }
+.sem-entradas { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
+.sem-campo { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; font-weight: 600; min-width: 8rem; }
+.sem-campo-ancho { flex: 1 1 100%; }
+.sem-campo .sem-input { font-size: 1rem; background: #fff; color: #14233a; border-color: #8aa4c2; }
+.sem-marca { font-size: .8rem; font-weight: 700; border-radius: .4rem; padding: .05rem .4rem; align-self: flex-start; }
+.sem-marca-bien { background: #dcfce7; color: #14532d; }
+.sem-marca-mal { background: #fee2e2; color: #7f1d1d; }
+.sem-explica, .sem-valores { background: #e3edf8; border-left: 6px solid var(--azul, #1d5c99); border-radius: .6rem; padding: .6rem .9rem; color: #14233a; display: flex; flex-direction: column; gap: .3rem; }
+.sem-explica-t { font-weight: 700; }
+.sem-valores ul { list-style: disc; padding-left: 1.2rem; }
+
+/* La barra del árbitro: quién da la clase, la mano, pantalla completa, salir. */
+.sem-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem; margin-top: 1rem; }
+.sem-barra-t { font-size: 1.3rem; }
+.sem-avatar-barra { height: 4.5rem; flex: none; }
+.sem-barra-acciones { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sem-mano[aria-pressed="true"] { background: rgb(var(--c-brand-800)); color: #fff; }
+.sem-palabra { font-weight: 700; margin-top: .5rem; min-height: 1.2em; color: rgb(var(--c-brand-700)); }
+.dark .sem-palabra { color: rgb(var(--c-brand-100)); }
+.sem-palabra.sem-palabra-mia { background: #dcfce7; color: #14532d; border-radius: .6rem; padding: .5rem .8rem; }
+.sem-habla .sem-persona-nombre { font-weight: 700; }
+
+/* Sin distracciones: la sala ocupa toda la ventana, encima de la página
+   (z-index 70; los avisos de js/avisos.js van en 80 y quedan encima). */
+#seminario-caja.sem-enfoque { position: fixed; inset: 0; z-index: 70; margin: 0; overflow-y: auto; padding: 1rem clamp(.75rem, 3vw, 2.5rem) 2rem; background: rgb(var(--c-brand-50)); }
+.dark #seminario-caja.sem-enfoque { background: rgb(var(--c-brand-950)); }
+#seminario-caja.sem-enfoque .sem-escenario { max-width: min(100%, calc((100vh - 9rem) * 16 / 9)); margin-inline: auto; }
+html.sem-sin-scroll { overflow: hidden; }
+
+/* La consola: casillas, plegables, la lista de casos y su vista previa. */
+.sem-casilla { display: flex; align-items: flex-start; gap: .5rem; margin-top: .75rem; font-weight: 600; cursor: pointer; }
+.sem-casilla input { margin-top: .25rem; width: 1.1rem; height: 1.1rem; flex: none; }
+.sem-casilla input:focus-visible { outline: 3px solid rgb(var(--c-accent-500)); outline-offset: 2px; }
+.sem-sin-margen { margin-top: 0; }
+.sem-plegable { border-top: 1px solid rgb(var(--c-brand-100)); padding-top: .6rem; margin-top: .4rem; }
+.dark .sem-plegable { border-color: rgb(var(--c-brand-800)); }
+.sem-plegable > summary { cursor: pointer; }
+.sem-plegable > summary:focus-visible { outline: 3px solid rgb(var(--c-accent-500)); outline-offset: 2px; }
+.sem-casos-caja { display: flex; flex-direction: column; gap: .5rem; margin-top: .6rem; }
+.sem-chip { display: inline-block; margin-left: .5rem; font-size: .75rem; font-weight: 700; border-radius: 999px; padding: .05rem .5rem; background: rgb(var(--c-brand-100)); color: rgb(var(--c-brand-800)); }
+.dark .sem-chip { background: rgb(var(--c-brand-800)); color: #fff; }
+.sem-previa { background: rgb(var(--c-brand-50)); border-radius: .6rem; padding: .7rem; display: flex; flex-direction: column; gap: .5rem; margin-bottom: .5rem; }
+.dark .sem-previa { background: rgb(var(--c-brand-950)); }
+.sem-pregunta-viva .sem-resultado { display: flex; flex-direction: column; gap: .5rem; }
+
+/* El examen: portada, una pregunta a la vez con su dibujo, y el repaso. */
+.sem-examen-caja { margin-top: 1.5rem; }
+.sem-ex-portada { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; background: #1d5c99; color: #fff; border-radius: 1rem; padding: 1.4rem 1.6rem 0; overflow: hidden; box-shadow: 0 4px 18px rgba(16, 42, 67, .22); }
+.sem-ex-portada-txt { padding-bottom: 1.4rem; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+.sem-ex-portada .sem-l-seccion { font-size: .9rem; }
+.sem-ex-portada .sem-btn { background: #fff; color: #14233a; }
+.sem-ex-portada .sem-btn:hover:not(:disabled) { background: #e3edf8; }
+.sem-ex-aprobado { background: #14532d; }
+.sem-ex-titulo { font-family: Merriweather, "Merriweather respaldo", serif; font-size: 1.7rem; font-weight: 700; line-height: 1.15; }
+.sem-ex-sub { font-size: 1rem; }
+.sem-ex-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem 1.2rem; font-weight: 700; }
+.sem-ex-avatar { height: 11rem; flex: none; align-self: flex-end; }
+.sem-btn-grande { font-size: 1.05rem; padding: .75rem 1.4rem; }
+.sem-examen { background: #fff; border-radius: 1rem; box-shadow: 0 4px 18px rgba(16, 42, 67, .18); overflow: hidden; color: #14233a; }
+.sem-ex-cab { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; background: #1d5c99; color: #fff; padding: .9rem 1.2rem; }
+.sem-ex-cab .sem-h3 { color: #fff; }
+.sem-ex-cuenta { flex: 1; font-weight: 600; }
+.sem-ex-cab .sem-tiempo { background: #fff; color: #14233a; }
+.sem-ex-barra { height: .45rem; background: #dbe4ee; }
+.sem-ex-barra > div { height: 100%; background: #15803d; transition: width .25s ease; }
+.sem-examen-preg { border: 0; padding: 1.2rem; margin: 0; min-width: 0; }
+.sem-ex-texto { font-size: 1.2rem; font-weight: 700; line-height: 1.35; margin-bottom: .9rem; float: left; width: 100%; }
+.sem-ex-texto:focus { outline: none; }
+.sem-ex-texto:focus-visible { outline: 3px solid rgb(var(--c-accent-500)); outline-offset: 2px; }
+.sem-ex-dos { clear: both; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1.2rem; align-items: start; }
+.sem-ex-img { border-radius: .8rem; overflow: hidden; background: #e3edf8; }
+.sem-ex-img svg { display: block; width: 100%; height: auto; }
+.sem-ex-img-tab { padding: .5rem; }
+.sem-ex-img-tab .sem-diagrama { max-width: none; }
+.sem-ex-img-tab .sem-tablero { max-width: none; }
+.sem-ex-ops { display: flex; flex-direction: column; gap: .55rem; }
+.sem-examen-op { position: relative; display: flex; align-items: center; gap: .7rem; border: 2px solid #c5d6ea; border-radius: .8rem; padding: .65rem .8rem; cursor: pointer; background: #fff; }
+.sem-examen-op:hover { border-color: #1d5c99; }
+.sem-examen-op input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sem-ex-letra { flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: #e3edf8; color: #14233a; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.sem-examen-op:has(input:checked) { border: 3px solid #1d5c99; background: #e3edf8; }
+.sem-examen-op:has(input:checked) .sem-ex-letra { background: #1d5c99; color: #fff; }
+.sem-examen-op:has(input:focus-visible) { outline: 3px solid rgb(var(--c-accent-500)); outline-offset: 2px; }
+.sem-ex-op-t { font-size: 1rem; line-height: 1.35; }
+.sem-ex-nav { padding: 0 1.2rem 1rem; justify-content: flex-start; }
+.sem-ex-nav .sem-btn { align-self: auto; }
+.sem-ex-mapa { display: flex; flex-wrap: wrap; gap: .35rem; padding: .9rem 1.2rem 1.2rem; border-top: 1px solid #dbe4ee; }
+.sem-ex-num { width: 2.3rem; height: 2.3rem; border-radius: .5rem; border: 2px solid #c5d6ea; background: #fff; color: #14233a; font-weight: 700; cursor: pointer; }
+.sem-ex-num.sem-ex-num-ya { background: #e3edf8; border-color: #8aa4c2; }
+.sem-ex-num.sem-ex-num-ya::after { content: "✓"; font-size: .65rem; margin-left: .1rem; }
+.sem-ex-num[aria-current="true"] { border: 3px solid #1d5c99; }
+.sem-ex-num:focus-visible { outline: 3px solid rgb(var(--c-accent-500)); outline-offset: 2px; }
+.sem-revision li { display: flex; gap: .8rem; align-items: flex-start; }
+.sem-rev-t { min-width: 0; flex: 1; }
+.sem-rev-q { font-weight: 700; }
+.sem-ex-img-chica { width: 6.5rem; flex: none; }
+@media (max-width: 640px) {
+  .sem-ex-dos { grid-template-columns: minmax(0, 1fr); }
+  .sem-ex-img { max-width: 20rem; }
+  .sem-ex-avatar { height: 7rem; }
+  .sem-ex-datos { grid-template-columns: minmax(0, 1fr); }
+  .sem-reloj { grid-template-columns: minmax(0, 1fr); }
+  .sem-ex-img-chica { width: 4.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .sem-ex-barra > div { transition: none; } }
 .sem-notas { width: 100%; border-collapse: collapse; font-size: .9rem; margin-top: .6rem; }
 .sem-notas th, .sem-notas td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid rgb(var(--c-brand-100)); }
 .dark .sem-notas th, .dark .sem-notas td { border-color: rgb(var(--c-brand-800)); }

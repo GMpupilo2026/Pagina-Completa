@@ -348,7 +348,7 @@
             id: "pareo-dgt",
             tema: "arbitraje",
             emoji: "📡",
-            nombre: "Pareo para DGT: de chess-results a DGT LiveChess y Lichess",
+            nombre: "Pareo para DGT: transmitir directo desde los tableros, sin LiveChess",
             corto: "Pareo para DGT",
             href: "pareo-dgt.html",
             disponible: true,
@@ -356,13 +356,16 @@
                 src: "img/herramientas/pareo-dgt.jpg", ancho: 1200, alto: 675,
                 alt: "Dos jugadores frente a frente en la mesa 1 de un torneo, con el tablero electrónico entre los dos; detrás del reloj, una laptop dice «Ronda 5 — mesas 1 y 2, pareo listo, transmitiendo», y al fondo una pantalla grande muestra la partida en vivo.",
             },
-            resumen: "Para transmitir un torneo con tableros electrónicos DGT: se sube la ronda a chess-results como siempre y la herramienta arma sola el archivo para importar en DGT LiveChess y crea la ronda en la transmisión de Lichess.",
+            resumen: "Para transmitir un torneo con tableros electrónicos DGT. Ya no se necesita LiveChess: los tableros se conectan directo a la página y todo queda automático. Subes la ronda a chess-results como siempre, y los nombres, las jugadas, los relojes y los resultados llegan solos a Lichess.",
             puntos: [
-                "Vigila chess-results cada 30 segundos: apenas sale una ronda, deja el PGN con el pareo listo para importar en LiveChess, en la carpeta que elijas.",
+                "Sin LiveChess ni Lichess Broadcaster: los tableros DGT, por USB o en cadena, se conectan directo a la página, con Chrome o Edge en la computadora.",
+                "Se configura una vez: cada tablero con su categoría y su mesa. Después, cada ronda que sale en chess-results llega sola a los tableros, con los jugadores de cada mesa.",
+                "Las jugadas y el reloj de cada tablero se suben solos a Lichess. Si se va internet, se guardan en la computadora y se mandan al volver.",
                 "Solo las mesas que se transmiten: de 100 mesas, las 2 que tienen tablero electrónico (o las que elijas, como «1, 5, 12»).",
                 "Varios torneos a la vez, por ejemplo uno por categoría, cada uno con sus mesas.",
                 "Crea el torneo y cada ronda en Lichess con los nombres, el Elo y el ID FIDE del pareo, con tu propia cuenta de Lichess.",
-                "Si el pareo se corrige en chess-results, vuelve a armar el archivo y te avisa. Ninguna ronda se crea dos veces.",
+                "Si el pareo se corrige en chess-results, se actualiza y te avisa. Ninguna ronda se crea dos veces.",
+                "Si prefieres seguir con LiveChess, también puedes: cada ronda deja su archivo PGN listo para importar.",
             ],
         },
         {
@@ -578,7 +581,12 @@
         return lista.includes("todas") || lista.includes(h.licencia || h.id);
     }
 
-    window.HerramientasArbitraje = { TEMAS, LISTA, porId, nombre, conLicenciaPropia, abre };
+    /* Las que el panel de arbitraje enseña siempre, con candado si falta la
+       licencia: las de arbitraje. Las demás (JDE, universidades…) salen
+       cerradas solo si el organizador las puso a la vista. */
+    function siempreALaVista(h) { return h.tema === "arbitraje"; }
+
+    window.HerramientasArbitraje = { TEMAS, LISTA, porId, nombre, conLicenciaPropia, abre, siempreALaVista };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

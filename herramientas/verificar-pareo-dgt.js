@@ -380,7 +380,7 @@ async function pruebaPagina(browser) {
   const bajada = page.waitForEvent("download");
   await page.click("#btn-revisar");
   const archivo = await bajada;
-  await page.waitForFunction(() => /Impórtalo en LiveChess/.test(document.getElementById("bitacora").textContent));
+  await page.waitForFunction(() => /si usas LiveChess, impórtalo ahí/.test(document.getElementById("bitacora").textContent));
   igual("sin Lichess conectado, no se le pide nada a Lichess", lichess.filter((l) => l.ruta !== "/api/account").length, 0);
 
   await page.fill("#token", "lip_bueno");

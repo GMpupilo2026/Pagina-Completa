@@ -640,13 +640,13 @@
         const bajarOtra = { texto: "Bajarlo otra vez", accion: () => bajar(nombre, pgn) };
         if (que === "nueva") await cerrarAnterior(t, Number(datos.ronda));
         if (que === "nueva") {
-            anotar("«" + t.nombre + "», ronda " + datos.ronda + ": " + n + " partida" + (n === 1 ? "" : "s") + " en " + nombre + ", " + donde + ". Impórtalo en LiveChess.", { importante: true, botones: [bajarOtra] });
+            anotar("«" + t.nombre + "», ronda " + datos.ronda + ": " + n + " partida" + (n === 1 ? "" : "s") + " en " + nombre + ", " + donde + ". Con los tableros conectados aquí no tienes que hacer nada; si usas LiveChess, impórtalo ahí.", { importante: true, botones: [bajarOtra] });
             document.title = "Ronda " + datos.ronda + " lista — Pareo para DGT";
             if (estado.crearRondas && token && usuarioLichess) await intentarLichess(t, datos, pgn);
         } else {
             const botones = [bajarOtra];
             if (anterior && anterior.lichess) botones.push({ texto: "Mandarlo a Lichess", accion: () => reenviarPareo(t, datos.ronda) });
-            anotar("«" + t.nombre + "», ronda " + datos.ronda + ": " + (otrasMesas ? "con las mesas nuevas (" + (t.mesas || "todas") + ")" : "el pareo cambió en chess-results") + ". Se volvió a armar " + nombre + " (" + donde + "): vuelve a importarlo en LiveChess.", { importante: true, botones });
+            anotar("«" + t.nombre + "», ronda " + datos.ronda + ": " + (otrasMesas ? "con las mesas nuevas (" + (t.mesas || "todas") + ")" : "el pareo cambió en chess-results") + ". Se volvió a armar " + nombre + " (" + donde + "). Si usas LiveChess, vuelve a importarlo ahí.", { importante: true, botones });
             document.title = "Pareo cambiado — Pareo para DGT";
         }
         pintarTorneos();
@@ -711,7 +711,7 @@
         const resumen = document.createElement("summary");
         resumen.className = "cursor-pointer px-3 py-2 text-sm font-semibold text-brand-800 dark:text-brand-100 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
         resumen.dataset.foco = t.tnr + ":resumen";
-        resumen.textContent = "Datos para LiveChess (pestaña Tournament)";
+        resumen.textContent = "Si usas LiveChess: datos para su pestaña Tournament";
         const cuerpo = document.createElement("div");
         cuerpo.className = "px-3 pb-3";
         const ayuda = document.createElement("p");

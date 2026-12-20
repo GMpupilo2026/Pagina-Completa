@@ -241,21 +241,22 @@
     }
 
     /* Las fichas que el árbitro ve en su panel, cerradas, hasta tener la
-       licencia. Cualquier herramienta de la vitrina, también una que quien
-       organiza no tiene: ver la ficha no abre nada. */
+       licencia. Las de arbitraje las ve siempre (H.siempreALaVista); aquí se
+       marcan las demás de la vitrina, también una que quien organiza no
+       tiene: ver la ficha no abre nada. */
     function fichasALaVista(a) {
-        const marcadas = aLaVista.get(a.arbitro_id) || [];
+        const marcadas = (aLaVista.get(a.arbitro_id) || []).filter((id) => !H.porId.get(id) || !H.siempreALaVista(H.porId.get(id)));
         const det = el("details", "mt-3 rounded-xl bg-brand-50 dark:bg-brand-950 p-3");
         det.dataset.vista = a.arbitro_id;
         const sum = el("summary", "cursor-pointer text-sm font-semibold text-brand-700 dark:text-brand-200 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400",
-            "Fichas a la vista, sin abrir" + (marcadas.length ? " (" + marcadas.length + ")" : ""));
+            "Otras fichas a la vista, sin abrir" + (marcadas.length ? " (" + marcadas.length + ")" : ""));
         det.appendChild(sum);
         det.appendChild(el("p", "text-sm text-brand-600 dark:text-brand-300 mt-2",
-            "Las ve en su panel con candado, para saber qué hacen; se abren cuando tenga la licencia."));
+            "En su panel ya ve con candado todas las de arbitraje que no tiene. Marca aquí otras que quieras que vea; se abren cuando tenga la licencia."));
         const caja = el("div");
         caja.setAttribute("role", "group");
         caja.setAttribute("aria-label", "Fichas a la vista de " + (a.nombre || "este árbitro"));
-        casillas(caja, marcadas, "v-" + a.arbitro_id.slice(0, 8), H.conLicenciaPropia());
+        casillas(caja, marcadas, "v-" + a.arbitro_id.slice(0, 8), H.conLicenciaPropia().filter((h) => !H.siempreALaVista(h)));
         det.appendChild(caja);
         const guardar = el("button", SECUNDARIO + " mt-3", "Guardar las fichas a la vista");
         guardar.type = "button";
@@ -270,8 +271,8 @@
             const { data, error } = await sb.rpc("arbitro_fichas_a_la_vista_fijar", { p_arbitro: a.arbitro_id, p_herramientas: marcadasEn(contenedor) });
             if (error) throw error;
             avisar("Listo. " + (a.nombre || "El árbitro") + (data && data.length
-                ? " ve sin abrir: " + data.map((id) => (H.porId.get(id) || {}).corto || H.nombre(id)).join(", ") + "."
-                : " ya no ve fichas sin abrir."));
+                ? " ve sin abrir las de arbitraje y: " + data.map((id) => (H.porId.get(id) || {}).corto || H.nombre(id)).join(", ") + "."
+                : " ve sin abrir solo las de arbitraje."));
             await recargar();
         } catch (err) {
             avisar("No se pudieron guardar: " + (err.message || err), true);

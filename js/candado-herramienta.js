@@ -59,7 +59,21 @@
     }
 
     /* La entrada pública de una herramienta (ver arriba): sin licencia. */
-    function liberar() { destapar("libre"); }
+    function liberar() {
+        destapar("libre");
+        if (window.VolverArbitraje) window.VolverArbitraje.quitar();
+    }
+
+    /* «← Volver al panel de arbitraje» (js/volver-arbitraje.js): solo se baja
+       si esta cuenta viene de ese panel, con licencia o sin ella. */
+    async function regresoAlArbitraje(cuenta) {
+        try {
+            const CLAVE = "panel_arbitraje_v1";
+            if (!cuenta || (sessionStorage.getItem(CLAVE) !== cuenta && localStorage.getItem(CLAVE) !== cuenta)) return;
+            if (!window.VolverArbitraje) await cargar("js/volver-arbitraje.js");
+            if (estado !== "libre") window.VolverArbitraje.revisar(cuenta, "");
+        } catch (e) { /* sin el enlace, la herramienta sigue igual */ }
+    }
 
     function nombreHerramienta() {
         const H = window.HerramientasArbitraje;
@@ -218,6 +232,7 @@
             return;
         }
         const cuenta = sesion.user && sesion.user.id || "";
+        regresoAlArbitraje(cuenta);
         let r;
         try { r = await sb.rpc("tengo_herramienta", { p_herramienta: herramienta }); } catch (e) { r = { error: e }; }
         if (estado !== "revisando") return;
