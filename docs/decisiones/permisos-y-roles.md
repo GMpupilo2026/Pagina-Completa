@@ -2668,6 +2668,52 @@ exacta) y como instructor (abrir, dejar entrar con el nombre literal,
 proyectar, lanzar sin la buena y revelar la buena ya barajada). Rompiendo a
 propósito lo que recuerda como buena al barajar, salta.
 
+### El congresillo del Metropolitano
+
+El dueño lo pidió el 20/12/2026: adaptar al XLVII Metropolitano (26 al 30 de
+diciembre) la presentación de la reunión arbitral del Centroamericano, para
+proyectarla en la sala de seminario, y agregarle el uso de la Mesa del árbitro
+con capturas, cómo se suben las planillas y los avisos que le pueden llegar al
+árbitro (del principal, de Transmisión, de Fair Play).
+
+- **Es un módulo más del contenido, en su propio archivo**
+  (`js/arbitro-seminario/metropolitano.js`): se carga después de
+  `contenido.js`, se pone **primero** en la lista «Tema» y no toca ni los tres
+  días del seminario AF ni el banco del examen. Seis temas: las bases, el
+  equipo, la Mesa del árbitro, las planillas, los avisos y los casos de
+  estudio, cada uno con preguntas para lanzar. Pasado el torneo se quita con
+  borrar su `<script>`.
+- **Láminas con imagen.** `diapositiva()` acepta `imagen` (`archivo`, `ancho`,
+  `alto`, `texto`): va al lado del texto, o encima si es apaisada (más de 2,2
+  veces más ancha que alta). Las medidas van escritas porque `ajustar()` mide
+  la lámina antes de que la imagen cargue; `texto` es el `alt`.
+- **Las capturas son de la Mesa de verdad**, no dibujos:
+  `herramientas/congresillo-capturas.js` la abre con el doble, con jugadores
+  inventados y la vista **«Tres toques»** (la pidió el dueño para el equipo), y
+  escribe los WebP de `img/congresillo-metropolitano/` y sus medidas en el
+  módulo. La cámara de las planillas es la real, con dos hojas dibujadas como
+  video; las alertas del tablero salen del ensayo de la propia página. Si la
+  Mesa cambia, se vuelve a correr.
+- **Las salas y los baños** van con las fotos que mandó el dueño el 20/12
+  (`sala-ab`, `sala-u14`, `banos`), sin personas y achicadas a 1200 px. No
+  las escribe el script de capturas: si se vuelve a correr, sus medidas se
+  conservan.
+- **El archivo es público**: no lleva quién cuida qué sector ni quiénes son
+  los responsables de Juego Limpio («se confirman en esta reunión»).
+- **El ritmo de los relojes en la Mesa:** el paso «Los relojes» decía «90
+  minutos» en todo torneo clásico (el ritmo del Centroamericano). Desde el
+  20/12 lo toma de `js/metropolitano-reglas.js` por el número de chess-results
+  del torneo (A 90 + 30, B 60 + 30, U14 30 + 30), y es también el ritmo por
+  defecto de «Consultar»; en otro evento de Ajedrez Integral pide el de sus
+  bases sin dar un número. Lo prueba `verificar-centroamericano-mesas-pagina.js`.
+- Vestimenta, hora de llegada y el «20 minutos antes» vienen de la reunión del
+  Centroamericano; las bases del Metropolitano no los dicen.
+
+`verificar-seminario-arbitraje.js` comprueba que los ritmos y horarios sean
+los de `js/metropolitano-reglas.js`, que cada captura exista con su texto y sus
+medidas, y pasa todas las láminas en el navegador, en computadora y en celular,
+mirando que nada se salga. Con `SEMINARIO_FOTOS=carpeta` guarda cada una.
+
 ### La sala como una clase (20/12/2026)
 
 El dueño pidió que la sala funcionara «como una clase normal de alumnos»,

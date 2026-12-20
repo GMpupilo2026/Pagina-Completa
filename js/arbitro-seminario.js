@@ -236,7 +236,10 @@
             }
             return art;
         }
-        const { art, marco } = lamina(d.fen ? "sem-l-con-tablero" : "");
+        // Con imagen (una captura de pantalla): al lado del texto, o encima si es apaisada. `ancho` y `alto` son los del
+        // archivo: la caja ya tiene su medida antes de que cargue, y ajustar() no mide una imagen vacía.
+        const img = d.imagen, apaisada = !!img && img.ancho / img.alto > 2.2;
+        const { art, marco } = lamina(d.fen || img ? "sem-l-con-tablero" : "");
         const cuenta = el("span", "sem-l-cuenta", (n + 1) + " / " + tema.diapositivas.length);
         cuenta.setAttribute("aria-label", "Diapositiva " + (n + 1) + " de " + tema.diapositivas.length);
         cabecera(marco, tema.modulo + " · " + tema.titulo, d.titulo, [d.articulo ? el("span", "sem-l-art", d.articulo) : null, cuenta]);
@@ -249,6 +252,16 @@
             pintarTablero(lado, d.fen, d.pie, "sem-diagrama sem-l-tabcaja sem-l-caja");
             destino = el("div", "sem-l-filas");
             lado.appendChild(destino);
+            cuerpo.appendChild(lado);
+        } else if (img) {
+            const lado = el("div", apaisada ? "sem-l-lado sem-l-apilado" : "sem-l-lado");
+            const caja = el("figure", "sem-l-imagen sem-l-caja");
+            caja.style.setProperty("--prop", (img.ancho / img.alto).toFixed(3));
+            const foto = el("img");
+            foto.width = img.ancho; foto.height = img.alto; foto.alt = img.texto; foto.src = img.archivo;
+            caja.appendChild(foto);
+            destino = el("div", "sem-l-filas");
+            lado.append(caja, destino);
             cuerpo.appendChild(lado);
         } else {
             destino = el("div", "sem-l-filas");
@@ -263,7 +276,7 @@
             destino.appendChild(fila(p, i === 0 ? (d.icono || "📌") : "▸", i === 0 ? "" : "sem-l-sigue"));
         });
         if (lista.length) {
-            const ul = el("ul", "sem-l-lista" + (lista.length > 3 && !d.fen ? " sem-l-dos" : ""));
+            const ul = el("ul", "sem-l-lista" + (lista.length > 3 && !d.fen && (!img || apaisada) ? " sem-l-dos" : ""));
             lista.forEach((x, k) => {
                 const li = el("li", "sem-l-caja");
                 const num = el("span", "sem-l-num", String(k + 1));

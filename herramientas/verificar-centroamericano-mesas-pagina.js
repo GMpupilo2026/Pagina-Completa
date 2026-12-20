@@ -217,6 +217,19 @@ const CONTRASTE = `(sel) => {
 
     console.log("\n=== Antes de iniciar la ronda: la lista previa, paso a paso ===");
     igual("al abrir, la lista previa pide el primer paso (los relojes, con el ritmo de las bases) y todavía no deja guardar", await p.evaluate(() => { const c = document.getElementById("lista-previa"); return [c.checkVisibility(), c.querySelector("h2").textContent.includes("paso 1 de 2"), c.textContent.includes("90 minutos") && c.textContent.includes("30 segundos de incremento"), document.querySelector('.cam-mesa[data-mesa="1"] [data-accion="guardar"]').disabled]; }), [true, true, true, true]);
+    // El ritmo del paso de los relojes es el de las bases de SU torneo: en el Metropolitano, el de js/metropolitano-reglas.js por su
+    // número de chess-results (B 60 + 30, U14 30 + 30); en otro evento de Ajedrez Integral, sin un número inventado.
+    {
+        const conTorneo = (tnr) => dobleArbitro().replace('tnr: "1529737", torneo: "Sub-10 Femenino"', 'marca: "ajedrez-integral", tnr: "' + tnr + '", torneo: "Sub-10 Femenino"');
+        const vistos = [];
+        for (const tnr of ["1559854", "1559860", "1559863", "999"]) {
+            const otra = await abrir(browser, "centroamericano-arbitro.html", conTorneo(tnr), { hash: TOKEN });
+            await otra.p.waitForSelector("#lista-previa:not([hidden]) #aprobar-paso");
+            vistos.push(await otra.p.evaluate(() => { const t = document.getElementById("lista-previa").textContent; const m = /puesto en (\d+) minutos para cada jugador, con (\d+) segundos/.exec(t); return m ? m[1] + "+" + m[2] : t.includes("que dicen las bases de tu torneo") ? "las bases" : "?"; }));
+            await otra.ctx.close();
+        }
+        igual("el ritmo de los relojes es el de cada torneo del Metropolitano (A, B, U14) y, en otro evento, el de sus bases sin un número", vistos, ["90+30", "60+30", "30+30", "las bases"]);
+    }
     await p.click("#aprobar-paso");
     await p.waitForFunction(() => document.querySelector("#lista-previa h2") && document.querySelector("#lista-previa h2").textContent.includes("paso 2 de 2"));
     igual("el segundo paso son los tableros (piezas bien puestas) y el primero queda marcado", await p.evaluate(() => [document.getElementById("aprobar-paso").dataset.paso, document.getElementById("lista-previa").textContent.includes("piezas"), document.querySelector("#lista-previa li[data-estado=hecho]").textContent]), ["tableros", true, "✓ Los relojes"]);

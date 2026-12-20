@@ -703,11 +703,25 @@
 
     // ------------------------------------------------------------- antes de iniciar: la lista previa
 
-    // Paso a paso, en este orden. El ritmo es el de las bases del torneo (centroamericano-2026.html:
-    // «90 minutos con 30 segundos de incremento por jugada desde el inicio»). Sin los dos pasos
-    // aprobados la función no guarda resultados de la ronda.
+    // El ritmo de las bases del torneo de este enlace, como { minutos, segundos }. El Metropolitano lo dice js/metropolitano-reglas.js
+    // por su número de chess-results (A 90 + 30, B 60 + 30, U14 30 + 30); el Centroamericano es 90 + 30 (centroamericano-2026.html).
+    // De otro evento de Ajedrez Integral no se sabe: null, y el texto pide el de sus bases sin inventar un número.
+    function ritmoDeLasBases() {
+        const R = window.MetropolitanoReglas, tnr = estado ? Number(estado.tnr) : NaN;
+        const t = R && Object.values(R.TORNEOS).find((x) => x.chessResults === tnr);
+        const m = t && /^(\d+) min \+ (\d+) s$/.exec(t.ritmo);
+        if (m) return { minutos: Number(m[1]), segundos: Number(m[2]) };
+        return marcaEvento === "ajedrez-integral" ? null : { minutos: 90, segundos: 30 };
+    }
+    function textoRelojes() {
+        const r = ritmoDeLasBases();
+        return "Revisa el reloj de cada una de tus mesas: " + (r ? "puesto en " + r.minutos + " minutos para cada jugador, con " + r.segundos + " segundos de incremento por jugada desde el inicio (el ritmo de las bases)"
+            : "puesto con el tiempo y el incremento que dicen las bases de tu torneo") + ", con el tiempo programado y listo para que arranque el de las blancas.";
+    }
+
+    // Paso a paso, en este orden. Sin los dos pasos aprobados la función no guarda resultados de la ronda.
     const PASOS_LISTA = [
-        { id: "relojes", titulo: "Los relojes", texto: "Revisa el reloj de cada una de tus mesas: puesto en 90 minutos para cada jugador, con 30 segundos de incremento por jugada desde el inicio (el ritmo de las bases), con el tiempo programado y listo para que arranque el de las blancas.", boton: "Sí, revisé los relojes de mis mesas" },
+        { id: "relojes", titulo: "Los relojes", get texto() { return textoRelojes(); }, boton: "Sí, revisé los relojes de mis mesas" },
         { id: "tableros", titulo: "Los tableros", texto: "Revisa el tablero de cada una de tus mesas: bien orientado (casilla blanca a la derecha de cada jugador), con las 32 piezas y todas bien puestas (la dama en su color, los reyes enfrentados, los peones en su fila).", boton: "Sí, revisé los tableros de mis mesas" },
     ];
     const listaOk = () => ((estado && estado.lista) || []);
@@ -1773,7 +1787,9 @@
     async function consultar() {
         const C2 = window.MesaConsultas;
         if (!C2) return;
-        const ritmo = C2.ritmo(claveRitmo());
+        // El que escribió el árbitro en esta tablet; si no, el de las bases (confirmado: sale de las bases, no se adivina).
+        const bases = ritmoDeLasBases();
+        const ritmo = C2.ritmo(claveRitmo()) || (bases ? { inicial: bases.minutos * 60, incremento: bases.segundos, control: null } : null);
         const r = await Avisos.formulario({
             titulo: "Consultar",
             texto: "Ritmo de este torneo: " + M.textoRitmo(ritmo || M.RITMO_POR_DEFECTO) + (ritmo ? "." : " (sin confirmar)."),
