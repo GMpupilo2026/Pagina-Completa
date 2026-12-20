@@ -2473,6 +2473,55 @@ const FILAS_FIDE = [
     cierto("el QR con parqueo también se lee con un lector, y la etiqueta del dorso lo dice", !!leidoPq[0] && leidoPq[0] === leidoPq[1] && /&p=BCD123,MOT456&d=26,27,28,29,30&c=123$/.test(leidoPq[0]) && /tiene parqueo/.test(leidoPq[2]), leidoPq);
     await ins.close();
 
+    // «Todo listo» a todos los completos, con tope de 80 por día (pedido del dueño, 20/12/2026).
+    {
+      console.log("   «Todo listo» a los completos (80 por día)");
+      const lt = await ctx.newPage();
+      const base = Object.assign({}, enviado, { estado: "activa", aceptada: true, pendientes: [], pago_estado: "verificado", listo_en: null, grupo: null, foto: null });
+      const id = (n) => "a0000000-0000-4000-8000-" + String(n).padStart(12, "0");
+      // Una delegación de 2 jugadores completa (lleva gafetes), 81 de solo parqueo completas,
+      // una incompleta (le falta la foto) y una que ya recibió «Todo listo» hoy.
+      const filasLt = [
+        Object.assign({}, base, { id: id(1), numero: 1, grupo: "g1", delegacion: "Club Uno", es_delegado: true, rol: "jugador", torneos: ["A"] }),
+        Object.assign({}, base, { id: id(2), numero: 2, grupo: "g1", delegacion: "Club Uno", rol: "jugador", torneos: ["A"], correo: "otra@ejemplo.com" }),
+        Object.assign({}, base, { id: id(3), numero: 3, pendientes: ["foto"] }),
+        Object.assign({}, base, { id: id(4), numero: 4, listo_en: new Date().toISOString() }),
+        ...Array.from({ length: 81 }, (_, i) => Object.assign({}, base, { id: id(10 + i), numero: 10 + i, rol: "parqueo", torneos: [] })),
+      ];
+      const pedidos = [];
+      await lt.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
+      await lt.route("**/rest/v1/profiles**", (r) => r.fulfill({ contentType: "application/json", body: '{"is_admin":true}' }));
+      await lt.route("**/rest/v1/metropolitano_inscripciones**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(filasLt) }));
+      await lt.route("**/functions/v1/metropolitano-correo", (rt) => {
+        const b = JSON.parse(rt.request().postData()); pedidos.push(b);
+        const ahora = new Date().toISOString();
+        const una = filasLt.find((y) => y.id === b.id);
+        filasLt.filter((y) => y === una || (una.grupo && y.grupo === una.grupo)).forEach((y) => { y.listo_en = ahora; });
+        rt.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, para: ["x@ejemplo.com"] }) });
+      });
+      await lt.goto(BASE + "/metropolitano-inscritos.html");
+      await lt.waitForSelector("#filas tr", { timeout: 15000 });
+      await lt.click("#listo-lote");
+      const dialogo = lt.locator("dialog[open]");
+      await dialogo.waitFor();
+      const pregunta = await dialogo.textContent();
+      cierto("«Todo listo» a los completos: cuenta los envíos completos sin mandar y dice cuántos salen hoy, contando el que ya salió",
+        /82 envíos completos/.test(pregunta) && /ya salieron 1 y salen 79 envíos/.test(pregunta) && /los otros 3, mañana/.test(pregunta), pregunta);
+      await lt.getByRole("button", { name: "Mandar 79 envíos", exact: true }).click();
+      await lt.waitForFunction(() => /Salieron \d+ correos «Todo listo»/.test(document.body.textContent), null, { timeout: 120000 });
+      const ids = pedidos.map((b) => b.id);
+      cierto("manda 79 (el tope de 80 menos el de hoy), uno por envío, la delegación primero y con un gafete por jugador",
+        pedidos.length === 79 && new Set(ids).size === 79 && ids[0] === id(1) && !ids.includes(id(2)) && pedidos[0].gafetes.length === 2
+        && pedidos.every((b) => b.accion === "mandar" && b.tipo === "listo" && b.a === "envio") && pedidos.slice(1).every((b) => b.gafetes.length === 0), ids.slice(0, 5));
+      cierto("y no manda el incompleto ni el que ya lo recibió", !ids.includes(id(3)) && !ids.includes(id(4)), ids);
+      cierto("al terminar dice cuántos salieron y cuántos quedan", /Salieron 79 correos «Todo listo»\. Quedan 3 envíos completos por mandar/.test(await lt.textContent("body")));
+      await lt.waitForFunction(() => /«Todo listo» a los completos/.test(document.getElementById("listo-lote").textContent));
+      await lt.click("#listo-lote");
+      await lt.waitForFunction(() => /el tope de 80 por día/.test(document.body.textContent));
+      cierto("con el tope del día lleno, no manda nada más y dice que sigue mañana", pedidos.length === 79 && /Hoy ya salieron 80 correos «Todo listo», el tope de 80 por día\. Quedan 3/.test(await lt.textContent("body")));
+      await lt.close();
+    }
+
     // La página de administración.
     console.log("   La lista de inscritos");
     const a = await ctx.newPage();

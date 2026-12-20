@@ -1200,29 +1200,105 @@
       // «Todo listo» lleva adjunto el gafete digital de cada persona del envío (pedido del dueño,
       // 16/12/2026): se arma acá, igual que «🪪 Gafete», y la función lo adjunta. Quien compra
       // solo el parqueo y quien solo juega el Blitz no llevan gafete (R.llevaGafete).
-      const gafetes = [];
-      if (r.tipo === "listo") {
-        const conGafete = delEnvio.filter(R.llevaGafete);
-        for (const [i, y] of conGafete.entries()) {
-          $("estado").textContent = "Armando los gafetes del correo: " + (i + 1) + " de " + conGafete.length + "…";
-          let foto = null;
-          if (y.foto) try { const blob = await bajar(y.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
-          // El PDF para guardarlo y la imagen para verlo dentro del correo, sin descargar nada (20/12/2026).
-          gafetes.push({ id: y.id, pdf: aBase64(await window.MetropolitanoGafete.pdf(paraGafete(y), foto)), img: await window.MetropolitanoGafete.imagen(paraGafete(y), foto) });
-        }
-        $("estado").textContent = "";
-      }
-      const { data, error } = await window.sb.functions.invoke("metropolitano-correo", { body: { accion: "mandar", id: x.id, tipo: r.tipo, a: r.a, otro: r.otro || "", gafetes } });
-      if (error || !data || !data.ok) {
-        let motivo = data && data.error;
-        try { if (!motivo && error && error.context) motivo = (await error.context.json()).error; } catch (e) { /* sin detalle */ }
-        window.Avisos.avisar("No se mandó: " + (motivo || (error && error.message) || "error desconocido"), { tipo: "error" });
-        return;
-      }
+      const gafetes = r.tipo === "listo" ? await gafetesDe(delEnvio, (t) => { $("estado").textContent = t; }) : [];
+      $("estado").textContent = "";
+      const { data, motivo } = await pedirCorreo({ accion: "mandar", id: x.id, tipo: r.tipo, a: r.a, otro: r.otro || "", gafetes });
+      if (motivo) { window.Avisos.avisar("No se mandó: " + motivo, { tipo: "error" }); return; }
       window.Avisos.avisar((data.prueba ? "Vista previa enviada a " : "Listo: le llegó a ") + data.para.join(", ") + ".");
       if (!data.prueba) await cargar();
     } finally { boton.disabled = false; }
   }
+
+  // Los gafetes digitales de un envío, para «Todo listo»: el PDF para guardarlo y la imagen
+  // para verlo dentro del correo, sin descargar nada (20/12/2026). Sin gafete: quien compra
+  // solo el parqueo y quien solo juega el Blitz (R.llevaGafete).
+  async function gafetesDe(delEnvio, avance) {
+    const gafetes = [];
+    const conGafete = delEnvio.filter(R.llevaGafete);
+    if (conGafete.length) await leerHabitaciones();
+    for (const [i, y] of conGafete.entries()) {
+      avance("Armando los gafetes del correo: " + (i + 1) + " de " + conGafete.length + "…");
+      let foto = null;
+      if (y.foto) try { const blob = await bajar(y.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
+      gafetes.push({ id: y.id, pdf: aBase64(await window.MetropolitanoGafete.pdf(paraGafete(y), foto)), img: await window.MetropolitanoGafete.imagen(paraGafete(y), foto) });
+    }
+    return gafetes;
+  }
+  // Le pide un correo a la función; { data } si salió, { motivo } si no.
+  async function pedirCorreo(body) {
+    const { data, error } = await window.sb.functions.invoke("metropolitano-correo", { body });
+    if (!error && data && data.ok) return { data };
+    let motivo = data && data.error;
+    try { if (!motivo && error && error.context) motivo = (await error.context.json()).error; } catch (e) { /* sin detalle */ }
+    return { motivo: motivo || (error && error.message) || "error desconocido" };
+  }
+
+  /* «Todo listo» a todos los completos, de una vez (pedido del dueño, 20/12/2026:
+     «que sean 80 por día»). Cada envío (la delegación o la inscripción suelta) en que
+     todas las personas están aceptadas y sin nada pendiente, y que todavía no lo
+     recibió. Como mucho LISTO_POR_DIA al día en hora de Costa Rica, contando también los
+     que se mandaron uno por uno: el plan de Resend da 100 diarios y quedan libres para
+     las confirmaciones y los avisos de pago. Va de uno en uno; al volver a tocarlo (o al
+     otro día) sigue con los que faltan, porque listo_en dice cuáles ya salieron. */
+  const LISTO_POR_DIA = 80;
+  let loteListo = null; // { parar: bool } mientras corre
+  function enviosDe(lista) {
+    const envios = new Map();
+    lista.filter((y) => y.estado === "activa").forEach((y) => { const k = y.grupo || y.id; if (!envios.has(k)) envios.set(k, []); envios.get(k).push(y); });
+    return [...envios.values()];
+  }
+  function estadoLoteListo() {
+    const envios = enviosDe(filas);
+    const hoy = window.HoraCR.hoy();
+    const hoyYa = envios.filter((e) => e.some((y) => y.listo_en && window.HoraCR.dia(y.listo_en) === hoy)).length;
+    const faltan = envios.filter((e) => !e.some((y) => y.listo_en) && e.every((y) => y.aceptada && !pendientesDe(y).length))
+      .sort((a, b) => Math.min(...a.map((y) => y.numero)) - Math.min(...b.map((y) => y.numero)));
+    return { hoyYa, faltan, cupo: Math.max(0, LISTO_POR_DIA - hoyYa) };
+  }
+  async function mandarListoATodos() {
+    const boton = $("listo-lote");
+    if (loteListo) { loteListo.parar = true; boton.disabled = true; boton.textContent = "Deteniendo…"; return; }
+    const { hoyYa, faltan, cupo } = estadoLoteListo();
+    if (!faltan.length) { window.Avisos.avisar("No hay ningún envío completo esperando «Todo listo»: todos los que ya no deben nada lo recibieron."); return; }
+    if (!cupo) { window.Avisos.avisar("Hoy ya salieron " + hoyYa + " correos «Todo listo», el tope de " + LISTO_POR_DIA + " por día. Quedan " + faltan.length + ": mañana sigue con ellos.", { tipo: "error" }); return; }
+    const van = faltan.slice(0, cupo);
+    const pl = (k) => (k === 1 ? "1 envío" : k + " envíos");
+    if (!(await window.Avisos.confirmar(pl(faltan.length) + " completos (todas sus personas aceptadas y sin nada pendiente) no han recibido «Todo listo». "
+      + "Hoy " + (hoyYa ? "ya salieron " + hoyYa + " y " : "") + "salen " + pl(van.length) + (faltan.length > van.length ? "; los otros " + (faltan.length - van.length) + ", mañana o cuando lo vuelvas a tocar" : "") + " (tope de " + LISTO_POR_DIA + " por día). "
+      + "Cada uno lleva el gafete digital de sus personas y va a quien mandó la inscripción o al delegado.",
+      { titulo: "¿Mandar «Todo listo» a los completos?", aceptar: "Mandar " + pl(van.length) }))) return;
+    loteListo = { parar: false };
+    const antes = [...boton.childNodes];
+    boton.textContent = "⏹ Detener el envío"; boton.setAttribute("aria-pressed", "true");
+    const fallos = [];
+    let salieron = 0, seguidos = 0, corte = "";
+    try {
+      for (const [i, envio] of van.entries()) {
+        if (loteListo.parar) { corte = "Lo detuviste."; break; }
+        const quien = envio.find((y) => y.grupo && y.delegacion) ? "delegación " + envio.find((y) => y.delegacion).delegacion : codigo(envio[0]);
+        const avance = (t) => { $("estado").textContent = "«Todo listo» " + (i + 1) + " de " + van.length + " (" + quien + ")" + (t ? ": " + t : "…"); };
+        avance("");
+        let r;
+        try { r = await pedirCorreo({ accion: "mandar", id: envio[0].id, tipo: "listo", a: "envio", otro: "", gafetes: await gafetesDe(envio, avance) }); }
+        catch (e) { r = { motivo: e.message || String(e) }; }
+        if (!r.motivo) { salieron++; seguidos = 0; const ahora = new Date().toISOString(); envio.forEach((y) => { y.listo_en = ahora; }); continue; }
+        fallos.push(quien + ": " + r.motivo);
+        // El cupo de Resend o una caída: no tiene sentido seguir quemando intentos.
+        if (/limit|quota|cuota|429|too many/i.test(r.motivo)) { corte = "Resend no deja mandar más por hoy."; break; }
+        if (++seguidos >= 3) { corte = "Fallaron 3 seguidos."; break; }
+      }
+    } finally {
+      loteListo = null;
+      boton.disabled = false; boton.replaceChildren(...antes); boton.removeAttribute("aria-pressed");
+      $("estado").textContent = "";
+    }
+    const quedan = estadoLoteListo().faltan.length;
+    window.Avisos.avisar((salieron === 1 ? "Salió 1 correo «Todo listo»." : "Salieron " + salieron + " correos «Todo listo».")
+      + (corte ? " " + corte : "") + (fallos.length ? " No salieron: " + fallos.join(" · ") + "." : "")
+      + (quedan ? " Quedan " + pl(quedan) + " completos por mandar." : " Ya no queda ninguno."), { tipo: fallos.length || corte ? "error" : "ok" });
+    await cargar();
+  }
+  $("listo-lote").addEventListener("click", mandarListoATodos);
 
   function pintar() {
     cifras();

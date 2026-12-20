@@ -260,11 +260,46 @@ details.aula-panel summary { cursor: pointer; padding: .6rem .9rem; font-weight:
 table.aula-torneo td { white-space: nowrap; }
 .aula-tabla-dp { max-height: 18rem; overflow: auto; }
 
+/* Las tablas para escribir de las calculadoras: los campos llenan la casilla */
+.aula-tabla table.aula-grilla { width: auto; margin: 0; }
+.aula-grilla th, .aula-grilla td { vertical-align: middle; }
+.aula-grilla thead th { text-align: center; white-space: nowrap; }
+.aula-grilla thead th abbr { text-decoration: none; }
+.aula-grilla tbody th { text-align: center; color: rgb(var(--c-brand-700)); }
+.dark .aula-grilla tbody th { color: rgb(var(--c-brand-200)); }
+.aula-tabla .aula-grilla td { padding: 0; }
+#aula-vista .aula-grilla input, #aula-vista .aula-grilla select { display: block; border: 0; border-radius: 0; background: transparent; height: 2.4rem; padding: .3rem .6rem; font-variant-numeric: tabular-nums; }
+#aula-vista .aula-grilla input:hover, #aula-vista .aula-grilla select:hover { box-shadow: inset 0 0 0 1px rgb(var(--c-brand-400)); }
+#aula-vista .aula-grilla input:focus-visible, #aula-vista .aula-grilla select:focus-visible { outline-offset: -2px; }
+.dark #aula-vista .aula-grilla option { background: rgb(var(--c-brand-900)); }
+.aula-grilla .g-nombre { min-width: 11rem; }
+.aula-grilla .g-elo { min-width: 5.5rem; }
+.aula-grilla .g-ronda { min-width: 4.25rem; }
+.aula-grilla .g-titulo { min-width: 7.5rem; }
+.aula-grilla .g-fed { min-width: 6rem; }
+.aula-grilla .g-res { min-width: 9rem; max-width: 17rem; }
+#aula-vista .g-elo input, #aula-vista .g-ronda input, #aula-vista .g-fed input { text-align: center; }
+#aula-vista .aula-grilla .g-ronda input { padding: .3rem .25rem; }
+#aula-vista .aula-grilla .gana { background: #dcfce7; color: #14532d; }
+#aula-vista .aula-grilla .tablas { background: #fef3c7; color: #78350f; }
+#aula-vista .aula-grilla .pierde { background: #fee2e2; color: #7f1d1d; }
+.dark #aula-vista .aula-grilla .gana { background: #14532d; color: #dcfce7; }
+.dark #aula-vista .aula-grilla .tablas { background: #78350f; color: #fef3c7; }
+.dark #aula-vista .aula-grilla .pierde { background: #7f1d1d; color: #fee2e2; }
+.aula-quitar { display: block; width: 2.4rem; height: 2.4rem; border: 0; background: none; color: rgb(var(--c-brand-600)); cursor: pointer; }
+.dark .aula-quitar { color: rgb(var(--c-brand-200)); }
+.aula-quitar:hover { background: #fee2e2; color: #7f1d1d; }
+.aula-quitar:focus-visible { outline: 2px solid rgb(var(--c-accent-500)); outline-offset: -2px; }
+.aula-clave { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: .4rem 1rem; font-size: .85rem; }
+.aula-clave li { display: flex; gap: .5rem; align-items: baseline; }
+.aula-clave .aula-formula { flex: none; min-width: 2.9rem; text-align: center; }
+.aula-detalle textarea { margin: .5rem 0; }
+
 @media (max-width: 860px) {
     .aula-ficha, .aula-caso, .aula-tablero-zona, .aula-reloj-pagina { grid-template-columns: minmax(0, 1fr); }
     .aula-lateral { position: static; }
 }
-@media (max-width: 480px) { .aula-fila2, .aula-fila3 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .aula-grilla .g-nombre { min-width: 7.5rem; } .aula-grilla .g-elo { min-width: 4.25rem; } .aula-fila2, .aula-fila3 { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .aula-palanca { transition: none; } }
 
 /* Las ayudas de cálculo de cada ejercicio (js/aula-arbitraje/ayudas.js) */

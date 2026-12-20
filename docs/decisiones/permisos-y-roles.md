@@ -2900,7 +2900,7 @@ administración. Rompiendo a propósito la política del bucket, el regreso de
 El dueño lo pidió el 23/11/2026, con una captura del encabezado del sitio: «que el acceso para el instructor y los árbitros lo puedan hacer desde la Academia, que al iniciar sesión les abra todo lo relacionado a arbitraje», con una presentación elegante, de movimientos suaves y finos. Se le preguntó y eligió:
 
 - **Instructor:** administración **y** cada organizador, es decir, quien puede dar herramientas (`arbitros_puedo_dar()` no vacío), como en la sala de seminario en vivo.
-- **Al entrar:** directo al panel de arbitraje, también el instructor. Desde ahí, «Ir a la Academia» lo lleva a su panel de siempre.
+- **Al entrar:** directo al panel de arbitraje, también el instructor. Desde ahí, «Ir a la Academia» lo lleva a su panel de siempre, y ahí «⚖️ Ir a arbitraje», arriba junto a «Cerrar sesión», lo devuelve.
 
 **Cómo llega cada uno.** El «Academia» del encabezado público lleva a `clases.html`, y la guardia de sesión manda al login con `next=clases.html`. `js/login.js` (`panelDeEntrada()`), justo antes de salir, hace dos preguntas a la base: el rol y `arbitros_puedo_dar()`. Si es una cuenta de árbitro o alguien que instruye, cambia el destino por `arbitro.html`.
 
@@ -2908,6 +2908,7 @@ El dueño lo pidió el 23/11/2026, con una captura del encabezado del sitio: «q
 - Si la pregunta falla, va a la Academia como siempre.
 - No es un permiso: el panel de la Academia sigue abierto para quien instruye, y una cuenta de árbitro igual termina en su panel por `js/acceso-vigente.js`.
 - Quien ya tenía la sesión abierta y aprieta «Academia» llega a la Academia: el cambio es al iniciar sesión.
+- **La vuelta** (20/12/2026): de la Academia no había cómo regresar al panel de arbitraje sin cerrar la sesión. `ofrecerArbitraje()` (`js/clases.js`) destapa «Ir a arbitraje» con la misma pregunta del login; a administración le sale sin preguntar, y con «Ver como» no sale. Quien administra la tiene además como tarjeta en «Herramientas» (`js/paginas-admin.js`), así que el buscador la encuentra.
 
 **`arbitro.html` es el panel de las dos cuentas** (el nombre del archivo se quedó; en las migas se llama «Panel de arbitraje»):
 
