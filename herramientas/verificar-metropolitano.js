@@ -1615,6 +1615,21 @@ const FILAS_FIDE = [
     await lleno.p.check('input[name="modo"][value="grupo"]');
     cierto("en un grupo se agrega un árbitro", await lleno.p.isVisible('[data-agregar="arbitro"]'));
     await lleno.p.close();
+    // Cerrado para los jugadores nuevos (pedido del dueño, 19/12/2026), con camas para los demás.
+    const cerr = await abrir(null, "?todo=1", null, { limite: true, lleno: false, jugadores_cerrado: true, quedan: { "2026-12-25": 40, "2026-12-26": 27 } });
+    const tCerr = tarjeta(cerr.p, 0), veCerr = (s) => tCerr.locator(s).isVisible();
+    cierto("con el hospedaje cerrado, al jugador no se le pregunta, ni lista de espera, ni cifra de camas", !(await veCerr("[data-hosp-pregunta]")) && !(await veCerr("[data-hosp-espera]"))
+      && !(await veCerr("[data-hosp-cupo]")) && !(await veCerr("[data-hosp-lleno]")) && !(await veCerr("[data-caja-hosp]")));
+    cierto("y se le manda a escribir por WhatsApp al 8309-2291", await veCerr("[data-hosp-cerrado]") && /^https:\/\/wa\.me\/50683092291\?text=/.test(await tCerr.locator("[data-hosp-whatsapp]").getAttribute("href")));
+    await tCerr.locator("[data-rol]").selectOption("acompanante");
+    await llenar(tCerr, { visita: "Ana Mora Solís" }); await tCerr.locator('[data-c="visita_hospeda"]').check();
+    cierto("el acompañante de quien ya se hospeda sí lo puede pedir", await veCerr("[data-hosp-pregunta]") && !(await veCerr("[data-hosp-cerrado]")));
+    await tCerr.locator('input[name="p1-hosp"][value="si"]').check();
+    cierto("y se le abren las fechas", await veCerr("[data-caja-hosp]"));
+    await tCerr.locator("[data-rol]").selectOption("jugador");
+    cierto("si vuelve a jugador, el «Sí» se quita", !(await veCerr("[data-caja-hosp]")) && await tCerr.locator('input[name="p1-hosp"][value="no"]').isChecked());
+    igual("sin errores con el hospedaje cerrado", cerr.anotado.errores, []);
+    await cerr.p.close();
 
     /* ----- La alimentación: sí, aún no lo sé o no; los menús y quién los prepara ----- */
     console.log("   Los menús de la alimentación");
