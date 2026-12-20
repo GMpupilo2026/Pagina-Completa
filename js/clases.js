@@ -301,6 +301,25 @@
            páginas en sus secciones, y dos copias se irían separando. */
         const ADMIN_GROUPS = window.PaginasAdmin.GRUPOS;
 
+        /* La vuelta al panel de arbitraje (arbitro.html). Quien instruye entra
+           por ahí y con «Ir a la Academia» llega acá: sin este botón no tenía
+           cómo volver. Es la misma pregunta del login (panelDeEntrada() de
+           js/login.js): quién puede dar herramientas. Mirando con «Ver como»
+           no sale: no es del panel que se está mirando. No frena el resto del
+           panel, y si la pregunta falla, no se ofrece. Ver «El panel de
+           arbitraje» en docs/decisiones/permisos-y-roles.md. */
+        async function ofrecerArbitraje(real) {
+            if (profile._persona || !!profile.is_admin !== !!real.is_admin) return;
+            let instruye = real.is_admin === true;
+            if (!instruye) {
+                try {
+                    const { data, error } = await sb.rpc("arbitros_puedo_dar");
+                    instruye = !error && Array.isArray(data) && data.length > 0;
+                } catch (_) { }
+            }
+            document.getElementById("ir-arbitraje").hidden = !instruye;
+        }
+
         /* El resumen de arriba, el de toda la plataforma: los mismos tres números
            que ve quien supervisa (estudiantes, profesores, sin entrenar), pero de
            todos. Se cuentan en la base: mi_gente() trae el total en cada fila y
@@ -1545,6 +1564,7 @@
             "nivel-de-arbitraje.html": "arbitro reglamento fide",
             "arbitraje.html": "arbitro reglamento fide revisar",
             "pareo.html": "pareo emparejar emparejamientos suizo holandes fide desempates buchholz sonneborn arbitro arbitraje torneo rondas trf swiss manager",
+            "arbitro.html": "arbitraje arbitros seminario seminarios sala en vivo instructor herramientas",
             "herramientas-arbitraje.html": "herramientas arbitraje licencia seleccion codicader jde vitrina",
             "partidas.html": "pgn partidas guardadas carpetas subir",
             "informes.html": "progreso estadisticas notas reportes asistencia alumnos informe a la casa encargados padres sin entrenar inactivos diagnostico nivel cursos mates tactica coordenadas concentracion",
@@ -4404,6 +4424,7 @@
                 }[tipoPersona()] || "Así ve " + quien + " su panel: sus tarjetas y los números de su semana.";
             }
             badge.classList.add(isTeacher ? "bg-accent-500" : "bg-brand-600", isTeacher ? "text-brand-900" : "text-white");
+            ofrecerArbitraje(profileData);
 
             // Herramientas del equipo docente: no se le muestran al alumnado
             // (y la propia página vuelve a comprobar el perfil).
