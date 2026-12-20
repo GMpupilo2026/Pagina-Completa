@@ -23,7 +23,9 @@
 // semanal, opcionalmente también el día (`encargados.dia_semana`); esta tanda
 // filtra por la hora que está corriendo ahora y salta a quien no le toque
 // todavía, así que sigue siendo inofensivo correrla de más — cada quien recibe
-// el suyo una sola vez por periodo, nunca de más. Va con verify_jwt en false
+// el suyo una sola vez por periodo, nunca de más, AUNQUE dos corridas vayan a
+// la vez: cada correo se reserva antes en `informes_casa_envios`, con índice
+// único (envio-unico.ts). Va con verify_jwt en false
 // porque el disparador no trae sesión de persona; a cambio, esa acción exige
 // un secreto que vive en la bóveda (Vault) y que esta función vuelve a leer con
 // la service role para compararlo. Sin ese secreto no hace nada.
@@ -36,6 +38,7 @@ import { bienvenidaHtml, cuandoLlega, informeHtml, invitarPracticarHtml, PERIODO
 import { contactoDeConsultas } from "./contacto-academia.ts";
 import { remitenteDe, type Remitente } from "./remitente-academia.ts";
 import { cabeceraCorreo, firmaDe } from "./marca-correo.ts";
+import { enviarUnaVez, periodoDe } from "./envio-unico.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -136,12 +139,18 @@ async function armar(studentId: string, frecuencia: Frecuencia, cliente = admin,
     html: informeHtml(data, frecuencia, SITE_URL, contacto, (t, c) => cabeceraCorreo(remite.marca, t, c), src) };
 }
 
-async function mandar(para: string, asunto: string, html: string, remite?: Remitente, adjuntos: Adjunto[] = []) {
+// `clave`: la de idempotencia de la tanda (envio-unico.ts). Con ella Resend
+// tampoco acepta dos veces el mismo correo en 24 horas: la segunda red, por si
+// la primera (la reserva en la base) fallara.
+async function mandar(para: string, asunto: string, html: string, remite?: Remitente, adjuntos: Adjunto[] = [], clave?: string) {
   const apiKey = Deno.env.get("RESEND_API_KEY");
   if (!apiKey) return { ok: false, error: "Falta configurar RESEND_API_KEY" };
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json",
+      ...(clave ? { "Idempotency-Key": clave } : {}),
+    },
     body: JSON.stringify({
       from: remite?.from ?? DE, to: [para], subject: asunto, html,
       ...(remite?.replyTo.length ? { reply_to: remite.replyTo } : {}),
@@ -155,7 +164,7 @@ async function mandar(para: string, asunto: string, html: string, remite?: Remit
 /* La bienvenida a una persona encargada nueva (ver bienvenidaHtml). El nombre
    del alumno se lee con la service role: la tanda no trae sesión, y solo se
    usa para saludar. */
-async function mandarBienvenida(e: { student_id: string; email: string; frecuencia: string; dia_semana: number | null; hora_envio: number | null }) {
+async function mandarBienvenida(e: { student_id: string; email: string; frecuencia: string; dia_semana: number | null; hora_envio: number | null }, clave?: string) {
   const frecuencia = (PERIODOS[e.frecuencia as Frecuencia] ? e.frecuencia : "semanal") as Frecuencia;
   const { data: alumno } = await admin.from("profiles").select("full_name").eq("id", e.student_id).maybeSingle();
   const nombre = alumno?.full_name || "tu hijo o hija";
@@ -164,7 +173,7 @@ async function mandarBienvenida(e: { student_id: string; email: string; frecuenc
   const html = bienvenidaHtml(nombre, frecuencia, cuandoLlega(frecuencia, e.dia_semana, e.hora_envio), SITE_URL, contacto,
     (t, c) => cabeceraCorreo(remite.marca, t, c));
   const asunto = `Bienvenidos: los informes de ${String(nombre).split(" ")[0]} — ${firmaDe(remite.marca)}`;
-  return mandar(e.email, asunto, html, remite);
+  return mandar(e.email, asunto, html, remite, [], clave);
 }
 
 function asuntoDe(nombre: string, frecuencia: Frecuencia, remite: Remitente) {
@@ -219,27 +228,30 @@ Deno.serve(async (req) => {
         // vez pasada, el informe no se salta una vuelta entera por eso.
         if (dias < cada - 0.5) { saltados += 1; continue; }
       }
-      try {
-        // El primer correo es la bienvenida, no un informe: cuenta qué va a
-        // traer cada uno y cuándo llega. Cuenta para la cadencia como un envío
-        // más, así el primer informe de verdad llega un periodo después.
-        if (!e.ultimo_envio_at) {
-          const r = await mandarBienvenida(e);
-          if (!r.ok) { fallos.push(`${e.email}: ${r.error}`); continue; }
-          await admin.from("encargados").update({ ultimo_envio_at: ahora.toISOString() }).eq("id", e.id);
-          mandados += 1;
-          continue;
-        }
+      // Cada correo se RESERVA en `informes_casa_envios` antes de mandarlo: el
+      // índice único (alumno, correo, período) hace que, si la tanda llega dos
+      // veces a la vez (pasó el 19 y el 20/12/2026: dos POST de pg_net por
+      // hora), solo una corrida lo mande y la otra lo salte. Un `if` sobre
+      // `ultimo_envio_at` no alcanza: las dos lo leen antes de que nadie lo
+      // marque. Ver «Uno solo por destinatario y período» en
+      // docs/decisiones/informes.md.
+      //
+      // El primer correo es la bienvenida, no un informe: cuenta qué va a
+      // traer cada uno y cuándo llega. Cuenta para la cadencia como un envío
+      // más, así el primer informe de verdad llega un periodo después.
+      const esBienvenida = !e.ultimo_envio_at;
+      const periodo = periodoDe(esBienvenida ? "bienvenida" : "informe", e.frecuencia, ahora);
+      const r = await enviarUnaVez(admin, e, periodo, ahora, async (clave) => {
+        if (esBienvenida) return mandarBienvenida(e, clave);
         const { datos, html, remite, adjuntos } = await armar(e.student_id, e.frecuencia as Frecuencia);
-        const r = await mandar(e.email, asuntoDe(datos.alumno ?? "tu hijo o hija", e.frecuencia as Frecuencia, remite), html, remite, adjuntos);
-        if (!r.ok) { fallos.push(`${e.email}: ${r.error}`); continue; }
-        // Solo se marca después de que Resend lo aceptó: si falló, la próxima
-        // tanda lo vuelve a intentar en vez de darlo por mandado.
-        await admin.from("encargados").update({ ultimo_envio_at: ahora.toISOString() }).eq("id", e.id);
-        mandados += 1;
-      } catch (err) {
-        fallos.push(`${e.email}: ${err instanceof Error ? err.message : String(err)}`);
-      }
+        return mandar(e.email, asuntoDe(datos.alumno ?? "tu hijo o hija", e.frecuencia as Frecuencia, remite), html, remite, adjuntos, clave);
+      });
+      if (r.estado === "saltado") { saltados += 1; continue; }
+      if (r.estado === "fallo") { fallos.push(`${e.email}: ${r.error}`); continue; }
+      // Solo se marca después de que Resend lo aceptó: si falló, la reserva se
+      // soltó y la próxima tanda lo vuelve a intentar en vez de darlo por mandado.
+      await admin.from("encargados").update({ ultimo_envio_at: ahora.toISOString() }).eq("id", e.id);
+      mandados += 1;
     }
     return json({ ok: true, mandados, saltados, fallos });
   }

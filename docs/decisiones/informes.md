@@ -1379,6 +1379,49 @@ de arbitraje).
   bajarla, editarla a ciegas y volver a subirla, sin que quedara rastro de qué
   cambió ni cuándo.
 
+### Uno solo por destinatario y período
+
+**El 19 y el 20/12/2026 los informes a la casa salieron DOS veces a cada
+destinatario**, con milisegundos de diferencia (el «Informe de la semana» y el
+«Informe del día … — CENFOTEC»). Las confirmaciones del Metropolitano, no.
+
+- **La causa no estaba en nuestro código, y por eso no se veía**: en `cron.job`
+  hay una sola tarea (`informes-a-encargados`, cada hora) y
+  `cron.job_run_details` tiene una sola corrida por hora, pero los registros de
+  la Edge Function muestran **dos POST de pg_net a `informes-encargados` cada
+  hora**, desde hace días (dos `request_id`, dos salidas distintas, la misma
+  ejecución), mientras `net._http_response` guarda una sola respuesta: el pedido
+  se entrega dos veces más abajo. Ninguna otra función llamada por pg_net sale
+  doble. Las dos corridas leían la lista ANTES de que alguna marcara
+  `ultimo_envio_at`, y las dos mandaban: el `if` de la cadencia no frena a dos
+  que lo pasan a la vez.
+- **Lo frena un índice único**: cada correo de la tanda se RESERVA en
+  `informes_casa_envios` antes de llamar a Resend, con índice único
+  `(student_id, lower(email), periodo)`. La corrida que choca con el índice
+  (23505) lo cuenta como saltado. El destinatario es la dirección, no la fila
+  de `encargados`: dos filas con el mismo correo para el mismo alumno también
+  reciben uno solo.
+- `periodo` es `<frecuencia>:<día de Costa Rica en que sale>`
+  (`semanal:2026-12-20`) o `bienvenida:<día>`. La bienvenida lleva el día a
+  propósito: con una clave «de una vez en la vida», un encargado quitado y
+  vuelto a apuntar chocaría para siempre y nunca se le marcaría el primer envío.
+- **Si Resend lo rechaza, la reserva se suelta** y la tanda siguiente lo vuelve
+  a intentar, como antes. Si la función se cae entre reservar y mandar, ese
+  período se pierde: preferible a mandarlo dos veces.
+- **Segunda red**: Resend recibe la misma clave como `Idempotency-Key` (no
+  acepta dos veces el mismo correo en 24 h).
+- «Enviar ahora» no reserva: lo pide una persona a propósito. El empujoncito
+  (`invitar_practicar`) tampoco.
+- La lógica vive en `supabase/functions/informes-encargados/envio-unico.ts`
+  (`enviarUnaVez`); la tabla, RLS activa y sin políticas: solo la usa la
+  función con la service role.
+
+Lo prueba `verificar-informe-casa-unico.js`: dos tandas A LA VEZ contra un
+doble que hace cumplir el índice único (cada destinatario, uno solo), el
+reintento cuando Resend falla, que la tanda de `index.ts` no mande nada fuera
+de la reserva y que la migración cree el índice. Roto a propósito (la reserva
+ignorando el choque, o la bienvenida mandada antes de reservar), salta.
+
 ### La bienvenida, antes del primer informe
 
 **El primer correo que recibe una persona encargada es una bienvenida, no un
