@@ -2270,6 +2270,21 @@ puedo acomodar pero ya estamos full».
 - A quien el dueño sí acomode se le marca el hospedaje en su inscripción ya
   hecha. Para volver a abrirlo, `jugadores_cerrado = false`.
 
+#### El menor que se hospeda dice con quién se queda (20/12/2026)
+
+Pedido del dueño: «si una persona es menor de edad y solicita hospedaje, que sea
+obligatorio que coloquen con quien se va a quedar».
+
+- Con menos de 18 años al 26 de diciembre y hospedaje pedido (o un GM, IM o WGM
+  invitado que se queda en el Estadio), sale `[data-caja-hosp-con]`: el nombre y
+  los apellidos de la persona adulta. Con una sola palabra no avanza.
+- Es aparte de la persona responsable: en un grupo esa es el delegado, que no
+  siempre duerme ahí. No se llena solo, para que de verdad lo respondan.
+- Se guarda en `hospedaje_con` y lo exige también `metropolitano_inscribir()`.
+  Se ve en la ficha de Inscritos («Menor de edad: se queda con») y en su Excel.
+- Al entrenador y al acompañante no se les pide el nacimiento, así que no se les
+  pregunta. Las inscripciones de antes quedan sin el dato.
+
 
 #### La inscripción en PDF (29/11/2026)
 
