@@ -19257,7 +19257,7 @@
   ]
  },
  "imagenes": {
-  "total": 1553,
+  "total": 1563,
   "grupos": [
    {
     "carpeta": "entreno/img/facil",
@@ -26639,6 +26639,73 @@
       "titulo": "Logo",
       "tipo": "otro",
       "kb": 15
+     }
+    ]
+   },
+   {
+    "carpeta": "img/albergue",
+    "titulo": "Albergue",
+    "grupo": "Carpetas",
+    "archivos": [
+     {
+      "ruta": "img/albergue/bano-cubiculos-1.jpg",
+      "titulo": "Bano cubiculos 1",
+      "tipo": "otro",
+      "kb": 107
+     },
+     {
+      "ruta": "img/albergue/bano-cubiculos-2.jpg",
+      "titulo": "Bano cubiculos 2",
+      "tipo": "otro",
+      "kb": 51
+     },
+     {
+      "ruta": "img/albergue/bano-propio-1.jpg",
+      "titulo": "Bano propio 1",
+      "tipo": "otro",
+      "kb": 81
+     },
+     {
+      "ruta": "img/albergue/camarotes-1.jpg",
+      "titulo": "Camarotes 1",
+      "tipo": "otro",
+      "kb": 81
+     },
+     {
+      "ruta": "img/albergue/camarotes-2.jpg",
+      "titulo": "Camarotes 2",
+      "tipo": "otro",
+      "kb": 86
+     },
+     {
+      "ruta": "img/albergue/camarotes-3.jpg",
+      "titulo": "Camarotes 3",
+      "tipo": "otro",
+      "kb": 73
+     },
+     {
+      "ruta": "img/albergue/camarotes-4.jpg",
+      "titulo": "Camarotes 4",
+      "tipo": "otro",
+      "kb": 68
+     },
+     {
+      "ruta": "img/albergue/king-1.jpg",
+      "titulo": "King 1",
+      "tipo": "otro",
+      "kb": 63
+     },
+     {
+      "ruta": "img/albergue/matrimoniales-1.jpg",
+      "titulo": "Matrimoniales 1",
+      "tipo": "otro",
+      "kb": 60
+     },
+     {
+      "ruta": "img/albergue/matrimoniales-2.jpg",
+      "titulo": "Matrimoniales 2",
+      "tipo": "otro",
+      "kb": 61
      }
     ]
    },
