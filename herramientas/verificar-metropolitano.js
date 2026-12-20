@@ -176,6 +176,10 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   cierto("correos con parqueo: si viene en otro vehículo, avisar un día antes para actualizar la placa (y sin parqueo, nada)",
     otra.test(bpListo.texto) && otra.test(bpListo.html) && otra.test(C.correoPrevio([blitzParqueo], null).texto) && otra.test(soloParqueoPago.texto)
     && otra.test(C.correosDeEnvio([blitzParqueo], null)[0].texto) && !otra.test(soloBlitzListo.texto + cuListo.texto), [bpListo.texto, soloParqueoPago.texto]);
+  const dosPlacas = C.correoListo([Object.assign({}, blitzParqueo, { placa: "abc123", placa2: "XYZ789" })], null);
+  cierto("el aviso de otra placa dice las placas registradas (una o dos)",
+    /Placa registrada: ABC123\. Si vienes en otro vehículo/.test(bpListo.texto) && /Placas registradas: ABC123 y XYZ789\. Si vienes en otro vehículo/.test(dosPlacas.texto)
+    && /Placa registrada: ABC123\. Si vienes/.test(C.correoPrevio([blitzParqueo], null).texto) && /Placa registrada: XYZ111\. Si vienes/.test(soloParqueoPago.texto), [bpListo.texto, dosPlacas.texto]);
   // La imagen del gafete en línea (20/12/2026): dentro de la tarjeta, con su texto alternativo, y el PDF como extra.
   const conImg = C.correoListo(listoOk, null, 1, { [listoOk[1].id]: "gafete-met-0001" });
   cierto("correo «todo listo» con la imagen del gafete: se ve en la tarjeta (cid) y dice que no hace falta descargarlo",
