@@ -61,6 +61,8 @@ const ARBITROS = 360 + 500 + 1600 + 150 + 147;
 // Los premios de las bases: A 2200, B 1350, U14 610, Blitz 900.
 const PREMIOS = 2200 + 1350 + 610 + 900;
 const FIJOS = PREMIOS + ARBITROS;
+// Un monto en colones como lo escribe la página, con el espacio normal.
+const mil = (n) => n.toLocaleString("es-CR").replace(/\s/g, " ");
 
 (async () => {
   const nav = await chromium.launch();
@@ -104,6 +106,7 @@ const FIJOS = PREMIOS + ARBITROS;
     console.log("   Lo automático");
     let t = await txt();
     cierto("ingresos: lo cobrado y verificado ($213.00), sin lo por revisar", /Ingresos\$213\.00/.test(t), t);
+    cierto("las tres cifras, también en colones", t.includes("Ingresos$213.00₡106 500") && t.includes("Gastos$" + (FIJOS + 13) + ".00₡" + mil((FIJOS + 13) * 500)) && t.includes("Saldo−$" + (FIJOS - 200) + ".00−₡" + mil((FIJOS - 200) * 500)), t);
     cierto("gastos: los premios, los árbitros y el IVA ($" + (FIJOS + 13) + ".00)", t.includes("Gastos$" + (FIJOS + 13) + ".00"), t);
     cierto("los honorarios de los árbitros, cada uno en su moneda", t.includes("1 árbitro nacional × ₡180") && t.includes("$360.00") && t.includes("2 árbitros extranjeros × $250.00") && t.includes("$500.00"), t);
     cierto("los almuerzos de Angie para todos los árbitros", t.includes("Almuerzos de Angie para 5 árbitros: 5 días × ₡3") && t.includes("$150.00"), t);
@@ -112,8 +115,8 @@ const FIJOS = PREMIOS + ARBITROS;
     cierto("desayunos y cenas para los extranjeros y el principal", t.includes("Desayunos y cenas de Angie para 2 árbitros extranjeros y el árbitro principal: 5 desayunos × ₡2") && t.includes("4 cenas") && t.includes("$147.00"), t);
     const falta = FIJOS + 13 - 213;
     igual("el saldo, en rojo", await saldo().getAttribute("data-balance"), "faltan");
-    cierto("y dice cuánto falta, escrito", t.includes("Faltan $" + falta + ".00 para cubrirlo todo"), t);
-    cierto("lo por revisar se dice aparte", t.includes("Si se verifica el pago por revisar ($50.00 sin el IVA), el saldo quedaría en −$" + (falta - 50) + ".00"), t);
+    cierto("y dice cuánto falta, escrito", t.includes("Faltan $" + falta + ".00 (₡" + mil(falta * 500) + ") para cubrirlo todo"), t);
+    cierto("lo por revisar se dice aparte", t.includes("Si se verifica el pago por revisar: $50.00 (₡25 000) sin el IVA, el saldo quedaría en −$" + (falta - 50) + ".00 (−₡" + mil((falta - 50) * 500) + ")"), t);
     const rojo = await saldo().evaluate((e) => getComputedStyle(e).backgroundColor);
     cierto("el fondo del saldo es rojo de verdad", /rgb\(254, 226, 226\)/.test(rojo), rojo);
 
@@ -140,7 +143,7 @@ const FIJOS = PREMIOS + ARBITROS;
     igual("con el patrocinio, el saldo en verde", await saldo().getAttribute("data-balance"), "cubierto");
     const sobra = 8213 - (FIJOS + 113);
     t = await txt();
-    cierto("y dice «Cubierto» con lo que sobra", t.includes("✓ Cubierto: sobran $" + sobra + ".00"), t);
+    cierto("y dice «Cubierto» con lo que sobra", t.includes("✓ Cubierto: sobran $" + sobra + ".00 (₡" + mil(sobra * 500) + ")"), t);
     igual("el ingreso en dólares va sin tipo de cambio", insertados[1].tipo_cambio, null);
 
     console.log("   Borrar");
@@ -151,14 +154,15 @@ const FIJOS = PREMIOS + ARBITROS;
     igual("borrar pide confirmación y lo quita", movs.map((m) => m.concepto), ["Albergue <b>Estadio</b>"]);
 
     console.log("   El dinero de cada ficha");
-    const plata = (k) => p.textContent('#cifras [data-plata="' + k + '"]');
-    igual("árbitros: lo invertido (honorarios y comidas, lo mismo que el balance)", await plata("Árbitros"), "Invertido $" + ARBITROS + ".00 (honorarios y comidas)");
-    cierto("parqueo: el monto en colones es ₡3 000", /^Recaudado en parqueo ₡3\s000 \(\$6\.00\)$/.test(await plata("Con parqueo")), await plata("Con parqueo"));
-    igual("pagos por revisar: cuánto falta revisar", await plata("Pagos por revisar"), "Por revisar $50.00");
-    igual("cobrado y verificado: el IVA que trae y lo por revisar", await plata("Cobrado y verificado"), "Incluye $13.00 de IVA (de Hacienda) · por revisar $50.00");
+    const plata = async (k) => (await p.textContent('#cifras [data-plata="' + k + '"]')).replace(/\s/g, " ");
+    igual("árbitros: lo invertido (honorarios y comidas, lo mismo que el balance)", await plata("Árbitros"), "Invertido $" + ARBITROS + ".00 (₡" + mil(ARBITROS * 500) + ") (honorarios y comidas)");
+    igual("parqueo: el monto en colones es ₡3 000", await plata("Con parqueo"), "Recaudado en parqueo $6.00 (₡3 000)");
+    igual("pagos por revisar: cuánto falta revisar", await plata("Pagos por revisar"), "Por revisar $50.00 (₡25 000)");
+    igual("cobrado y verificado: el IVA que trae y lo por revisar", await plata("Cobrado y verificado"), "Incluye $13.00 (₡6 500) de IVA (de Hacienda) · por revisar $50.00 (₡25 000)");
+    igual("y su cifra grande, también en colones", (await p.textContent('#cifras [data-crc="Cobrado y verificado"]')).replace(/\s/g, " "), "₡106 500");
     igual("cada torneo: lo cobrado por sus inscripciones (sin el parqueo) y lo por revisar", [await plata("Metropolitano A"), await plata("Metropolitano B")],
-      ["Inscripciones cobradas $100.00", "Inscripciones cobradas $94.00 · por revisar $50.00"]);
-    igual("inscritos: lo cobrado y lo por revisar", await plata("Inscritos"), "Cobrado $213.00 · por revisar $50.00");
+      ["Inscripciones cobradas $100.00 (₡50 000)", "Inscripciones cobradas $94.00 (₡47 000) · por revisar $50.00 (₡25 000)"]);
+    igual("inscritos: lo cobrado y lo por revisar", await plata("Inscritos"), "Cobrado $213.00 (₡106 500) · por revisar $50.00 (₡25 000)");
     igual("lo que no mueve dinero no dice monto", await p.locator('#cifras [data-plata="Pidieron su enlace"]').count(), 0);
 
     console.log("   Proveedores y limpieza");
@@ -180,7 +184,7 @@ const FIJOS = PREMIOS + ARBITROS;
     await p.waitForFunction(() => document.getElementById("balance").textContent.replace(/\s+/g, " ").includes("Ingresos$253.00"), null, { timeout: 5000 }).catch(() => {});
     t = await txt();
     cierto("el puesto pagado entra al balance como ingreso ($213 + $40)", t.includes("Ingresos$253.00"), t);
-    igual("y la ficha dice lo cobrado por los puestos", await plata("Proveedores"), "Puestos: cobrado $40.00");
+    igual("y la ficha dice lo cobrado por los puestos", await plata("Proveedores"), "Puestos: cobrado $40.00 (₡20 000)");
 
     await p.click('#cifras [data-abre-ventana="limpieza"]');
     await p.locator("#limpieza-form").waitFor({ state: "visible", timeout: 5000 });
@@ -192,13 +196,13 @@ const FIJOS = PREMIOS + ARBITROS;
     await p.waitForFunction(() => document.querySelectorAll("#limpieza-filas tr[data-proveedor]").length === 1, null, { timeout: 5000 });
     igual("la limpieza se guarda en su área, en dólares y sin tipo de cambio", provInsertados.slice(1).map((f) => [f.area, f.monto, f.moneda, f.tipo_cambio, f.pagado]), [["limpieza", 100, "USD", null, false]]);
     await p.waitForFunction(() => /falta pagar \$100\.00/.test(document.querySelector('#cifras [data-plata="Limpieza"]').textContent), null, { timeout: 5000 }).catch(() => {});
-    igual("la ficha de limpieza dice lo invertido y lo que falta pagar", await plata("Limpieza"), "Invertido $100.00 · falta pagar $100.00");
+    igual("la ficha de limpieza dice lo invertido y lo que falta pagar", await plata("Limpieza"), "Invertido $100.00 (₡50 000) · falta pagar $100.00 (₡50 000)");
     t = await txt();
     cierto("la limpieza sale del balance como gasto, aunque no esté pagada", t.includes("Gastos$" + (FIJOS + 213) + ".00"), t);
     await p.check("#limpieza-filas input[type=checkbox]");
-    await p.waitForFunction(() => document.querySelector('#cifras [data-plata="Limpieza"]').textContent === "Invertido $100.00", null, { timeout: 5000 }).catch(() => {});
+    await p.waitForFunction(() => document.querySelector('#cifras [data-plata="Limpieza"]').textContent.replace(/\s/g, " ") === "Invertido $100.00 (₡50 000)", null, { timeout: 5000 }).catch(() => {});
     igual("marcarla pagada lo guarda", provCambios, [[2, { pagado: true }]]);
-    igual("y la ficha ya no dice que falte pagar", await plata("Limpieza"), "Invertido $100.00");
+    igual("y la ficha ya no dice que falte pagar", await plata("Limpieza"), "Invertido $100.00 (₡50 000)");
     cierto("la ventana de limpieza trae el rol del personal de apoyo (23 turnos en 7 días)", await p.locator("#limpieza-rol").isVisible()
       && /23 turnos en 7 días/.test(await p.textContent("#limpieza-rol summary")), await p.textContent("#limpieza-rol summary"));
     t = (await p.textContent("#limpieza-rol")).replace(/\s+/g, " ");
@@ -207,9 +211,9 @@ const FIJOS = PREMIOS + ARBITROS;
     await p.click("#limpieza-filas button[id^=prov-monto-]");
     await p.locator("dialog input[name=valor]").fill("120");
     await p.locator("dialog [data-avisos-aceptar]").click();
-    await p.waitForFunction(() => document.querySelector('#cifras [data-plata="Limpieza"]').textContent === "Invertido $120.00", null, { timeout: 5000 }).catch(() => {});
+    await p.waitForFunction(() => document.querySelector('#cifras [data-plata="Limpieza"]').textContent.replace(/\s/g, " ") === "Invertido $120.00 (₡60 000)", null, { timeout: 5000 }).catch(() => {});
     igual("«Cambiar monto» guarda el monto nuevo", provCambios.slice(1), [[2, { monto: 120 }]]);
-    igual("y la ficha y el balance lo usan", [await plata("Limpieza"), (await txt()).includes("Gastos$" + (FIJOS + 213 + 20) + ".00")], ["Invertido $120.00", true]);
+    igual("y la ficha y el balance lo usan", [await plata("Limpieza"), (await txt()).includes("Gastos$" + (FIJOS + 213 + 20) + ".00")], ["Invertido $120.00 (₡60 000)", true]);
     await p.click("#limpieza-cerrar");
 
     console.log("   Patrocinadores");
@@ -225,14 +229,14 @@ const FIJOS = PREMIOS + ARBITROS;
     igual("el patrocinador se guarda en su área, sin pagar todavía", provInsertados.slice(2).map((f) => [f.area, f.nombre, f.detalle, f.monto, f.moneda, f.pagado]), [["patrocinador", "Ferretería Central", "Logo en la camiseta", 150, "USD", false]]);
     cierto("las otras ventanas no lo muestran", (await p.textContent("#proveedores-filas")).indexOf("Ferretería") < 0 && (await p.textContent("#limpieza-filas")).indexOf("Ferretería") < 0);
     await p.waitForFunction(() => /falta cobrar \$150\.00/.test(document.querySelector('#cifras [data-plata="Patrocinadores"]').textContent), null, { timeout: 5000 }).catch(() => {});
-    igual("la ficha dice lo que falta cobrar", await plata("Patrocinadores"), "Aportes: cobrado $0.00 · falta cobrar $150.00");
+    igual("la ficha dice lo que falta cobrar", await plata("Patrocinadores"), "Aportes: cobrado $0.00 (₡0) · falta cobrar $150.00 (₡75 000)");
     t = await txt();
     cierto("sin pagar, no entra al balance", t.includes("Ingresos$253.00"), t);
     await p.check("#patrocinadores-filas input[type=checkbox]");
     await p.waitForFunction(() => document.getElementById("balance").textContent.replace(/\s+/g, " ").includes("Ingresos$403.00"), null, { timeout: 5000 }).catch(() => {});
     t = await txt();
     cierto("pagado, entra al balance como ingreso ($253 + $150)", t.includes("Ingresos$403.00"), t);
-    igual("y la ficha dice lo cobrado", await plata("Patrocinadores"), "Aportes: cobrado $150.00");
+    igual("y la ficha dice lo cobrado", await plata("Patrocinadores"), "Aportes: cobrado $150.00 (₡75 000)");
     await p.click("#patrocinadores-cerrar");
     igual("sin errores en la página", errores, []);
   } finally { await nav.close(); }

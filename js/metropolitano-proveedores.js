@@ -115,8 +115,10 @@
   }
 
   const usdDe = (f) => (f.moneda === "CRC" ? Number(f.monto) / Number(f.tipo_cambio) : Number(f.monto));
+  // En colones: lo anotado en colones, exacto; lo anotado en dólares, al tipo de cambio de hoy.
+  const crcDe = (f) => Math.round(f.moneda === "CRC" ? Number(f.monto) : Number(f.monto) * R.TIPO_CAMBIO);
   const redondear = (v) => Math.round(v * 100) / 100;
-  const textoMonto = (f) => (f.moneda === "CRC" ? R.colones(Number(f.monto)) + " (" + R.dinero(redondear(usdDe(f))) + ")" : R.dinero(Number(f.monto)));
+  const textoMonto = (f) => (f.moneda === "CRC" ? R.colones(Number(f.monto)) + " (" + R.dinero(redondear(usdDe(f))) + ")" : R.ambos(Number(f.monto)));
 
   async function leer() {
     if (!window.sb) { filas = []; return; }
@@ -130,7 +132,8 @@
     const de = (filas || []).filter((f) => f.area === area);
     const total = redondear(de.reduce((s, f) => s + usdDe(f), 0));
     const pagado = redondear(de.filter((f) => f.pagado).reduce((s, f) => s + usdDe(f), 0));
-    return { n: de.length, total, pagado, pendiente: redondear(total - pagado), leido: filas !== null };
+    const totalCrc = de.reduce((s, f) => s + crcDe(f), 0), pagadoCrc = de.filter((f) => f.pagado).reduce((s, f) => s + crcDe(f), 0);
+    return { n: de.length, total, pagado, pendiente: redondear(total - pagado), totalCrc, pagadoCrc, pendienteCrc: totalCrc - pagadoCrc, leido: filas !== null };
   }
 
   // Para el balance: los puestos y patrocinios pagados (ingreso) y la limpieza (gasto).
@@ -139,7 +142,7 @@
     (filas || []).forEach((f) => {
       const A = AREAS[f.area]; if (!A) return;
       if (A.tipo === "ingreso" && !f.pagado) return;
-      out.push({ tipo: A.tipo, concepto: A.concepto + f.nombre + (f.detalle ? " (" + f.detalle + ")" : ""), usd: usdDe(f), auto: true });
+      out.push({ tipo: A.tipo, concepto: A.concepto + f.nombre + (f.detalle ? " (" + f.detalle + ")" : ""), usd: usdDe(f), crc: crcDe(f), auto: true });
     });
     return out;
   }
@@ -161,8 +164,8 @@
     if (errorLectura) caja.append(el("p", "text-sm font-semibold text-red-700 dark:text-red-300 mb-2", "No se pudo leer la lista: " + errorLectura));
     const cifra = el("p", "text-sm font-semibold text-brand-800 dark:text-white mb-3");
     cifra.dataset.resumen = area;
-    cifra.textContent = (r.n === 1 ? "1 anotado" : r.n + " anotados") + " · total " + R.dinero(r.total) + " · " + A.cobrado + R.dinero(r.pagado)
-      + (r.pendiente > 0 ? " · " + A.falta + R.dinero(r.pendiente) : "");
+    cifra.textContent = (r.n === 1 ? "1 anotado" : r.n + " anotados") + " · total " + R.ambos(r.total, r.totalCrc) + " · " + A.cobrado + R.ambos(r.pagado, r.pagadoCrc)
+      + (r.pendiente > 0 ? " · " + A.falta + R.ambos(r.pendiente, r.pendienteCrc) : "");
     caja.append(cifra);
     if (area === "limpieza") caja.append(rolApoyo());
     caja.append(formulario(area));

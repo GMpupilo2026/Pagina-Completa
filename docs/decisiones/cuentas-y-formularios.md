@@ -1550,6 +1550,13 @@ lista de `js/paginas-admin.js`, zona Contenido). Verificador:
   la lista o tesorería corrigió el monto), da 0. El número grande es lo de los
   pagos verificados; debajo, lo que falta revisar; al tocarla, quiénes son.
   Con los datos del 19/12: 11 de 21 jugadores tardíos lo pagaron.
+- **Todos los montos de `metropolitano-inscritos.html`, también en colones**
+  (pedido del dueño, 19/12/2026): las cifras, sus listas, proveedores y
+  limpieza, el balance y el resumen por delegación, con `R.ambos(usd, crc)`
+  («$50.00 (₡25 000)»). Los colones de lo cobrado no salen del tipo de cambio
+  de hoy: son el `monto_crc` guardado o, para una parte (IVA, comidas,
+  parqueo, recargo), el tipo de cambio de esa inscripción (`R.crcDe()`). Solo
+  lo fijado en dólares (premios, árbitros, lo anotado en dólares) va al de hoy.
 - **Los códigos de descuento, en su ventana** (pedido del dueño, 19/12/2026),
   igual que «Títulos y normas» y el resumen por delegación: la ficha «Códigos
   de descuento» abre `<dialog id="codigos-ventana">`.
