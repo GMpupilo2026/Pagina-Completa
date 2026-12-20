@@ -170,6 +170,12 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     && /hospedaje del 25 de diciembre al 31 de diciembre, en la habitación 12, cama de abajo/.test(cuPrev.texto) && /Ana Pérez \(acompañante\), en la colchoneta en «Sala de prensa»/.test(cuPrev.texto) && /artículos de aseo/.test(cuPrev.texto)
     && !/habitación 12/.test(sinCuarto.texto) && /artículos de aseo/.test(sinCuarto.texto) && !/artículos de aseo/.test(bpListo.texto),
     [cuListo.texto, cuPrev.texto]);
+  // Otra placa (20/12/2026): solo entran las registradas; otro vehículo se avisa un día antes.
+  const otra = /Si vienes en otro vehículo, avísanos al menos un día antes, respondiendo este correo, para actualizar la placa en el sistema/;
+  const soloParqueoPago = C.correoPago([{ id: "q", numero: 30, rol: "parqueo", nombre: "Marta", apellidos: "Quesada", correo: "marta@ejemplo.com", torneos: [], monto_usd: 10, pago_estado: "verificado", parqueo: true, placa: "XYZ111", parqueo_dias: ["2026-12-29"] }], "verificado", null, null);
+  cierto("correos con parqueo: si viene en otro vehículo, avisar un día antes para actualizar la placa (y sin parqueo, nada)",
+    otra.test(bpListo.texto) && otra.test(bpListo.html) && otra.test(C.correoPrevio([blitzParqueo], null).texto) && otra.test(soloParqueoPago.texto)
+    && otra.test(C.correosDeEnvio([blitzParqueo], null)[0].texto) && !otra.test(soloBlitzListo.texto + cuListo.texto), [bpListo.texto, soloParqueoPago.texto]);
   igual("correo «todo listo»: no sale si alguien no está aceptado o le falta algo", C.correoListo([Object.assign({}, ana, { aceptada: true, pendientes: ["foto"] }), Object.assign({}, pedro, { aceptada: true })], "cd".repeat(32)), null);
   igual("correo «todo listo»: no sale si una persona del envío no está aceptada", C.correoListo([Object.assign({}, ana, { aceptada: true }), Object.assign({}, pedro, { aceptada: false })], "cd".repeat(32)), null);
   cierto("correo «todo listo»: el asunto lleva el nombre del envío y marca a todas las personas como enviadas", listo.asunto === "Todo listo para el Metropolitano 2026 · delegación Club Ajedrez Heredia" && listo.ids.length === 3, listo && listo.asunto);
