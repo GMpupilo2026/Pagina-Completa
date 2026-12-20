@@ -61,7 +61,7 @@ igual("mensual habla del mes anterior", /el mes anterior/.test(texto(raro)), tru
 console.log("\n=== La tanda la manda solo la primera vez ===");
 const idx = fs.readFileSync(path.join(RAIZ, "supabase/functions/informes-encargados/index.ts"), "utf8");
 igual("si nunca se le mandó nada, va la bienvenida y se marca el envío",
-  /if \(!e\.ultimo_envio_at\) \{\s*const r = await mandarBienvenida\(e\);[\s\S]{0,200}ultimo_envio_at: ahora\.toISOString\(\)[\s\S]{0,60}continue;/.test(idx), true);
+  /const esBienvenida = !e\.ultimo_envio_at;[\s\S]{0,400}if \(esBienvenida\) return mandarBienvenida\(e, clave\);[\s\S]{0,900}ultimo_envio_at: ahora\.toISOString\(\)/.test(idx), true);
 igual("la tanda pide la hora de envío para decir cuándo llega", /dia_semana, hora_envio"\)/.test(idx), true);
 
 console.log(fallos ? `\n✗ ${fallos} comprobación(es) fallaron.` : "\n✓ Todo bien.");

@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261220182039
+# al-dia-con: 20261220205757
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -173,6 +173,7 @@ tabla  grabaciones_vistas  rls=true
 tabla  habilidad_resultados  rls=true
 tabla  horario_clases  rls=true
 tabla  ia_uso  rls=true
+tabla  informes_casa_envios  rls=true
 tabla  informes_profesor  rls=true
 tabla  informes_profesor_detalle  rls=true
 tabla  insignias  rls=true
@@ -1929,6 +1930,13 @@ columna  ia_uso.que  text
 columna  ia_uso.tokens_entrada  integer
 columna  ia_uso.tokens_salida  integer
 columna  ia_uso.usuario_id  uuid
+columna  informes_casa_envios.email  text
+columna  informes_casa_envios.encargado_id  uuid
+columna  informes_casa_envios.enviado_at  timestamp with time zone
+columna  informes_casa_envios.id  bigint
+columna  informes_casa_envios.periodo  text
+columna  informes_casa_envios.reservado_at  timestamp with time zone
+columna  informes_casa_envios.student_id  uuid
 columna  informes_profesor.comentario  text
 columna  informes_profesor.comentario_at  timestamp with time zone
 columna  informes_profesor.comentario_por  uuid
@@ -6071,6 +6079,9 @@ indice  horario_clases  horario_clases_subgrupo_id_fk
 indice  ia_uso  ia_uso_academia_fecha
 indice  ia_uso  ia_uso_pkey
 indice  ia_uso  ia_uso_usuario_id_fk
+indice  informes_casa_envios  informes_casa_envios_encargado
+indice  informes_casa_envios  informes_casa_envios_pkey
+indice  informes_casa_envios  informes_casa_envios_unico
 indice  informes_profesor  informes_profesor_comentario_por_fk
 indice  informes_profesor  informes_profesor_leido_por_fk
 indice  informes_profesor  informes_profesor_pkey
