@@ -2663,6 +2663,72 @@ exacta) y como instructor (abrir, dejar entrar con el nombre literal,
 proyectar, lanzar sin la buena y revelar la buena ya barajada). Rompiendo a
 propósito lo que recuerda como buena al barajar, salta.
 
+### La sala como una clase (20/12/2026)
+
+El dueño pidió que la sala funcionara «como una clase normal de alumnos»,
+igual que la clase en vivo de la Academia pero solo de arbitraje: la pregunta
+**encima** de la diapositiva, que el profesor eligiera si la respuesta se puede
+cambiar («lo ideal es que no puedan»), la presentación **sin distracciones**,
+**levantar la mano**, lanzar los **casos y prácticas** del Aula para que los
+resuelvan, un examen **con imágenes** y un botón para **volver a la portada**.
+Migración `…_seminario_como_clase.sql`, compatible con la página anterior:
+
+- **La pregunta va encima de la lámina.** La diapositiva y la pregunta ocupan
+  la misma celda de una rejilla (`.sem-escenario`): la pregunta tapa la lámina
+  y crece lo que haga falta, y lo tapado queda `inert` (ni el tabulador ni el
+  lector de pantalla llegan a lo que no se ve). «Ver la diapositiva» la recoge
+  y la vuelve a abrir sin perder lo escrito. El instructor ve el conteo en el
+  mismo lugar.
+- **Cambiar la respuesta lo decide el instructor, y por defecto no se puede**
+  (`seminario_salas.puede_cambiar default false`, una casilla apagada en la
+  consola). La regla la hace cumplir la base: `interno.seminario_guardar_respuesta()`
+  solo actualiza `where s.puede_cambiar`; si no, dice «Ya contestaste». Por eso,
+  con la respuesta fija, elegir solo marca y hay que tocar «Enviar mi
+  respuesta» (con un aviso); al acabarse el tiempo se manda lo marcado.
+- **Sin distracciones** (`sin_distracciones default true`, una casilla del
+  instructor, `seminario_enfoque()`): la sala ocupa toda la ventana del
+  estudiante (`#seminario-caja.sem-enfoque`, `position: fixed`, z-index 70,
+  debajo de los avisos que van en 80) y lo demás de la página queda `inert`.
+  No es la pantalla completa del navegador: esa solo la puede pedir la
+  persona, y para eso está su botón.
+- **La mano** es una tabla aparte, `seminario_manos` (una fila por persona y
+  sala, con `levantada_en` y `palabra_en`), sin política de escritura, con
+  `verificacion_en_dos_pasos` y en Realtime: el estudiante la levanta o la baja
+  con `seminario_mano()` (solo admitido) y el instructor da la palabra, la
+  quita o baja la mano con `seminario_palabra()`. Las manos salen en el orden
+  en que se levantaron. Sacar a alguien borra su mano. El estudiante puede
+  **salir de la clase** (`seminario_salir()`, estado `'salio'`) y volver a
+  pedir entrar.
+- **Los casos y prácticas del Aula** (`js/arbitro-seminario/ejercicios.js`):
+  los casos de sala, la repetición de la posición, el ajuste de reloj, los
+  desempates, las normas, los casos reales y las preguntas de práctica (unos
+  mil), bajados recién al abrir el panel. Un caso de cálculo se contesta con
+  **campos** (`seminario_responder_caso()`, guarda `datos jsonb`; la respuesta
+  es una opción **o** unos datos, `num_nonnulls(opcion, datos) = 1`), y se
+  corrige en la página con la misma `corregir()` para el estudiante y para el
+  instructor. Igual que con la opción buena, **la solución no viaja con la
+  pregunta**: `seminario_lanzar()` rechaza una pregunta que traiga `correcta`,
+  `solucion` o `buena`, y la solución la pone `seminario_resolver()` al
+  mostrar la respuesta. El instructor elige el tiempo (el sugerido de cada uno,
+  o de 30 s a 30 min).
+- **El examen va de a una pregunta, con su dibujo**
+  (`js/arbitro-seminario/ilustraciones.js`: SVG propios de reloj, planilla,
+  cruces, medalla…, o un tablero comprobado con chess.js), una barra de avance,
+  un mapa de números, la portada con el avatar y el repaso con los dibujos. Lo
+  contestado se guarda en `sessionStorage`, así que recargar no borra el
+  examen ni devuelve el tiempo.
+- **«🏠 Portada»** proyecta la portada (`seminario_mostrar(null, 0)`), y
+  «Anterior» desde la primera diapositiva también vuelve a ella.
+
+Lo prueba `verificar-seminario-arbitraje.js` (la pregunta encima y lo tapado
+inerte, elegir sin mandar y enviar, cambiar cuando se permite, un caso con
+campos, sin distracciones, la mano, salir, el examen de a una con sus dibujos,
+la portada, el enfoque y lanzar un caso del Aula sin la solución) y
+`verificar-seminario-ejercicios.js` (los mil ejercicios: ninguno lleva la
+respuesta en la pregunta, contestar la solución sale bien, los diagramas y las
+imágenes del examen son legales). Rompiendo a propósito la regla de no
+cambiar (que elegir mande siempre), salta.
+
 ## Los seminarios de arbitraje
 
 El dueño lo pidió el 23/11/2026, después de cursar un seminario de árbitros
