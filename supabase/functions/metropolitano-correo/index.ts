@@ -79,7 +79,7 @@ function mismoSecreto(a: string, b: string): boolean {
   return d === 0;
 }
 
-const COLUMNAS = "id, numero, grupo, agregado_a, delegacion, es_delegado, aceptada, pendientes, rol, sexo, nombre, apellidos, correo, fide_id, nombre_fide, titulo, torneos, monto_usd, iva_usd, licencia_crc, licencia_avisar, pago_estado, pago_metodo, hospedaje, hospedaje_desde, hospedaje_hasta, acepta_hospedaje, parqueo, placa, placa2, parqueo_dias, comidas, comidas_desde, comidas_hasta, comidas_dias, alimentacion, menu, tal_vez, viaje, confirmacion_intentos, nota_organizacion, pago_aviso_intentos";
+const COLUMNAS = "id, numero, grupo, agregado_a, delegacion, es_delegado, aceptada, pendientes, rol, sexo, nombre, apellidos, correo, fide_id, nombre_fide, titulo, torneos, monto_usd, iva_usd, licencia_crc, licencia_avisar, pago_estado, pago_metodo, hospedaje, hospedaje_desde, hospedaje_hasta, acepta_hospedaje, parqueo, placa, placa2, parqueo_dias, comidas, comidas_desde, comidas_hasta, comidas_dias, alimentacion, menu, tal_vez, viaje, confirmacion_intentos, nota_organizacion, pago_aviso_intentos, acompanantes_detalle";
 
 // Manda un correo; null si salió, o por qué no.
 async function mandar(apiKey: string, c: Correo): Promise<string | null> {
@@ -121,9 +121,35 @@ async function conDelegado(admin: ReturnType<typeof createClient>, filas: Fila[]
 async function filasDelEnvio(admin: ReturnType<typeof createClient>, id: string) {
   const { data: una } = await admin.from("metropolitano_inscripciones").select(COLUMNAS).eq("id", id).maybeSingle();
   if (!una) return [];
-  if (!una.grupo) return [una as Fila];
+  if (!una.grupo) return await conAlbergue(admin, [una as Fila]);
   const { data } = await admin.from("metropolitano_inscripciones").select(COLUMNAS).eq("grupo", una.grupo).eq("estado", "activa").order("numero");
-  return await conDelegado(admin, (data ?? [una]) as Fila[]);
+  return await conAlbergue(admin, await conDelegado(admin, (data ?? [una]) as Fila[]));
+}
+
+/* La habitación del albergue (pedido del dueño, 20/12/2026): solo la ya confirmada por
+   administración (confirmada_en), como la del QR del gafete, y solo de quien sigue con
+   hospedaje. Persona 0 es quien se inscribió; 1, 2… sus acompañantes (acompanantes_detalle).
+   Sin red o sin filas, el correo sale igual, sin habitación. */
+async function conAlbergue(admin: ReturnType<typeof createClient>, filas: Fila[]) {
+  const con = filas.filter((x) => x.hospedaje || x.acepta_hospedaje);
+  if (!con.length) return filas;
+  try {
+    const { data: asig } = await admin.from("metropolitano_albergue").select("inscripcion, persona, cuarto, cama, confirmada_en")
+      .in("inscripcion", con.map((x) => x.id)).not("confirmada_en", "is", null);
+    if (!asig || !asig.length) return filas;
+    const { data: cuartos } = await admin.from("metropolitano_albergue_cuartos").select("numero, tipo, nombre")
+      .in("numero", [...new Set(asig.map((a) => String(a.cuarto)))]);
+    const cuarto = new Map((cuartos ?? []).map((c) => [String(c.numero), c]));
+    for (const x of con) {
+      const det = (x as Fila & { acompanantes_detalle?: { nombre?: string }[] | null }).acompanantes_detalle || [];
+      x.albergue = asig.filter((a) => a.inscripcion === x.id && a.cuarto).map((a) => {
+        const p = Number(a.persona) || 0, c = cuarto.get(String(a.cuarto));
+        const nombre = p === 0 ? (x.nombre + " " + x.apellidos).trim() : ((det[p - 1] && det[p - 1].nombre) || "Acompañante " + p).trim();
+        return { persona: p, nombre, cuarto: String(a.cuarto), tipo: c ? c.tipo : null, espacio: c ? c.nombre : null, cama: a.cama ?? null };
+      });
+    }
+  } catch (_) { /* sin habitación */ }
+  return filas;
 }
 
 // Los recordatorios de lo pendiente (desde el 28/11/2026): a los 3 días del último aviso, si
