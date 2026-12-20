@@ -229,13 +229,14 @@
     pintarEnlaces();
   }
 
-  /* ===================== Las listas: lo que lleva el equipo y la limpieza ===================== */
+  /* ===================== Las listas: lo que lleva el equipo, la limpieza y Fair Play ===================== */
   /* Una sola tabla (metropolitano_equipo_checklist) con su columna «lista», y un
      solo código para pintarlas: marcar, quitar, las observaciones y los
      permisos son los mismos. Cada lista tiene sus elementos en la página. */
   const LISTAS = {
     equipo: { cuenta: "checklist-cuenta", lista: "checklist-lista", form: "form-checklist", nombre: "chk-nombre", cantidad: "chk-cantidad", cual: "la lista del equipo" },
     limpieza: { cuenta: "limpieza-cuenta", lista: "limpieza-lista", form: "form-limpieza", nombre: "limp-nombre", cantidad: "limp-cantidad", cual: "la lista de limpieza" },
+    fair_play: { cuenta: "fair-play-cuenta", lista: "fair-play-lista", form: "form-fair-play", nombre: "fp-nombre", cantidad: "fp-cantidad", cual: "la lista de Fair Play" },
   };
   let checklist = [];
   const deLista = (l) => checklist.filter((i) => (i.lista || "equipo") === l);
@@ -454,7 +455,8 @@
       $("nuevo").classList.add("hidden");
       $("form-checklist").classList.add("hidden");
       $("form-limpieza").classList.add("hidden");
-      ["checklist-ayuda", "limpieza-ayuda"].forEach((id) => { $(id).textContent = "Marca lo que ya esté listo y deja en «Observación» lo que el resto tiene que saber. Agregar o quitar cosas de la lista lo hace el equipo organizador."; });
+      $("form-fair-play").classList.add("hidden");
+      ["checklist-ayuda", "limpieza-ayuda", "fair-play-ayuda"].forEach((id) => { $(id).textContent = "Marca lo que ya esté listo y deja en «Observación» lo que el resto tiene que saber. Agregar o quitar cosas de la lista lo hace el equipo organizador."; });
       // La barra de las páginas del Metropolitano le llevaría a candados: esta es la única suya.
       // La pone un script «defer»: puede no estar todavía.
       const sinBarra = () => { const barra = $("metro-paginas"); if (barra) barra.remove(); };
