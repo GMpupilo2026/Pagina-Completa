@@ -11,6 +11,8 @@
      ve.
    - Cada `fen` es una posición legal: lo comprueba
      herramientas/verificar-seminario-arbitraje.js con chess.js.
+   - Cada pregunta del examen lleva su `imagen`
+     (js/arbitro-seminario/ilustraciones.js): ambienta, nunca contesta.
    - El id de cada tema es el que se guarda en la sala
      (`seminario_salas.tema`): no se cambia sin cuidar las salas abiertas.
 
@@ -1228,7 +1230,8 @@ window.SEMINARIO_CONTENIDO = {
     "5 minutos",
     "Nada"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"reloj","izq":"1:24:10","der":"1:09:32","alt":"Un reloj digital de una partida estándar: 1:24:10 y 1:09:32"}
   },
   {
    "texto": "En rápidas y blitz, primera jugada ilegal completada: ¿cuánto tiempo recibe el rival?",
@@ -1238,7 +1241,8 @@ window.SEMINARIO_CONTENIDO = {
     "30 segundos",
     "Nada"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"reloj","izq":"07:42","der":"05:18","alt":"Un reloj digital de una partida rápida: 7:42 y 5:18"}
   },
   {
    "texto": "Mover dos veces seguidas es…",
@@ -1248,7 +1252,8 @@ window.SEMINARIO_CONTENIDO = {
     "Permitido si el rival no reclama",
     "Infracción de pieza tocada"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"planilla","jugadas":[["e4",""],["d4",""]],"alt":"Una planilla con dos jugadas blancas seguidas, e4 y d4, sin jugada negra"}
   },
   {
    "texto": "Mover con una mano y pulsar con la otra es…",
@@ -1258,7 +1263,8 @@ window.SEMINARIO_CONTENIDO = {
     "Pérdida de la partida",
     "Permitido"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"escena","figuras":["✋","♞","⏱️","✋"],"alt":"Una mano en la pieza y la otra en el reloj"}
   },
   {
    "texto": "Dos manos y peón sin coronar en la misma jugada cuentan como…",
@@ -1268,7 +1274,8 @@ window.SEMINARIO_CONTENIDO = {
     "Ninguna",
     "Pérdida inmediata"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"escena","figuras":["✋","♟️","✋"],"alt":"Dos manos alrededor de un peón"}
   },
   {
    "texto": "Una jugada se completa cuando…",
@@ -1278,7 +1285,8 @@ window.SEMINARIO_CONTENIDO = {
     "El rival la anota",
     "El árbitro la ve"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"escena","figuras":["♞","⏱️"],"alt":"Una pieza y el reloj"}
   },
   {
    "texto": "La pieza de promoción queda elegida cuando…",
@@ -1288,7 +1296,8 @@ window.SEMINARIO_CONTENIDO = {
     "Se pulsa el reloj",
     "Se anuncia en voz alta"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"tablero","fen":"8/4P1k1/8/8/8/8/6K1/8 w - - 0 1","alt":"Un peón blanco en e7, a punto de coronar"}
   },
   {
    "texto": "El blanco toca primero la torre y luego el rey. ¿Puede enrocar con esa torre en esta jugada?",
@@ -1298,7 +1307,8 @@ window.SEMINARIO_CONTENIDO = {
     "Solo si es enroque corto",
     "Solo con permiso del árbitro"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"tablero","fen":"r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4","alt":"Las blancas tienen el rey en e1 y la torre en h1, sin piezas en medio"}
   },
   {
    "texto": "El rival pierde el derecho a reclamar pieza tocada cuando…",
@@ -1308,7 +1318,8 @@ window.SEMINARIO_CONTENIDO = {
     "Pasan 10 jugadas",
     "El árbitro se va"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"escena","figuras":["✋","♝"],"alt":"Una mano que va a tocar una pieza"}
   },
   {
    "texto": "Ahogado y, después, caída de bandera en blitz. Resultado:",
@@ -1318,7 +1329,8 @@ window.SEMINARIO_CONTENIDO = {
     "Gana quien ahogó",
     "Se repite"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"tablero","fen":"7k/5Q2/6K1/8/8/8/8/8 b - - 0 1","alt":"El rey negro en h8, la dama blanca en f7 y el rey blanco en g6; juegan las negras"}
   },
   {
    "texto": "Cae la bandera del blanco; el negro tiene solo rey y caballo contra rey solo.",
@@ -1328,7 +1340,8 @@ window.SEMINARIO_CONTENIDO = {
     "1–0",
     "Depende del árbitro"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"tablero","fen":"8/8/4k3/8/2n5/8/4K3/8 w - - 0 1","alt":"Las negras tienen rey y caballo; las blancas, solo el rey"}
   },
   {
    "texto": "Cae la bandera del blanco; el negro tiene rey y caballo, el blanco rey y torre.",
@@ -1338,7 +1351,8 @@ window.SEMINARIO_CONTENIDO = {
     "1–0",
     "Pierden los dos"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"tablero","fen":"8/8/4k3/8/2n5/8/4K3/7R w - - 0 1","alt":"Las negras tienen rey y caballo; las blancas, rey y torre"}
   },
   {
    "texto": "El blanco toca una pieza cuya única jugada daría mate, pero tiene muchas otras jugadas legales, y cae su bandera.",
@@ -1348,7 +1362,8 @@ window.SEMINARIO_CONTENIDO = {
     "Gana el blanco",
     "Se juega la jugada"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"tablero","fen":"7k/8/6PK/8/2B5/8/8/8 w - - 0 1","alt":"Un peón blanco en g6 con una sola jugada, y el alfil y el rey con muchas","pieza":"g6"}
   },
   {
    "texto": "Al jugador le quedan 3 minutos con 30 s de incremento. ¿Debe anotar?",
@@ -1358,7 +1373,8 @@ window.SEMINARIO_CONTENIDO = {
     "Solo sus jugadas",
     "Solo las del rival"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"reloj","izq":"03:00","der":"12:41","inc":"+30 s","alt":"Un reloj con 3 minutos de un lado, 12:41 del otro y 30 segundos de incremento"}
   },
   {
    "texto": "Una oferta de tablas puede retirarse…",
@@ -1368,7 +1384,8 @@ window.SEMINARIO_CONTENIDO = {
     "Durante un minuto",
     "Si el árbitro lo permite"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"escena","figuras":["🤝"],"alt":"Dos manos que se estrechan"}
   },
   {
    "texto": "Reclamación incorrecta de triple repetición:",
@@ -1378,7 +1395,8 @@ window.SEMINARIO_CONTENIDO = {
     "Advertencia y nada más",
     "Tablas"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"planilla","desde":21,"jugadas":[["Cf3","Cf6"],["Cg1","Cg8"],["Cf3","Cf6"],["Cg1","Cg8"]],"alt":"Una planilla con los caballos que van y vuelven varias veces"}
   },
   {
    "texto": "75 jugadas sin captura ni movimiento de peón:",
@@ -1388,7 +1406,8 @@ window.SEMINARIO_CONTENIDO = {
     "No pasa nada",
     "Gana quien tenga más tiempo"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"numero","texto":"75","sub":"jugadas","alt":"El número 75, jugadas"}
   },
   {
    "texto": "Un teléfono suena en el bolsillo de un jugador en la zona de juego (bases sin reglas especiales).",
@@ -1398,7 +1417,8 @@ window.SEMINARIO_CONTENIDO = {
     "Tablas",
     "−2 minutos"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"telefono","alt":"Un teléfono que está sonando"}
   },
   {
    "texto": "30 min + 30 s por jugada es:",
@@ -1408,7 +1428,8 @@ window.SEMINARIO_CONTENIDO = {
     "Blitz",
     "No clasificable"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"reloj","izq":"30:00","der":"30:00","inc":"+30 s","alt":"Un reloj con 30 minutos por lado y 30 segundos de incremento"}
   },
   {
    "texto": "3 min + 2 s por jugada es:",
@@ -1418,7 +1439,8 @@ window.SEMINARIO_CONTENIDO = {
     "Estándar",
     "No clasificable"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"reloj","izq":"03:00","der":"03:00","inc":"+2 s","alt":"Un reloj con 3 minutos por lado y 2 segundos de incremento"}
   },
   {
    "texto": "40 min + 10 s por jugada es:",
@@ -1428,7 +1450,8 @@ window.SEMINARIO_CONTENIDO = {
     "Blitz",
     "No clasificable"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"reloj","izq":"40:00","der":"40:00","inc":"+10 s","alt":"Un reloj con 40 minutos por lado y 10 segundos de incremento"}
   },
   {
    "texto": "Una apelación válida debe ser:",
@@ -1438,7 +1461,8 @@ window.SEMINARIO_CONTENIDO = {
     "Escrita sin plazo",
     "Gratis siempre"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"hoja","texto":"Apelación","alt":"Una hoja con el título «Apelación»"}
   },
   {
    "texto": "Tiempo de incomparecencia si las bases no dicen nada:",
@@ -1448,7 +1472,8 @@ window.SEMINARIO_CONTENIDO = {
     "30 minutos",
     "1 hora"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"escena","figuras":["🪑","♟️","⏱️"],"alt":"Una silla vacía frente al tablero, con el reloj en marcha"}
   },
   {
    "texto": "Las tablas Varma sirven para:",
@@ -1458,7 +1483,8 @@ window.SEMINARIO_CONTENIDO = {
     "4 a 8 jugadores",
     "Solo equipos"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"escena","figuras":["✉️","✉️","✉️"],"alt":"Tres sobres cerrados"}
   },
   {
    "texto": "Todos contra todos de 9: ¿quién descansa?",
@@ -1468,7 +1494,8 @@ window.SEMINARIO_CONTENIDO = {
     "Por sorteo",
     "Nadie"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"cruces","n":9,"alt":"La tabla de cruces de un todos contra todos de 9 jugadores"}
   },
   {
    "texto": "Rivales: 5,5 / 6,5 / 9,5 / 7 / 8 / 10 / 8,5 / 10 / 8. Buchholz corte 1:",
@@ -1478,7 +1505,8 @@ window.SEMINARIO_CONTENIDO = {
     "62",
     "70"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"lista","filas":["5,5","6,5","9,5","7","8","10","8,5","10","8"],"alt":"Los puntos de los nueve rivales: 5,5; 6,5; 9,5; 7; 8; 10; 8,5; 10 y 8"}
   },
   {
    "texto": "Mejor desempate para un todos contra todos individual:",
@@ -1488,7 +1516,8 @@ window.SEMINARIO_CONTENIDO = {
     "Buchholz corte 1",
     "Puntos de match"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"cruces","n":6,"alt":"La tabla de cruces de un todos contra todos de 6 jugadores"}
   },
   {
    "texto": "Los desempates de un torneo se pueden cambiar…",
@@ -1498,7 +1527,8 @@ window.SEMINARIO_CONTENIDO = {
     "Antes de la última ronda",
     "A criterio del árbitro"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"hoja","texto":"Bases del torneo","alt":"Una hoja con el título «Bases del torneo»"}
   },
   {
    "texto": "Ranking inicial con mismo rating y mismo título:",
@@ -1508,7 +1538,8 @@ window.SEMINARIO_CONTENIDO = {
     "Por sorteo",
     "Por federación"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"lista","filas":["FM · 2150","FM · 2150"],"alt":"Dos jugadores con el mismo título, FM, y el mismo rating, 2150"}
   },
   {
    "texto": "¿Hasta qué ronda se pueden corregir los números de emparejamiento (TPN)?",
@@ -1518,7 +1549,8 @@ window.SEMINARIO_CONTENIDO = {
     "Nunca",
     "Hasta la 2.ª"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"lista","filas":["N.º 1","N.º 2","N.º 3","N.º 4"],"alt":"Los números de emparejamiento del 1 al 4"}
   },
   {
    "texto": "Historial B B (dos blancas seguidas): preferencia…",
@@ -1528,7 +1560,8 @@ window.SEMINARIO_CONTENIDO = {
     "Leve",
     "Absoluta por blancas"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"colores","rondas":["B","B","?"],"alt":"Blancas en la ronda 1, blancas en la ronda 2 y la ronda 3 por decidir"}
   },
   {
    "texto": "Suizo holandés 2026: ¿qué minimiza el nuevo criterio C5?",
@@ -1538,7 +1571,8 @@ window.SEMINARIO_CONTENIDO = {
     "Los flotantes ascendentes",
     "El número de rondas"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"lista","filas":["C1","C2","C3","C4","C5 · ?"],"alt":"Los criterios del C1 al C5, con un signo de pregunta en el C5"}
   },
   {
    "texto": "2377 (K 20) gana 6–4 un match contra 2428. Nuevo rating:",
@@ -1548,7 +1582,8 @@ window.SEMINARIO_CONTENIDO = {
     "2417",
     "2395"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"grafica","texto":"2377","puntos":[40,52,46,60,55,63],"alt":"Una gráfica de rating con el número 2377"}
   },
   {
    "texto": "Jugador que alcanzó 2400 hace un año y hoy tiene 2350. Su K es:",
@@ -1558,7 +1593,8 @@ window.SEMINARIO_CONTENIDO = {
     "40",
     "15"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"grafica","texto":"2350","puntos":[50,74,82,76,66,58],"alt":"Una gráfica de rating que subió y después bajó a 2350"}
   },
   {
    "texto": "K = 40 con 20 partidas en el mismo periodo. K efectivo:",
@@ -1568,7 +1604,8 @@ window.SEMINARIO_CONTENIDO = {
     "20",
     "30"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"grafica","texto":"K = 40","puntos":[10,28,22,46,58,80],"alt":"Una gráfica de rating con K = 40"}
   },
   {
    "texto": "Norma de GM: piso de rating para el rival más bajo:",
@@ -1578,7 +1615,8 @@ window.SEMINARIO_CONTENIDO = {
     "2000",
     "2300"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"medalla","texto":"GM","sub":"Norma","alt":"Una medalla de norma de GM"}
   },
   {
    "texto": "6/9 con ARO 2510: ¿norma de GM?",
@@ -1588,7 +1626,8 @@ window.SEMINARIO_CONTENIDO = {
     "Solo con 9 GM",
     "Faltan datos"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"medalla","texto":"GM","sub":"6 de 9","alt":"Una medalla de GM con 6 puntos de 9"}
   },
   {
    "texto": "Suizo de 35 jugadores: ¿cuántos certificados de norma FA como máximo?",
@@ -1598,7 +1637,8 @@ window.SEMINARIO_CONTENIDO = {
     "3",
     "4"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"medalla","texto":"FA","sub":"35 jugadores","alt":"Una medalla de FA, torneo de 35 jugadores"}
   },
   {
    "texto": "Para el título FA, además del seminario aprobado, se necesitan:",
@@ -1608,7 +1648,8 @@ window.SEMINARIO_CONTENIDO = {
     "1 norma",
     "10 torneos"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"medalla","texto":"FA","sub":"Título","alt":"Una medalla del título FA"}
   },
   {
    "texto": "“Default time” significa:",
@@ -1618,7 +1659,8 @@ window.SEMINARIO_CONTENIDO = {
     "Retardo",
     "Tiempo de reflexión"
    ],
-   "correcta": 0
+   "correcta": 0,
+   "imagen": {"tipo":"libro","ingles":["Default","time"],"alt":"Un diccionario abierto: «Default time» en inglés y un signo de pregunta en español"}
   }
  ]
 };
