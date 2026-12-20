@@ -19257,7 +19257,7 @@
   ]
  },
  "imagenes": {
-  "total": 1553,
+  "total": 1603,
   "grupos": [
    {
     "carpeta": "entreno/img/facil",
@@ -26643,6 +26643,73 @@
     ]
    },
    {
+    "carpeta": "img/albergue",
+    "titulo": "Albergue",
+    "grupo": "Carpetas",
+    "archivos": [
+     {
+      "ruta": "img/albergue/bano-cubiculos-1.jpg",
+      "titulo": "Bano cubiculos 1",
+      "tipo": "otro",
+      "kb": 107
+     },
+     {
+      "ruta": "img/albergue/bano-cubiculos-2.jpg",
+      "titulo": "Bano cubiculos 2",
+      "tipo": "otro",
+      "kb": 51
+     },
+     {
+      "ruta": "img/albergue/bano-propio-1.jpg",
+      "titulo": "Bano propio 1",
+      "tipo": "otro",
+      "kb": 81
+     },
+     {
+      "ruta": "img/albergue/camarotes-1.jpg",
+      "titulo": "Camarotes 1",
+      "tipo": "otro",
+      "kb": 81
+     },
+     {
+      "ruta": "img/albergue/camarotes-2.jpg",
+      "titulo": "Camarotes 2",
+      "tipo": "otro",
+      "kb": 86
+     },
+     {
+      "ruta": "img/albergue/camarotes-3.jpg",
+      "titulo": "Camarotes 3",
+      "tipo": "otro",
+      "kb": 73
+     },
+     {
+      "ruta": "img/albergue/camarotes-4.jpg",
+      "titulo": "Camarotes 4",
+      "tipo": "otro",
+      "kb": 68
+     },
+     {
+      "ruta": "img/albergue/king-1.jpg",
+      "titulo": "King 1",
+      "tipo": "otro",
+      "kb": 63
+     },
+     {
+      "ruta": "img/albergue/matrimoniales-1.jpg",
+      "titulo": "Matrimoniales 1",
+      "tipo": "otro",
+      "kb": 60
+     },
+     {
+      "ruta": "img/albergue/matrimoniales-2.jpg",
+      "titulo": "Matrimoniales 2",
+      "tipo": "otro",
+      "kb": 61
+     }
+    ]
+   },
+   {
     "carpeta": "img/aula-arbitraje",
     "titulo": "Aula arbitraje",
     "grupo": "Carpetas",
@@ -28377,6 +28444,253 @@
       "titulo": "Icon 512",
       "tipo": "otro",
       "kb": 193
+     }
+    ]
+   },
+   {
+    "carpeta": "img/congresillo-metropolitano",
+    "titulo": "Congresillo metropolitano",
+    "grupo": "Carpetas",
+    "archivos": [
+     {
+      "ruta": "img/congresillo-metropolitano/anotado.webp",
+      "titulo": "Anotado",
+      "tipo": "otro",
+      "kb": 66
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/aviso-espera.webp",
+      "titulo": "Aviso espera",
+      "tipo": "otro",
+      "kb": 44
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/aviso.webp",
+      "titulo": "Aviso",
+      "tipo": "otro",
+      "kb": 16
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/ayuda.webp",
+      "titulo": "Ayuda",
+      "tipo": "otro",
+      "kb": 15
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/banos.webp",
+      "titulo": "Banos",
+      "tipo": "otro",
+      "kb": 40
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/blitz-mesa.webp",
+      "titulo": "Blitz mesa",
+      "tipo": "otro",
+      "kb": 27
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/ensayo.webp",
+      "titulo": "Ensayo",
+      "tipo": "otro",
+      "kb": 54
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/entrar.webp",
+      "titulo": "Entrar",
+      "tipo": "otro",
+      "kb": 27
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/finalizar.webp",
+      "titulo": "Finalizar",
+      "tipo": "otro",
+      "kb": 95
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/fp-aviso.webp",
+      "titulo": "Fp aviso",
+      "tipo": "otro",
+      "kb": 40
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/fp-mesa.webp",
+      "titulo": "Fp mesa",
+      "tipo": "otro",
+      "kb": 62
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/fp-retener.webp",
+      "titulo": "Fp retener",
+      "tipo": "otro",
+      "kb": 64
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/fp-retenido.webp",
+      "titulo": "Fp retenido",
+      "tipo": "otro",
+      "kb": 21
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/ilegal-primera.webp",
+      "titulo": "Ilegal primera",
+      "tipo": "otro",
+      "kb": 16
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/ilegal-segunda.webp",
+      "titulo": "Ilegal segunda",
+      "tipo": "otro",
+      "kb": 35
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/ilegal.webp",
+      "titulo": "Ilegal",
+      "tipo": "otro",
+      "kb": 34
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/inicio-ronda.webp",
+      "titulo": "Inicio ronda",
+      "tipo": "otro",
+      "kb": 36
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/inicio.webp",
+      "titulo": "Inicio",
+      "tipo": "otro",
+      "kb": 62
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/irregularidad.webp",
+      "titulo": "Irregularidad",
+      "tipo": "otro",
+      "kb": 35
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/llego.webp",
+      "titulo": "Llego",
+      "tipo": "otro",
+      "kb": 42
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/mesa.webp",
+      "titulo": "Mesa",
+      "tipo": "otro",
+      "kb": 41
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/planilla-camara.webp",
+      "titulo": "Planilla camara",
+      "tipo": "otro",
+      "kb": 66
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/planilla-iconos.webp",
+      "titulo": "Planilla iconos",
+      "tipo": "otro",
+      "kb": 6
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/planilla-lista.webp",
+      "titulo": "Planilla lista",
+      "tipo": "otro",
+      "kb": 8
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/planilla-revision.webp",
+      "titulo": "Planilla revision",
+      "tipo": "otro",
+      "kb": 69
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/relojes.webp",
+      "titulo": "Relojes",
+      "tipo": "otro",
+      "kb": 58
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/resultado.webp",
+      "titulo": "Resultado",
+      "tipo": "otro",
+      "kb": 63
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/sala-ab.webp",
+      "titulo": "Sala ab",
+      "tipo": "otro",
+      "kb": 45
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/sala-u14.webp",
+      "titulo": "Sala u14",
+      "tipo": "otro",
+      "kb": 35
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/tableros.webp",
+      "titulo": "Tableros",
+      "tipo": "otro",
+      "kb": 57
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/terminar.webp",
+      "titulo": "Terminar",
+      "tipo": "otro",
+      "kb": 75
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/tiempos.webp",
+      "titulo": "Tiempos",
+      "tipo": "otro",
+      "kb": 41
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/tx-aviso.webp",
+      "titulo": "Tx aviso",
+      "tipo": "otro",
+      "kb": 20
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/tx-bandera.webp",
+      "titulo": "Tx bandera",
+      "tipo": "otro",
+      "kb": 60
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/tx-fin.webp",
+      "titulo": "Tx fin",
+      "tipo": "otro",
+      "kb": 46
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/tx-ilegal.webp",
+      "titulo": "Tx ilegal",
+      "tipo": "otro",
+      "kb": 63
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/tx-mesa.webp",
+      "titulo": "Tx mesa",
+      "tipo": "otro",
+      "kb": 49
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/tx-noregistrada.webp",
+      "titulo": "Tx noregistrada",
+      "tipo": "otro",
+      "kb": 66
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/tx-triple.webp",
+      "titulo": "Tx triple",
+      "tipo": "otro",
+      "kb": 44
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/vista.webp",
+      "titulo": "Vista",
+      "tipo": "otro",
+      "kb": 11
      }
     ]
    },
