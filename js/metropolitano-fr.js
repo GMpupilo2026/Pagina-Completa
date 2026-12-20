@@ -65,6 +65,7 @@ window.MetropolitanoFR = {
     "Artículos": "Articles",
     "Bajar el calendario": "Télécharger le calendrier",
     "Bases (PDF)": "Règlement (PDF)",
+    "Árbitro principal: Oscar Angulo Cubero, Árbitro Internacional de FIDE (Costa Rica).": "Arbitre principal : Oscar Angulo Cubero, Arbitre international FIDE (Costa Rica).",
     "Bases del Metropolitano 2026": "Règlement du Metropolitano 2026",
     "Bases del torneo": "Règlement du tournoi",
     "Batalla naval": "Bataille navale",
