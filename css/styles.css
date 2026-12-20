@@ -3643,6 +3643,10 @@ html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
 /* En modo oscuro, .dark .metro-boton pone la letra blanca: sobre este fondo blanco no se leía «Cerrar». */
 .dark .metro-ventana-cabeza .metro-boton { color: #1d134d; border-color: #1d134d; }
 .dark .metro-ventana-cabeza .metro-boton:hover { background: #f3f2fa; }
+/* La portada de metropolitano-2026.html es blanca también en modo oscuro (como la de las bases):
+   ahí «Bases (PDF)» quedaba con letra blanca sobre blanco. Lleva los colores del modo claro. */
+.dark .metro-portada .metro-boton { background: #fff; color: #1d134d; border-color: #1d134d; }
+.dark .metro-portada .metro-boton:hover { background: #f3f2fa; }
 .metro-ventana-cuerpo { padding: 1.25rem; }
 .metro-caja { border: 1px solid #d9dbea; border-radius: .75rem; padding: 1rem; }
 .metro-caja h3 { font-weight: 700; margin-bottom: .35rem; }
