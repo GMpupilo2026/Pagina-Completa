@@ -297,6 +297,9 @@ const visible = (page, sel) => page.evaluate((s) => { const e = document.querySe
   }
 
   console.log("\nEl regreso al panel de arbitraje (js/volver-arbitraje.js)");
+  // Las páginas públicas ponen el regreso desde el candado de verdad: verificar-todo.js carga uno de prueba ya abierto
+  // (lib/candado-de-prueba.js), que lo saltaría.
+  process.env.CANDADO_DE_VERDAD = "1";
   const regreso = (page) => page.waitForSelector("#volver-arbitraje a", { timeout: 8000 }).then((a) => a.getAttribute("href"), () => null);
   const ORGANIZA = { perfil: { full_name: "Ana Rojas", role: "profesor", is_admin: false }, rpc: { mis_herramientas: ["pareo"], tengo_herramienta: true, arbitros_puedo_dar: ["pareo"], mi_acceso: { vigente: true, motivo: "equipo" } }, tablas: {} };
   {
