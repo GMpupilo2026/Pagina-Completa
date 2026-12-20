@@ -76,6 +76,13 @@
                 <p class="text-xs text-brand-500 dark:text-brand-300 mt-2">El Excel y el .zip llevan los envíos que se ven con los filtros de arriba.</p>
             </section>
 
+            <!-- El Excel que arma y sube administración; sin archivo, no se ve. -->
+            <section id="revision" class="hidden mo-panel p-4 mb-6" aria-labelledby="t-revision">
+                <h2 id="t-revision" class="font-semibold text-brand-800 dark:text-white mb-1">Revisión de pagos en Excel</h2>
+                <p class="text-sm text-brand-600 dark:text-brand-300 mb-3">Qué pagos hay que revisar y por qué, el desglose de cada persona con su foto y sus comprobantes, y una hoja por delegación. <strong id="revision-fecha"></strong> Lo que cambió después no está en el archivo. Tiene fotos y datos bancarios: no lo compartas fuera de la organización.</p>
+                <button type="button" id="bajar-revision" class="mo-primario text-sm">⬇ Revisión de pagos</button>
+            </section>
+
             <div id="envios" class="space-y-4"></div>
 
             <!-- Solo administración: quién es de tesorería (la base no contesta a nadie más). -->

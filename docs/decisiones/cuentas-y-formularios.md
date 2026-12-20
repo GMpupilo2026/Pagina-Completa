@@ -6025,6 +6025,18 @@ se dice como error, con su detalle y «Volver a intentar». El doble del
 verificador no puede ver una función rota, así que **después de una migración
 que cambia una función se la llama de verdad**, impersonando a quien la usa.
 
+**La revisión de pagos en Excel** (pedido del dueño, 20/12/2026: «subamos esto
+a tesorería para que pueda ser descargado»). Es un archivo que se arma fuera del
+sitio: qué pagos hay que revisar y por qué, el desglose de cada persona con su
+foto y sus comprobantes, y una hoja por delegación. Va en el bucket **privado**
+`metropolitano-tesoreria` (40 MB, solo .xlsx), aparte de `metropolitano-2026`,
+que recibe archivos de cualquiera que se inscribe y corta a los 10 MB. Lo baja
+quien ya ve los pagos (`interno.metropolitano_soy_tesoreria()`) y lo sube solo
+administración. Ojo: trae las fotos, que tesorería no ve en la página; el dueño
+pidió subirlo así. **Es una foto de un momento**: el nombre lleva de cuándo son
+los datos, en hora de Costa Rica (`revision-de-pagos_2026-12-18_2220.xlsx`), la
+página lo dice y ofrece la más nueva; sin archivo, la sección no se ve.
+
 Pedidos del dueño (28/11/2026): «una página aparte para que el tesorero de la
 federación pueda ir revisando también la información de pagos, donde se vea la
 información de la persona detallada y que le quede fácil descargar y verificar
