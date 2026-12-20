@@ -174,6 +174,29 @@ const datos = (quien, rpc, tablas) => ({ rpc: Object.assign({ mis_herramientas: 
     await ctx.close();
   }
 
+  console.log("\nLa vuelta: de la Academia al panel de arbitraje");
+  for (const [nombre, quien, puede, sale, modo] of [
+    ["administración", ADMIN, ["todas"], true],
+    ["un organizador", ORG, ["pareo"], true],
+    ["un profesor sin licencias", ORG, [], false],
+    ["administración mirando «como profesor»", ADMIN, ["todas"], false, "profesor"],
+  ]) {
+    const { ctx, page } = await abrir(browser, "clases.html", datos(quien, { arbitros_puedo_dar: puede }, {}));
+    if (modo) {
+      await page.evaluate((m) => localStorage.setItem("modo_vista_admin_v1", m), modo);
+      await page.reload({ waitUntil: "domcontentloaded" });
+    }
+    await page.waitForSelector("#app:not(.hidden)", { timeout: 20000 });
+    await page.waitForFunction((s) => document.getElementById("ir-arbitraje").checkVisibility() === s, sale, { timeout: 5000 }).catch(() => {});
+    igual(nombre + (sale ? ": tiene" : ": no tiene") + " «Ir a arbitraje»", await visible(page, "#ir-arbitraje"), sale);
+    if (sale) {
+      await page.click("#ir-arbitraje");
+      await page.waitForURL((u) => /arbitro/.test(u.pathname), { timeout: 15000 }).catch(() => {});
+      igual(nombre + ": y lo lleva a su panel de arbitraje", /^\/arbitro(\.html)?$/.test(new URL(page.url()).pathname), true);
+    }
+    await ctx.close();
+  }
+
   await browser.close();
   console.log(fallos ? "\n✗ " + fallos + " comprobación(es) fallaron." : "\nTodo bien.");
   process.exit(fallos ? 1 : 0);
