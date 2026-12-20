@@ -250,6 +250,18 @@ async function contrastes(p) {
     await p.waitForSelector("#aula-crc");
     await p.click("#aula-crc");
     igual("rendimiento: 2379 + 125 = 2504", await p.$eval("#aula-crr", (r) => r.textContent.includes("= 2504")), true);
+    igual("y suma los puntos de la tabla", await p.textContent("#aula-crs"), "Puntos: 6 de 9.");
+    igual("la tabla del rendimiento no trae nada suelto: cada fila es Elo, resultado y rival", await p.$eval("#aula-crg", (g) => [g.firstElementChild.className, g.textContent.includes("NaN"), [...g.querySelectorAll("tbody tr:first-child td")].map((td) => td.className).slice(0, 3)]), ["aula-tabla", false, ["g-elo", "g-res", "g-nombre"]]);
+    await p.selectOption('#aula-crg select[data-i="2"]', "");
+    await p.fill('#aula-crg input[data-i="4"][data-c="1"]', "");
+    await p.click("#aula-crc");
+    igual("rendimiento: dice qué partida no trae Elo y cuál no trae resultado", await p.$eval("#aula-crr", (r) => [r.textContent.includes("Falta el Elo en la partida 5"), r.textContent.includes("Falta el resultado en la partida 3")]), [true, true]);
+    await p.click("#aula-crg + p + div + [data-texto] summary");
+    await p.fill("#aula-crt", "2000, 2200");
+    await p.click("#aula-crg ~ [data-texto] [data-pasar]");
+    await p.selectOption('#aula-crg select[data-i="0"]', "1"); await p.selectOption('#aula-crg select[data-i="1"]', "½");
+    await p.click("#aula-crc");
+    igual("una lista de Elos pegada pasa a la tabla: ARO 2100, 75 %, TPR 2293", await p.$eval("#aula-crr", (r) => r.textContent.includes("= 2293")), true);
     await p.evaluate(() => { location.hash = "practicar-desempates"; });
     await p.waitForSelector(".aula-paso-calc input");
     await p.click("[data-comprobar]");
@@ -415,7 +427,7 @@ async function contrastes(p) {
     console.log("\n=== En el celular ===");
     const cel = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
     await cel.route(/supabase\.co|sentry|googletagmanager/, (r) => r.abort());
-    for (const h of ["#estudiar", "#practicar-koya", "#practicar-posiciones", "#practicar-desempates", "#caso-ilegal-con-incremento", "#caso-des-bh-c1", "#caso-nor-piso", "#caso-bandera-un-alfil", "#calculadoras-desempates", "#calculadoras-normas", "#reloj"]) {
+    for (const h of ["#estudiar", "#practicar-koya", "#practicar-posiciones", "#practicar-desempates", "#caso-ilegal-con-incremento", "#caso-des-bh-c1", "#caso-nor-piso", "#caso-bandera-un-alfil", "#calculadoras-desempates", "#calculadoras-normas", "#calculadoras-rendimiento", "#reloj"]) {
         ({ p, errores } = await abrir(cel, h));
         todos.push(errores);
         igual("a 390 px, " + h + " no se desplaza de lado", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);

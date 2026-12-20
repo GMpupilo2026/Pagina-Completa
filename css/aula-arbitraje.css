@@ -290,6 +290,7 @@ table.aula-torneo td { white-space: nowrap; }
 .dark .aula-quitar { color: rgb(var(--c-brand-200)); }
 .aula-quitar:hover { background: #fee2e2; color: #7f1d1d; }
 .aula-quitar:focus-visible { outline: 2px solid rgb(var(--c-accent-500)); outline-offset: -2px; }
+.aula-opcional { font-weight: 400; }
 .aula-clave { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: .4rem 1rem; font-size: .85rem; }
 .aula-clave li { display: flex; gap: .5rem; align-items: baseline; }
 .aula-clave .aula-formula { flex: none; min-width: 2.9rem; text-align: center; }
