@@ -89,13 +89,13 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     cs.map((c) => [c.para, c.ids.join(",")]), [["carlos@ejemplo.com", "a,b,c"], ["ana@ejemplo.com", "b"]]);
   cierto("correo: el del delegado trae cada código, los torneos, el total y lo del pago por revisar", /MET-0013 · Carlos Rojas Vega/.test(cs[0].texto) && /MET-0014 · Ana Mora Solís/.test(cs[0].texto)
     && /Metropolitano A y Metropolitano Blitz/.test(cs[0].texto) && /Total: \$87\.00\. La organización revisa el comprobante/.test(cs[0].texto) && /delegación Club Ajedrez Heredia/.test(cs[0].asunto), cs[0].texto);
-  cierto("correo: el hospedaje recuerda la puerta a las 10:30 p.m. y la ropa de cama, y el parqueo sus dos placas (un espacio) y sus días", /10:30 p\.m\./.test(cs[0].texto) && /Trae tu propia ropa de cama/.test(cs[0].texto)
+  cierto("correo: el hospedaje recuerda la puerta a las 10:30 p.m. y la ropa de cama, y el parqueo sus dos placas (un espacio) y sus días", /10:30 p\.m\./.test(cs[0].texto) && /Trae toda tu ropa de cama y tus artículos de aseo/.test(cs[0].texto)
     && /placa BCD123 o el de placa MOT456 \(un solo espacio: entra un vehículo a la vez\), los días 26 de diciembre, 28 de diciembre\./.test(cs[0].texto), cs[0].texto);
   cierto("correo: la jugadora trae su enlace a «Mi ronda y mi mesa», el mismo del QR del gafete", cs[1].texto.includes("https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana")
     && /Carlos Rojas Vega, delegado de Club Ajedrez Heredia, te inscribió/.test(cs[1].texto) && !/Total:/.test(cs[1].texto));
   const sola = C.correosDeEnvio([{ id: "d", numero: 16, rol: "jugador", nombre: "Luis", apellidos: "Brenes <b>Arias</b>", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: true, viaje: { llegada: "2026-12-25", salida: "2026-12-30" } }]);
   cierto("correo: una persona sola recibe el suyo; el IM, sin costo y con su hospedaje de la organización", sola.length === 1 && /Hola, Luis/.test(sola[0].texto) && /Sin costo/.test(sola[0].texto)
-    && /Hospedaje: Lo da la organización, del 25 de diciembre al 30 de diciembre/.test(sola[0].texto) && /Alimentación: Sin costo: la da la organización/.test(sola[0].texto) && /Trae tu propia ropa de cama/.test(sola[0].texto) && !/ropa de cama la da la organización/.test(sola[0].texto) && /MET-0016/.test(sola[0].asunto));
+    && /Hospedaje: Lo da la organización, del 25 de diciembre al 30 de diciembre/.test(sola[0].texto) && /Alimentación: Sin costo: la da la organización/.test(sola[0].texto) && /Trae toda tu ropa de cama y tus artículos de aseo/.test(sola[0].texto) && !/ropa de cama la da la organización/.test(sola[0].texto) && /MET-0016/.test(sola[0].asunto));
   const fuera = C.correosDeEnvio([{ id: "d2", numero: 18, rol: "jugador", nombre: "Luis", apellidos: "Brenes Arias", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: false, viaje: null }]);
   cierto("correo: el invitado que se queda en otro lado: sin hospedaje, y la alimentación sin costo", /No lo necesita: se queda en otro lado/.test(fuera[0].texto)
     && /Sin costo: la da la organización/.test(fuera[0].texto) && !/ropa de cama/.test(fuera[0].texto), fuera[0].texto);
@@ -116,7 +116,7 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", parqueo: true, placa: "BCD123", parqueo_dias: ["2026-12-26"] }], "cd".repeat(32));
   cierto("correo del día antes: la primera ronda de cada torneo con su día y su hora, el hospedaje, el parqueo y lo que hay que llevar",
     /Nos vemos en el Metropolitano 2026/.test(prev.asunto) && /Metropolitano A: ronda 1 el sábado,? 26 de diciembre a las 9:00/.test(prev.texto) && /Metropolitano Blitz: blitz el miércoles,? 30 de diciembre a las 16:00/.test(prev.texto)
-    && /hospedaje del 25 de diciembre al 31 de diciembre/.test(prev.texto) && /parqueo para la placa BCD123, el día 26 de diciembre;?/.test(prev.texto) && !/los días 26 de diciembre/.test(prev.texto) && /Llega al menos 30 minutos antes de tu primera ronda: en la mesa de acreditación te entregamos tu credencial/.test(prev.texto) && /Parqueo: llega todavía más temprano/.test(prev.texto) && /Trae tu propia ropa de cama/.test(prev.texto), prev.texto);
+    && /hospedaje del 25 de diciembre al 31 de diciembre/.test(prev.texto) && /parqueo para la placa BCD123, el día 26 de diciembre;?/.test(prev.texto) && !/los días 26 de diciembre/.test(prev.texto) && /Llega al menos 30 minutos antes de tu primera ronda: en la mesa de acreditación te entregamos tu credencial/.test(prev.texto) && /Parqueo: llega todavía más temprano/.test(prev.texto) && /Trae toda tu ropa de cama .* y tus artículos de aseo/.test(prev.texto), prev.texto);
   const enc = C.correoEncuesta([{ id: "e1", numero: 41, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", torneos: ["A"] }], "cd".repeat(32));
   cierto("correo de la encuesta: el botón lleva a «Mi inscripción» en la encuesta, y dice que ahí está el certificado", /#t=(cd){32}&encuesta/.test(enc.texto) && /certificado de participación/.test(enc.texto), enc.texto);
   // «Todo listo» (desde el 12/12/2026): solo si toda la inscripción está aceptada y sin pendientes.
@@ -159,6 +159,23 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     /Parqueo: entras con la placa ABC123, el día 30 de diciembre/.test(bpListo.texto + bpListo.html) && /llega con tiempo/.test(bpListo.texto)
     && /Parqueo: llega con tiempo/.test(bpPrev.texto) && !/todavía más temprano/.test(bpListo.texto + bpPrev.texto), [bpListo.texto, bpPrev.texto]);
   cierto("correo «todo listo» con parqueo, de quien lleva gafete: también dice la placa", /Parqueo: entras con la placa/.test(listo.texto) || !listoOk.some((x) => x.parqueo && x.placa), listo.texto);
+  // El albergue (20/12/2026): la habitación ya confirmada de cada quien, y que traiga la ropa de cama y los artículos de aseo.
+  const conCuarto = Object.assign({}, listoOk[0], { hospedaje: true, hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31",
+    albergue: [{ persona: 0, nombre: "x", cuarto: "12", tipo: "habitacion", cama: "abajo" }, { persona: 1, nombre: "Ana Pérez", cuarto: "COL1", tipo: "colchonetas", espacio: "Sala de prensa" }] });
+  const cuListo = C.correoListo([conCuarto], null), cuPrev = C.correoPrevio([conCuarto], null);
+  const sinCuarto = C.correoListo([Object.assign({}, conCuarto, { albergue: null })], null);
+  cierto("correos con albergue: la habitación de cada quien (y la del acompañante), y traer la ropa de cama y los artículos de aseo",
+    /Hospedaje: habitación 12, cama de abajo/.test(cuListo.texto) && /Hospedaje de Ana Pérez \(acompañante\): colchoneta en «Sala de prensa»/.test(cuListo.texto)
+    && /artículos de aseo/.test(cuListo.texto) && /ropa de cama/.test(cuListo.texto) && cuListo.html.includes("Hospedaje: habitación 12, cama de abajo")
+    && /hospedaje del 25 de diciembre al 31 de diciembre, en la habitación 12, cama de abajo/.test(cuPrev.texto) && /Ana Pérez \(acompañante\), en la colchoneta en «Sala de prensa»/.test(cuPrev.texto) && /artículos de aseo/.test(cuPrev.texto)
+    && !/habitación 12/.test(sinCuarto.texto) && /artículos de aseo/.test(sinCuarto.texto) && !/artículos de aseo/.test(bpListo.texto),
+    [cuListo.texto, cuPrev.texto]);
+  // Otra placa (20/12/2026): solo entran las registradas; otro vehículo se avisa un día antes.
+  const otra = /Si vienes en otro vehículo, avísanos al menos un día antes, respondiendo este correo, para actualizar la placa en el sistema/;
+  const soloParqueoPago = C.correoPago([{ id: "q", numero: 30, rol: "parqueo", nombre: "Marta", apellidos: "Quesada", correo: "marta@ejemplo.com", torneos: [], monto_usd: 10, pago_estado: "verificado", parqueo: true, placa: "XYZ111", parqueo_dias: ["2026-12-29"] }], "verificado", null, null);
+  cierto("correos con parqueo: si viene en otro vehículo, avisar un día antes para actualizar la placa (y sin parqueo, nada)",
+    otra.test(bpListo.texto) && otra.test(bpListo.html) && otra.test(C.correoPrevio([blitzParqueo], null).texto) && otra.test(soloParqueoPago.texto)
+    && otra.test(C.correosDeEnvio([blitzParqueo], null)[0].texto) && !otra.test(soloBlitzListo.texto + cuListo.texto), [bpListo.texto, soloParqueoPago.texto]);
   igual("correo «todo listo»: no sale si alguien no está aceptado o le falta algo", C.correoListo([Object.assign({}, ana, { aceptada: true, pendientes: ["foto"] }), Object.assign({}, pedro, { aceptada: true })], "cd".repeat(32)), null);
   igual("correo «todo listo»: no sale si una persona del envío no está aceptada", C.correoListo([Object.assign({}, ana, { aceptada: true }), Object.assign({}, pedro, { aceptada: false })], "cd".repeat(32)), null);
   cierto("correo «todo listo»: el asunto lleva el nombre del envío y marca a todas las personas como enviadas", listo.asunto === "Todo listo para el Metropolitano 2026 · delegación Club Ajedrez Heredia" && listo.ids.length === 3, listo && listo.asunto);
