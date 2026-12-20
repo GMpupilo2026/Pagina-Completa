@@ -61,6 +61,7 @@ async function contrastes(p) {
             '<div class="aula-opciones"><button class="ok">bien</button><button class="mal">mal</button></div>',
             '<div class="aula-norma aula-norma-aviso">aviso</div>', '<div class="aula-norma">norma</div>',
             '<div class="aula-tabla"><table class="aula-cruzada"><tr><td class="top">½</td><td class="dif">x</td></tr></table></div>',
+            '<div class="aula-tabla"><table class="aula-grilla"><tr><th scope="row">1</th><td><button class="aula-quitar">✕</button></td></tr></table></div>',
             '<p class="aula-nota">nota</p>', '<p class="aula-intro">intro</p>', '<span class="aula-art">art</span>',
             '<div class="aula-lcd"><div class="aula-lado activo"><span class="aula-dig">1:00:00</span></div><div class="aula-lado"><span class="aula-dig">1:00:00</span></div></div>',
         ];
@@ -223,10 +224,28 @@ async function contrastes(p) {
     igual("desempates: con el ejemplo, Fallas primero por BH-C1", await p.$eval("#aula-cdr", (r) => r.querySelector("table:not(.aula-torneo) tbody tr td:nth-child(2)").textContent), "Fallas");
     await p.click("#aula-cdr .aula-celda");
     igual("y al tocar un valor explica de dónde sale", await p.$eval("#aula-cdx", (x) => x.textContent.includes("Total")), true);
+    const ronda = (i, r) => '#aula-cdg input[data-i="' + i + '"][data-r="' + r + '"]';
+    await p.fill(ronda(0, 0), "2b="); await p.press(ronda(0, 0), "Tab");
+    igual("la casilla del rival se llena sola, con el color y el resultado al revés", [await p.inputValue(ronda(0, 0)), await p.inputValue(ronda(1, 0))], ["2b½", "1n½"]);
+    await p.fill(ronda(0, 0), "2b-"); await p.press(ronda(0, 0), "Tab");
+    await p.fill(ronda(1, 0), "1n-"); await p.press(ronda(1, 0), "Tab");
+    igual("dos incomparecencias se pueden escribir", [await p.inputValue(ronda(0, 0)), await p.inputValue(ronda(1, 0))], ["2b-", "1n-"]);
+    await p.click("#aula-cdg tbody tr:nth-child(3) [data-quitar]");
+    igual("al quitar al n.º 3 bajan los números, y sus partidas quedan vacías", [await p.inputValue(ronda(0, 1)), await p.inputValue(ronda(0, 3)), await p.inputValue(ronda(1, 0))], ["7n1", "", "1n-"]);
+    await p.click("#aula-cdc");
+    igual("y con casillas vacías dice cuáles faltan", await p.$eval("#aula-cdr", (r) => r.textContent.includes("Alvarado: falta la ronda 4.")), true);
+    await p.click("[data-texto] summary");
+    await p.fill("#aula-cdt", "Ana | 1800 | 2b1\nLuis | 1700 | 1n0");
+    await p.click("[data-pasar]");
+    await p.click("#aula-cdc");
+    igual("un torneo pegado como texto pasa a la tabla y se calcula", [await p.$$eval("#aula-cdg tbody tr", (f) => f.length), await p.$eval("#aula-cdr", (r) => r.querySelector("table:not(.aula-torneo) tbody tr td:nth-child(2)").textContent)], [2, "Ana"]);
     await p.evaluate(() => { location.hash = "calculadoras-normas"; });
     await p.waitForSelector("#aula-cnc");
     await p.click("#aula-cnc");
     igual("normas: con el ejemplo, hay norma de GM", await p.$eval("#aula-cnr", (r) => r.textContent.includes("Gran Maestro (GM): hay norma")), true);
+    await p.selectOption('#aula-cng select[data-i="1"][data-c="4"]', "");
+    await p.click("#aula-cnc");
+    igual("normas: sin un resultado dice qué ronda falta", await p.$eval("#aula-cnr", (r) => r.textContent.includes("Falta el resultado de la ronda 2")), true);
     await p.evaluate(() => { location.hash = "calculadoras-rendimiento"; });
     await p.waitForSelector("#aula-crc");
     await p.click("#aula-crc");
@@ -396,7 +415,7 @@ async function contrastes(p) {
     console.log("\n=== En el celular ===");
     const cel = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
     await cel.route(/supabase\.co|sentry|googletagmanager/, (r) => r.abort());
-    for (const h of ["#estudiar", "#practicar-koya", "#practicar-posiciones", "#practicar-desempates", "#caso-ilegal-con-incremento", "#caso-des-bh-c1", "#caso-nor-piso", "#caso-bandera-un-alfil", "#calculadoras-desempates", "#reloj"]) {
+    for (const h of ["#estudiar", "#practicar-koya", "#practicar-posiciones", "#practicar-desempates", "#caso-ilegal-con-incremento", "#caso-des-bh-c1", "#caso-nor-piso", "#caso-bandera-un-alfil", "#calculadoras-desempates", "#calculadoras-normas", "#reloj"]) {
         ({ p, errores } = await abrir(cel, h));
         todos.push(errores);
         igual("a 390 px, " + h + " no se desplaza de lado", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
