@@ -44,7 +44,24 @@ export type Fila = {
   comidas_dias?: { dia: string; comida: string; menu?: string | null }[] | null;
   tal_vez?: { comidas?: string[]; desde?: string; hasta?: string } | null;
   aceptada?: boolean; pendientes?: string[] | null; agregado_a?: string | null;
+  // La habitación del albergue ya confirmada de quien se inscribió (persona 0) y de cada
+  // acompañante (1, 2…). La agrega index.ts (conAlbergue) desde metropolitano_albergue.
+  albergue?: Albergue[] | null;
 };
+export type Albergue = { persona: number; nombre: string; cuarto: string; tipo?: string | null; espacio?: string | null; cama?: string | null };
+// «Habitación 12, cama de abajo» o «colchoneta en «Sala de prensa»» (como js/metropolitano-inscritos.js, lugarAlbergue).
+export const lugarAlbergue = (a: Albergue) => a.tipo === "colchonetas"
+  ? "colchoneta en «" + (a.espacio || a.cuarto) + "»"
+  : "habitación " + a.cuarto + (a.cama === "abajo" ? ", cama de abajo" : a.cama === "arriba" ? ", cama de arriba" : "");
+// Con otro vehículo (pedido del dueño, 20/12/2026): solo entran las placas inscritas; otra se avisa
+// un día antes para actualizarla en el sistema.
+const OTRA_PLACA = "Si vienes en otro vehículo, avísanos al menos un día antes, respondiendo este correo, para actualizar la placa en el sistema: en la entrada solo pasan las placas registradas.";
+const conPlaca = (filas: Fila[]) => filas.some((x) => x.parqueo && x.placa);
+// Lo que cada quien trae al albergue (pedido del dueño, 20/12/2026: toda la ropa de cama y los artículos de aseo).
+const TRAER_ALBERGUE = "Trae toda tu ropa de cama (sábanas, almohada, cobija o saco de dormir) y tus artículos de aseo (toalla, jabón, champú, cepillo y pasta de dientes): la organización da solo el espacio y la cama.";
+// «Hospedaje: habitación 12, cama de abajo» y una línea por acompañante con la suya.
+const albergueDe = (x: Fila) => (x.albergue || []).slice().sort((a, b) => a.persona - b.persona)
+  .map((a) => a.persona === 0 ? "Hospedaje: " + lugarAlbergue(a) : "Hospedaje de " + a.nombre + " (acompañante): " + lugarAlbergue(a));
 export type Correo = { para: string; asunto: string; html: string; texto: string; ids: string[]; adjuntos?: { filename: string; content: string }[] };
 
 const PAGINA = "https://ajedrez-integral.com/metropolitano-2026";
@@ -153,7 +170,7 @@ function lineas(x: Fila): [string, string][] {
   }
   // Un espacio por día, los días apartados; con dos placas, entra un vehículo a la vez.
   if (x.parqueo && x.placa) l.push(["Parqueo", "Para el vehículo de placa " + x.placa + (x.placa2 ? " o el de placa " + x.placa2 + " (un solo espacio: entra un vehículo a la vez)" : "")
-    + (x.parqueo_dias && x.parqueo_dias.length ? ", " + diasParqueo(x.parqueo_dias) : "") + "."]);
+    + (x.parqueo_dias && x.parqueo_dias.length ? ", " + diasParqueo(x.parqueo_dias) : "") + ". " + OTRA_PLACA]);
   return l;
 }
 
@@ -192,7 +209,7 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
     ? `<div style="border-left:4px solid #f0b429;background:#fffbea;padding:12px 14px;margin:0 0 12px;font-size:14px;color:#243b53">`
       + `<p style="margin:0 0 4px;font-weight:bold">El hospedaje en el Estadio Nacional tiene condiciones estrictas</p>`
       + `<p style="margin:0">La puerta se cierra a las 10:30 p.m. y después nadie entra ni sale: quien llegue tarde no entra a dormir esa noche. Silencio, no se camina alrededor del estadio ni se entra a la cancha. `
-      + "<strong>Trae tu propia ropa de cama</strong>: la organización da solo el espacio y la cama, y no da sábanas, almohada, cobija, toalla ni cortinas, tampoco a los GM, IM y WGM. Cada persona trae sábanas, almohada, cobija o saco de dormir y toalla."
+      + "<strong>Trae toda tu ropa de cama y tus artículos de aseo</strong>: la organización da solo el espacio y la cama, y no da sábanas, almohada, cobija, toalla ni cortinas, tampoco a los GM, IM y WGM. Cada persona trae toda su ropa de cama (sábanas, almohada, cobija o saco de dormir) y sus artículos de aseo (toalla, jabón, champú, cepillo y pasta de dientes)."
       + ` <a href="${PAGINA}#hospedaje" style="color:#0b5cad">Todas las condiciones →</a></p></div>`
     : "";
   // El grupo de WhatsApp del torneo, lo primero del correo (lo pidió el dueño, 27/11/2026): ahí van los avisos.
@@ -214,7 +231,7 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
   const texto = ["Entra al grupo de WhatsApp del torneo (ahí van todos los avisos): " + WHATSAPP, "", intro, "",
     ...filas.flatMap((x) => [codigoDe(x) + " · " + nombreDe(x), ...lineas(x).map(([k, v]) => "  " + k + ": " + v), ...(enlaceRonda(x) ? ["  Mi ronda y mi mesa: " + enlaceRonda(x)] : []), ""]),
     ...(conTotal ? [pagoTexto(filas), ""] : []),
-    ...(hosp.length ? ["Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + "Trae tu propia ropa de cama: la organización da solo el espacio y la cama, y no da sábanas, almohada, cobija, toalla ni cortinas, tampoco a los GM, IM y WGM." + " Todas las condiciones: " + PAGINA + "#hospedaje", ""] : []),
+    ...(hosp.length ? ["Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + "Trae toda tu ropa de cama y tus artículos de aseo: la organización da solo el espacio y la cama, y no da sábanas, almohada, cobija, toalla ni cortinas, tampoco a los GM, IM y WGM." + " Todas las condiciones: " + PAGINA + "#hospedaje", ""] : []),
     "Toda la información: " + PAGINA, ...(enlace ? ["Corregir mi inscripción (guárdalo, es solo tuyo): " + enlace] : []), "Corregir algo: " + CONTACTO].join("\n");
   return { html, texto };
 }
@@ -277,7 +294,9 @@ export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", no
     asunto = "Pago verificado: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización verificó el pago " + quien + " (" + dinero(total) + "). La inscripción quedó lista.";
     mas = filas.every((x) => x.rol === "parqueo") ? "Tu espacio de parqueo quedó apartado. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse."
-      : presentacion(filas, "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. ");
+      : presentacion(filas, "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. ")
+;
+    if (conPlaca(filas)) mas = (mas + " " + OTRA_PLACA).trim();
   } else {
     asunto = "No pudimos verificar el pago: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización no pudo verificar el comprobante de pago " + quien + " (" + dinero(total) + ").";
@@ -340,9 +359,12 @@ export function correoPrevio(filas: Fila[], token?: string | null): Correo | nul
       const r = PRIMERA_RONDA[t];
       if (r) partes.push((NOMBRE_TORNEO[t] || t) + ": " + (r.nombre === "Ronda 1" ? "ronda 1" : r.nombre.toLowerCase()) + " el " + DIA_LARGO(r.fecha) + " a las " + r.hora);
     });
-    if (x.hospedaje) partes.push("hospedaje del " + dia(String(x.hospedaje_desde)) + " al " + dia(String(x.hospedaje_hasta)));
-    else if (esTitulado(x) && x.acepta_hospedaje && x.viaje && x.viaje.llegada) partes.push("hospedaje del " + dia(x.viaje.llegada) + " al " + dia(String(x.viaje.salida)));
+    const suya = (x.albergue || []).find((a) => a.persona === 0);
+    if (x.hospedaje) partes.push("hospedaje del " + dia(String(x.hospedaje_desde)) + " al " + dia(String(x.hospedaje_hasta)) + (suya ? ", en la " + lugarAlbergue(suya) : ""));
+    else if (esTitulado(x) && x.acepta_hospedaje && x.viaje && x.viaje.llegada) partes.push("hospedaje del " + dia(x.viaje.llegada) + " al " + dia(String(x.viaje.salida)) + (suya ? ", en la " + lugarAlbergue(suya) : ""));
     if (x.parqueo && x.placa) partes.push("parqueo para la placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + (x.parqueo_dias && x.parqueo_dias.length ? ", " + diasParqueo(x.parqueo_dias) : ""));
+    (x.albergue || []).filter((a) => a.persona > 0).sort((a, b) => a.persona - b.persona)
+      .forEach((a) => partes.push(a.nombre + " (acompañante), en la " + lugarAlbergue(a)));
     return codigoDe(x) + " · " + nombreDe(x) + (partes.length ? ": " + partes.join("; ") : "");
   });
   const hosp = act.some((x) => x.hospedaje || (esTitulado(x) && x.acepta_hospedaje));
@@ -354,10 +376,10 @@ export function correoPrevio(filas: Fila[], token?: string | null): Correo | nul
   const llevar = [
     ...(sinGafete(act) ? [] : [LLEGADA]),
     "El tiempo de espera es de 30 minutos en los torneos clásicos y de 3 minutos en el blitz; después se pierde la partida.",
-    ...(hosp ? ["Hospedaje: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. Trae tu propia ropa de cama: sábanas, almohada, cobija o saco de dormir y toalla."] : []),
+    ...(hosp ? ["Hospedaje: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + TRAER_ALBERGUE] : []),
     ...(juegaAlguien(act) ? [CONGRESILLO, FAIR_PLAY_CORTO] : []),
     // «Todavía más temprano» es respecto a los 30 minutos antes; a quien no lleva gafete no se le piden.
-    ...(parq ? ["Parqueo: llega " + (sinGafete(act) ? "con tiempo" : "todavía más temprano") + ", porque la entrada de vehículos al Estadio puede atrasarse. En la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez."] : []),
+    ...(parq ? ["Parqueo: llega " + (sinGafete(act) ? "con tiempo" : "todavía más temprano") + ", porque la entrada de vehículos al Estadio puede atrasarse. En la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez. " + OTRA_PLACA] : []),
   ];
   const ul = (xs: string[]) => '<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">' + xs.map((c) => "<li>" + esc(c).replace(CONGRESILLO_MEET, '<a href="' + CONGRESILLO_MEET + '" style="color:#0b5cad;font-weight:bold">' + CONGRESILLO_MEET + "</a>") + "</li>").join("") + "</ul>";
   const html = marco("Nos vemos en el Metropolitano 2026",
@@ -447,7 +469,7 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
     // La placa con la que entra al parqueo (pedido del dueño, 18/12/2026), con sus días.
     const parqueo = x.parqueo && x.placa ? "Parqueo: entras con la placa " + x.placa + (x.placa2 ? " o la " + x.placa2 + " (un solo espacio: entra un vehículo a la vez)" : "")
       + (x.parqueo_dias && x.parqueo_dias.length ? ", " + diasParqueo(x.parqueo_dias) : "") : "";
-    return { x, torneos, primera: r ? "primera ronda: " + (r.nombre === "Ronda 1" ? "ronda 1" : r.nombre.toLowerCase()) + ", el " + DIA_LARGO(r.fecha) + " a las " + r.hora : "", ronda, parqueo };
+    return { x, torneos, primera: r ? "primera ronda: " + (r.nombre === "Ronda 1" ? "ronda 1" : r.nombre.toLowerCase()) + ", el " + DIA_LARGO(r.fecha) + " a las " + r.hora : "", ronda, parqueo, albergue: albergueDe(x) };
   });
   const enlace = enlaceCorregir(token);
   const intro = "Hola, " + p.nombre + ": la organización revisó la inscripción " + quien + " y ya está completa. No falta nada: todo está listo para el torneo.";
@@ -456,6 +478,10 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
     ? "Guarda este correo. El espacio queda apartado esos días. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse."
     : sinGafete(filas) ? presentacion(filas, "")
     : "Guarda este correo. " + presentacion(filas, "El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. ");
+  // Quien duerme en el albergue: lo que tiene que traer (pedido del dueño, 20/12/2026).
+  const albergueAviso = filas.some((x) => x.hospedaje || (esTitulado(x) && x.acepta_hospedaje))
+    ? "Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + TRAER_ALBERGUE : "";
+  const placaAviso = conPlaca(filas) ? OTRA_PLACA : "";
   const adjunto = gafetes <= 0 ? ""
     : gafetes === 1 ? "Va adjunto tu gafete digital, en PDF, para que lo tengas en el celular. No hace falta imprimirlo."
     : "Van adjuntos los " + gafetes + " gafetes digitales de la inscripción, en PDF (uno por persona), para tenerlos en el celular. No hace falta imprimirlos.";
@@ -466,16 +492,19 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
       + (b.torneos.length ? `<p style="margin:0 0 4px;font-size:14px;color:#243b53">${esc(b.torneos.join(" · "))}</p>` : "")
       + (b.primera ? `<p style="margin:0 0 4px;font-size:14px;color:#243b53">${esc(b.primera)}</p>` : "")
       + (b.parqueo ? `<p style="margin:0 0 4px;font-size:14px;color:#243b53">${esc(b.parqueo)}</p>` : "")
+      + b.albergue.map((l) => `<p style="margin:0 0 4px;font-size:14px;color:#243b53;font-weight:bold">${esc(l)}</p>`).join("")
       + (b.ronda ? `<p style="margin:6px 0 0;font-size:14px"><a href="${esc(b.ronda)}" style="color:#0b5cad;font-weight:bold">Mi ronda y mi mesa →</a></p>` : "")
       + `</div>`).join("")
     + (mas ? `<p style="margin:12px 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>` : "")
     + (adjunto ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(adjunto)}</p>` : "")
+    + (placaAviso ? `<p style="margin:0 0 14px;font-size:14px;color:#243b53">${esc(placaAviso)}</p>` : "")
+    + (albergueAviso ? `<p style="margin:0 0 14px;font-size:14px;color:#243b53;border-left:4px solid #f0b429;background:#fffbea;padding:10px 12px">${esc(albergueAviso)}</p>` : "")
     + (juegaAlguien(filas) ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53"><strong>Congresillo técnico:</strong> el viernes 25 de diciembre a las 19:00 (hora de Costa Rica), virtual, por Google Meet. <a href="${CONGRESILLO_MEET}" style="color:#0b5cad;font-weight:bold">Conectarme al congresillo</a> (${CONGRESILLO_MEET})</p>` : "")
     + (juegaAlguien(filas) ? `<p style="margin:0 0 14px;font-size:14px;color:#243b53;border-left:4px solid #0b5cad;padding:2px 0 2px 10px">${esc(FAIR_PLAY)}</p>` : "")
     + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
     + (enlace ? botonCorregir(enlace, "Ver mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Consultas: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
-  const texto = [intro, "", ...bloques.flatMap((b) => [codigoDe(b.x) + " · " + nombreDe(b.x), ...(b.torneos.length ? ["  " + b.torneos.join(" · ")] : []), ...(b.primera ? ["  " + b.primera] : []), ...(b.parqueo ? ["  " + b.parqueo] : []), ...(b.ronda ? ["  Mi ronda y mi mesa: " + b.ronda] : []), ""]),
-    ...(mas ? [mas] : []), ...(adjunto ? ["", adjunto] : []), ...(juegaAlguien(filas) ? ["", CONGRESILLO, "", FAIR_PLAY] : []), "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n").replace(/\n{3,}/g, "\n\n");
+  const texto = [intro, "", ...bloques.flatMap((b) => [codigoDe(b.x) + " · " + nombreDe(b.x), ...(b.torneos.length ? ["  " + b.torneos.join(" · ")] : []), ...(b.primera ? ["  " + b.primera] : []), ...(b.parqueo ? ["  " + b.parqueo] : []), ...b.albergue.map((l) => "  " + l), ...(b.ronda ? ["  Mi ronda y mi mesa: " + b.ronda] : []), ""]),
+    ...(mas ? [mas] : []), ...(adjunto ? ["", adjunto] : []), ...(placaAviso ? ["", placaAviso] : []), ...(albergueAviso ? ["", albergueAviso] : []), ...(juegaAlguien(filas) ? ["", CONGRESILLO, "", FAIR_PLAY] : []), "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n").replace(/\n{3,}/g, "\n\n");
   return { para: String(p.correo).trim().toLowerCase(), asunto: "Todo listo para el Metropolitano 2026 · " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)), html, texto, ids: filas.map((x) => x.id) };
 }
