@@ -538,6 +538,15 @@ const FILAS_FIDE = [
     await t1.locator('input[name="p1-hosp"][value="si"]').check();
     igual("con hospedaje no hay habitación individual: se comparte", await t1.locator('[data-c="habitacion"] option').evaluateAll((os) => os.map((o) => o.value)), ["organizacion", "compartida"]);
     cierto("y lo dice", /no son individuales/.test(await t1.locator("[data-caja-hosp]").textContent()));
+    // El menor que se hospeda dice con quién se queda (pedido del dueño, 20/12/2026).
+    cierto("al menor con hospedaje se le pregunta con qué persona adulta se queda", await t1.locator("[data-caja-hosp-con]").isVisible());
+    await llenar(t1, { nacimiento: "1990-05-02" });
+    cierto("a un mayor de edad con hospedaje, no", !(await t1.locator("[data-caja-hosp-con]").isVisible()) && await t1.locator("[data-caja-hosp]").isVisible());
+    await llenar(t1, { nacimiento: "2013-05-02" });
+    await t1.locator('input[name="p1-hosp"][value="no"]').check();
+    cierto("ni al menor sin hospedaje", !(await t1.locator("[data-caja-hosp-con]").isVisible()));
+    await t1.locator('input[name="p1-hosp"][value="si"]').check();
+    await t1.locator('input[name="p1-clasico"][value="A"]').check();
     await t1.locator('[data-c="acompanantes"]').fill("1");
     await t1.locator('[data-c="acompanantes"]').dispatchEvent("change");
     igual("un acompañante pide sus datos", await t1.locator("[data-acomp] [data-acomp-campo]").evaluateAll((xs) => xs.map((x) => x.dataset.acompCampo)), ["nombre", "documento", "nacimiento", "parentesco"]);
@@ -568,6 +577,12 @@ const FILAS_FIDE = [
     await p.click("#revisar");
     cierto("sin aceptar que la habitación es compartida no avanza", /habitación es compartida/.test(await p.textContent("#msg")), await p.textContent("#msg"));
     await t1.locator('[data-c="acepta_compartir"]').check();
+    for (const mal of ["", "Luis"]) {
+      await llenar(t1, { hospedaje_con: mal });
+      await p.click("#revisar");
+      cierto("el menor con hospedaje no avanza " + (mal ? "con solo un nombre" : "sin decir con quién se queda"), /persona adulta con quien se va a quedar/.test(await p.textContent("#msg")), await p.textContent("#msg"));
+    }
+    await llenar(t1, { hospedaje_con: "Luis Mora Rojas" });
     cierto("con hospedaje se ven sus condiciones: la puerta a las 10:30 p.m., la cancha y la ropa de cama", await t1.locator("[data-caja-condiciones]").isVisible()
       && /10:30 p\. ?m\./.test(await t1.locator("[data-condiciones-texto]").textContent()) && /cancha/.test(await t1.locator("[data-condiciones-texto]").textContent())
       && /Debes traer tu propia ropa de cama/.test(await t1.locator("[data-condiciones-texto]").textContent()));
@@ -625,7 +640,7 @@ const FILAS_FIDE = [
       && JSON.stringify(x1.comidas_dias.map((e) => e.dia + " " + e.comida)) === '["2026-12-26 desayuno","2026-12-26 cena","2026-12-28 cena"]' &&x1.hospedaje === true && x1.acepta_publicidad === true
       && e1.pago_metodo === "sinpe" && e1.validado === true && /^foto\/[a-z0-9-]+\/.+\.jpg$/.test(x1.foto)
       && x1.responsable && x1.responsable.nombre === "Luis Mora" && x1.nombre_fide === "Mora Solis, Ana" && e1.acepta_seguro === true
-      && x1.origen === "fuera" && x1.documento === "" && x1.documento_tipo === "" && x1.acepta_compartir === true && x1.habitacion === "organizacion" && x1.acepta_hospedaje === true
+      && x1.origen === "fuera" && x1.documento === "" && x1.documento_tipo === "" && x1.acepta_compartir === true && x1.hospedaje_con === "Luis Mora Rojas" && x1.habitacion === "organizacion" && x1.acepta_hospedaje === true
       && JSON.stringify(x1.acompanantes_detalle) === JSON.stringify([{ nombre: "Luis Mora Rojas", documento: "PA123456", nacimiento: "1975-02-02", parentesco: "Padre" }]), e1);
     cierto("dice el código", /MET-0012/.test(await p.textContent("#listo-texto")));
     cierto("y que la organización le manda el correo de confirmación a su correo", /te manda a ana@ejemplo\.com el correo de confirmación con tu código/.test(await p.textContent("#listo-pago")), await p.textContent("#listo-pago"));

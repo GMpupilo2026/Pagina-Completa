@@ -333,6 +333,8 @@
             <div data-acomp-lista class="sm:col-span-2 space-y-3"></div>
             <label class="sm:col-span-2 flex items-start gap-3 text-sm"><input type="checkbox" data-c="acepta_compartir" class="mt-1 h-4 w-4 shrink-0"> <span>Acepto que la habitación es compartida y que puede tocarme compartirla con otras personas que asigne la organización.${AST}</span></label>
           </div>
+          <!-- El menor que se hospeda (pedido del dueño, 20/12/2026): con qué persona adulta se queda. La base también lo exige. -->
+          <div data-caja-hosp-con class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4"><label for="${id("hcon")}" class="block text-sm font-semibold mb-1">Es menor de edad: ¿con qué persona adulta se va a quedar en el hospedaje?${AST}</label><input id="${id("hcon")}" data-campo data-c="hospedaje_con" maxlength="120" autocomplete="off" aria-describedby="${id("hcon-ayuda")}"><p id="${id("hcon-ayuda")}" class="text-xs mt-1 text-brand-600 dark:text-brand-300">Nombre y apellidos de quien duerme en el Estadio Nacional con esta persona: su madre, su padre, su entrenador o su delegado.</p></div>
           <details data-plegable-comidas class="metro-plegable space-y-3"><summary><span>Alimentación</span> <span data-resumen-comidas class="text-sm font-normal text-brand-600 dark:text-brand-300"></span></summary>
           <!-- «¿Va a necesitar alimentación?»: con «Sí», las comidas, los días y el
                plato de cada una con quién lo prepara (js/metropolitano-menu.js), que
@@ -1243,6 +1245,7 @@
       q("[data-hosp-cupo]").textContent = !hay ? "" : camas > CUPO_A_LA_VISTA ? "Hay camas en el hospedaje del Estadio Nacional."
         : camas === 1 ? "Queda 1 cama en el hospedaje del Estadio Nacional." : "Quedan " + camas + " camas en el hospedaje del Estadio Nacional.";
       q("[data-caja-hosp]").classList.toggle("hidden", !hospeda());
+      q("[data-caja-hosp-con]").classList.toggle("hidden", !menorHospeda());
       pintarAcompanantes();
       pintarAlimentacion();
       q("[data-aviso-condicion]").classList.toggle("hidden", !condicion().some((x) => x === "sordo" || x === "ciego"));
@@ -1432,6 +1435,12 @@
       if (c("habitacion").value === "organizacion") c("habitacion").value = "compartida";
     };
     yo.hospeda = hospeda; yo.comidas = comidas;
+    // El menor de edad que pide hospedaje (o el invitado que se queda) dice con qué persona adulta.
+    const menorHospeda = () => {
+      if (esSimple() || !(hospeda() || titHosp())) return false;
+      const e = R.edad(v("nacimiento"), R.INICIO);
+      return e !== null && e < 18;
+    };
 
     /* ---------- plegar la tarjeta (en un grupo) y lo que le falta ---------- */
     yo.plegar = (si) => {
@@ -1566,6 +1575,7 @@
       if (rol === "jugador" && !yo.torneos().length) falta(q("[data-blitz]"), "Elige al menos un torneo.");
       if (hospeda() && (!v("hospedaje_desde") || !v("hospedaje_hasta") || v("hospedaje_desde") >= v("hospedaje_hasta"))) falta(c("hospedaje_desde"), "Revisa las fechas del hospedaje.");
       if (hospeda() && !c("acepta_compartir").checked) falta(c("acepta_compartir"), "Falta aceptar que la habitación es compartida.");
+      if (menorHospeda() && !/\S{2,}\s+\S{2,}/.test(v("hospedaje_con"))) falta(c("hospedaje_con"), "Es menor de edad y pide hospedaje: falta el nombre y los apellidos de la persona adulta con quien se va a quedar.");
       const sinCama = hospeda() && nocheSinCamas(v("hospedaje_desde"), v("hospedaje_hasta"), 1 + (Number(v("acompanantes")) || 0));
       if (sinCama) falta(c("hospedaje_desde"), "El hospedaje ya no tiene camas para la noche del " + fechaLarga(sinCama.noche) + (sinCama.quedan ? " (quedan " + sinCama.quedan + ")" : "") + ": elige otras fechas.");
       if ((hospeda() || titHosp()) && !c("acepta_hospedaje").checked) falta(c("acepta_hospedaje"), "Falta aceptar las condiciones del hospedaje en el Estadio Nacional (la puerta se cierra a las 10:30 p.m.).");
@@ -1620,6 +1630,7 @@
         provincia: simple || deAfuera() ? null : v("provincia"), canton: simple || deAfuera() ? null : v("canton"),
         hospedaje: hospeda(), hospedaje_desde: hospeda() ? v("hospedaje_desde") : null, hospedaje_hasta: hospeda() ? v("hospedaje_hasta") : null,
         habitacion: hospeda() ? v("habitacion") : null, acompanantes: hospeda() ? Number(v("acompanantes")) || 0 : 0,
+        hospedaje_con: menorHospeda() ? v("hospedaje_con") : null,
         acepta_compartir: hospeda() && c("acepta_compartir").checked,
         hospedaje_espera: !hospeda() && c("hospedaje_espera").checked,
         acepta_hospedaje: (hospeda() || titHosp()) && c("acepta_hospedaje").checked,
@@ -2319,6 +2330,7 @@
       ["Alimentación", d.comidas.length ? porDiaTexto(d.comidas_dias) + (d.dieta ? " · " + d.dieta : "")
         : d.tal_vez ? "Aún no lo sé" : "No requiere"],
     );
+    if (d.hospedaje_con) filas.push(["Se queda con", d.hospedaje_con]);
     // Al árbitro, el almuerzo de la organización (y su dieta, si la dijo).
     if (d.rol === "arbitro") filas.push(["Almuerzo", "Lo da la organización, sin costo" + (d.dieta && !d.comidas.length ? " · " + d.dieta : "")]);
     // Los platos elegidos (en el idioma de la página: los arma js/metropolitano-menu.js).
