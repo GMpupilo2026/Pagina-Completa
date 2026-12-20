@@ -57,12 +57,20 @@ export const lugarAlbergue = (a: Albergue) => a.tipo === "colchonetas"
 // un día antes para actualizarla en el sistema.
 const OTRA_PLACA = "Si vienes en otro vehículo, avísanos al menos un día antes, respondiendo este correo, para actualizar la placa en el sistema: en la entrada solo pasan las placas registradas.";
 const conPlaca = (filas: Fila[]) => filas.some((x) => x.parqueo && x.placa);
+// «Placas registradas: ABC123 y XYZ789.» (pedido del dueño, 20/12/2026), antes del aviso de otra placa.
+const placasDe = (filas: Fila[]) => [...new Set(filas.filter((x) => x.parqueo && x.placa).flatMap((x) => [x.placa, x.placa2])
+  .filter((p): p is string => !!p && !!String(p).trim()).map((p) => String(p).trim().toUpperCase()))];
+const otraPlaca = (filas: Fila[]) => {
+  const ps = placasDe(filas);
+  const lista = ps.length > 1 ? ps.slice(0, -1).join(", ") + " y " + ps[ps.length - 1] : ps[0];
+  return (ps.length ? (ps.length === 1 ? "Placa registrada: " : "Placas registradas: ") + lista + ". " : "") + OTRA_PLACA;
+};
 // Lo que cada quien trae al albergue (pedido del dueño, 20/12/2026: toda la ropa de cama y los artículos de aseo).
 const TRAER_ALBERGUE = "Trae toda tu ropa de cama (sábanas, almohada, cobija o saco de dormir) y tus artículos de aseo (toalla, jabón, champú, cepillo y pasta de dientes): la organización da solo el espacio y la cama.";
 // «Hospedaje: habitación 12, cama de abajo» y una línea por acompañante con la suya.
 const albergueDe = (x: Fila) => (x.albergue || []).slice().sort((a, b) => a.persona - b.persona)
   .map((a) => a.persona === 0 ? "Hospedaje: " + lugarAlbergue(a) : "Hospedaje de " + a.nombre + " (acompañante): " + lugarAlbergue(a));
-export type Correo = { para: string; asunto: string; html: string; texto: string; ids: string[]; adjuntos?: { filename: string; content: string }[] };
+export type Correo = { para: string; asunto: string; html: string; texto: string; ids: string[]; adjuntos?: { filename: string; content: string; content_id?: string }[] };
 
 const PAGINA = "https://ajedrez-integral.com/metropolitano-2026";
 // El enlace para corregir: el secreto va detrás del #, que no viaja al servidor.
@@ -296,7 +304,7 @@ export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", no
     mas = filas.every((x) => x.rol === "parqueo") ? "Tu espacio de parqueo quedó apartado. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse."
       : presentacion(filas, "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. ")
 ;
-    if (conPlaca(filas)) mas = (mas + " " + OTRA_PLACA).trim();
+    if (conPlaca(filas)) mas = (mas + " " + otraPlaca(filas)).trim();
   } else {
     asunto = "No pudimos verificar el pago: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización no pudo verificar el comprobante de pago " + quien + " (" + dinero(total) + ").";
@@ -379,7 +387,7 @@ export function correoPrevio(filas: Fila[], token?: string | null): Correo | nul
     ...(hosp ? ["Hospedaje: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + TRAER_ALBERGUE] : []),
     ...(juegaAlguien(act) ? [CONGRESILLO, FAIR_PLAY_CORTO] : []),
     // «Todavía más temprano» es respecto a los 30 minutos antes; a quien no lleva gafete no se le piden.
-    ...(parq ? ["Parqueo: llega " + (sinGafete(act) ? "con tiempo" : "todavía más temprano") + ", porque la entrada de vehículos al Estadio puede atrasarse. En la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez. " + OTRA_PLACA] : []),
+    ...(parq ? ["Parqueo: llega " + (sinGafete(act) ? "con tiempo" : "todavía más temprano") + ", porque la entrada de vehículos al Estadio puede atrasarse. En la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez. " + otraPlaca(act)] : []),
   ];
   const ul = (xs: string[]) => '<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">' + xs.map((c) => "<li>" + esc(c).replace(CONGRESILLO_MEET, '<a href="' + CONGRESILLO_MEET + '" style="color:#0b5cad;font-weight:bold">' + CONGRESILLO_MEET + "</a>") + "</li>").join("") + "</ul>";
   const html = marco("Nos vemos en el Metropolitano 2026",
@@ -457,7 +465,9 @@ export function correoEnlace(filas: Fila[], token: string): Correo | null {
  *  ronda de cada persona, y el enlace para ver la inscripción. */
 // `gafetes`: cuántos gafetes digitales van adjuntos (pedido del dueño, 16/12/2026). Los arma la
 // lista de inscritos en el navegador (js/metropolitano-gafete.js) y index.ts los adjunta.
-export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): Correo | null {
+// `imagenes`: id de la persona → content_id de la imagen de su gafete (frente y dorso), que
+// index.ts adjunta en línea: se ve dentro del correo sin descargar nada (pedido del dueño, 20/12/2026).
+export function correoListo(filas: Fila[], token?: string | null, gafetes = 0, imagenes: Record<string, string> = {}): Correo | null {
   const p = principalDe(filas);
   if (!p || !correoOk(p.correo) || !filas.length) return null;
   if (filas.some((x) => !x.aceptada || faltaDe(x).length)) return null;
@@ -481,8 +491,14 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
   // Quien duerme en el albergue: lo que tiene que traer (pedido del dueño, 20/12/2026).
   const albergueAviso = filas.some((x) => x.hospedaje || (esTitulado(x) && x.acepta_hospedaje))
     ? "Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + TRAER_ALBERGUE : "";
-  const placaAviso = conPlaca(filas) ? OTRA_PLACA : "";
-  const adjunto = gafetes <= 0 ? ""
+  const placaAviso = conPlaca(filas) ? otraPlaca(filas) : "";
+  const conImagen = filas.some((x) => imagenes[x.id]);
+  const adjunto = conImagen
+    ? (filas.filter((x) => imagenes[x.id]).length === 1
+      ? "Tu gafete digital está en tu tarjeta, aquí arriba: lo ves en el celular sin descargar nada y no hace falta imprimirlo."
+      : "El gafete digital de cada persona está en su tarjeta, aquí arriba: se ve en el celular sin descargar nada y no hace falta imprimirlo.")
+      + (gafetes > 0 ? " También va adjunto en PDF, por si lo quieres guardar." : "")
+    : gafetes <= 0 ? ""
     : gafetes === 1 ? "Va adjunto tu gafete digital, en PDF, para que lo tengas en el celular. No hace falta imprimirlo."
     : "Van adjuntos los " + gafetes + " gafetes digitales de la inscripción, en PDF (uno por persona), para tenerlos en el celular. No hace falta imprimirlos.";
   const html = marco("Todo listo · Metropolitano 2026",
@@ -494,6 +510,7 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
       + (b.parqueo ? `<p style="margin:0 0 4px;font-size:14px;color:#243b53">${esc(b.parqueo)}</p>` : "")
       + b.albergue.map((l) => `<p style="margin:0 0 4px;font-size:14px;color:#243b53;font-weight:bold">${esc(l)}</p>`).join("")
       + (b.ronda ? `<p style="margin:6px 0 0;font-size:14px"><a href="${esc(b.ronda)}" style="color:#0b5cad;font-weight:bold">Mi ronda y mi mesa →</a></p>` : "")
+      + (imagenes[b.x.id] ? `<img src="cid:${esc(imagenes[b.x.id])}" alt="${esc("Gafete digital de " + nombreDe(b.x) + ": frente y dorso")}" width="520" style="display:block;width:100%;max-width:520px;height:auto;margin:10px 0 0;border:0;border-radius:8px">` : "")
       + `</div>`).join("")
     + (mas ? `<p style="margin:12px 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>` : "")
     + (adjunto ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(adjunto)}</p>` : "")

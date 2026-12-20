@@ -1207,7 +1207,8 @@
           $("estado").textContent = "Armando los gafetes del correo: " + (i + 1) + " de " + conGafete.length + "…";
           let foto = null;
           if (y.foto) try { const blob = await bajar(y.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
-          gafetes.push({ id: y.id, pdf: aBase64(await window.MetropolitanoGafete.pdf(paraGafete(y), foto)) });
+          // El PDF para guardarlo y la imagen para verlo dentro del correo, sin descargar nada (20/12/2026).
+          gafetes.push({ id: y.id, pdf: aBase64(await window.MetropolitanoGafete.pdf(paraGafete(y), foto)), img: await window.MetropolitanoGafete.imagen(paraGafete(y), foto) });
         }
         $("estado").textContent = "";
       }

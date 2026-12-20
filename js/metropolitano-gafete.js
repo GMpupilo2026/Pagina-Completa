@@ -297,6 +297,29 @@ window.MetropolitanoGafete = (function () {
     return [...new Set([...frente.avisos, ...dorso.avisos])];
   }
 
+  /* Las dos caras lado a lado en una sola imagen JPEG (base64, sin el «data:»), para verla
+     dentro del correo «Todo listo» sin descargar nada (pedido del dueño, 20/12/2026).
+     `ancho`: píxeles de cada cara; 600 se ve nítido en un celular a 280 de ancho. */
+  async function imagen(x, foto, ancho = 600) {
+    const { d, g, r } = await preparar(x, foto);
+    const px = ancho / d.tamano.ancho;
+    const caras = [];
+    for (const lado of ["frente", "dorso"]) {
+      const cv = document.createElement("canvas");
+      D().pintar(cv, d, await D().cara(d, r, g, lado), px);
+      caras.push(cv);
+    }
+    const sep = Math.round(ancho * 0.05);
+    const out = document.createElement("canvas");
+    out.width = caras[0].width + caras[1].width + sep * 3;
+    out.height = Math.max(caras[0].height, caras[1].height) + sep * 2;
+    const ctx = out.getContext("2d");
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(caras[0], sep, sep);
+    ctx.drawImage(caras[1], sep * 2 + caras[0].width, sep);
+    return out.toDataURL("image/jpeg", 0.88).split(",")[1];
+  }
+
   /* El PDF de uno o varios gafetes (frente y dorso de cada uno), como el de
      la imprenta. `lista` es [{ x, foto }]; un grupo sale en un solo PDF. */
   async function pdf(x, foto) { return pdfDe([{ x, foto }], "Gafete Metropolitano 2026 - " + [x.nombre, x.apellidos].join(" ")); }
@@ -345,7 +368,7 @@ window.MetropolitanoGafete = (function () {
     return { bytes: doc.cerrar(), hojas, porHoja: H.porHoja };
   }
 
-  return { filaDe, dibujar, pdf, pdfDe, cartaDe, vivo, horarioDe, qrDe, seguidoDe };
+  return { filaDe, dibujar, imagen, pdf, pdfDe, cartaDe, vivo, horarioDe, qrDe, seguidoDe };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
