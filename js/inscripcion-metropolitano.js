@@ -313,6 +313,12 @@
           </div>
           <div data-caja-hosp-alim data-no-parqueo class="space-y-4">
           <p data-hosp-lleno class="hidden text-sm font-semibold rounded-xl bg-brand-50 dark:bg-brand-950 p-3">El hospedaje del Estadio Nacional ya está lleno: no quedan camas para las noches del torneo.</p>
+          <!-- Cerrado para los jugadores nuevos (pedido del dueño, 19/12/2026): que le escriban, por si puede acomodarlos. -->
+          <div data-hosp-cerrado class="hidden text-sm rounded-xl bg-brand-50 dark:bg-brand-950 p-3 space-y-2">
+            <p class="font-semibold">El hospedaje del Estadio Nacional ya está lleno para los jugadores nuevos.</p>
+            <p>Puedes inscribirte sin hospedaje. Si lo necesitas, escríbele antes a la organización por WhatsApp: se revisa si todavía hay dónde acomodarte, pero no es seguro.</p>
+            <p><a data-hosp-whatsapp href="https://wa.me/50683092291?text=${encodeURIComponent("Hola, quiero inscribirme en el Metropolitano 2026 y necesito hospedaje. ¿Hay forma de acomodarme?")}" target="_blank" rel="noopener" class="underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Preguntar por el hospedaje al 8309-2291<span class="sr-only"> (se abre en otra pestaña)</span></a></p>
+          </div>
           <!-- Lleno: la lista de espera (pedido del dueño, 29/11/2026). No aparta cama; la organización escribe si se libera una. -->
           <label data-hosp-espera class="hidden flex items-start gap-3 text-sm"><input type="checkbox" data-c="hospedaje_espera" class="mt-1 h-4 w-4 shrink-0"> <span>Anotarme en la lista de espera del hospedaje: si se libera una cama, la organización me escribe.</span></label>
           <!-- Las camas que quedan, solo cuando de verdad son pocas (30 o menos): la cifra es la real. -->
@@ -492,6 +498,9 @@
     const comidaFuera = (cm) => (yo.rol() === "arbitro" && cm === "almuerzo") || (esTitulado() && titHospRespuesta() === "no" && cm === "desayuno");
     // Lleno, no se ofrece (y lo que estaba marcado se quita).
     const hospedajeLleno = () => !!(HOSPEDAJE.limite && HOSPEDAJE.lleno);
+    // Cerrado solo para los jugadores nuevos (no para su acompañante, el delegado ni el árbitro); la base también lo rechaza.
+    const hospedajeCerrado = () => !!HOSPEDAJE.jugadores_cerrado && yo.rol() === "jugador" && !esTitulado();
+    const sinHospedaje = () => hospedajeLleno() || hospedajeCerrado();
     /* El entrenador y el acompañante: solo nombre, documento, correo, teléfono,
        parqueo y las autorizaciones (la foto, opcional). El hospedaje y la
        alimentación, solo si vienen con una delegación o el acompañante acompaña
@@ -504,7 +513,7 @@
     yo.esSimple = esSimple;
     const visitaHospeda = () => yo.rol() === "acompanante" && v("visita").length >= 3 && c("visita_hospeda").checked;
     const permiteEstadia = () => !esSimple() || esGrupo() || visitaHospeda();
-    const hospeda = () => permiteEstadia() && !esTitulado() && !hospedajeLleno() && el.querySelector('input[name="' + k + '-hosp"]:checked').value === "si";
+    const hospeda = () => permiteEstadia() && !esTitulado() && !sinHospedaje() && el.querySelector('input[name="' + k + '-hosp"]:checked').value === "si";
     // La alimentación: «si», «tal_vez», «no» o "" (sin responder). Al titulado
     // se la da la organización: no se le pregunta.
     const alim = () => { if (!permiteEstadia()) return "no"; const r = el.querySelector('input[name="' + k + '-alim"]:checked'); return r ? r.value : ""; };
@@ -1220,15 +1229,16 @@
         pintarClasicos(R.elegibles(eloEstandar(), nac || anioFide || null), !!(nac || anioFide));
         if (!plazo.clasicos) q("[data-blitz]").checked = true;
       }
-      q("[data-hosp-lleno]").classList.toggle("hidden", !hospedajeLleno() || esTitulado());
-      q("[data-hosp-pregunta]").classList.toggle("hidden", hospedajeLleno() || esTitulado());
-      if (hospedajeLleno()) el.querySelector('input[name="' + k + '-hosp"][value="no"]').checked = true;
+      q("[data-hosp-lleno]").classList.toggle("hidden", !hospedajeLleno() || hospedajeCerrado() || esTitulado());
+      q("[data-hosp-cerrado]").classList.toggle("hidden", !hospedajeCerrado());
+      q("[data-hosp-pregunta]").classList.toggle("hidden", sinHospedaje() || esTitulado());
+      if (sinHospedaje()) el.querySelector('input[name="' + k + '-hosp"][value="no"]').checked = true;
       // Lleno: la lista de espera. Con pocas camas, cuántas quedan (la cifra real, nunca otra).
-      const espera = hospedajeLleno() && !esTitulado() && permiteEstadia();
+      const espera = hospedajeLleno() && !hospedajeCerrado() && !esTitulado() && permiteEstadia();
       q("[data-hosp-espera]").classList.toggle("hidden", !espera);
       if (!espera) c("hospedaje_espera").checked = false;
       const camas = camasQuedan();
-      const hay = !hospedajeLleno() && !esTitulado() && permiteEstadia() && camas != null && camas > 0;
+      const hay = !sinHospedaje() && !esTitulado() && permiteEstadia() && camas != null && camas > 0;
       q("[data-hosp-cupo]").classList.toggle("hidden", !hay);
       q("[data-hosp-cupo]").textContent = !hay ? "" : camas > CUPO_A_LA_VISTA ? "Hay camas en el hospedaje del Estadio Nacional."
         : camas === 1 ? "Queda 1 cama en el hospedaje del Estadio Nacional." : "Quedan " + camas + " camas en el hospedaje del Estadio Nacional.";
