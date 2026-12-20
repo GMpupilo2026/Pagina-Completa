@@ -354,6 +354,7 @@ tabla  selecciones_arbitraje  rls=true
 tabla  seminario_clases  rls=true
 tabla  seminario_examenes  rls=true
 tabla  seminario_inscritos  rls=true
+tabla  seminario_manos  rls=true
 tabla  seminario_participantes  rls=true
 tabla  seminario_respuestas  rls=true
 tabla  seminario_salas  rls=true
@@ -3476,6 +3477,10 @@ columna  seminario_inscritos.otorgado_en  timestamp with time zone
 columna  seminario_inscritos.otorgado_por  uuid
 columna  seminario_inscritos.persona_id  uuid
 columna  seminario_inscritos.seminario_id  uuid
+columna  seminario_manos.arbitro_id  uuid
+columna  seminario_manos.levantada_en  timestamp with time zone
+columna  seminario_manos.palabra_en  timestamp with time zone
+columna  seminario_manos.sala_id  uuid
 columna  seminario_participantes.arbitro_id  uuid
 columna  seminario_participantes.decidido_en  timestamp with time zone
 columna  seminario_participantes.decidido_por  uuid
@@ -3483,6 +3488,7 @@ columna  seminario_participantes.estado  text
 columna  seminario_participantes.pedido_en  timestamp with time zone
 columna  seminario_participantes.sala_id  uuid
 columna  seminario_respuestas.arbitro_id  uuid
+columna  seminario_respuestas.datos  jsonb
 columna  seminario_respuestas.opcion  smallint
 columna  seminario_respuestas.pregunta_id  text
 columna  seminario_respuestas.respondida_en  timestamp with time zone
@@ -3498,6 +3504,9 @@ columna  seminario_salas.instructor_id  uuid
 columna  seminario_salas.pregunta  jsonb
 columna  seminario_salas.pregunta_hasta  timestamp with time zone
 columna  seminario_salas.pregunta_id  text
+columna  seminario_salas.puede_cambiar  boolean
+columna  seminario_salas.sin_distracciones  boolean
+columna  seminario_salas.solucion  jsonb
 columna  seminario_salas.tema  text
 columna  seminario_salas.titulo  text
 columna  seminarios.actualizado_en  timestamp with time zone
@@ -4305,6 +4314,7 @@ funcion  interno.segundos_para_reclamar()  invoker  anon=false  auth=false
 funcion  interno.segundos_utiles(p_vistos int4multirange, p_sin_clase int4multirange, p_duracion integer)  invoker  anon=false  auth=false
 funcion  interno.segundos_vistos(p_tramos int4multirange)  invoker  anon=false  auth=false
 funcion  interno.seminario_admitido_en()  definer  anon=false  auth=true
+funcion  interno.seminario_guardar_respuesta(p_sala uuid, p_pregunta_id text, p_opcion integer, p_datos jsonb)  definer  anon=false  auth=false
 funcion  interno.seminario_material_mio(p_producto text)  definer  anon=false  auth=true
 funcion  interno.seminario_mia_abierta(p_sala uuid)  definer  anon=false  auth=false
 funcion  interno.seminario_mis_salas()  definer  anon=false  auth=true
@@ -4734,18 +4744,25 @@ funcion  semana_de_entrenamiento()  definer  anon=false  auth=true
 funcion  seminario_abrir(p_titulo text)  definer  anon=false  auth=true
 funcion  seminario_cerrar(p_sala uuid)  definer  anon=false  auth=true
 funcion  seminario_decidir(p_sala uuid, p_arbitro uuid, p_estado text)  definer  anon=false  auth=true
+funcion  seminario_enfoque(p_sala uuid, p_activo boolean)  definer  anon=false  auth=true
 funcion  seminario_entregar_examen(p_sala uuid, p_aciertos integer, p_total integer)  definer  anon=false  auth=true
 funcion  seminario_examen(p_sala uuid, p_abierto boolean)  definer  anon=false  auth=true
 funcion  seminario_examenes_de(p_sala uuid)  definer  anon=false  auth=true
+funcion  seminario_lanzar(p_sala uuid, p_pregunta_id text, p_pregunta jsonb, p_segundos integer, p_puede_cambiar boolean)  definer  anon=false  auth=true
+funcion  seminario_mano(p_sala uuid, p_arriba boolean)  definer  anon=false  auth=true
 funcion  seminario_mostrar(p_sala uuid, p_tema text, p_diapositiva integer)  definer  anon=false  auth=true
+funcion  seminario_palabra(p_sala uuid, p_arbitro uuid, p_accion text)  definer  anon=false  auth=true
 funcion  seminario_participantes_de(p_sala uuid)  definer  anon=false  auth=true
 funcion  seminario_pedir_entrar(p_sala uuid)  definer  anon=false  auth=true
 funcion  seminario_preguntar(p_sala uuid, p_pregunta_id text, p_texto text, p_opciones text[], p_segundos integer)  definer  anon=false  auth=true
 funcion  seminario_quitar_pregunta(p_sala uuid)  definer  anon=false  auth=true
+funcion  seminario_resolver(p_sala uuid, p_correcta integer, p_solucion jsonb)  definer  anon=false  auth=true
 funcion  seminario_responder(p_sala uuid, p_pregunta_id text, p_opcion integer)  definer  anon=false  auth=true
+funcion  seminario_responder_caso(p_sala uuid, p_pregunta_id text, p_datos jsonb)  definer  anon=false  auth=true
 funcion  seminario_respuestas_de(p_sala uuid, p_pregunta_id text)  definer  anon=false  auth=true
 funcion  seminario_revelar(p_sala uuid, p_correcta integer)  definer  anon=false  auth=true
 funcion  seminario_salas_para_mi()  definer  anon=false  auth=true
+funcion  seminario_salir(p_sala uuid)  definer  anon=false  auth=true
 funcion  seminarios_acceso_dar(p_seminario uuid, p_persona uuid, p_hasta date, p_nota text)  definer  anon=false  auth=true
 funcion  seminarios_acceso_quitar(p_seminario uuid, p_persona uuid)  definer  anon=false  auth=true
 funcion  seminarios_inscritos_de(p_seminario uuid)  definer  anon=false  auth=true
@@ -5408,6 +5425,8 @@ politica  seminario_clases  seminario_clases_admin_cambio  UPDATE
 politica  seminario_clases  seminario_clases_ver  SELECT
 politica  seminario_examenes  seminario_examenes_ver  SELECT
 politica  seminario_inscritos  seminario_inscritos_ver  SELECT
+politica  seminario_manos  seminario_manos_ver  SELECT
+politica  seminario_manos  verificacion_en_dos_pasos  ALL  restrictiva
 politica  seminario_participantes  seminario_participantes_ver  SELECT
 politica  seminario_participantes  verificacion_en_dos_pasos  ALL  restrictiva
 politica  seminario_respuestas  seminario_respuestas_ver  SELECT
@@ -6487,6 +6506,8 @@ indice  seminario_clases  seminario_clases_seminario_idx
 indice  seminario_examenes  seminario_examenes_pkey
 indice  seminario_inscritos  seminario_inscritos_persona_idx
 indice  seminario_inscritos  seminario_inscritos_pkey
+indice  seminario_manos  seminario_manos_arbitro_idx
+indice  seminario_manos  seminario_manos_pkey
 indice  seminario_participantes  seminario_participantes_arbitro_idx
 indice  seminario_participantes  seminario_participantes_pkey
 indice  seminario_respuestas  seminario_respuestas_pkey
@@ -6608,6 +6629,7 @@ realtime  relevo_senales
 realtime  relevos
 realtime  respuestas_en_curso
 realtime  saved_games
+realtime  seminario_manos
 realtime  seminario_participantes
 realtime  seminario_respuestas
 realtime  seminario_salas
@@ -7981,6 +8003,7 @@ grant  seminario_clases  authenticated  SELECT
 grant  seminario_clases  authenticated  UPDATE
 grant  seminario_examenes  authenticated  SELECT
 grant  seminario_inscritos  authenticated  SELECT
+grant  seminario_manos  authenticated  SELECT
 grant  seminario_participantes  authenticated  SELECT
 grant  seminario_respuestas  authenticated  SELECT
 grant  seminario_salas  authenticated  SELECT

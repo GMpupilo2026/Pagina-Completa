@@ -1215,17 +1215,84 @@
         return '<div class="aula-tabla aula-tabla-dp"><table><caption>Tabla 1.4.9 (la misma de B.02): porcentaje → dp</caption><thead><tr><th scope="col">p</th><th scope="col">dp</th><th scope="col">p</th><th scope="col">dp</th></tr></thead><tbody>' + filas.join("") + "</tbody></table></div>";
     }
 
+    /* Los rivales del rendimiento: una fila por partida jugada. */
+    function grillaElos(z, filasIni) {
+        const caja = q("#aula-crg", z), area = q("#aula-crt", z);
+        const RES = [["", "—"], ["1", "1 · ganó"], ["½", "½ · tablas"], ["0", "0 · perdió"]];
+        let filas = [];
+        const vacia = () => ["", "", ""];
+        const op = (v) => RES.map((o) => '<option value="' + o[0] + '"' + (o[0] === v ? " selected" : "") + ">" + o[1] + "</option>").join("");
+        const resDe = (v) => { const x = String(v).trim().replace("=", "½").replace(/^0?[.,]5$|^1\/2$/, "½"); return ["1", "½", "0"].includes(x) ? x : ""; };
+        function cargar(t) {
+            filas = [];
+            String(t).split(/\r?\n/).filter((l) => l.trim()).forEach((l) => {
+                // Una lista suelta de Elos («2310, 2405 …»), como se escribía antes.
+                if (!l.includes("|")) { l.split(/[\s,;]+/).filter(Boolean).forEach((e) => filas.push(["", e, ""])); return; }
+                const p = l.split("|").map((x) => x.trim());
+                filas.push(p.length === 2 ? ["", p[0], resDe(p[1])] : [p[0], p[1] || "", resDe(p[2] || "")]);
+            });
+            if (!filas.length) filas.push(vacia());
+            pintarla();
+        }
+        const escribirla = () => filas.map((f) => f.map(limpio).join(" | ")).join("\n");
+        function pintarla() {
+            caja.innerHTML = '<div class="aula-tabla"><table class="aula-grilla"><caption class="sr-only">Los rivales, uno por partida jugada</caption><thead><tr><th scope="col">Partida</th><th scope="col">Elo</th><th scope="col">Resultado</th><th scope="col">Rival <span class="aula-opcional">(opcional)</span></th><th scope="col"><span class="sr-only">Quitar</span></th></tr></thead><tbody>' +
+                filas.map((f, i) => '<tr><th scope="row">' + (i + 1) + '</th>' +
+                    '<td class="g-elo"><input data-i="' + i + '" data-c="1" value="' + esc(f[1]) + '" inputmode="numeric" aria-label="Elo, partida ' + (i + 1) + '" autocomplete="off"></td>' +
+                    '<td class="g-res"><select data-i="' + i + '" data-c="2" class="' + claseRonda("1b" + f[2]) + '" aria-label="Resultado, partida ' + (i + 1) + '">' + op(f[2]) + "</select></td>" +
+                    '<td class="g-nombre"><input data-i="' + i + '" data-c="0" value="' + esc(f[0]) + '" placeholder="Nombre" aria-label="Rival, partida ' + (i + 1) + '" autocomplete="off" spellcheck="false"></td>' +
+                    "<td>" + botonQuitar("la partida " + (i + 1)) + "</td></tr>").join("") + "</tbody></table></div>";
+            area.value = escribirla();
+            sumar();
+        }
+        function sumar() {
+            const hechas = filas.filter((f) => f[2]);
+            q("#aula-crs", z).textContent = hechas.length ? "Puntos: " + fraccion(hechas.reduce((a, f) => a + (f[2] === "1" ? 1 : f[2] === "½" ? 0.5 : 0), 0)) + " de " + filas.length + (hechas.length < filas.length ? " (faltan resultados)" : "") + "." : "";
+        }
+        caja.addEventListener("input", (e) => {
+            const d = e.target.dataset;
+            filas[d.i][d.c] = e.target.value;
+            if (d.c === "2") e.target.className = claseRonda("1b" + e.target.value);
+            area.value = escribirla();
+            sumar();
+        });
+        caja.addEventListener("click", (e) => {
+            const b = e.target.closest("[data-quitar]");
+            if (!b) return;
+            const i = qa("[data-quitar]", caja).indexOf(b);
+            filas.splice(i, 1);
+            if (!filas.length) filas.push(vacia());
+            pintarla();
+            qa("[data-quitar]", caja)[Math.min(i, filas.length - 1)].focus();
+        });
+        q("[data-mas-fila]", z).addEventListener("click", () => { filas.push(vacia()); pintarla(); q('input[data-i="' + (filas.length - 1) + '"]', caja).focus(); });
+        q("[data-vaciar]", z).addEventListener("click", async () => { if (await confirmarVaciar()) { filas = Array.from({ length: 9 }, vacia); pintarla(); } });
+        q("[data-pasar]", z).addEventListener("click", () => { cargar(area.value); q("[data-texto]", z).open = false; q("input", caja).focus(); });
+        cargar(filasIni.map((f) => f.join(" | ")).join("\n"));
+        return { filas: () => filas.map((f) => ({ elo: Number(String(f[1]).trim()) || 0, res: f[2] })) };
+    }
+
     function calcRendimiento(z) {
+        const ejemplo = [[2310, "1"], [2405, "½"], [2515, "0"], [2290, "1"], [2390, "1"], [2420, "½"], [2335, "1"], [2470, "0"], [2280, "1"]].map((x) => ["", x[0], x[1]]);
         z.innerHTML = '<section class="aula-panel-ej" aria-labelledby="aula-t-cr"><h3 id="aula-t-cr">Rendimiento (TPR) y Elo medio (ARO)</h3>' +
-            '<p class="aula-nota">Solo cuentan las partidas jugadas en el tablero (C.07, arts. 10.1 y 10.2). Escribe el Elo de cada rival, separados por comas o espacios, y los puntos que hiciste contra ellos.</p>' +
-            '<div class="aula-entradas"><label for="aula-cre">Elo de los rivales<input id="aula-cre" value="2310, 2405, 2515, 2290, 2390, 2420, 2335, 2470, 2280" autocomplete="off"></label><label for="aula-crp">Puntos<input id="aula-crp" value="6" inputmode="decimal" autocomplete="off"></label></div>' +
+            '<p class="aula-nota">Una fila por partida, con el Elo del rival y el resultado. Solo cuentan las partidas jugadas en el tablero (C.07, arts. 10.1 y 10.2): deja afuera los byes y las incomparecencias.</p><div id="aula-crg"></div>' +
+            '<p class="aula-nota" id="aula-crs" aria-live="polite"></p>' +
+            '<div class="aula-fila-ctrl aula-grilla-ctrl"><button type="button" class="aula-btn aula-btn-sec" data-mas-fila>Agregar partida</button><button type="button" class="aula-btn aula-btn-sec" data-vaciar>Vaciar la tabla</button></div>' +
+            zonaTexto("aula-crt", 9, 'Una línea por partida: <span class="aula-formula">Nombre | Elo | Resultado</span> (el nombre se puede dejar vacío), con el resultado 1, ½ o 0. También sirve una lista de Elos separados por comas; los resultados se eligen después en la tabla.') +
             '<div class="aula-fila-ctrl"><button type="button" class="aula-btn aula-btn-pri" id="aula-crc">Calcular</button></div><div id="aula-crr" aria-live="polite"></div>' +
             '<details class="aula-detalle"><summary>La tabla de FIDE: porcentaje → dp</summary>' + tablaDp() + "</details></section>";
+        const grilla = grillaElos(z, ejemplo);
         q("#aula-crc", z).addEventListener("click", () => {
             const res = q("#aula-crr", z);
-            const elos = q("#aula-cre", z).value.split(/[\s,;]+/).map(Number).filter((x) => x > 0);
-            const pts = leerPuntos(q("#aula-crp", z).value);
-            if (!elos.length || pts === null || pts < 0 || pts > elos.length) { res.innerHTML = '<div class="aula-fb mal"><p>Revisa los datos: los puntos van de 0 a ' + elos.length + ".</p></div>"; return; }
+            const partidas = grilla.filas();
+            const sinElo = partidas.map((p, i) => (p.elo > 0 ? 0 : i + 1)).filter(Boolean), sinRes = partidas.map((p, i) => (p.res ? 0 : i + 1)).filter(Boolean);
+            if (sinElo.length || sinRes.length) {
+                const lista = (v) => (v.length === 1 ? "la partida " : "las partidas ") + v.join(", ");
+                res.innerHTML = '<div class="aula-fb mal"><p><b>Faltan datos.</b> Llénalos o quita esas filas.</p><ul class="aula-pasos">' + (sinElo.length ? "<li>Falta el Elo en " + lista(sinElo) + ".</li>" : "") + (sinRes.length ? "<li>Falta el resultado en " + lista(sinRes) + ".</li>" : "") + "</ul></div>";
+                return;
+            }
+            const elos = partidas.map((p) => p.elo);
+            const pts = partidas.reduce((a, p) => a + (p.res === "1" ? 1 : p.res === "½" ? 0.5 : 0), 0);
             const suma = elos.reduce((a, b) => a + b, 0), aro = Math.floor(suma / elos.length + 0.5);
             const pct = Math.floor((pts / elos.length) * 100 + 0.5 + 1e-9), dp = dpDe(pct);
             res.innerHTML = '<div class="aula-fb ok"><ol class="aula-pasos"><li>ARO = ' + suma + " ÷ " + elos.length + " = " + (suma / elos.length).toFixed(2).replace(".", ",") + " → <b>" + aro + "</b> (se redondea, 0,5 hacia arriba).</li>" +
