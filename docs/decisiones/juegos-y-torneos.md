@@ -14882,7 +14882,11 @@ PDF, que se baja **solo después de completar todo lo de ese número**.
 Desempates y normas pedían el torneo en un cuadro de texto, con los datos
 separados por barras («esto se ve feo», el dueño, 20/12/2026). Ahora se
 escriben en una tabla (`grillaTorneo` y `grillaRivales`, en
-`js/aula-arbitraje-pagina.js`):
+`js/aula-arbitraje-pagina.js`). El rendimiento pedía una lista de Elos y los
+puntos aparte; desde el mismo día también es una tabla (`grillaElos`), con
+un resultado por partida, y los puntos salen de sumarlos: ya no se pueden
+escribir unos puntos que no cuadran con las partidas. Una lista de Elos
+pegada como antes sigue entrando (los resultados se eligen en la tabla).
 
 - El texto con barras sigue siendo lo que leen los motores: la tabla lo arma
   al calcular. Queda plegado, en «Pegar o copiar todo como texto», para traer
