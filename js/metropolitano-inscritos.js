@@ -219,7 +219,9 @@
       { k: "Cobrado y verificado", v: R.dinero(suma(verificadas(act), "monto_usd")), crc: sumaCrc(verificadas(act), "monto_usd"), f: (x) => x.pago_estado === "verificado", det: (x) => monto([x], "monto_usd"),
         plata: (l) => (suma(l, "iva_usd") ? "Incluye " + monto(l, "iva_usd") + " de IVA (de Hacienda)" : "Sin IVA") + " · por revisar " + monto(porRevisar(act), "monto_usd") },
       { k: "Piden factura", f: (x) => !!x.factura, plata: (l) => conRevisar("IVA cobrado", l, "iva_usd") || "Sin IVA cobrado", det: (x) => x.factura.nombre + (x.factura.exoneracion ? " · con exoneración del IVA" : "") },
-      { k: "Sin ID FIDE", f: (x) => x.sin_fide },
+      // Solo los jugadores: un acompañante o quien solo paga parqueo también viene con
+      // sin_fide y no necesita el ID (pedido del dueño, 19/12/2026: salían 49 y eran 5).
+      { k: "Jugadores sin ID FIDE", f: (x) => x.rol === "jugador" && !x.fide_id },
       // Con la habitación que ya tiene en el albergue (pedido del dueño, 17/12/2026): se
       // vuelve a leer al abrir la lista, por si se asignó en otra pestaña.
       // Las inscripciones no son las camas: debajo, cuántas personas duermen

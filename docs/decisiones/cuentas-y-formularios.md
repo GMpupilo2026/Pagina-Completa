@@ -3555,6 +3555,10 @@ arbitraje, lo invertido en arbitraje, y así con todas». Cada ficha de
 - **Lo que no mueve dinero no lleva línea** (`plata: null`): títulos y normas,
   autorizan publicidad, el recargo (su número ya es el monto), el hospedaje
   (no se cobra), «aún no saben», sin correo y pidieron su enlace.
+- **«Jugadores sin ID FIDE» cuenta solo a los jugadores** (19/12/2026): quien
+  no juega (acompañantes, parqueo, delegados, entrenadores) también se guarda
+  con `sin_fide`, y la ficha decía 49 cuando los jugadores eran 5, con el
+  dinero de los parqueos mezclado.
 
 ### Proveedores y limpieza del Metropolitano
 
