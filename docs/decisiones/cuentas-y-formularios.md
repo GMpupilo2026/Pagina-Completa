@@ -2250,6 +2250,27 @@ el mismo apuro cuando de verdad quedan pocos:
 27, el parqueo desde 30 y la lista de espera con el hospedaje lleno). Se
 rompieron a propósito el tope de 30 y el «Hay camas», y saltaron.
 
+#### El hospedaje, cerrado para los jugadores nuevos (19/12/2026)
+
+Pedido del dueño: «inscripciones nuevas de jugadores, ya no permita más
+hospedaje, si necesita que se contacte conmigo por WhatsApp para ver si lo
+puedo acomodar pero ya estamos full».
+
+- **No se usó el tope de camas** porque cierra a todos: ese mismo día se les
+  pidió a los papás de los menores que venían solos inscribir a un acompañante
+  con hospedaje. Es aparte: `metropolitano_hospedaje.jugadores_cerrado`, que
+  `metropolitano_hospedaje_ver()` le dice al formulario.
+- **Cierra solo el rol `jugador`** (también el delegado que juega y el que se
+  agrega a un grupo). El acompañante, el delegado, el entrenador y el árbitro
+  lo siguen pidiendo, y el GM, IM o WGM invitado no cambia.
+- El jugador ve `[data-hosp-cerrado]`: que puede inscribirse sin hospedaje y el
+  enlace de WhatsApp. No ve la lista de espera: se quería que escribiera.
+- **La base también lo rechaza** (`metropolitano_inscribir()`), por la página
+  que quedó abierta desde antes. Las inscripciones ya hechas no se tocan.
+- A quien el dueño sí acomode se le marca el hospedaje en su inscripción ya
+  hecha. Para volver a abrirlo, `jugadores_cerrado = false`.
+
+
 #### La inscripción en PDF (29/11/2026)
 
 Pedido del dueño: al terminar, el delegado baja un documento con todos sus
