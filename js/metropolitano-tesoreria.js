@@ -587,6 +587,34 @@
     } finally { b.disabled = false; b.textContent = antes; }
   });
 
+  /* ---------- la revisión de pagos en Excel (pedido del dueño, 20/12/2026) ----------
+     La sube administración a un bucket privado aparte; la base decide quién la
+     baja. El nombre dice de cuándo son los datos, en hora de Costa Rica:
+     «revision-de-pagos_2026-12-18_2220.xlsx». Se ofrece la más nueva. */
+  const REVISION = /^revision-de-pagos_(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})\.xlsx$/;
+  let revision = null;
+  async function cargarRevision() {
+    const { data, error } = await window.sb.storage.from("metropolitano-tesoreria").list("", { limit: 100 });
+    revision = error || !Array.isArray(data) ? null : data.filter((a) => REVISION.test(a.name)).sort((a, b) => (a.name < b.name ? 1 : -1))[0] || null;
+    $("revision").classList.toggle("hidden", !revision);
+    if (!revision) return;
+    const [, dia, h, m] = revision.name.match(REVISION);
+    const mb = Number(revision.metadata && revision.metadata.size) / 1e6;
+    $("revision-fecha").textContent = "Con los datos del " + window.HoraCR.fecha(dia) + ", " + window.HoraCR.hora(dia + "T" + h + ":" + m + ":00-06:00").replace(/\.$/, "") + ".";
+    $("bajar-revision").textContent = "⬇ Revisión de pagos" + (mb ? " (" + mb.toFixed(1).replace(".", ",") + " MB)" : "");
+  }
+  $("bajar-revision").addEventListener("click", async () => {
+    const b = $("bajar-revision"), antes = b.textContent;
+    b.disabled = true; b.textContent = "Bajando…";
+    try {
+      const { data, error } = await window.sb.storage.from("metropolitano-tesoreria").download(revision.name);
+      if (error) throw error;
+      descargar(data, "Metropolitano 2026 - revision de pagos " + revision.name.match(REVISION)[1] + ".xlsx");
+    } catch (e) {
+      window.Avisos.avisar("No se pudo bajar la revisión: " + (e.message || e), { tipo: "error" });
+    } finally { b.disabled = false; b.textContent = antes; }
+  });
+
   /* ---------- quién es de tesorería (solo administración) ---------- */
   async function cargarLista() {
     const { data, error } = await window.sb.rpc("metropolitano_tesoreria_ver");
@@ -676,6 +704,7 @@
     }
     $("app").classList.remove("hidden");
     cargarLista();
+    cargarRevision();
   }
   // Para el verificador: si es administración.
   window.MetroTesoreria = { soyAdmin: () => soyAdmin };

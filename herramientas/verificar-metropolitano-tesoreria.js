@@ -26,6 +26,8 @@
  *   - sumar días de parqueo a quien ya tiene (los que le faltan, el lleno no,
  *     con la estimación del cobro y el motivo);
  *   - el Excel y el .zip de los comprobantes (con los días de parqueo);
+ *   - la revisión de pagos en Excel: la más nueva, con la fecha de sus datos, y
+ *     sin archivo la sección no se ve;
  *   - la lista de tesorería solo la ve administración, y agregar va por correo.
  *
  * Ver «La página de tesorería» en docs/decisiones/cuentas-y-formularios.md.
@@ -116,8 +118,17 @@ const FILAS = [
       r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "a2", parqueo_dias: ["2026-12-26", "2026-12-27", "2026-12-28"], parqueo_usd: 9.78, monto_usd: 48.26, monto_crc: 22200,
         pago_estado: "por_revisar", sumado_usd: 3.26, sumado_crc: 1500, cobro_a_mano: { por: "u-tes", en: "2026-12-17T22:00:00Z", motivo: "Parqueo: se sumó el 28/12. " + parqueoPedido.p_motivo, por_nombre: "Tesorero FCA" } }) }); });
     await t.route("**/storage/v1/object/**", (r) => r.fulfill({ contentType: "image/png", body: fs.readFileSync(path.join(RAIZ, "img", "fca-logo.png")) }));
+    let bajada = null;
+    await t.route("**/storage/v1/object/list/metropolitano-tesoreria", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify([
+      { name: "revision-de-pagos_2026-12-17_0900.xlsx", metadata: { size: 1000000 } }, { name: "revision-de-pagos_2026-12-18_2220.xlsx", metadata: { size: 15558439 } }, { name: "otra-cosa.xlsx", metadata: { size: 5 } }]) }));
+    await t.route("**/storage/v1/object/metropolitano-tesoreria/**", (r) => { bajada = r.request().url(); r.fulfill({ contentType: "application/octet-stream", body: "xlsx" }); });
     await t.goto(BASE + "/metropolitano-tesoreria.html");
     await t.locator("#envios article").first().waitFor({ timeout: 10000 });
+    // La revisión de pagos en Excel: la más nueva, con la fecha de sus datos.
+    await t.locator("#revision").waitFor({ state: "visible", timeout: 10000 });
+    cierto("la revisión en Excel dice de cuándo son los datos y cuánto pesa", /18 de diciembre de 2026, 10:20\s?p\.\s?m\./.test(await t.textContent("#revision-fecha")) && /15,6 MB/.test(await t.textContent("#bajar-revision")), await t.textContent("#revision"));
+    const [rev] = await Promise.all([t.waitForEvent("download"), t.click("#bajar-revision")]);
+    cierto("y baja la más nueva, con su nombre", /revision-de-pagos_2026-12-18_2220\.xlsx/.test(bajada || "") && rev.suggestedFilename() === "Metropolitano 2026 - revision de pagos 2026-12-18.xlsx", [bajada, rev.suggestedFilename()]);
     igual("los pagos van por envío: la delegación junta y las personas solas (la anulada no se ve)", await t.locator("#envios article").count(), 3);
     const del = t.locator('#envios article[data-envio="g1"]');
     const td = await del.textContent();
