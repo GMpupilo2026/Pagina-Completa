@@ -2144,6 +2144,23 @@ const FILAS_FIDE = [
     const [ics] = await Promise.all([i1.pg.waitForEvent("download"), i1.pg.click("#hoy-ics")]);
     const textoIcs = fs.readFileSync(await ics.path(), "utf8");
     igual("«Agregar a mi calendario» baja el congresillo y las 28 rondas, en hora de Costa Rica", [(textoIcs.match(/BEGIN:VEVENT/g) || []).length, /DTSTART;TZID=America\/Costa_Rica:20261226T090000/.test(textoIcs), /DTSTART;TZID=America\/Costa_Rica:20261225T190000/.test(textoIcs)], [29, true, true]);
+    // La portada es blanca también en modo oscuro: «Bases (PDF)» se tiene que
+    // leer (4,5:1 contra el fondo real) en claro y en oscuro. En oscuro quedaba
+    // blanco sobre blanco.
+    const medirPortada = () => i1.pg.evaluate(() => {
+      const rgb = (t) => (t.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+      const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const razon = (x, y) => { const [l1, l2] = [lum(x), lum(y)].sort((m, n) => n - m); return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100; };
+      const fondo = (el) => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length === 3 || c[3] > 0) return c.slice(0, 3); } return [255, 255, 255]; };
+      return [...document.querySelectorAll(".metro-portada a, .metro-portada p")].filter((e) => e.checkVisibility() && e.textContent.trim())
+        .map((e) => ({ texto: e.textContent.trim().slice(0, 30), razon: razon(rgb(getComputedStyle(e).color), fondo(e)) }));
+    });
+    const portadaClara = await medirPortada();
+    await i1.pg.evaluate(() => document.documentElement.classList.add("dark"));
+    const portadaOscura = await medirPortada();
+    await i1.pg.evaluate(() => document.documentElement.classList.remove("dark"));
+    cierto("en la portada, «Bases (PDF)» y los demás textos se leen (4,5:1) en claro y en oscuro",
+      portadaClara.some((x) => /Bases/.test(x.texto)) && [...portadaClara, ...portadaOscura].every((x) => x.razon >= 4.5), JSON.stringify({ portadaClara, portadaOscura }));
     // Las bases se abren en la ventanita de encima (js/visor-documento.js), no
     // en otra pestaña: nadie se va de la página. Y «Atrás» la cierra.
     const pestanas = [];
