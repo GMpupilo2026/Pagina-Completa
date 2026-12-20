@@ -115,6 +115,20 @@
                 </form>
             </section>
 
+            <section id="checklist-fair-play" class="mo-panel p-4" aria-labelledby="fair-play-titulo">
+                <h2 id="fair-play-titulo">Fair Play</h2>
+                <p id="fair-play-ayuda" class="mo-persona-dato mb-2">Lo que pidieron los árbitros de Juego Limpio: equipo, espacios, personas y lo que hay que coordinar antes. Quien lo tenga listo lo marca.</p>
+                <p id="fair-play-cuenta" class="mo-persona-nombre mb-2" aria-live="polite"></p>
+                <ul id="fair-play-lista" class="mo-checklist"></ul>
+                <form id="form-fair-play" class="mo-form">
+                    <label class="mo-campo" for="fp-nombre"><span>Qué hace falta</span>
+                        <input id="fp-nombre" class="mo-caja" maxlength="80" required placeholder="Por ejemplo: bolsas para guardar celulares"></label>
+                    <label class="mo-campo" for="fp-cantidad"><span>Cuántos (opcional)</span>
+                        <input id="fp-cantidad" class="mo-caja" maxlength="40" placeholder="Por ejemplo: 2"></label>
+                    <button type="submit" class="mo-primario">Agregar a Fair Play</button>
+                </form>
+            </section>
+
             <section id="quien-ayuda" class="mo-panel p-4 hidden" aria-labelledby="quien-ayuda-titulo">
                 <h2 id="quien-ayuda-titulo">Quién ayuda con los materiales</h2>
                 <p class="mo-persona-dato mb-2">Un usuario para quien lleva el control de la lista sin ser del equipo organizador: ve esta página, marca lo que está listo y anota cuántos hay de cada material. No ve la organización, el albergue ni la tesorería, y no puede agregar ni quitar materiales. No necesita correo: entra con su usuario y la contraseña que le des.</p>

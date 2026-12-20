@@ -39,6 +39,7 @@ const ADMIN = "00000000-0000-4000-8000-00000000000b";
 const AJENO = "00000000-0000-4000-8000-00000000000c";
 const AYUDA = "00000000-0000-4000-8000-00000000000d";
 const MIGRACION_LIMPIEZA = fs.readdirSync(path.join(__dirname, "..", "supabase/migraciones")).find((f) => /_metropolitano_lista_limpieza\.sql$/.test(f));
+const MIGRACION_FAIR_PLAY = fs.readdirSync(path.join(__dirname, "..", "supabase/migraciones")).find((f) => /_metropolitano_lista_fair_play\.sql$/.test(f));
 const MIGRACION_INSTANTE = fs.readdirSync(path.join(__dirname, "..", "supabase/migraciones")).find((f) => /_metropolitano_materiales_al_instante\.sql$/.test(f));
 const MIGRACION_AYUDANTES = fs.readdirSync(path.join(__dirname, "..", "supabase/migraciones")).find((f) => /_metropolitano_materiales_ayudantes\.sql$/.test(f));
 const XSS = "Banderas <img src=x onerror=\"window.__inyectado=1\">";
@@ -139,6 +140,15 @@ function laLimpiezaYLasNotas() {
     "la escribe quien ayuda (equipo o ayudante), por una función que toca solo «nota»");
 }
 
+function elFairPlay() {
+  console.log("\n=== La lista de Fair Play, en la base ===");
+  const sql = MIGRACION_FAIR_PLAY ? fs.readFileSync(path.join(RAIZ, "supabase/migraciones", MIGRACION_FAIR_PLAY), "utf8") : "";
+  ok(/check \(lista in \('equipo', 'limpieza', 'fair_play'\)\)/.test(sql) && !/create table|create policy|drop policy|^grant /m.test(sql), "es un valor más de «lista»: misma tabla y mismas políticas", MIGRACION_FAIR_PLAY);
+  const filas = sql.split("\n").filter((r) => /^\s+\('.*'fair_play', '/.test(r));
+  ok(filas.length === 13 && filas.every((r) => r.match(/^\s+\('([^']*)'/)[1].length <= 80 && r.match(/'fair_play', '([^']*)'/)[1].length <= 300), "las trece cosas que pidieron los árbitros, cada una con su observación y dentro de los topes", filas.length);
+  ok(["Detectores de metales Garrett', '4'", "Radios de mano', '4'", "Tablets', '2'"].every((n) => filas.some((r) => r.includes(n))), "con sus cantidades: 4 detectores, 4 radios, 2 tablets");
+}
+
 function alInstante() {
   console.log("\n=== Al instante, en la base ===");
   const sql = MIGRACION_INSTANTE ? fs.readFileSync(path.join(RAIZ, "supabase/migraciones", MIGRACION_INSTANTE), "utf8") : "";
@@ -180,7 +190,8 @@ function cliente(yo) {
   const ayudantes = [{ persona_id: "${AYUDA}", nombre: "Ana Mora", usuario: "ana.mora", agregado_en: new Date().toISOString(), entro: true }];
   const ayuda = (id) => enEquipo(id) || ayudantes.some((a) => a.persona_id === id);
   const checklist = [{ id: 1, nombre: "Impresora", cantidad: null, listo: false, orden: 10, lista: "equipo", nota: null }, { id: 2, nombre: "Tabletas", cantidad: "4", listo: true, orden: 20, lista: "equipo", nota: "Las trae Jean" },
-    { id: 3, nombre: "Escobas", cantidad: null, listo: false, orden: 10, lista: "limpieza", nota: null }];
+    { id: 3, nombre: "Escobas", cantidad: null, listo: false, orden: 10, lista: "limpieza", nota: null },
+    { id: 4, nombre: "Radios de mano", cantidad: "4", listo: false, orden: 10, lista: "fair_play", nota: "Con sus cargadores y audífonos." }];
   window.__invocar = [];
   const admin = (id) => id === "${ADMIN}";
   const enEquipo = (id) => admin(id) || id in equipo;
@@ -426,6 +437,9 @@ async function losAyudantesEnLaPagina(browser) {
   ok(await vis(page, "#checklist-limpieza") && (await page.textContent("#limpieza-cuenta")).trim() === "0 de 1 lista" && /Escobas/.test(await page.textContent("#limpieza-lista")) && !/Escobas/.test(await page.textContent("#checklist-lista")),
     "la limpieza va aparte, más abajo: «Escobas» está en la suya y no en la del equipo", await page.textContent("#limpieza-cuenta"));
   ok(!(await vis(page, "#form-limpieza")) && /deja en «Observación»/.test(await page.textContent("#limpieza-ayuda")), "quien ayuda no agrega a la limpieza, y se le dice qué puede hacer");
+  ok(await vis(page, "#checklist-fair-play") && (await page.textContent("#fair-play-cuenta")).trim() === "0 de 1 lista" && /Radios de mano · 4/.test(await page.textContent("#fair-play-lista")) && /cargadores/.test(await page.textContent("#fair-play-lista .mo-nota")) && !/Radios/.test(await page.textContent("#checklist-lista") + await page.textContent("#limpieza-lista")),
+    "Fair Play va aparte, con su cuenta, su cantidad y su observación", await page.textContent("#fair-play-cuenta"));
+  ok(!(await vis(page, "#form-fair-play")) && /deja en «Observación»/.test(await page.textContent("#fair-play-ayuda")), "quien ayuda tampoco agrega a Fair Play");
   ok((await page.textContent("#checklist-lista .mo-nota")).includes("Observación: Las trae Jean"), "la observación se ve debajo de su cosa, dicha como observación al lector");
   await page.click('button[aria-label="Escribir una observación para Escobas"]');
   await page.waitForTimeout(150);
@@ -467,6 +481,12 @@ async function losAyudantesEnLaPagina(browser) {
   const insl = (await x.page.evaluate("window.__llamadas")).find((l) => l.tabla === "metropolitano_equipo_checklist" && l.op === "insert");
   ok(insl && insl.fila.lista === "limpieza" && insl.fila.orden === 20 && /Bolsas de basura · 2 paquetes/.test(await x.page.textContent("#limpieza-lista")) && !/Bolsas/.test(await x.page.textContent("#checklist-lista")),
     "el equipo agrega a la limpieza: va con lista «limpieza», al final de la suya, y no sale en la del equipo", JSON.stringify(insl && insl.fila));
+  await x.page.fill("#fp-nombre", "Bolsas para celulares");
+  await x.page.click('#form-fair-play button[type="submit"]');
+  await x.page.waitForTimeout(250);
+  const insf = (await x.page.evaluate("window.__llamadas")).filter((l) => l.tabla === "metropolitano_equipo_checklist" && l.op === "insert").pop();
+  ok(insf && insf.fila.lista === "fair_play" && insf.fila.orden === 20 && /Bolsas para celulares/.test(await x.page.textContent("#fair-play-lista")) && !/celulares/.test(await x.page.textContent("#limpieza-lista")),
+    "y a Fair Play: va con lista «fair_play» y sale solo en la suya", JSON.stringify(insf && insf.fila));
   await x.ctx.close();
 
   x = await abrirEquipo(browser, ADMIN);
@@ -517,7 +537,7 @@ async function seVeEnTodas(browser) {
   const lugar = await page.evaluate(() => {
     const li = document.getElementById("chk-2").closest("li"), r = (e) => e.getBoundingClientRect();
     return { hueco: r(li.querySelector("button")).left - r(li.querySelector("label").lastElementChild).right,
-      borde: Math.min(...["checklist-equipo", "checklist-limpieza"].map((id) => r(document.querySelector("#" + id + " h2")).left - r(document.getElementById(id)).left)) };
+      borde: Math.min(...["checklist-equipo", "checklist-limpieza", "checklist-fair-play"].map((id) => r(document.querySelector("#" + id + " h2")).left - r(document.getElementById(id)).left)) };
   });
   ok(lugar.hueco >= 0 && lugar.hueco <= 24, "«Observación» va al lado del nombre, no en la otra orilla", lugar.hueco + " px");
   ok(lugar.borde >= 12, "y el contenido no va pegado al borde de la tarjeta", lugar.borde + " px");
@@ -614,6 +634,7 @@ async function laVista(browser) {
   laBase();
   losAyudantes();
   laLimpiezaYLasNotas();
+  elFairPlay();
   alInstante();
   laCuenta();
   if (process.argv.includes("--sin-navegador")) { console.log(fallos ? "\n✗ " + fallos + " fallo(s)" : "\n✓ todo bien (sin navegador)"); process.exit(fallos ? 1 : 0); }

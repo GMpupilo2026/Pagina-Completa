@@ -4771,6 +4771,23 @@ para comunicar detalles». Migración `*_metropolitano_lista_limpieza.sql`.
   de su cosa, como texto, para todos.
 - Lo revisa `verificar-metropolitano-materiales.js`.
 
+#### La lista de Fair Play
+
+El 19/12/2026 el dueño pasó la solicitud de los dos árbitros de Juego Limpio
+(detectores, radios, una sala de revisiones, tablets, guantes, una persona
+voluntaria, una reunión…) y pidió sumarla a los materiales «con su espacio para
+Fair Play». Migración `*_metropolitano_lista_fair_play.sql`.
+
+- **Es un valor más de `lista`** (`fair_play`), como la limpieza: solo cambió
+  el CHECK, y en la página una entrada más en `LISTAS` con su sección.
+- Va todo lo que pidieron, también lo que no es un material (la reunión, el
+  contacto del edificio, el registro de entrenadores): así ellos y el equipo
+  ven en un solo lugar qué falta. El detalle de cada cosa va en su observación.
+- Las 2 tablets de Fair Play son aparte de las «Tabletas» que lleva el equipo:
+  no se suman ni se descuentan entre sí.
+- La página de solo mirar no la muestra, igual que a las otras dos listas.
+- Lo revisa `verificar-metropolitano-materiales.js`.
+
 #### Las listas, al instante
 
 El 18/12/2026 el dueño pidió que «lo que se apunte en una se vea en todas», y
