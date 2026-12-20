@@ -2695,9 +2695,12 @@ con capturas, cómo se suben las planillas y los avisos que le pueden llegar al
   conservan.
 - **El archivo es público**: no lleva quién cuida qué sector ni quiénes son
   los responsables de Juego Limpio («se confirman en esta reunión»).
-- **Una lámina corrige a la Mesa:** el paso «Los relojes» dice «90 minutos» en
-  todo torneo clásico (el ritmo del Centroamericano), y eso solo vale para el
-  A. La lámina lo advierte: B, 60; U14, 30.
+- **El ritmo de los relojes en la Mesa:** el paso «Los relojes» decía «90
+  minutos» en todo torneo clásico (el ritmo del Centroamericano). Desde el
+  20/12 lo toma de `js/metropolitano-reglas.js` por el número de chess-results
+  del torneo (A 90 + 30, B 60 + 30, U14 30 + 30), y es también el ritmo por
+  defecto de «Consultar»; en otro evento de Ajedrez Integral pide el de sus
+  bases sin dar un número. Lo prueba `verificar-centroamericano-mesas-pagina.js`.
 - Vestimenta, hora de llegada y el «20 minutos antes» vienen de la reunión del
   Centroamericano; las bases del Metropolitano no los dicen.
 

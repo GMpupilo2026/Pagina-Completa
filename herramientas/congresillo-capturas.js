@@ -30,7 +30,7 @@ function doble(blitz) {
     const d = dobleArbitro();
     if (!d.includes(TORNEO)) throw new Error("El doble del árbitro cambió: no se encontró el torneo.");
     return Object.entries(NOMBRES).reduce((t, [de, a]) => t.split(de).join(a), d).replace(TORNEO, 'marca: "ajedrez-integral", ritmo: "' + (blitz ? "blitz" : "clasico") + '", torneo: "Metropolitano ' + (blitz ? "Blitz" : "A") +
-        '", categoria: "' + (blitz ? "Blitz" : "A") + '", rama: "Absoluto"');
+        '", categoria: "' + (blitz ? "Blitz" : "A") + '", rama: "Absoluto"').split('tnr: "1529737"').join('tnr: "' + (blitz ? 1559867 : 1559854) + '"');
 }
 
 (async () => {

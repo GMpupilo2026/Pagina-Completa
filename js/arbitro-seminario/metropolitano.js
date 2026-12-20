@@ -116,7 +116,7 @@
             parrafos: ["Toca «Vista» y elige «Tres toques»: el resultado se marca con tres botones grandes.", "El aparato lo recuerda: se hace una sola vez. Las láminas que siguen usan esa vista."] },
           { titulo: "Paso 1: los relojes", icono: "⏱️",
             imagen: captura("relojes", "Revisión previa, paso 1 de 2, «Los relojes», con el botón «Sí, revisé los relojes de mis mesas»."),
-            parrafos: ["Revisa tus relojes uno por uno y toca «Sí, revisé los relojes de mis mesas».", "OJO: ahí dice 90 minutos, y eso es solo para el A. En el B son 60 y en el U14 son 30."] },
+            parrafos: ["Revisa tus relojes uno por uno y toca «Sí, revisé los relojes de mis mesas».", "Ahí dice el ritmo de TU torneo: A, 90 minutos; B, 60; U14, 30. Todos con 30 segundos por jugada."] },
           { titulo: "Paso 2: los tableros", icono: "♟️",
             imagen: captura("tableros", "Revisión previa, paso 2 de 2, «Los tableros», con el botón «Sí, revisé los tableros de mis mesas»."),
             parrafos: ["Casilla blanca a la derecha, 32 piezas, dama en su color, reyes enfrentados.", "Sin los dos pasos no se puede guardar ningún resultado de la ronda."] },
