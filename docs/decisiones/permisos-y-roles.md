@@ -2536,9 +2536,14 @@ y Mesa del árbitro.
   y «Cómo conseguir la licencia», que lleva a la ficha de su tema en la
   vitrina. Una tarjeta cerrada no lleva `href`, se alcanza con Tab y lleva
   `aria-disabled`.
-- **`mis-arbitros.html`**: en cada árbitro, el desplegable «Fichas a la vista,
-  sin abrir» con todas las herramientas de la vitrina y su propio botón de
-  guardar.
+- **Desde el 20/12/2026, las de arbitraje las ve todo árbitro** (lo pidió el
+  dueño: «que salgan las herramientas de arbitraje pero con candado si no
+  tienen la licencia»). `HerramientasArbitraje.siempreALaVista()` dice cuáles:
+  las del tema «arbitraje». `a_la_vista` queda para las demás (JDE, JDN,
+  universidades, clubes).
+- **`mis-arbitros.html`**: en cada árbitro, el desplegable «Otras fichas a la
+  vista, sin abrir», con las herramientas que no son de arbitraje y su propio
+  botón de guardar.
 - Comprobado impersonando roles en SQL (16/11, dentro de una transacción que
   se deshizo): administración las fija; el árbitro lee su lista, no abre la
   herramienta, no puede fijarse la lista ni escribir la tabla directo; otro
@@ -2848,6 +2853,28 @@ el teclado, el `.pptx` del curso de verdad, que `acceso-vigente.js` no lo saque)
 el que no tiene acceso, «Mis seminarios» en `arbitro.html` y la pantalla de
 administración. Rompiendo a propósito la política del bucket, el regreso de
 `acceso-vigente.js` o el `textContent` del título, salta.
+
+## El regreso al panel de arbitraje
+
+El dueño lo pidió el 20/12/2026 con la cuenta de un árbitro: al entrar a
+«Árbitros de Costa Rica» o al «Aula de Arbitraje» no había cómo devolverse. En
+la primera, la miga ya llevaba al panel, pero no se notaba; el Aula es una
+página pública con candado y no tiene migas: su «Academia» mandaba a otra parte.
+
+`js/volver-arbitraje.js` pone debajo del encabezado «← Volver al panel de
+arbitraje». Lo piden `js/acceso-vigente.js` (páginas de la Academia),
+`js/candado-herramienta.js` (las públicas con candado, con licencia o sin
+ella) y la vitrina, adonde lleva «Cómo conseguir la licencia».
+
+- **La cuenta de árbitro lo ve siempre**; queda en `localStorage` con el id de
+  la cuenta, para que en un aparato compartido no le salga a otra persona.
+- **Quien instruye, solo si entró por el panel** en esa pestaña
+  (`sessionStorage`), hasta que pasa por `clases.html`.
+- No sale en un enlace público (`liberar()`), dentro de un marco, al imprimir,
+  en la clase ni en un examen, ni en las páginas de los celulares del
+  Metropolitano.
+
+Lo prueba `verificar-arbitros-cuentas.js`.
 
 ## El panel de arbitraje
 

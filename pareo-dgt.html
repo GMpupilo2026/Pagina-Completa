@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="img/favicon.svg">
     <title>Pareo para DGT — Ajedrez Integral</title>
-    <meta name="description" content="Herramienta con licencia: el pareo de cada ronda de chess-results, listo para importar en DGT LiveChess, y las rondas de la transmisión en Lichess.">
+    <meta name="description" content="Herramienta con licencia: transmite un torneo directo desde los tableros DGT a Lichess, sin LiveChess, con el pareo de chess-results.">
     <meta name="robots" content="noindex">
     <link rel="stylesheet" href="css/tailwind.css">
     <link rel="stylesheet" href="css/styles.css">
@@ -34,7 +34,13 @@
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <div>
                 <h1 class="font-serif text-3xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">📡</span> Pareo para DGT</h1>
-                <p class="text-brand-500 dark:text-brand-300">Se sube la ronda a chess-results como siempre. Esta página la ve salir y arma sola el archivo para importar en DGT LiveChess. Si conectas Lichess, también crea el torneo y la ronda en la transmisión, con los nombres del pareo.</p>
+                <p class="text-brand-600 dark:text-brand-300">Subes la ronda a chess-results como siempre. Esta página la ve salir, crea la ronda en Lichess con los nombres del pareo y sube las jugadas de cada tablero.</p>
+                <div id="sin-livechess" class="mt-4 rounded-2xl border-2 border-accent-500 bg-white dark:bg-brand-900 p-5">
+                    <h2 class="font-semibold text-lg text-brand-800 dark:text-white"><span aria-hidden="true">✅</span> Ya no necesitas LiveChess</h2>
+                    <p class="mt-1 text-brand-700 dark:text-brand-200">Los tableros DGT se conectan directo a esta página y todo queda automático: los configuras una vez, y en cada ronda los jugadores, las jugadas, los relojes y los resultados van solos a Lichess. Agrega tus torneos (paso 1), conecta Lichess (paso 3) y conecta los tableros (paso 5).</p>
+                    <a href="#t-directo" class="inline-block mt-3 bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Ir a conectar los tableros</a>
+                    <p class="mt-3 text-sm text-brand-600 dark:text-brand-300">Si prefieres seguir con LiveChess, también puedes: cada ronda deja su archivo listo para importar (paso 2).</p>
+                </div>
             </div>
 
             <section aria-labelledby="t-torneos" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
@@ -64,7 +70,7 @@
             </section>
 
             <section aria-labelledby="t-archivos" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
-                <h2 id="t-archivos" class="font-semibold text-lg text-brand-800 dark:text-white mb-1">2. Dónde quedan los archivos</h2>
+                <h2 id="t-archivos" class="font-semibold text-lg text-brand-800 dark:text-white mb-1">2. Dónde quedan los archivos (solo si usas LiveChess)</h2>
                 <p id="carpeta-texto" class="text-sm text-brand-600 dark:text-brand-300 mb-3">Sin carpeta elegida, cada archivo se baja a Descargas.</p>
                 <div class="flex flex-wrap items-center gap-3">
                     <button id="btn-carpeta" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">📁</span> Elegir la carpeta</button>
@@ -136,7 +142,7 @@
                         <button id="btn-borrar-marcados" type="button" disabled class="mt-3 bg-red-700 hover:bg-red-800 text-white font-semibold px-4 py-2 rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2">Borrar los marcados</button>
                     </fieldset>
                 </details>
-                <p class="text-xs text-brand-600 dark:text-brand-300 mt-2">Las jugadas las sube a Lichess el programa <a href="https://github.com/lichess-org/broadcaster" target="_blank" rel="noopener" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Lichess Broadcaster</a>, que lee la carpeta donde LiveChess guarda cada ronda: ahí se elige la ronda que crea esta página.</p>
+                <p class="text-xs text-brand-600 dark:text-brand-300 mt-2">Con los tableros conectados a esta página (paso 5), las jugadas se suben solas. Si usas LiveChess, las sube a Lichess el programa <a href="https://github.com/lichess-org/broadcaster" target="_blank" rel="noopener" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Lichess Broadcaster</a>, que lee la carpeta donde LiveChess guarda cada ronda: ahí se elige la ronda que crea esta página.</p>
             </section>
 
             <section aria-labelledby="t-vigilar" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
@@ -150,7 +156,7 @@
             </section>
 
             <section aria-labelledby="t-directo" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 lg:mx-[calc(50%_-_min(36rem,50vw_-_2rem))]">
-                <h2 id="t-directo" class="font-semibold text-lg text-brand-800 dark:text-white mb-1">5. Transmitir sin LiveChess: la mesa del árbitro</h2>
+                <h2 id="t-directo" class="scroll-mt-28 font-semibold text-lg text-brand-800 dark:text-white mb-1">5. Transmitir sin LiveChess: la mesa del árbitro</h2>
                 <p class="text-sm text-brand-600 dark:text-brand-300 mb-2">Los tableros DGT se conectan directo a esta página, por USB o en cadena: lee las jugadas y el reloj de cada tablero y las sube a la ronda de Lichess, sin LiveChess ni Lichess Broadcaster. Se configura una vez —cada tablero con su categoría y su mesa— y el resto va solo: cuando sale una ronda en chess-results, cada tablero toma a los jugadores de su mesa y la transmite. Hace falta Chrome o Edge en la computadora.</p>
                 <details class="mb-3 text-sm text-brand-700 dark:text-brand-200">
                     <summary class="cursor-pointer font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Cómo se usa</summary>

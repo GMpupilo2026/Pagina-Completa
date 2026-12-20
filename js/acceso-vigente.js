@@ -598,7 +598,30 @@
     return (location.pathname.split("/").pop() || "index.html").replace(/(\.html)?$/, ".html");
   }
 
-  async function alPanelDelArbitro() {
+  /* El «← Volver al panel de arbitraje» (js/volver-arbitraje.js), que se baja
+     solo para quien viene de ese panel (o es de una cuenta de árbitro, con
+     `siempre`). Pasar por el panel de la Academia lo olvida. */
+  async function regresoAlArbitraje(uid, siempre) {
+    const CLAVE = "panel_arbitraje_v1";
+    try {
+      if (enPanel()) { sessionStorage.removeItem(CLAVE); return; }
+      if (!siempre && sessionStorage.getItem(CLAVE) !== uid && localStorage.getItem(CLAVE) !== uid) return;
+    } catch (e) { if (!siempre) return; }
+    const aqui = paginaActual();
+    if (FUERA_DE_LA_ACADEMIA.has(aqui) && aqui !== "seminario.html") return;
+    const base = panelHref().replace(/(clases|arbitro)\.html$/, "");
+    if (!window.VolverArbitraje) {
+      await new Promise((ok) => {
+        const s = document.createElement("script");
+        s.src = base + "js/volver-arbitraje.js";
+        s.onload = s.onerror = ok;
+        document.head.appendChild(s);
+      });
+    }
+    if (window.VolverArbitraje) window.VolverArbitraje.mostrar(base);
+  }
+
+  async function alPanelDelArbitro(uid) {
     const base = panelHref().replace(/clases\.html$/, "");
     // Su «Academia» del encabezado y de las migas es su panel.
     document.querySelectorAll('a[href$="clases.html"]').forEach((a) => {
@@ -617,12 +640,13 @@
         migaPanel.textContent = "Panel de arbitraje";
       }
     }
+    if (aqui === "seminario.html") await regresoAlArbitraje(uid, true);
     if (aqui === "arbitro.html" || FUERA_DE_LA_ACADEMIA.has(aqui)) return;
     const H = await cargarLista(base);
     const deHerramientas = new Set(((H && H.LISTA) || [])
       .map((h) => String(h.href || "").split(/[?#]/)[0].split("/").pop())
       .filter(Boolean));
-    if (deHerramientas.has(aqui)) return;
+    if (deHerramientas.has(aqui)) { await regresoAlArbitraje(uid, true); return; }
     location.replace(base + "arbitro.html");
   }
 
@@ -651,9 +675,10 @@
     // La cuenta de árbitro no es de la Academia: en una página de sus
     // herramientas se queda; en cualquier otra, va a su panel.
     if (a.motivo === "arbitro") {
-      await alPanelDelArbitro();
+      await alPanelDelArbitro(uid);
       return;
     }
+    regresoAlArbitraje(uid, false);
 
     // Una página con su propio acceso: ni aviso ni tapa.
     if (FUERA_DE_LA_ACADEMIA.has(paginaActual())) return;

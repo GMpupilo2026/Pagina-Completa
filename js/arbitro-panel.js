@@ -13,8 +13,9 @@
    - Seminarios: los seminarios de arbitraje donde la cuenta tiene acceso;
      administración ve todos, con el enlace para administrarlos.
    - Herramientas: las que abre `mis_herramientas()` (las licencias que siguen
-     valiendo, ver «Las cuentas de árbitro»), y debajo las fichas «a la vista»
-     cerradas (`arbitros_cuentas.a_la_vista`; una tarjeta cerrada no lleva
+     valiendo, ver «Las cuentas de árbitro»), y debajo, con candado,
+     las de arbitraje que no abre y las demás que su organizador puso a la
+     vista (`arbitros_cuentas.a_la_vista`; una tarjeta cerrada no lleva
      `href`, pero se alcanza con Tab y dice que le falta la licencia).
    - Sala en vivo: la sala de seminario (js/arbitro-seminario.js, que decide
      sola si mostrarse).
@@ -228,6 +229,8 @@
             if (mias.error) throw mias.error;
             const p = perfil.data || {};
             const esArbitro = p.role === "arbitro";
+            // Para que las herramientas tengan el regreso a este panel.
+            VolverArbitraje.anotar(uid, esArbitro);
             const soyAdmin = !!p.is_admin;
             const instruye = !esArbitro && !puede.error && Array.isArray(puede.data) && puede.data.length > 0;
             const nombre = p.full_name ? p.full_name.split(" ")[0] : "";
@@ -242,9 +245,9 @@
             const ul = $("lista");
             ul.textContent = "";
             lista.forEach((h) => ul.appendChild(tarjeta(h)));
-            // Las fichas a la vista que todavía no abre (si ya la abre, sale arriba).
+            // Las que todavía no abre, con candado: todas las de arbitraje y, de las demás, las que su organizador puso a la vista.
             const vista = (cuenta && !cuenta.error && cuenta.data && cuenta.data.a_la_vista) || [];
-            const cerradas = H.conLicenciaPropia().filter((h) => vista.includes(h.id) && !H.abre(mias.data, h));
+            const cerradas = H.conLicenciaPropia().filter((h) => (H.siempreALaVista(h) || vista.includes(h.id)) && !H.abre(mias.data, h));
             const ulc = $("cerradas");
             ulc.textContent = "";
             cerradas.forEach((h) => ulc.appendChild(tarjetaCerrada(h)));

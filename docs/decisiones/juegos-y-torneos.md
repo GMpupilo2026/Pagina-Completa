@@ -21506,6 +21506,11 @@ tablero virtual en una punta y la sección 5 en la otra.
 
 ### Transmitir sin LiveChess
 
+Desde el 20/12/2026 es **el camino principal**: la página, la vitrina y la
+tarjeta de administración dicen primero que ya no se necesita LiveChess y que
+todo queda automático; el archivo para importar en LiveChess queda como
+alternativa (el paso 2).
+
 Una vez que el tablero virtual habló con LiveChess, quedó claro de qué lado
 está cada uno, y el dueño pidió el paso siguiente: «que todos los tableros
 electrónicos reales, físicos, que conectemos, se conecten directamente a

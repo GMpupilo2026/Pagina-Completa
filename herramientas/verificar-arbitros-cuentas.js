@@ -42,6 +42,10 @@ function igual(nombre, hallado, esperado) {
   else console.log("  ✓ " + nombre);
 }
 
+const ventanaH = {};
+new Function("window", leer("js/herramientas-arbitraje.js"))(ventanaH);
+const DE_ARBITRAJE = ventanaH.HerramientasArbitraje.conLicenciaPropia().filter((h) => h.tema === "arbitraje").map((h) => h.id);
+
 // ---------------------------------------------------------------- las promesas
 console.log("\nLa base (migración cuentas_arbitro)");
 const mig = fs.readdirSync(path.join(RAIZ, "supabase", "migraciones")).filter((f) => /_cuentas_arbitro\.sql$/.test(f));
@@ -155,7 +159,7 @@ const visible = (page, sel) => page.evaluate((s) => { const e = document.querySe
     arbitros_puedo_dar: ["pareo", "notara"],
     arbitros_mis: [{ arbitro_id: "11111111-aaaa", nombre: '<img src=x onerror="window.__xss=1">Luis', usuario: "luis.mora@alumno.ajedrez-integral.com",
       organizador_id: "yo", organizador: "Org", creada_en: "2026-11-08T10:00:00Z", ultima_entrada: null, herramientas: ["pareo"], pausadas: [] }],
-  }, tablas: { arbitros_cuentas: [{ arbitro_id: "11111111-aaaa", a_la_vista: ["mesa-arbitro"] }] } };
+  }, tablas: { arbitros_cuentas: [{ arbitro_id: "11111111-aaaa", a_la_vista: ["mesa-arbitro", "acta-jde"] }] } };
 
   console.log("\nmis-arbitros.html, un organizador con Pareo y Notara");
   {
@@ -187,15 +191,15 @@ const visible = (page, sel) => page.evaluate((s) => { const e = document.querySe
     igual("«Fichas a la vista» empieza cerrado y dice cuántas tiene",
       [await vista.evaluate((d) => d.open), (await vista.locator("summary").textContent()).includes("(1)")], [false, true]);
     await vista.locator("summary").click();
-    igual("ofrece también las que el organizador no tiene, con las suyas marcadas",
+    igual("ofrece también las que el organizador no tiene, con las suyas marcadas, y no las de arbitraje (esas las ve siempre)",
       await vista.evaluate((d) => { const cs = [...d.querySelectorAll("input[type=checkbox]")];
-        return [cs.some((c) => c.value === "normas-titulo"), cs.filter((c) => c.checked).map((c) => c.value)]; }), [true, ["mesa-arbitro"]]);
-    await vista.locator('input[value="pareo-dgt"]').check();
+        return [cs.some((c) => c.value === "universidades"), cs.some((c) => c.value === "normas-titulo"), cs.filter((c) => c.checked).map((c) => c.value)]; }), [true, false, ["acta-jde"]]);
+    await vista.locator('input[value="universidades"]').check();
     await vista.locator("button:has-text('Guardar las fichas a la vista')").click();
     await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "arbitro_fichas_a_la_vista_fijar"));
     igual("Guardar manda la lista entera de fichas a la vista",
       await page.evaluate(() => window.__rpc.find((r) => r[0] === "arbitro_fichas_a_la_vista_fijar")[1].p_herramientas.slice().sort()),
-      ["mesa-arbitro", "pareo-dgt"]);
+      ["acta-jde", "universidades"]);
     const btn = page.locator("#lista li button:has-text('Cambiar su contraseña')");
     igual("«Cambiar su contraseña» dice si está abierto", await btn.getAttribute("aria-expanded"), "false");
     await btn.click();
@@ -242,17 +246,17 @@ const visible = (page, sel) => page.evaluate((s) => { const e = document.querySe
     await ctx.close();
   }
   {
-    const { ctx, page, errores } = await abrir(browser, "arbitro.html", ARB(["pareo"], ["pareo", "notara", "mesa-arbitro"]));
+    const { ctx, page, errores } = await abrir(browser, "arbitro.html", ARB(["pareo"], ["pareo", "notara", "acta-jde"]));
     await page.waitForFunction(() => !document.getElementById("app").hidden, null, { timeout: 15000 });
-    igual("las fichas a la vista que no abre salen cerradas, y la que abre no se repite",
-      await page.$$eval("#cerradas [data-herramienta]", (cs) => cs.map((c) => c.dataset.herramienta).sort()), ["mesa-arbitro", "notara"]);
+    igual("salen cerradas todas las de arbitraje que no abre y la que su organizador puso a la vista; la que abre no se repite",
+      await page.$$eval("#cerradas [data-herramienta]", (cs) => cs.map((c) => c.dataset.herramienta).sort()), DE_ARBITRAJE.filter((id) => id !== "pareo").concat("acta-jde").sort());
     igual("la sección de las cerradas se ve", await visible(page, "#cerradas-caja"), true);
     igual("una ficha cerrada no lleva enlace a la herramienta, se alcanza con Tab y dice que falta la licencia",
       await page.$$eval("#cerradas > li", (lis) => lis.map((li) => {
         const c = li.querySelector("[data-herramienta]");
         return [c.tagName, c.hasAttribute("href"), c.tabIndex, c.getAttribute("aria-disabled"), c.textContent.includes("Sin licencia todavía"),
           [...li.querySelectorAll("a")].every((a) => a.getAttribute("href").startsWith("herramientas-arbitraje.html#"))];
-      })), [["DIV", false, 0, "true", true, true], ["DIV", false, 0, "true", true, true]]);
+      }).filter((x) => JSON.stringify(x) !== JSON.stringify(["DIV", false, 0, "true", true, true]))), []);
     igual("arriba sigue solo la que abre", await page.$$eval("#lista > li > a:first-child", (as) => as.map((a) => a.getAttribute("href"))), ["pareo.html"]);
     igual("sin errores en la consola", errores, []);
     await ctx.close();
@@ -260,7 +264,14 @@ const visible = (page, sel) => page.evaluate((s) => { const e = document.querySe
   {
     const { ctx, page } = await abrir(browser, "arbitro.html", ARB(["pareo"]));
     await page.waitForFunction(() => !document.getElementById("app").hidden, null, { timeout: 15000 });
-    igual("sin fichas a la vista, la sección no se ve", await visible(page, "#cerradas-caja"), false);
+    igual("sin fichas puestas por su organizador, ve igual las de arbitraje con candado, y ninguna otra",
+      await page.$$eval("#cerradas [data-herramienta]", (cs) => cs.map((c) => c.dataset.herramienta).sort()), DE_ARBITRAJE.filter((id) => id !== "pareo").sort());
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await abrir(browser, "arbitro.html", ARB(["todas"]));
+    await page.waitForFunction(() => !document.getElementById("app").hidden, null, { timeout: 15000 });
+    igual("con todas las licencias, la sección de las cerradas no se ve", await visible(page, "#cerradas-caja"), false);
     await ctx.close();
   }
   {
@@ -282,6 +293,42 @@ const visible = (page, sel) => page.evaluate((s) => { const e = document.querySe
       await page.waitForURL("**/arbitro.html", { timeout: 15000 }).catch(() => {});
       igual(ruta + ": no es de sus herramientas, va a su panel", new URL(page.url()).pathname, "/arbitro.html");
     }
+    await ctx.close();
+  }
+
+  console.log("\nEl regreso al panel de arbitraje (js/volver-arbitraje.js)");
+  // Las páginas públicas ponen el regreso desde el candado de verdad: verificar-todo.js carga uno de prueba ya abierto
+  // (lib/candado-de-prueba.js), que lo saltaría.
+  process.env.CANDADO_DE_VERDAD = "1";
+  const regreso = (page) => page.waitForSelector("#volver-arbitraje a", { timeout: 8000 }).then((a) => a.getAttribute("href"), () => null);
+  const ORGANIZA = { perfil: { full_name: "Ana Rojas", role: "profesor", is_admin: false }, rpc: { mis_herramientas: ["pareo"], tengo_herramienta: true, arbitros_puedo_dar: ["pareo"], mi_acceso: { vigente: true, motivo: "equipo" } }, tablas: {} };
+  {
+    // La cuenta de árbitro, directo a una herramienta de la Academia.
+    const { ctx, page } = await abrir(browser, "arbitros-cr.html", ARB(["arbitros-cr"]));
+    igual("árbitro en arbitros-cr.html: tiene el regreso", await regreso(page), "arbitro.html");
+    await ctx.close();
+  }
+  for (const [quien, datos] of [["árbitro", ARB(["aula-arbitraje"])], ["organizador", ORGANIZA]]) {
+    // Desde el panel, a las públicas con candado y a la vitrina.
+    const { ctx, page } = await abrir(browser, "arbitro.html", datos);
+    await page.waitForFunction(() => !document.getElementById("app").hidden, null, { timeout: 15000 });
+    for (const ruta of ["aula-arbitraje.html", "pareo.html", "camara-tablero.html", "herramientas-arbitraje.html", "desempates.html"]) {
+      await page.goto(BASE + "/" + ruta, { waitUntil: "domcontentloaded" });
+      igual(quien + ", del panel a " + ruta + ": tiene el regreso", await regreso(page), "arbitro.html");
+    }
+    await page.click("#volver-arbitraje a");
+    await page.waitForURL(/arbitro\.html/, { timeout: 10000 }).catch(() => {});
+    igual(quien + ": y lo devuelve a su panel", new URL(page.url()).pathname, "/arbitro.html");
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await abrir(browser, "aula-arbitraje.html", ORGANIZA);
+    await page.waitForFunction(() => window.CandadoHerramienta && window.CandadoHerramienta.estado !== "revisando", null, { timeout: 15000 });
+    igual("quien no viene del panel no lo ve", await page.locator("#volver-arbitraje").count(), 0);
+    await page.evaluate(() => localStorage.setItem("panel_arbitraje_v1", "otra-cuenta"));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.CandadoHerramienta && window.CandadoHerramienta.estado !== "revisando", null, { timeout: 15000 });
+    igual("ni quien usa un aparato donde entró otro árbitro", await page.locator("#volver-arbitraje").count(), 0);
     await ctx.close();
   }
 
