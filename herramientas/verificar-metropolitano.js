@@ -176,6 +176,12 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   cierto("correos con parqueo: si viene en otro vehículo, avisar un día antes para actualizar la placa (y sin parqueo, nada)",
     otra.test(bpListo.texto) && otra.test(bpListo.html) && otra.test(C.correoPrevio([blitzParqueo], null).texto) && otra.test(soloParqueoPago.texto)
     && otra.test(C.correosDeEnvio([blitzParqueo], null)[0].texto) && !otra.test(soloBlitzListo.texto + cuListo.texto), [bpListo.texto, soloParqueoPago.texto]);
+  // La imagen del gafete en línea (20/12/2026): dentro de la tarjeta, con su texto alternativo, y el PDF como extra.
+  const conImg = C.correoListo(listoOk, null, 1, { [listoOk[1].id]: "gafete-met-0001" });
+  cierto("correo «todo listo» con la imagen del gafete: se ve en la tarjeta (cid) y dice que no hace falta descargarlo",
+    conImg.html.includes('src="cid:gafete-met-0001"') && /alt="Gafete digital de [^"]+: frente y dorso"/.test(conImg.html) && (conImg.html.match(/src="cid:gafete/g) || []).length === 1
+    && /Tu gafete digital está en tu tarjeta, aquí arriba: lo ves en el celular sin descargar nada/.test(conImg.texto) && /También va adjunto en PDF/.test(conImg.texto)
+    && !/cid:gafete/.test(listo.html), conImg.texto);
   igual("correo «todo listo»: no sale si alguien no está aceptado o le falta algo", C.correoListo([Object.assign({}, ana, { aceptada: true, pendientes: ["foto"] }), Object.assign({}, pedro, { aceptada: true })], "cd".repeat(32)), null);
   igual("correo «todo listo»: no sale si una persona del envío no está aceptada", C.correoListo([Object.assign({}, ana, { aceptada: true }), Object.assign({}, pedro, { aceptada: false })], "cd".repeat(32)), null);
   cierto("correo «todo listo»: el asunto lleva el nombre del envío y marca a todas las personas como enviadas", listo.asunto === "Todo listo para el Metropolitano 2026 · delegación Club Ajedrez Heredia" && listo.ids.length === 3, listo && listo.asunto);
@@ -2762,6 +2768,10 @@ const FILAS_FIDE = [
     cierto("«Todo listo» manda el gafete digital de la persona, en PDF, para adjuntarlo",
       !!reenvio && reenvio.tipo === "listo" && reenvio.gafetes.length === 1 && reenvio.gafetes[0].id === "11111111-1111-1111-1111-111111111111"
       && Buffer.from(reenvio.gafetes[0].pdf, "base64").subarray(0, 5).toString() === "%PDF-", reenvio && Object.assign({}, reenvio, { gafetes: (reenvio.gafetes || []).map((g) => ({ id: g.id, largo: g.pdf.length })) }));
+    // Y la imagen (frente y dorso, JPEG) para verlo dentro del correo sin descargar nada (20/12/2026).
+    const jpg = reenvio && reenvio.gafetes[0] && reenvio.gafetes[0].img ? Buffer.from(reenvio.gafetes[0].img, "base64") : Buffer.alloc(0);
+    cierto("«Todo listo» manda también la imagen del gafete (JPEG, las dos caras lado a lado) para verla en el correo",
+      jpg.length > 5000 && jpg[0] === 0xff && jpg[1] === 0xd8 && jpg.readUInt16BE(jpg.indexOf(Buffer.from([0xff, 0xc0])) + 7) > jpg.readUInt16BE(jpg.indexOf(Buffer.from([0xff, 0xc0])) + 5), jpg.length);
     await a.waitForFunction(() => document.querySelectorAll("#parq-dias li").length === 5);
     cierto("el parqueo dice su precio por día en colones y cuántos espacios hay apartados cada día", /₡1\s?500 por día \(\$3\.26\), carro o moto; 1 espacios por día/.test(await a.textContent("#parq-estado"))
       && (await a.locator("#parq-dias li").allTextContents()).map((t) => /1 de 1 · lleno/.test(t) ? "lleno" : /0 de 1 · quedan 1/.test(t) ? "libre" : t).join() === "lleno,libre,lleno,libre,libre",

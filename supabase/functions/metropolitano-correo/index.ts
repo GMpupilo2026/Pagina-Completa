@@ -308,7 +308,10 @@ Deno.serve(async (req) => {
         // Los gafetes digitales (desde el 16/12/2026): los arma la lista de inscritos y llegan en
         // base64, uno por persona del envío. Solo se aceptan PDF de personas de ESTE envío.
         const gaf = Array.isArray(body.gafetes) ? body.gafetes.slice(0, 80) : [];
-        const adjuntos: { filename: string; content: string }[] = [];
+        const adjuntos: { filename: string; content: string; content_id?: string }[] = [];
+        // La imagen del gafete (frente y dorso, JPEG) va en línea, dentro de la tarjeta de cada
+        // persona (desde el 20/12/2026): se ve sin descargar nada. Opcional: sin ella, solo el PDF.
+        const imagenes: Record<string, string> = {};
         let total = 0;
         for (const g of gaf) {
           const x = filasM.find((y) => y.id === String(g?.id ?? ""));
@@ -318,8 +321,17 @@ Deno.serve(async (req) => {
           if (total > 35_000_000) return json({ ok: false, error: "Los gafetes pesan demasiado para un solo correo." }, 400);
           const nombre = (x.nombre + " " + x.apellidos).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 .-]+/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
           adjuntos.push({ filename: "Gafete " + codigoDe(x) + " - " + nombre + ".pdf", content: pdf });
+          const img = String(g?.img ?? "");
+          if (img) {
+            if (!img.startsWith("/9j/") || !/^[A-Za-z0-9+/]+=*$/.test(img)) return json({ ok: false, error: "La imagen de un gafete no es válida." }, 400);
+            total += img.length;
+            if (total > 35_000_000) return json({ ok: false, error: "Los gafetes pesan demasiado para un solo correo." }, 400);
+            const cid = "gafete-" + codigoDe(x).toLowerCase();
+            imagenes[x.id] = cid;
+            adjuntos.push({ filename: "Gafete " + codigoDe(x) + ".jpg", content: img, content_id: cid });
+          }
         }
-        const c = correoListo(filasM, token, adjuntos.length);
+        const c = correoListo(filasM, token, adjuntos.filter((a) => !a.content_id).length, imagenes);
         if (c) correos = [{ ...c, adjuntos }];
         else return json({ ok: false, error: "Todavía falta algo en esta inscripción: no se puede mandar «todo listo»." }, 400);
       } else if (tipo === "pendientes") { const c = correoPendientes(filasM, token); if (c) correos = [c]; }

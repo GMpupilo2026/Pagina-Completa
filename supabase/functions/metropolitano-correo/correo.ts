@@ -62,7 +62,7 @@ const TRAER_ALBERGUE = "Trae toda tu ropa de cama (sábanas, almohada, cobija o 
 // «Hospedaje: habitación 12, cama de abajo» y una línea por acompañante con la suya.
 const albergueDe = (x: Fila) => (x.albergue || []).slice().sort((a, b) => a.persona - b.persona)
   .map((a) => a.persona === 0 ? "Hospedaje: " + lugarAlbergue(a) : "Hospedaje de " + a.nombre + " (acompañante): " + lugarAlbergue(a));
-export type Correo = { para: string; asunto: string; html: string; texto: string; ids: string[]; adjuntos?: { filename: string; content: string }[] };
+export type Correo = { para: string; asunto: string; html: string; texto: string; ids: string[]; adjuntos?: { filename: string; content: string; content_id?: string }[] };
 
 const PAGINA = "https://ajedrez-integral.com/metropolitano-2026";
 // El enlace para corregir: el secreto va detrás del #, que no viaja al servidor.
@@ -457,7 +457,9 @@ export function correoEnlace(filas: Fila[], token: string): Correo | null {
  *  ronda de cada persona, y el enlace para ver la inscripción. */
 // `gafetes`: cuántos gafetes digitales van adjuntos (pedido del dueño, 16/12/2026). Los arma la
 // lista de inscritos en el navegador (js/metropolitano-gafete.js) y index.ts los adjunta.
-export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): Correo | null {
+// `imagenes`: id de la persona → content_id de la imagen de su gafete (frente y dorso), que
+// index.ts adjunta en línea: se ve dentro del correo sin descargar nada (pedido del dueño, 20/12/2026).
+export function correoListo(filas: Fila[], token?: string | null, gafetes = 0, imagenes: Record<string, string> = {}): Correo | null {
   const p = principalDe(filas);
   if (!p || !correoOk(p.correo) || !filas.length) return null;
   if (filas.some((x) => !x.aceptada || faltaDe(x).length)) return null;
@@ -482,7 +484,13 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
   const albergueAviso = filas.some((x) => x.hospedaje || (esTitulado(x) && x.acepta_hospedaje))
     ? "Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + TRAER_ALBERGUE : "";
   const placaAviso = conPlaca(filas) ? OTRA_PLACA : "";
-  const adjunto = gafetes <= 0 ? ""
+  const conImagen = filas.some((x) => imagenes[x.id]);
+  const adjunto = conImagen
+    ? (filas.filter((x) => imagenes[x.id]).length === 1
+      ? "Tu gafete digital está en tu tarjeta, aquí arriba: lo ves en el celular sin descargar nada y no hace falta imprimirlo."
+      : "El gafete digital de cada persona está en su tarjeta, aquí arriba: se ve en el celular sin descargar nada y no hace falta imprimirlo.")
+      + (gafetes > 0 ? " También va adjunto en PDF, por si lo quieres guardar." : "")
+    : gafetes <= 0 ? ""
     : gafetes === 1 ? "Va adjunto tu gafete digital, en PDF, para que lo tengas en el celular. No hace falta imprimirlo."
     : "Van adjuntos los " + gafetes + " gafetes digitales de la inscripción, en PDF (uno por persona), para tenerlos en el celular. No hace falta imprimirlos.";
   const html = marco("Todo listo · Metropolitano 2026",
@@ -494,6 +502,7 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0): 
       + (b.parqueo ? `<p style="margin:0 0 4px;font-size:14px;color:#243b53">${esc(b.parqueo)}</p>` : "")
       + b.albergue.map((l) => `<p style="margin:0 0 4px;font-size:14px;color:#243b53;font-weight:bold">${esc(l)}</p>`).join("")
       + (b.ronda ? `<p style="margin:6px 0 0;font-size:14px"><a href="${esc(b.ronda)}" style="color:#0b5cad;font-weight:bold">Mi ronda y mi mesa →</a></p>` : "")
+      + (imagenes[b.x.id] ? `<img src="cid:${esc(imagenes[b.x.id])}" alt="${esc("Gafete digital de " + nombreDe(b.x) + ": frente y dorso")}" width="520" style="display:block;width:100%;max-width:520px;height:auto;margin:10px 0 0;border:0;border-radius:8px">` : "")
       + `</div>`).join("")
     + (mas ? `<p style="margin:12px 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>` : "")
     + (adjunto ? `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(adjunto)}</p>` : "")
