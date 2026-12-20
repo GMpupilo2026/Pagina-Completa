@@ -14791,7 +14791,7 @@ PDF, que se baja **solo después de completar todo lo de ese número**.
   que las bases rompen el empate y que cada norma sale como cuenta el relato.
 - **Los ejercicios al azar** de desempates (13 sistemas) y de normas
   (`generarSuizo`, `generarTodos`) se corrigen con el mismo motor.
-- **Calculadoras** (`#calculadoras`): desempates (la tabla en texto, las bases
+- **Calculadoras** (`#calculadoras`): desempates (el torneo en una tabla, las bases
   en orden y, al tocar un valor, de dónde sale), normas (con los chequeos
   artículo por artículo y lo que el árbitro revisa aparte) y rendimiento
   (ARO, p, dp, TPR). `js/normas-titulo.js` es código con licencia: el worker lo
@@ -14876,6 +14876,24 @@ PDF, que se baja **solo después de completar todo lo de ese número**.
   contra la normativa FIDE vigente; las cifras de desempates y rating las
   comprueban los scripts de `no21/calculos/`. Lo que no se pudo comprobar está
   en `no21/notas.md`.
+
+### Las calculadoras se llenan en una tabla
+
+Desempates y normas pedían el torneo en un cuadro de texto, con los datos
+separados por barras («esto se ve feo», el dueño, 20/12/2026). Ahora se
+escriben en una tabla (`grillaTorneo` y `grillaRivales`, en
+`js/aula-arbitraje-pagina.js`):
+
+- El texto con barras sigue siendo lo que leen los motores: la tabla lo arma
+  al calcular. Queda plegado, en «Pegar o copiar todo como texto», para traer
+  un torneo entero; lo pegado entra con «Pasar a la tabla».
+- En desempates, al salir de una casilla se llena la del rival, con el color y
+  el resultado al revés. La excepción es la incomparecencia doble: si los dos
+  dicen «-», no se toca.
+- Quitar a un jugador baja un número a los de abajo, también dentro de las
+  rondas; las partidas contra el que se fue quedan vacías, y al calcular se
+  dice cuáles faltan en vez de contarlas como cero.
+- El color de cada resultado acompaña al código escrito, nunca lo reemplaza.
 
 ### Las ayudas de cálculo de los ejercicios
 

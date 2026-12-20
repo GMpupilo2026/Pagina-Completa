@@ -978,20 +978,184 @@
         ({ desempates: calcDesempates, normas: calcNormas, rendimiento: calcRendimiento })[sub](q("#aula-zona"));
     }
 
+    /* ---------- las tablas para escribir de las calculadoras ----------
+       Lo que se escribe va en una tabla; el texto con barras («Nombre | Elo |
+       rondas»), que es lo que leen los motores, queda para pegar o copiar un
+       torneo entero. Ver «Las calculadoras se llenan en una tabla» en
+       docs/decisiones/juegos-y-torneos.md. */
+    const limpio = (v) => String(v).replace(/\|/g, " ").replace(/^[\s#]+/, "").trim();
+    const CODIGO_RONDA = /^(\d+)([bn])(1|½|=|0|\+|-)$/i;
+    function codigoRonda(v) {
+        let x = String(v).replace(/\s/g, "").replace(/[−–]/g, "-").replace(/1\/2|[0,.]*[.,]5$/, "½").replace("=", "½");
+        x = CODIGO_RONDA.test(x) ? x.toLowerCase() : x.toUpperCase();
+        return x === "-" ? "Z" : x;
+    }
+    function claseRonda(x) {
+        const m = CODIGO_RONDA.exec(x);
+        const r = m ? m[3] : { BYE: "1", F: "1", H: "½" }[x];
+        return r === "1" || r === "+" ? "gana" : r === "½" ? "tablas" : r === "0" || r === "-" ? "pierde" : "";
+    }
+    const botonQuitar = (que) => '<button type="button" class="aula-quitar" data-quitar aria-label="Quitar ' + esc(que) + '" title="Quitar"><span aria-hidden="true">✕</span></button>';
+    function zonaTexto(id, rows, formato) {
+        return '<details class="aula-detalle" data-texto><summary>Pegar o copiar todo como texto</summary><p class="aula-nota">' + formato + '</p>' +
+            '<label for="' + id + '" class="sr-only">Los datos como texto</label><textarea id="' + id + '" rows="' + rows + '" spellcheck="false"></textarea>' +
+            '<div class="aula-fila-ctrl"><button type="button" class="aula-btn aula-btn-sec" data-pasar>Pasar a la tabla</button></div></details>';
+    }
+    async function confirmarVaciar() {
+        return !window.Avisos || window.Avisos.confirmar("Se borra lo que está escrito en la tabla.", { titulo: "¿Vaciar la tabla?", aceptar: "Vaciar la tabla", peligro: true });
+    }
+
+    /* El torneo: una fila por jugador y una casilla por ronda. Al escribir una
+       partida se llena sola la casilla del rival. */
+    function grillaTorneo(z, texto) {
+        const caja = q("#aula-cdg", z), area = q("#aula-cdt", z);
+        let filas = [], R = 0;
+        const vacia = () => ({ nombre: "", elo: "", rondas: Array(R).fill("") });
+        function cargar(t) {
+            filas = String(t).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).map((l) => {
+                const p = l.split("|").map((x) => x.trim());
+                return { nombre: p[0], elo: p[1] || "", extra: p.length >= 5 ? p.slice(2, 4) : null, rondas: p.length > 2 ? p[p.length - 1].split(/\s+/).filter(Boolean).map(codigoRonda) : [] };
+            });
+            R = Math.max(1, ...filas.map((f) => f.rondas.length));
+            filas.forEach((f) => { while (f.rondas.length < R) f.rondas.push(""); });
+            while (filas.length < 2) filas.push(vacia());
+            pintarla();
+        }
+        function escribirla() {
+            return filas.map((f) => [limpio(f.nombre), limpio(f.elo)].concat(f.extra || [], f.rondas.join(" ")).join(" | ")).join("\n");
+        }
+        function pintarla() {
+            caja.innerHTML = '<div class="aula-tabla"><table class="aula-grilla"><caption class="sr-only">El torneo: un jugador por fila y una casilla por ronda</caption><thead><tr><th scope="col">N.º</th><th scope="col">Jugador</th><th scope="col">Elo</th>' +
+                Array.from({ length: R }, (_, r) => '<th scope="col"><abbr title="Ronda ' + (r + 1) + '">R' + (r + 1) + "</abbr></th>").join("") + '<th scope="col"><span class="sr-only">Quitar</span></th></tr></thead><tbody>' +
+                filas.map((f, i) => '<tr><th scope="row">' + (i + 1) + '</th><td class="g-nombre"><input data-i="' + i + '" data-c="nombre" value="' + esc(f.nombre) + '" placeholder="Nombre" aria-label="Nombre del n.º ' + (i + 1) + '" autocomplete="off" spellcheck="false"></td>' +
+                    '<td class="g-elo"><input data-i="' + i + '" data-c="elo" value="' + esc(f.elo) + '" inputmode="numeric" aria-label="Elo del n.º ' + (i + 1) + '" autocomplete="off"></td>' +
+                    f.rondas.map((x, r) => '<td class="g-ronda"><input data-i="' + i + '" data-r="' + r + '" class="' + claseRonda(x) + '" value="' + esc(x) + '" aria-label="N.º ' + (i + 1) + ", ronda " + (r + 1) + '" autocomplete="off" autocapitalize="off" spellcheck="false"></td>').join("") +
+                    "<td>" + botonQuitar("al n.º " + (i + 1)) + "</td></tr>").join("") + "</tbody></table></div>";
+            q("[data-menos]", z).disabled = R < 2;
+            area.value = escribirla();
+        }
+        function poner(i, r, x) {
+            filas[i].rondas[r] = x;
+            const c = q('input[data-i="' + i + '"][data-r="' + r + '"]', caja);
+            c.value = x; c.className = claseRonda(x);
+        }
+        caja.addEventListener("input", (e) => {
+            const d = e.target.dataset;
+            if (d.c) filas[d.i][d.c] = e.target.value; else filas[d.i].rondas[d.r] = codigoRonda(e.target.value);
+            area.value = escribirla();
+        });
+        caja.addEventListener("change", (e) => {
+            const d = e.target.dataset;
+            if (d.r === undefined) return;
+            const i = Number(d.i), r = Number(d.r), x = codigoRonda(e.target.value);
+            poner(i, r, x);
+            const m = CODIGO_RONDA.exec(x), g = m ? Number(m[1]) - 1 : -1;
+            if (m && filas[g] && g !== i) {
+                const color = m[2] === "b" ? "n" : "b", suya = filas[g].rondas[r];
+                // Las dos incomparecencias (- y -) ya concuerdan: no se tocan.
+                if (!(m[3] === "-" && suya === (i + 1) + color + "-")) poner(g, r, (i + 1) + color + { "1": "0", "0": "1", "½": "½", "+": "-", "-": "+" }[m[3]]);
+            }
+            area.value = escribirla();
+        });
+        caja.addEventListener("click", (e) => {
+            const b = e.target.closest("[data-quitar]");
+            if (!b) return;
+            const i = qa("[data-quitar]", caja).indexOf(b);
+            filas.splice(i, 1);
+            // Los números de los de abajo bajan uno, también en las rondas.
+            filas.forEach((f) => { f.rondas = f.rondas.map((x) => { const m = CODIGO_RONDA.exec(x), n = m && Number(m[1]); return !m || n <= i ? x : n === i + 1 ? "" : (n - 1) + m[2] + m[3]; }); });
+            while (filas.length < 2) filas.push(vacia());
+            pintarla();
+            qa("[data-quitar]", caja)[Math.min(i, filas.length - 1)].focus();
+        });
+        q("[data-mas-fila]", z).addEventListener("click", () => { filas.push(vacia()); pintarla(); q('input[data-i="' + (filas.length - 1) + '"]', caja).focus(); });
+        q("[data-mas]", z).addEventListener("click", () => { R++; filas.forEach((f) => f.rondas.push("")); pintarla(); });
+        q("[data-menos]", z).addEventListener("click", async () => {
+            if (filas.some((f) => f.rondas[R - 1]) && window.Avisos && !(await window.Avisos.confirmar("Se borran los resultados de la ronda " + R + ".", { titulo: "¿Quitar la última ronda?", aceptar: "Quitar la ronda", peligro: true }))) return;
+            R--; filas.forEach((f) => { f.rondas.length = R; }); pintarla();
+        });
+        q("[data-vaciar]", z).addEventListener("click", async () => { if (await confirmarVaciar()) { R = 5; filas = Array.from({ length: 8 }, vacia); pintarla(); } });
+        q("[data-pasar]", z).addEventListener("click", () => { cargar(area.value); q("[data-texto]", z).open = false; q("input", caja).focus(); });
+        cargar(texto);
+        return {
+            texto: escribirla,
+            faltan: () => filas.flatMap((f, i) => f.rondas.map((x, r) => (x ? "" : (f.nombre || "N.º " + (i + 1)) + ": falta la ronda " + (r + 1) + "."))).filter(Boolean),
+        };
+    }
+
+    /* Los rivales de una norma: una fila por ronda. */
+    function grillaRivales(z, lineas) {
+        const caja = q("#aula-cng", z), area = q("#aula-cnt", z);
+        const TITULOS = ["", "GM", "IM", "WGM", "FM", "WIM", "CM", "WFM", "WCM"];
+        const RES = [["", "—"], ["1", "1 · ganó"], ["½", "½ · tablas"], ["0", "0 · perdió"], ["+", "+ · ganó por incomparecencia"], ["-", "− · perdió por incomparecencia"]];
+        let filas = [];
+        const vacia = () => ["", "", "", "", ""];
+        const op = (lista, v) => (lista.some((o) => o[0] === v) ? lista : lista.concat([[v, v]])).map((o) => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? " selected" : "") + ">" + esc(o[1]) + "</option>").join("");
+        function cargar(t) {
+            filas = String(t).split(/\r?\n/).filter((l) => l.trim()).map((l) => {
+                const p = l.split("|").map((x) => x.trim());
+                while (p.length < 5) p.push("");
+                p[1] = p[1].toUpperCase(); p[2] = p[2].toUpperCase();
+                p[4] = p[4].replace("=", "½").replace("−", "-");
+                return p.slice(0, 5);
+            });
+            if (!filas.length) filas.push(vacia());
+            pintarla();
+        }
+        const escribirla = () => filas.map((f) => f.map(limpio).join(" | ")).join("\n");
+        function pintarla() {
+            const campo = (i, c, v, que, mas) => '<input data-i="' + i + '" data-c="' + c + '" value="' + esc(v) + '" aria-label="' + que + ", ronda " + (i + 1) + '" autocomplete="off" spellcheck="false"' + (mas || "") + ">";
+            caja.innerHTML = '<div class="aula-tabla"><table class="aula-grilla"><caption class="sr-only">Los rivales, uno por ronda</caption><thead><tr><th scope="col">Ronda</th><th scope="col">Rival</th><th scope="col">Título</th><th scope="col">Federación</th><th scope="col">Elo</th><th scope="col">Resultado</th><th scope="col"><span class="sr-only">Quitar</span></th></tr></thead><tbody>' +
+                filas.map((f, i) => '<tr><th scope="row">' + (i + 1) + '</th><td class="g-nombre">' + campo(i, 0, f[0], "Rival", ' placeholder="Nombre"') + "</td>" +
+                    '<td class="g-titulo"><select data-i="' + i + '" data-c="1" aria-label="Título, ronda ' + (i + 1) + '">' + op(TITULOS.map((t) => [t, t || "Sin título"]), f[1]) + "</select></td>" +
+                    '<td class="g-fed">' + campo(i, 2, f[2], "Federación", ' maxlength="3" placeholder="CRC"') + '</td><td class="g-elo">' + campo(i, 3, f[3], "Elo", ' inputmode="numeric" placeholder="Sin Elo"') + "</td>" +
+                    '<td class="g-res"><select data-i="' + i + '" data-c="4" class="' + claseRonda("1b" + f[4]) + '" aria-label="Resultado, ronda ' + (i + 1) + '">' + op(RES, f[4]) + "</select></td>" +
+                    "<td>" + botonQuitar("la ronda " + (i + 1)) + "</td></tr>").join("") + "</tbody></table></div>";
+            area.value = escribirla();
+        }
+        caja.addEventListener("input", (e) => {
+            const d = e.target.dataset;
+            filas[d.i][d.c] = d.c === "2" ? e.target.value.toUpperCase() : e.target.value;
+            if (d.c === "4") e.target.className = claseRonda("1b" + e.target.value);
+            area.value = escribirla();
+        });
+        caja.addEventListener("change", (e) => { if (e.target.dataset.c === "2") e.target.value = e.target.value.toUpperCase(); });
+        caja.addEventListener("click", (e) => {
+            const b = e.target.closest("[data-quitar]");
+            if (!b) return;
+            const i = qa("[data-quitar]", caja).indexOf(b);
+            filas.splice(i, 1);
+            if (!filas.length) filas.push(vacia());
+            pintarla();
+            qa("[data-quitar]", caja)[Math.min(i, filas.length - 1)].focus();
+        });
+        q("[data-mas-fila]", z).addEventListener("click", () => { filas.push(vacia()); pintarla(); q('input[data-i="' + (filas.length - 1) + '"]', caja).focus(); });
+        q("[data-vaciar]", z).addEventListener("click", async () => { if (await confirmarVaciar()) { filas = Array.from({ length: 9 }, vacia); pintarla(); } });
+        q("[data-pasar]", z).addEventListener("click", () => { cargar(area.value); q("[data-texto]", z).open = false; q("input", caja).focus(); });
+        cargar(lineas.join("\n"));
+        return { lineas: () => escribirla().split("\n") };
+    }
+
     function calcDesempates(z) {
         const ejemplo = (D.casos.find((c) => c.id === "des-bh-c1") || {}).torneo;
         z.innerHTML = '<section class="aula-panel-ej" aria-labelledby="aula-t-cd"><h3 id="aula-t-cd">Calculadora de desempates</h3>' +
-            '<p class="aula-nota">Una línea por jugador, en el orden de los números de emparejamiento: <span class="aula-formula">Nombre | Elo | rondas</span>. Cada ronda: <span class="aula-formula">4n1</span> (contra el n.º 4, con negras, ganó; 1, ½ o 0), <span class="aula-formula">4b+</span> o <span class="aula-formula">4b-</span> (incomparecencia ganada o perdida), <span class="aula-formula">BYE</span> (bye del emparejamiento), <span class="aula-formula">H</span> (bye de medio punto), <span class="aula-formula">F</span> (bye de punto entero pedido), <span class="aula-formula">Z</span> (cero o ausente).</p>' +
-            '<label for="aula-cdt">El torneo<textarea id="aula-cdt" rows="9" spellcheck="false">' + esc(ejemplo ? ejemplo.texto : "") + "</textarea></label>" +
+            '<p class="aula-nota">Los jugadores van en el orden de sus números de emparejamiento. En cada ronda escribe el número del rival, el color y el resultado, todo junto: la casilla del rival se llena sola.</p>' +
+            '<ul class="aula-clave" aria-label="Qué se escribe en cada ronda">' + [["4n1", "contra el n.º 4, con negras, ganó"], ["4b½", "con blancas, tablas (también 4b=)"], ["4n0", "con negras, perdió"], ["4b+", "ganó por incomparecencia"], ["4b-", "perdió por incomparecencia"], ["BYE", "bye del emparejamiento"], ["F", "bye pedido de un punto"], ["H", "bye pedido de medio punto"], ["Z", "cero puntos o ausente"]].map((k) => '<li><span class="aula-formula">' + k[0] + "</span> " + k[1] + "</li>").join("") + "</ul>" +
+            '<div id="aula-cdg"></div>' +
+            '<div class="aula-fila-ctrl aula-grilla-ctrl"><button type="button" class="aula-btn aula-btn-sec" data-mas-fila>Agregar jugador</button><button type="button" class="aula-btn aula-btn-sec" data-mas>Agregar ronda</button><button type="button" class="aula-btn aula-btn-sec" data-menos>Quitar última ronda</button><button type="button" class="aula-btn aula-btn-sec" data-vaciar>Vaciar la tabla</button></div>' +
+            zonaTexto("aula-cdt", 9, 'Una línea por jugador: <span class="aula-formula">Nombre | Elo | rondas</span>, con las rondas separadas por espacios.') +
             '<div class="aula-entradas"><label for="aula-cds">Sistema<select id="aula-cds"><option value="suizo">Suizo</option><option value="todos">Todos contra todos</option></select></label>' +
             '<label for="aula-cdp">Puntuación<select id="aula-cdp"><option value="1">1 · ½ · 0</option><option value="3">3 · 1 · 0</option></select></label>' +
             '<label for="aula-cdb">Bases (en orden, separadas por comas)<input id="aula-cdb" value="BH-C1, BH, SB" autocomplete="off" spellcheck="false"></label></div>' +
             '<details class="aula-detalle"><summary>Los códigos que se pueden usar</summary><ul class="aula-pasos">' + PD.CATALOGO.map((c) => "<li><b>" + c.codigo + "</b>: " + esc(c.es) + "</li>").join("") + "</ul></details>" +
             '<div class="aula-fila-ctrl"><button type="button" class="aula-btn aula-btn-pri" id="aula-cdc">Calcular</button></div><div id="aula-cdr" aria-live="polite"></div></section>';
+        const grilla = grillaTorneo(z, ejemplo ? ejemplo.texto : "");
         q("#aula-cdc", z).addEventListener("click", () => {
             const res = q("#aula-cdr", z);
+            const faltan = grilla.faltan();
+            if (faltan.length) { res.innerHTML = '<div class="aula-fb mal"><p><b>Faltan resultados.</b> Si alguien no jugó una ronda, pon Z.</p><ul class="aula-pasos">' + faltan.slice(0, 8).map((f) => "<li>" + esc(f) + "</li>").join("") + "</ul>" + (faltan.length > 8 ? "<p>Y " + (faltan.length - 8) + " más.</p>" : "") + "</div>"; return; }
             const puntos = q("#aula-cdp", z).value === "3" ? { victoria: 3, tablas: 1, derrota: 0, bye: 3 } : null;
-            const r = TT.leer(q("#aula-cdt", z).value, { sistema: q("#aula-cds", z).value, puntos });
+            const r = TT.leer(grilla.texto(), { sistema: q("#aula-cds", z).value, puntos });
             if (r.errores.length) { res.innerHTML = '<div class="aula-fb mal"><p><b>Revisa el torneo.</b></p><ul class="aula-pasos">' + r.errores.map((e) => "<li>" + esc(e) + "</li>").join("") + "</ul></div>"; return; }
             const conocidos = new Set(PD.CATALOGO.map((c) => c.codigo));
             const bases = q("#aula-cdb", z).value.split(",").map((x) => x.trim().toUpperCase()).filter(Boolean);
@@ -1023,20 +1187,22 @@
     function calcNormas(z) {
         const ej = (D.casos.find((c) => c.id === "nor-piso") || {}).rivales || [];
         z.innerHTML = '<section class="aula-panel-ej" aria-labelledby="aula-t-cn"><h3 id="aula-t-cn">Calculadora de normas (GM, MI, WGM, WIM)</h3>' +
-            '<p class="aula-nota">Una línea por ronda: <span class="aula-formula">Nombre | Título | Federación | Elo | Resultado</span>. Resultado 1, ½ o 0; <span class="aula-formula">+</span> o <span class="aula-formula">-</span> si fue por incomparecencia. Sin Elo: 0 (cuenta como 1400). Título vacío si no tiene.</p>' +
-            '<label for="aula-cnt">Los rivales<textarea id="aula-cnt" rows="10" spellcheck="false">' + esc(ej.join("\n")) + "</textarea></label>" +
+            '<p class="aula-nota">Un rival por ronda. Si no tiene Elo, deja la casilla vacía: cuenta como 1400.</p><div id="aula-cng"></div>' +
+            '<div class="aula-fila-ctrl aula-grilla-ctrl"><button type="button" class="aula-btn aula-btn-sec" data-mas-fila>Agregar ronda</button><button type="button" class="aula-btn aula-btn-sec" data-vaciar>Vaciar la tabla</button></div>' +
+            zonaTexto("aula-cnt", 10, 'Una línea por ronda: <span class="aula-formula">Nombre | Título | Federación | Elo | Resultado</span>. El resultado es 1, ½ o 0; + o - si fue por incomparecencia.') +
             '<div class="aula-entradas"><label for="aula-cnf">Federación del jugador<input id="aula-cnf" value="CRC" autocomplete="off"></label>' +
             '<label for="aula-cnx">El jugador es<select id="aula-cnx"><option value="m">Hombre (GM y MI)</option><option value="f">Mujer (también WGM y WIM)</option></select></label>' +
             '<label for="aula-cns">Sistema<select id="aula-cns"><option value="suizo">Suizo</option><option value="todos">Todos contra todos</option></select></label>' +
             '<label class="aula-casilla"><input type="checkbox" id="aula-cne"> Torneo exento del requisito de federaciones (1.4.3a-d)</label></div>' +
             '<div class="aula-fila-ctrl"><button type="button" class="aula-btn aula-btn-pri" id="aula-cnc">Calcular</button></div><div id="aula-cnr" aria-live="polite"></div>' +
             '<details class="aula-detalle"><summary>Las fórmulas (B.01, art. 1.4)</summary><ul class="aula-pasos"><li>Ra = Σ Elo de los rivales ÷ partidas, redondeado (0,5 hacia arriba). Sin Elo = 1400; solo el de menos Elo sube al piso (GM 2200, MI 2050, WGM 2000, WIM 1850).</li><li>p = puntos ÷ partidas, en por ciento redondeado al entero.</li><li>Rp = Ra + dp(p). Hace falta GM 2600, MI 2450, WGM 2400, WIM 2250; Ra mínimo GM 2380, MI 2230, WGM 2180, WIM 2030; y al menos el 35 %.</li><li>Federaciones: al menos 2 distintas de la del jugador; máximo 3/5 de la suya y 2/3 de una sola (hacia abajo). Títulos: la mitad con título (sin CM ni WCM) y un tercio, mínimo 3, con el título de la norma o uno mayor.</li></ul>' + tablaDp() + "</details></section>";
+        const grilla = grillaRivales(z, ej);
         q("#aula-cnc", z).addEventListener("click", () => {
             const res = q("#aula-cnr", z);
             if (!window.NormasTitulo) { res.innerHTML = '<div class="aula-fb aviso"><p>No se pudo cargar el cálculo de normas. Recarga la página.</p></div>'; return; }
-            const lineas = q("#aula-cnt", z).value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-            const malas = lineas.filter((l) => l.split("|").length !== 5 || !/^(1|½|=|0|\+|-)$/.test(l.split("|")[4].trim()));
-            if (!lineas.length || malas.length) { res.innerHTML = '<div class="aula-fb mal"><p>Revisa estas líneas (hacen falta 5 partes y un resultado 1, ½, 0, + o -):</p><ul class="aula-pasos">' + (malas.length ? malas : ["(vacío)"]).map((l) => "<li>" + esc(l) + "</li>").join("") + "</ul></div>"; return; }
+            const lineas = grilla.lineas();
+            const malas = lineas.map((l, i) => (/^(1|½|0|\+|-)$/.test(l.split("|")[4].trim()) ? 0 : i + 1)).filter(Boolean);
+            if (malas.length) { res.innerHTML = '<div class="aula-fb mal"><p><b>Falta el resultado</b> de ' + (malas.length === 1 ? "la ronda " : "las rondas ") + malas.join(", ") + ". Llénalo o quita la fila.</p></div>"; return; }
             const ev = window.NormasTitulo.evaluar({ fed: q("#aula-cnf", z).value.trim().toUpperCase(), sexo: q("#aula-cnx", z).value, partidas: partidasDe(lineas) }, { sistema: q("#aula-cns", z).value, rondas: lineas.length, exentoFederaciones: q("#aula-cne", z).checked });
             res.innerHTML = '<div class="aula-fb ok">' + ev.titulos.map((t) => chequeosHTML(t)).join("") + '<p class="aula-nota">Revísalo tú, porque no sale de los resultados: ' + ev.revisar.map(esc).join(" ") + "</p></div>";
         });
