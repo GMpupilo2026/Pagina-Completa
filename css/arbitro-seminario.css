@@ -86,6 +86,12 @@
 .sem-l-tabcaja { flex: none; width: calc(31cqw * var(--esc)); margin: 0; padding: 1.1cqw; display: flex; flex-direction: column; gap: .6cqw; }
 .sem-l-tabcaja .sem-tablero { width: 100%; max-width: none; }
 .sem-l-tabcaja .sem-pie { font-size: calc(1.7cqw * var(--esc)); color: var(--gris); line-height: 1.25; margin: 0; }
+/* Una captura de pantalla: al lado del texto (o encima, si es apaisada). --prop es ancho / alto del archivo. */
+.sem-l-imagen { flex: none; margin: 0; padding: .6cqw; width: min(45cqw, calc(38cqw * var(--prop))); }
+.sem-l-apilado { flex-direction: column; gap: 1.6cqw; }
+.sem-l-apilado .sem-l-imagen { width: min(88cqw, calc(20cqw * var(--prop))); }
+.sem-l-apilado .sem-l-filas { width: 100%; gap: 1.1cqw; }
+.sem-l-imagen img { display: block; width: 100%; height: auto; border-radius: .8cqw; }
 .sem-l-con-tablero .sem-l-fila { padding: 1.2cqw 1.8cqw; gap: 1.6cqw; }
 .sem-l-con-tablero .sem-l-ic { width: 4.4cqw; font-size: calc(3.6cqw * var(--esc)); }
 .sem-l-con-tablero .sem-l-texto { font-size: calc(2.5cqw * var(--esc)); }
@@ -114,6 +120,7 @@
   .sem-l-lado { flex-direction: column; align-items: stretch; gap: .8rem; }
   .sem-l-tabcaja { width: 100%; max-width: 17rem; align-self: center; padding: .5rem; }
   .sem-l-tabcaja .sem-pie { font-size: .8rem; }
+  .sem-l-imagen, .sem-l-apilado .sem-l-imagen { width: 100%; max-width: 24rem; align-self: center; padding: .3rem; }
   .sem-l-fila, .sem-l-con-tablero .sem-l-fila { padding: .7rem .9rem; gap: .7rem; }
   .sem-l-ic, .sem-l-con-tablero .sem-l-ic { width: 1.9rem; font-size: 1.5rem; }
   .sem-l-sigue .sem-l-ic { font-size: 1rem; }

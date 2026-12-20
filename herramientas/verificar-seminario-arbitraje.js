@@ -102,6 +102,31 @@ igual("cada pregunta tiene de 2 a 6 opciones y su buena existe", malas, []);
 ok(C.examen.length >= 25, "el banco del examen alcanza para 25 preguntas (" + C.examen.length + ")");
 ok(!/<[a-z]/i.test(JSON.stringify(C)), "el contenido no trae HTML");
 
+// ---------------------------------------------------------------- el congresillo del Metropolitano
+console.log("\nEl congresillo del Metropolitano (js/arbitro-seminario/metropolitano.js)");
+const ctxM = { window: {} };
+vm.createContext(ctxM);
+["js/arbitro-seminario/contenido.js", "js/arbitro-seminario/metropolitano.js"].forEach((r) => vm.runInContext(leer(r), ctxM));
+const CM = ctxM.window.SEMINARIO_CONTENIDO, CONGRESILLO = CM.modulos[0];
+igual("va primero, y el seminario AF y su examen quedan iguales", [CONGRESILLO.id, JSON.stringify(CM.modulos.slice(1)) === JSON.stringify(C.modulos), JSON.stringify(CM.examen) === JSON.stringify(C.examen)], ["metropolitano-2026", true, true]);
+const temasM = CONGRESILLO.temas, laminas = [].concat(...temasM.map((t) => t.diapositivas.map((d) => Object.assign({ tema: t.id }, d))));
+const idsM = [].concat(...CM.modulos.map((m) => m.temas.map((t) => t.id)));
+ok(idsM.every((id) => /^[a-z0-9-]{1,64}$/.test(id)) && new Set(idsM).size === idsM.length, "los ids de todos los temas son únicos y caben en seminario_salas.tema");
+igual("cada pregunta tiene de 2 a 6 opciones distintas, su buena y su explicación", temasM.map((t) => t.preguntas.filter((q) => !(q.opciones.length >= 2 && q.opciones.length <= 6 && new Set(q.opciones).size === q.opciones.length && q.opciones[q.correcta] && q.explicacion)).map((q) => q.texto)).flat(), []);
+ok(!/<[a-z]/i.test(JSON.stringify(CONGRESILLO)), "no trae HTML");
+const REGLAS = require("../js/metropolitano-reglas.js");
+const lamina = (titulo) => JSON.stringify(laminas.find((d) => d.titulo === titulo) || "");
+igual("los ritmos son los de las bases", ["A", "B", "U14", "BLITZ"].filter((k) => !new RegExp('"' + { A: "A", B: "B", U14: "U14", BLITZ: "Blitz" }[k] + " \\([^\"]*: " + REGLAS.TORNEOS[k].ritmo.replace("+", "\\+") + '"').test(lamina("Cuatro torneos, cuatro ritmos"))), []);
+const horasDe = (k, dia) => REGLAS.HORARIOS[k].filter((r) => r[1] === dia + "/12").map((r) => r[2]);
+const unir = (h) => h.slice(0, -1).join(", ") + (h.length > 1 ? " y " : "") + h[h.length - 1];
+const AB = lamina("Horario: A y B"), U = lamina("Horario: U14 y Blitz");
+igual("el horario es el de las bases", [
+  ...["A", "B"].map((k) => ["26", "27", "28", "29"].every((d) => AB.includes('"' + k + ", del 26 al 29: " + unir(horasDe(k, d)) + '"')) && AB.includes('"' + k + ", ronda 9 (día 30): " + unir(horasDe(k, "30")) + '"')),
+  ...["27", "28", "29"].map((d) => U.includes('"' + d + " de diciembre: " + unir(horasDe("U14", d)) + '"')),
+  U.includes("ronda 9, a las " + unir(horasDe("U14", "30"))), U.includes('"Blitz: 30 de diciembre, a las ' + unir(horasDe("BLITZ", "30")) + '"')], Array(7).fill(true));
+const conImagen = laminas.filter((d) => d.imagen);
+igual("cada captura existe y dice qué muestra (" + conImagen.length + ")", conImagen.filter((d) => !fs.existsSync(path.join(RAIZ, d.imagen.archivo)) || !(d.imagen.texto || "").trim() || d.imagen.ancho < 50).map((d) => d.titulo), []);
+
 // ---------------------------------------------------------------- en el navegador
 function cliente(c) {
   return `(function(){
@@ -286,6 +311,49 @@ const SALA = { id: "sala-1", instructor_id: "otro", titulo: "Seminario AF", cerr
     igual("«Mostrar la respuesta» manda la buena tal como se barajó", await llamadas(r2.page, "seminario_revelar"), [{ p_sala: "sala-1", p_correcta: buenaBarajada }]);
     igual("sin errores en la consola", r2.errores, []);
     await r2.ctx.close();
+  }
+
+  // Todas las láminas del congresillo, pasadas con «Siguiente» como en la reunión: la captura carga con las medidas que dice
+  // el módulo y nada se sale de la lámina. Con SEMINARIO_FOTOS=carpeta guarda cada una para mirarla.
+  console.log("\narbitro.html, el congresillo proyectado");
+  for (const [ancho, alto] of [[1440, 900], [390, 800]]) {
+    const sala = Object.assign({}, SALA, { instructor_id: "yo", tema: null, diapositiva: 0 });
+    const { ctx: c, page, errores } = await abrir(browser, { perfil: ORG,
+      rpc: { mis_herramientas: [], mi_acceso: { vigente: true, motivo: "equipo" }, arbitros_puedo_dar: ["pareo"], seminario_participantes_de: [], seminario_examenes_de: [] },
+      tablas: { seminario_salas: sala } });
+    await page.setViewportSize({ width: ancho, height: alto });
+    await page.waitForSelector("#sem-tema", { timeout: 15000 });
+    igual("a " + ancho + " px: sin nada proyectado, la lista ofrece el congresillo primero", await page.$eval("#sem-tema", (s) => s.value), temasM[0].id);
+    // La sala del doble recuerda lo que se proyecta.
+    await page.evaluate((inicial) => {
+      const fila = inicial, rpc = window.sb.rpc, from = window.sb.from;
+      window.sb.rpc = (n, a) => { if (n === "seminario_mostrar") { fila.tema = a.p_tema; fila.diapositiva = a.p_diapositiva; } return rpc(n, a); };
+      window.sb.from = (t) => { const b = from(t); if (t === "seminario_salas") b.maybeSingle = () => Promise.resolve({ data: Object.assign({}, fila), error: null }); return b; };
+    }, sala);
+    const malas = [];
+    for (const t of temasM) {
+      await page.selectOption("#sem-tema", t.id);
+      await page.click("button:has-text('Proyectar este tema')");
+      for (let n = 0; n < t.diapositivas.length; n++) {
+        if (n) await page.click("#seminario button:has-text('Siguiente')");
+        await page.waitForFunction(([x, i]) => { const l = document.querySelector(".sem-vista .sem-l-cuenta"), h = document.querySelector(".sem-vista .sem-diap-titulo"); return l && h && h.textContent.includes(x) && l.textContent.startsWith(i + " /"); }, [t.diapositivas[n].titulo, n + 1]);
+        const mal = await page.evaluate(async (img) => {
+          const art = document.querySelector(".sem-vista .sem-lamina"), foto = art.querySelector(".sem-l-imagen img");
+          if (!!foto !== !!img) return "la captura no se pinta";
+          if (foto) { try { await foto.decode(); } catch (e) { return "la captura no carga"; }
+            if (foto.naturalWidth !== img.ancho || foto.naturalHeight !== img.alto) return "las medidas no son las del archivo"; }
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const c = art.querySelector(".sem-l-cuerpo").getBoundingClientRect();
+          const fuera = [...art.querySelectorAll(".sem-l-caja, .sem-l-clave")].some((x) => { const r = x.getBoundingClientRect(); return r.bottom > c.bottom + 1 || r.top < c.top - 1 || r.right > c.right + 1 || r.left < c.left - 1; });
+          return fuera ? "se sale de la lámina" : "";
+        }, t.diapositivas[n].imagen || null);
+        if (mal) malas.push(t.id + " " + (n + 1) + ": " + mal);
+        if (process.env.SEMINARIO_FOTOS) await page.locator(".sem-vista .sem-lamina").screenshot({ path: path.join(process.env.SEMINARIO_FOTOS, ancho + "-" + t.id + "-" + String(n + 1).padStart(2, "0") + ".png") });
+      }
+    }
+    igual("a " + ancho + " px: las " + laminas.length + " láminas caben y sus capturas cargan", malas, []);
+    igual("sin errores en la consola", errores, []);
+    await c.close();
   }
 
   await browser.close();
