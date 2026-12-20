@@ -245,6 +245,7 @@
         try { sesion = (await sb.auth.getSession()).data.session; } catch (e) { sesion = null; }
         conSesion = !!sesion;
         if (!conSesion) return;
+        if (window.VolverArbitraje) VolverArbitraje.revisar(sesion.user && sesion.user.id, "");
         $("activar-sin-sesion").classList.add("hidden");
         $("activar-con-sesion").classList.remove("hidden");
         await revisarAbiertas();
