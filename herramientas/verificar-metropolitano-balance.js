@@ -163,6 +163,7 @@ const mil = (n) => n.toLocaleString("es-CR").replace(/\s/g, " ");
     igual("cada torneo: lo cobrado por sus inscripciones (sin el parqueo) y lo por revisar", [await plata("Metropolitano A"), await plata("Metropolitano B")],
       ["Inscripciones cobradas $100.00 (₡50 000)", "Inscripciones cobradas $94.00 (₡47 000) · por revisar $50.00 (₡25 000)"]);
     igual("inscritos: lo cobrado y lo por revisar", await plata("Inscritos"), "Cobrado $213.00 (₡106 500) · por revisar $50.00 (₡25 000)");
+    igual("sin ID FIDE: solo los jugadores, no los árbitros sin ID", await p.textContent('#cifras [data-ficha="Jugadores sin ID FIDE"] p:nth-of-type(2)'), "3");
     igual("lo que no mueve dinero no dice monto", await p.locator('#cifras [data-plata="Pidieron su enlace"]').count(), 0);
 
     console.log("   Proveedores y limpieza");
