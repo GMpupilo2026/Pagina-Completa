@@ -753,12 +753,14 @@
         return t;
     }
 
+    /* Con el examen cerrado no se ve nada: ni la portada, ni el examen a
+       medias, ni la nota de quien ya entregó (lo pidió el instructor). */
     async function pintarExamen(cont, s) {
+        pararReloj("examen");
+        if (!s.examen_abierto) { cont.textContent = ""; return; }
         const hecha = await sb.from("seminario_examenes").select("aciertos,total,nota").eq("sala_id", s.id).eq("arbitro_id", yo).maybeSingle();
         cont.textContent = "";
-        pararReloj("examen");
         if (hecha.data) { cont.appendChild(tarjetaNota(hecha.data.nota, hecha.data.aciertos, hecha.data.total)); return; }
-        if (!s.examen_abierto) return;
         const guardado = leerExamen(s.id);
         const t = el("div", "sem-ex-portada");
         const txt = el("div", "sem-ex-portada-txt");
@@ -861,8 +863,10 @@
             entregado = true;
             enviar.disabled = true;
             const aciertos = elegidas.filter((x) => x.g.resp === x.buena).length;
+            // Pregunta por pregunta, para las notas del instructor: el índice, el enunciado, si acertó y la opción elegida (la del banco, sin barajar).
+            const detalle = elegidas.map((x) => ({ i: x.g.i, t: x.q.texto, ok: x.g.resp === x.buena, r: x.g.resp == null ? null : x.orden[x.g.resp] }));
             let nota;
-            try { nota = await rpc("seminario_entregar_examen", { p_sala: s.id, p_aciertos: aciertos, p_total: elegidas.length }); }
+            try { nota = await rpc("seminario_entregar_examen", { p_sala: s.id, p_aciertos: aciertos, p_total: elegidas.length, p_detalle: detalle }); }
             catch (e) { avisar("No se pudo entregar: " + errorDe(e)); entregado = false; enviar.disabled = false; return; }
             pararReloj("examen");
             try { sessionStorage.removeItem(claveExamen(s.id)); } catch (e) { /* sin almacenamiento */ }
@@ -1338,12 +1342,72 @@
                 const tr = el("tr");
                 tr.appendChild(el("td", null, n.nombre));
                 tr.appendChild(el("td", null, n.aciertos + " / " + n.total));
-                tr.appendChild(el("td", null, Number(n.nota).toFixed(2).replace(".", ",") + (Number(n.nota) >= 80 ? " · aprobado" : "")));
+                tr.appendChild(el("td", null, notaTexto(n.nota) + (Number(n.nota) >= APROBAR ? " · aprobado" : "")));
                 tabla.appendChild(tr);
             });
             cont.appendChild(tabla);
+            pintarPorPregunta(cont, notas);
         }
         cont.appendChild(boton("Actualizar las notas", "sem-btn sem-btn-sec", () => pintarExamenInstructor(cont)));
+    }
+
+    /* Las notas pregunta por pregunta: qué pregunta se le cae a la sala (la
+       peor arriba) y, por árbitro, cuáles acertó y cuáles no. Cada fila del
+       detalle trae su enunciado: se empareja por el texto, y por el índice
+       solo si no lo hay, para no colgar una respuesta en otra pregunta si el
+       banco cambió de orden. */
+    function preguntaDe(d) {
+        const porTexto = d.t ? C.examen.find((q) => q.texto === d.t) : null;
+        return porTexto || (!d.t && C.examen[d.i]) || null;
+    }
+    function pintarPorPregunta(cont, notas) {
+        const con = notas.filter((n) => Array.isArray(n.detalle) && n.detalle.length);
+        if (!con.length) return;
+        const porPreg = new Map();
+        con.forEach((n) => n.detalle.forEach((d) => {
+            const q = preguntaDe(d), clave2 = d.t || (q && q.texto) || "Pregunta " + (Number(d.i) + 1);
+            const f = porPreg.get(clave2) || { texto: clave2, q, bien: 0, total: 0, fallaron: [] };
+            f.total++;
+            if (d.ok) f.bien++; else f.fallaron.push(n.nombre);
+            porPreg.set(clave2, f);
+        }));
+        const filas = [...porPreg.values()].sort((a, b) => a.bien / a.total - b.bien / b.total || b.total - a.total);
+        const cajaP = el("details", "sem-por-pregunta");
+        cajaP.appendChild(el("summary", null, "Notas por pregunta (" + filas.length + ")"));
+        cajaP.appendChild(el("p", "sem-nota", "Primero las que más se fallaron. " + con.length + (con.length === 1 ? " examen" : " exámenes") + " con el detalle" + (con.length < notas.length ? " (los entregados antes del 20/12 no lo traen)" : "") + "."));
+        const t = el("table", "sem-notas");
+        const cab = el("tr");
+        ["Pregunta", "Acertaron", "La fallaron"].forEach((x) => cab.appendChild(el("th", null, x)));
+        t.appendChild(cab);
+        filas.forEach((f) => {
+            const tr = el("tr");
+            const pct = Math.round(f.bien * 100 / f.total);
+            const td = el("td", null, f.texto);
+            if (f.q) td.appendChild(el("span", "sem-nota sem-bloque", "Correcta: " + f.q.opciones[f.q.correcta]));
+            tr.append(td, el("td", null, f.bien + " de " + f.total + " (" + pct + " %)"), el("td", null, f.fallaron.length ? f.fallaron.join(", ") : "Nadie"));
+            t.appendChild(tr);
+        });
+        cajaP.appendChild(t);
+        cont.appendChild(cajaP);
+
+        const cajaA = el("details", "sem-por-pregunta");
+        cajaA.appendChild(el("summary", null, "Cada árbitro, pregunta por pregunta"));
+        con.forEach((n) => {
+            const d2 = el("details", "sem-por-arbitro");
+            d2.appendChild(el("summary", null, n.nombre + ": " + n.aciertos + " de " + n.total + " · " + notaTexto(n.nota)));
+            const ol = el("ol", "sem-revision");
+            n.detalle.forEach((d) => {
+                const q = preguntaDe(d);
+                const li = el("li", d.ok ? "sem-bien" : "sem-mal"), tx = el("div", "sem-rev-t");
+                tx.appendChild(el("p", "sem-rev-q", (d.ok ? "✓ Bien: " : "✗ Mal: ") + (d.t || (q && q.texto) || "Pregunta " + (Number(d.i) + 1))));
+                if (q && !d.ok) tx.appendChild(el("p", null, "Correcta: " + q.opciones[q.correcta] + (d.r == null ? " · Sin responder" : q.opciones[d.r] != null ? " · Contestó: " + q.opciones[d.r] : "")));
+                li.appendChild(tx);
+                ol.appendChild(li);
+            });
+            d2.appendChild(ol);
+            cajaA.appendChild(d2);
+        });
+        cont.appendChild(cajaA);
     }
 
     // ============================================================ arranque

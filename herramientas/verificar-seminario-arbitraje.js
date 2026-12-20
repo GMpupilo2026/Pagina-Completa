@@ -12,7 +12,10 @@
  *    o pinta el nombre de un árbitro como HTML;
  *  - la pregunta deja de tapar la diapositiva, una respuesta fija se manda al
  *    elegir, o la solución de un caso del Aula viaja con la pregunta
- *    (migración seminario_como_clase).
+ *    (migración seminario_como_clase);
+ *  - el examen cerrado le sigue enseñando la nota al árbitro, o la entrega
+ *    guarda un detalle por pregunta que no cuadra con los aciertos, o el
+ *    instructor no ve las notas por pregunta (seminario_examen_por_pregunta).
  *
  * Primero lee las promesas en la migración y el contenido; después abre
  * arbitro.html con un Supabase de mentira, como instructor y como árbitro.
@@ -105,6 +108,20 @@ ok(/revoke execute on function interno\.seminario_guardar_respuesta/.test(sql2),
 ["seminario_lanzar", "seminario_resolver", "seminario_enfoque", "seminario_palabra", "seminario_responder_caso", "seminario_mano", "seminario_salir"].forEach((f) =>
   ok(new RegExp("revoke execute on function public\\." + f + "\\([^)]*\\) from public, anon").test(sql2) || new RegExp("'public\\." + f + "\\(").test(sql2), f + ": revoke de public y anon"));
 ok((sin2.match(/auth\.uid\(\)/g) || []).length === (sin2.match(/\(select auth\.uid\(\)\)/g) || []).length, "auth.uid() siempre envuelto en (select …)");
+
+console.log("\nLa base (migración seminario_examen_por_pregunta)");
+const mig3 = fs.readdirSync(path.join(RAIZ, "supabase", "migraciones")).filter((f) => /_seminario_examen_por_pregunta\.sql$/.test(f));
+ok(mig3.length === 1, "hay una migración seminario_examen_por_pregunta");
+const sql3 = mig3.length ? leer("supabase/migraciones/" + mig3[0]) : "";
+const sin3 = sql3.replace(/^\s*--.*$/gm, "");
+ok(/drop function public\.seminario_entregar_examen\(uuid, integer, integer\);/.test(sin3), "se borra la entrega de tres argumentos (dos versiones serían ambiguas)");
+ok(/p_detalle jsonb default null/.test(sin3), "la página vieja sigue entregando sin detalle");
+ok(/jsonb_array_length\(p_detalle\) <> p_total/.test(sin3) && /<> p_aciertos then/.test(sin3), "el detalle tiene que cuadrar con las preguntas y los aciertos");
+ok(/seminario_admitido_en/.test(sin3) && /examen_abierto/.test(sin3) && /do nothing;\s*if not found then raise/.test(sin3), "la entrega sigue siendo solo de un admitido, con el examen abierto y una vez");
+ok(/coalesce\(s\.instructor_id = \(select auth\.uid\(\)\) or public\.soy_admin\(\), false\)/.test(sin3), "las notas (con el detalle) son solo del instructor o de administración");
+["seminario_entregar_examen(uuid, integer, integer, jsonb)", "seminario_examenes_de(uuid)"].forEach((f) =>
+  ok(sin3.includes("revoke execute on function public." + f + " from public, anon;"), f.split("(")[0] + ": revoke de public y anon"));
+ok((sin3.match(/auth\.uid\(\)/g) || []).length === (sin3.match(/\(select auth\.uid\(\)\)/g) || []).length, "auth.uid() siempre envuelto en (select …)");
 
 // ---------------------------------------------------------------- el contenido
 console.log("\nEl contenido (js/arbitro-seminario/contenido.js)");
@@ -346,7 +363,11 @@ const SALA = { id: "sala-1", instructor_id: "otro", titulo: "Seminario AF", cerr
     await page.click(".sem-ex-nav button:has-text('Entregar el examen')");
     await confirmar(page, "Entregar el examen");
     await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_entregar_examen"));
-    igual("todo bien: entrega 25 de 25", await llamadas(page, "seminario_entregar_examen"), [{ p_sala: "sala-1", p_aciertos: 25, p_total: 25 }]);
+    const ent = await llamadas(page, "seminario_entregar_examen");
+    igual("todo bien: entrega 25 de 25", ent.map((x) => [x.p_sala, x.p_aciertos, x.p_total]), [["sala-1", 25, 25]]);
+    const det = ent[0].p_detalle || [];
+    igual("con el detalle pregunta por pregunta: enunciado, acierto y la opción del banco (sin barajar)",
+      [det.length, det.every((d) => d.ok && C.examen[d.i] && C.examen[d.i].texto === d.t && d.r === C.examen[d.i].correcta), new Set(det.map((d) => d.i)).size], [25, true, 25]);
     await page.waitForSelector(".sem-nota-grande");
     igual("y enseña la nota exacta", (await page.textContent(".sem-nota-grande")).trim(), "Tu nota: 100,00 / 100");
     igual("el repaso trae las 25 con su dibujo", await page.$$eval(".sem-revision li .sem-ex-img", (xs) => xs.length), 25);
@@ -354,7 +375,27 @@ const SALA = { id: "sala-1", instructor_id: "otro", titulo: "Seminario AF", cerr
     await c.close();
   }
 
+  console.log("\narbitro.html, árbitro que ya entregó: la nota solo mientras el examen está abierto");
+  for (const abierto of [true, false]) {
+    const sala = Object.assign({}, SALA, { examen_abierto: abierto });
+    const { ctx: c, page, errores } = await abrir(browser, { perfil: ARB, rpc: ADMITIDO, tablas: { seminario_salas: sala, seminario_examenes: { aciertos: 2, total: 25, nota: 8 } } });
+    await page.waitForSelector(".sem-escenario", { timeout: 15000 });
+    if (abierto) await page.waitForSelector(".sem-nota-grande", { timeout: 5000 }).catch(() => {}); else await page.waitForTimeout(800);
+    const vis = await page.evaluate(() => { const n = document.querySelector(".sem-nota-grande"); return [!!(n && n.checkVisibility()), document.querySelector(".sem-examen-caja").textContent.trim() === ""]; });
+    igual(abierto ? "abierto: le sale su nota" : "cerrado: ya no le sale nada del examen", vis, abierto ? [true, false] : [false, true]);
+    igual("sin errores en la consola", errores, []);
+    await c.close();
+  }
+
   const ORG = { full_name: "Oscar", role: "profesor", is_admin: false };
+  // Dos entregas con el detalle (Luis falla la segunda) y una vieja sin él.
+  const q0 = C.examen[0], q1 = C.examen[1], malaQ1 = q1.correcta === 0 ? 1 : 0;
+  const NOTAS_CON_DETALLE = [
+    { arbitro_id: "a2", nombre: "Ana", aciertos: 2, total: 2, nota: 100, entregado_en: "2026-12-20T10:00:00Z",
+      detalle: [{ i: 0, t: q0.texto, ok: true, r: q0.correcta }, { i: 1, t: q1.texto, ok: true, r: q1.correcta }] },
+    { arbitro_id: "a3", nombre: "Luis", aciertos: 1, total: 2, nota: 50, entregado_en: "2026-12-20T10:01:00Z",
+      detalle: [{ i: 0, t: q0.texto, ok: true, r: q0.correcta }, { i: 1, t: q1.texto, ok: false, r: malaQ1 }] },
+    { arbitro_id: "a4", nombre: "Vieja", aciertos: 20, total: 25, nota: 80, entregado_en: "2026-12-19T10:00:00Z", detalle: null }];
   console.log("\narbitro.html, instructor sin sala");
   {
     const { ctx: c, page, errores } = await abrir(browser, { perfil: ORG, rpc: { mis_herramientas: [], mi_acceso: { vigente: true, motivo: "equipo" }, arbitros_puedo_dar: ["pareo"], seminario_abrir: "sala-1" } });
@@ -375,7 +416,7 @@ const SALA = { id: "sala-1", instructor_id: "otro", titulo: "Seminario AF", cerr
         seminario_participantes_de: [
           { arbitro_id: "a1", nombre: NOMBRE_RARO, estado: "esperando", pedido_en: "2026-11-16T10:01:00Z" },
           { arbitro_id: "a2", nombre: "Ana", estado: "admitido", pedido_en: "2026-11-16T10:00:00Z" }],
-        seminario_examenes_de: [] },
+        seminario_examenes_de: NOTAS_CON_DETALLE },
       tablas: { seminario_salas: sala } });
     await page.waitForSelector("#seminario button:has-text('Dejar entrar')", { timeout: 15000 });
     igual("la sala de espera pinta el nombre literal", await page.evaluate(() => [!!window.__xss, document.querySelectorAll("#seminario img").length,
@@ -419,6 +460,19 @@ const SALA = { id: "sala-1", instructor_id: "otro", titulo: "Seminario AF", cerr
     igual("un caso de reloj se lanza con sus campos, sin la solución, con el tiempo y la regla elegidos",
       [Array.isArray(caso.p_pregunta.campos) && caso.p_pregunta.campos.length > 0, /"(correcta|solucion|valores|alternativas)"/.test(JSON.stringify(caso.p_pregunta)), caso.p_segundos, caso.p_puede_cambiar],
       [true, false, 300, true]);
+    // Las notas del examen, pregunta por pregunta.
+    await page.waitForSelector("details.sem-por-pregunta", { timeout: 10000 });
+    const porPreg = await page.evaluate(() => {
+      const d = document.querySelector("details.sem-por-pregunta");
+      return [d.querySelector("summary").textContent, [...d.querySelectorAll("tr")].slice(1).map((tr) => [...tr.children].map((td) => td.textContent))];
+    });
+    igual("por pregunta: la más fallada arriba, con la buena, cuántos acertaron y quién la falló",
+      porPreg, ["Notas por pregunta (2)", [[q1.texto + "Correcta: " + q1.opciones[q1.correcta], "1 de 2 (50 %)", "Luis"], [q0.texto + "Correcta: " + q0.opciones[q0.correcta], "2 de 2 (100 %)", "Nadie"]]]);
+    ok((await page.textContent("details.sem-por-pregunta .sem-nota")).includes("los entregados antes del 20/12 no lo traen"), "avisa que las entregas viejas no traen el detalle");
+    const luis = await page.evaluate(() => [...document.querySelectorAll("details.sem-por-arbitro")].map((d) => [d.querySelector("summary").textContent, [...d.querySelectorAll("li")].map((li) => li.className)]));
+    igual("por árbitro: cada uno con sus aciertos y fallos (la vieja no sale)", luis,
+      [["Ana: 2 de 2 · 100,00", ["sem-bien", "sem-bien"]], ["Luis: 1 de 2 · 50,00", ["sem-bien", "sem-mal"]]]);
+    ok((await page.textContent("details.sem-por-arbitro >> nth=1")).includes("Contestó: " + q1.opciones[malaQ1]), "y en lo fallado, qué contestó");
     igual("sin errores en la consola", errores, []);
     await c.close();
 
