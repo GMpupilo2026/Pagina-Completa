@@ -594,6 +594,9 @@
     // datos de ratings.fide.com. Se pueden cambiar; vacíos, vuelven a estos.
     if (!e.datos.principal) e.datos.principal = PRINCIPAL;
     if (!e.datos.autentica) e.datos.autentica = AUTENTICA;
+    // El código FRS de cada torneo, el FIDE-Event-ID de chess-results (pedido
+    // del dueño, 21/12/2026). Se puede cambiar; vacío, vuelve a este.
+    Object.keys(R.TORNEOS).forEach((t) => { if (!e.datos.frs[t] && R.TORNEOS[t].fide) e.datos.frs[t] = String(R.TORNEOS[t].fide); });
     e.dadas = e.dadas && typeof e.dadas === "object" ? e.dadas : {};
     return e;
   }
@@ -606,7 +609,7 @@
     const s = document.createElement("summary"); s.className = "cursor-pointer font-semibold text-brand-800 dark:text-white";
     s.textContent = "Datos para los formularios de FIDE (FA1, IA1 e IT3)";
     const p = document.createElement("p"); p.className = "text-xs text-brand-600 dark:text-brand-300 mt-2 mb-2";
-    p.textContent = "Van en todos los formularios. Se guardan en esta computadora. Los códigos FRS son los que da FIDE al registrar cada torneo (no son los de chess-results). Si dejas vacíos los árbitros de un torneo, el IT3 pone a los que les diste norma ahí.";
+    p.textContent = "Van en todos los formularios. Se guardan en esta computadora. Los códigos FRS son los que da FIDE al registrar cada torneo: chess-results los muestra como «FIDE-Event-ID». Si dejas vacíos los árbitros de un torneo, el IT3 pone a los que les diste norma ahí.";
     const g = document.createElement("div"); g.className = "grid grid-cols-1 sm:grid-cols-2 gap-2";
     const campo = (etiqueta, valor, guardar, id) => {
       const l = document.createElement("label"); l.className = "text-xs text-brand-700 dark:text-brand-200"; l.htmlFor = id; l.textContent = etiqueta;
@@ -651,7 +654,9 @@
     const varios = torneos.length > 1;
     return {
       apellidos: arb.apellidos, nombre: arb.nombre, fideId: arb.fide_id || "", federacion: arb.federacion || "",
-      evento: EVENTO + " - " + (varios ? "Festival (" + torneos.map((t) => R.TORNEOS[t].nombre).join(" + ") + ")" : R.TORNEOS[torneo].nombre),
+      // El festival va con el nombre del evento solo (pedido del dueño, 21/12/2026):
+      // qué torneos abarca lo dicen los dos códigos FRS.
+      evento: varios ? EVENTO : EVENTO + " - " + R.TORNEOS[torneo].nombre,
       frs: torneos.map((t) => e.datos.frs[t] ? (varios ? R.TORNEOS[t].corto + ": " : "") + e.datos.frs[t] : "").filter(Boolean).join("; "),
       fedEvento: "CRC", sede: "Estadio Nacional, San José",
       primera: diaFide(dias[0]), ultima: diaFide(dias[dias.length - 1]),
@@ -696,7 +701,7 @@
     return Object.assign({ federacionSolicita: "Costa Rican", subida: "DC", fechaCategoria: x.fechaCategoria || "", opcion: "1+3",
       objetivo: [{
         // El alcance va con los códigos, como pide la nota del formulario para un evento de varios torneos.
-        evento: EVENTO + " - Festival (" + FESTIVAL.map((t) => R.TORNEOS[t].corto).join(" + ") + ")",
+        evento: EVENTO,
         frs: FESTIVAL.map((t) => e.datos.frs[t] ? R.TORNEOS[t].corto + ": " + e.datos.frs[t] : "").filter(Boolean).join("; ") + " (Chief Arbiter of both tournaments)",
         categoria: "C", rol: "Chief" }],
       actual: [0, 1, 2].map((i) => { const a = actuales[i] || {}; return { evento: a.evento || "", frs: a.frs || "", categoria: a.evento ? "D" : "", rol: a.evento ? (a.rol || "Chief") : "" }; }),

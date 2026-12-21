@@ -3792,6 +3792,14 @@ Pedidos del dueño del 16/12/2026, uno tras otro:
   solo evento, que el B.06.1 no dice ni prohíbe; la tarjeta lo avisa). El FA1
   o el IA1 sale como del festival, y la tarjeta trae los IT3 de los dos
   torneos; el árbitro con norma del festival va en los dos.
+- **En el nombre del evento no va «Festival (Metropolitano A + Metropolitano
+  B)»** (pedido del dueño, 21/12/2026): el FA1, el IA1 y el IA3 del festival
+  dicen solo «XLVII Torneo Internacional Metropolitano 2026», y qué torneos
+  abarca lo dicen los dos códigos FRS («A: 505560; B: 505561»). Los códigos
+  vienen puestos: son el «FIDE-Event-ID» que muestra chess-results en cada
+  torneo (A 505560, B 505561, U14 505562, leídos el 21/12/2026), guardados
+  como `fide` en `R.TORNEOS`. Antes la página decía que los FRS «no son los
+  de chess-results», y no era cierto.
 - **El principal y quien autentica vienen puestos** (dichos por el dueño,
   17/12/2026, con los datos de ratings.fide.com): Oscar Angulo Cubero, IA,
   FIDE 6501435, y Luis Eduardo Quirós Rojas, presidente de la FCA, FIDE
