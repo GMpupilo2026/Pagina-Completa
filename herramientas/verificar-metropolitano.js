@@ -3029,6 +3029,8 @@ const FILAS_FIDE = [
       cierto("los datos de los certificados están una vez arriba, con el código FRS de cada clásico",
         (await a.locator("#normas [data-datos-certificados]").count()) === 1 && (await a.locator("#cert-frs-a, #cert-frs-b, #cert-frs-u14").count()) === 3);
       await a.locator("[data-datos-certificados] summary").click();
+      igual("los códigos FRS vienen puestos con el FIDE-Event-ID de chess-results de cada torneo",
+        [await a.inputValue("#cert-frs-a"), await a.inputValue("#cert-frs-b"), await a.inputValue("#cert-frs-u14")], ["505560", "505561", "505562"]);
       await a.fill("#cert-frs-a", "999111");
       await a.fill("#cert-principal", "Principal De Prueba");
       await selA(1).selectOption("af");
@@ -3052,8 +3054,8 @@ const FILAS_FIDE = [
       await a.fill("#cert-frs-b", "999222").catch(async () => { await a.locator("[data-datos-certificados] summary").click(); await a.fill("#cert-frs-b", "999222"); });
       await Promise.all([a.waitForEvent("download"), a.click('#normas [data-dar-normas="A"] [data-arbitro="arb1"] [data-descargar-norma="af"]')]);
       const [, , dFa1] = (await a.evaluate(() => window.__datosNorma)).find((x) => x[0] === "norma");
-      igual("el FA1 de un árbitro del A sale como del festival: los dos códigos FRS y las cifras de A + B",
-        [/Festival \(Metropolitano A \+ Metropolitano B\)/.test(dFa1.evento), dFa1.frs, dFa1.jugadores, dFa1.conElo, /A: 90 min \+ 30 s; B: 60 min \+ 30 s/.test(dFa1.ritmo)],
+      igual("el FA1 de un árbitro del A sale como del festival: el nombre del evento solo, los dos códigos FRS y las cifras de A + B",
+        [dFa1.evento === "XLVII Torneo Internacional Metropolitano 2026", dFa1.frs, dFa1.jugadores, dFa1.conElo, /A: 90 min \+ 30 s; B: 60 min \+ 30 s/.test(dFa1.ritmo)],
         [true, "A: 999111; B: 999222", "52", "52", true]);
       const [bajaIt3] = await Promise.all([a.waitForEvent("download"), a.click('#normas [data-dar-normas="A"] [data-descargar-it3="A"]')]);
       const [, dIt3] = (await a.evaluate(() => window.__datosNorma)).find((x) => x[0] === "it3");
@@ -3110,7 +3112,7 @@ const FILAS_FIDE = [
       const [, dIa3] = (await a.evaluate(() => window.__datosNorma)).find((x) => x[0] === "ia3");
       igual("el IA3 sale lleno: Oscar, de D a C, el festival como C de principal con los códigos FRS, el D escrito como adjunto y Luis Quirós sin el FIDE ID",
         [bajaIa3.suggestedFilename(), dIa3.apellidos, dIa3.fideId, dIa3.subida, dIa3.opcion, dIa3.fechaCategoria,
-          dIa3.objetivo[0].categoria, dIa3.objetivo[0].rol, /A: 999111/.test(dIa3.objetivo[0].frs), /Festival/.test(dIa3.objetivo[0].evento),
+          dIa3.objetivo[0].categoria, dIa3.objetivo[0].rol, /A: 999111; B: 999222/.test(dIa3.objetivo[0].frs), dIa3.objetivo[0].evento === "XLVII Torneo Internacional Metropolitano 2026",
           [dIa3.actual[0].evento, dIa3.actual[0].frs, dIa3.actual[0].categoria, dIa3.actual[0].rol], dIa3.actual[1].categoria,
           dIa3.oficial],
         ["IA3 - Oscar-Angulo-Cubero - D a C.pdf", "Angulo Cubero", "6501435", "DC", "1+3", "01/07/2024", "C", "Chief", true, true,
