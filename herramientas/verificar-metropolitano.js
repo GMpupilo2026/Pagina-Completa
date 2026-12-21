@@ -96,6 +96,14 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   const sola = C.correosDeEnvio([{ id: "d", numero: 16, rol: "jugador", nombre: "Luis", apellidos: "Brenes <b>Arias</b>", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: true, viaje: { llegada: "2026-12-25", salida: "2026-12-30" } }]);
   cierto("correo: una persona sola recibe el suyo; el IM, sin costo y con su hospedaje de la organización", sola.length === 1 && /Hola, Luis/.test(sola[0].texto) && /Sin costo/.test(sola[0].texto)
     && /Hospedaje: Lo da la organización, del 25 de diciembre al 30 de diciembre/.test(sola[0].texto) && /Alimentación: Sin costo: la da la organización/.test(sola[0].texto) && /Trae toda tu ropa de cama y tus artículos de aseo/.test(sola[0].texto) && !/ropa de cama la da la organización/.test(sola[0].texto) && /MET-0016/.test(sola[0].asunto));
+  // Fuera de plazo (la reapertura del 21/12/2026): el clásico que llegó después del 20 y no está aceptado.
+  {
+    const tarde = (extra) => C.correosDeEnvio([Object.assign({ id: "t1", numero: 40, rol: "jugador", nombre: "Tomás", apellidos: "Tarde", correo: "t@ejemplo.com", torneos: ["B"], monto_usd: 58.5, creado: "2026-12-21T15:30:00+00:00" }, extra)])[0];
+    const aviso = /llegó fuera de plazo y queda pendiente de aprobación/;
+    cierto("correo: el clásico inscrito el 21 dice que llegó fuera de plazo y está pendiente de aprobación, en el texto y en el HTML", aviso.test(tarde().texto) && aviso.test(tarde().html), tarde().texto);
+    cierto("correo: no lo dice si ya se aceptó, si se inscribió el 20 (hora de Costa Rica) o si es solo blitz",
+      !aviso.test(tarde({ aceptada: true }).texto) && !aviso.test(tarde({ creado: "2026-12-21T05:59:00+00:00" }).texto) && !aviso.test(tarde({ torneos: ["BLITZ"] }).texto));
+  }
   const fuera = C.correosDeEnvio([{ id: "d2", numero: 18, rol: "jugador", nombre: "Luis", apellidos: "Brenes Arias", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: false, viaje: null }]);
   cierto("correo: el invitado que se queda en otro lado: sin hospedaje, y la alimentación sin costo", /No lo necesita: se queda en otro lado/.test(fuera[0].texto)
     && /Sin costo: la da la organización/.test(fuera[0].texto) && !/ropa de cama/.test(fuera[0].texto), fuera[0].texto);
@@ -291,7 +299,13 @@ igual("con factura, el 13 % de IVA lo paga quien se inscribe", [pr({ torneos: ["
 igual("sin costo, la factura no suma IVA", pr({ torneos: ["A"], metodo: "dolares", titulo: "GM", factura: true }).usd, 0);
 cierto("la cédula física son 9 dígitos y la jurídica 10", R.FACTURA_TIPOS.fisica.patron.test("105430678") && !R.FACTURA_TIPOS.fisica.patron.test("1-0543-0678") && R.FACTURA_TIPOS.juridica.patron.test("3002291916"));
 igual("FM paga", pr({ torneos: ["A"], metodo: "dolares", titulo: "FM" }).usd, 75);
-igual("plazos el 21/12: clásicos cerrados, blitz abierto", R.abierto("2026-12-21"), { clasicos: false, blitz: true, recargo: false });
+igual("plazos el 21/12 sin la hora: clásicos cerrados, blitz abierto", R.abierto("2026-12-21"), { clasicos: false, blitz: true, recargo: true, fueraDePlazo: false });
+// La reapertura (pedido del dueño, 21/12/2026): el 21 hasta las 4:00 p. m., con recargo y fuera de plazo.
+igual("el 21 a las 3:59 p. m.: los clásicos se reciben, con recargo y fuera de plazo", R.abierto("2026-12-21", Date.parse("2026-12-21T15:59:00-06:00")), { clasicos: true, blitz: true, recargo: true, fueraDePlazo: true });
+igual("el 21 a las 4:00 p. m.: cerrados", R.abierto("2026-12-21", Date.parse("2026-12-21T16:00:00-06:00")).clasicos, false);
+igual("el 20 no es fuera de plazo", R.abierto("2026-12-20", Date.parse("2026-12-20T12:00:00-06:00")).fueraDePlazo, false);
+igual("el 22: cerrados y sin recargo", [R.abierto("2026-12-22", Date.parse("2026-12-22T09:00:00-06:00")).clasicos, R.abierto("2026-12-22").recargo], [false, false]);
+igual("el 21, el A lleva el 30 %", pr({ torneos: ["A"], metodo: "dolares", hoy: "2026-12-21" }).usd, 97.5);
 igual("plazos el 27/12: todo cerrado", R.abierto("2026-12-27").blitz, false);
 // El recargo que pagó una inscripción hecha (pedido del dueño, 19/12/2026): lo que pagó de más por el 30 % de los clásicos.
 {
@@ -354,6 +368,8 @@ if (ultimaPersona && ultimaInscribir) {
   tiene(`el A pide ${R.ELO_A}`, new RegExp(`v_clasico = 'A' and \\(v_elo is null or v_elo < ${R.ELO_A}\\)`));
   tiene(`el U14 es desde ${R.NACIDOS_U14_DESDE}`, new RegExp(`v_clasico = 'U14' and extract\\(year from v_nac\\) < ${R.NACIDOS_U14_DESDE}`));
   tiene("los clásicos cierran el mismo día", new RegExp(`v_clasico is not null and hoy > date '${R.CIERRE_CLASICOS}'`));
+  tiene("y se reabren hasta la misma hora", new RegExp(`now\\(\\) >= timestamptz '${R.REAPERTURA} ${R.REAPERTURA_HASTA.slice(11, 19)}${R.REAPERTURA_HASTA.slice(19, 22)}'`));
+  tiene("el día de la reapertura lleva recargo", new RegExp(`or hoy = date '${R.REAPERTURA}'\\)`));
   tiene("el blitz cierra el mismo día", new RegExp(`hoy > date '${R.CIERRE_BLITZ}'`), inscribir);
   tiene("gratis los mismos títulos", new RegExp(`v_titulo in \\(${R.TITULOS_GRATIS.map((t) => `'${t}'`).join(", ")}\\)`));
   // Cambiar los torneos de un inscrito (desde el 6/12/2026) cobra con las mismas líneas: una tercera copia, también comparada.

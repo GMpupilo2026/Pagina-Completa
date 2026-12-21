@@ -13,6 +13,8 @@
 window.InscripcionMetroFR = {
   titulo: "Inscription au Metropolitano 2026 — Ajedrez Integral",
   textos: {
+    "La inscripción de los clásicos cerró ayer, 20 de diciembre. Hoy se reciben solo hasta las 4:00 p. m. (hora de Costa Rica), con el 30 % de recargo, y cada inscripción queda pendiente de aprobación de la organización. El blitz se recibe hasta el 26.": "L’inscription aux classiques a fermé hier, le 20 décembre. Aujourd’hui, elles sont acceptées seulement jusqu’à 16 h (heure du Costa Rica), avec la majoration de 30 %, et chaque inscription reste en attente d’approbation par l’organisation. Le blitz est accepté jusqu’au 26.",
+    "La inscripción de los clásicos cerró ayer, 20 de diciembre: tu inscripción llegó fuera de plazo y queda pendiente de aprobación de la organización. Te avisaremos cuando la revisemos.": "L’inscription aux classiques a fermé hier, le 20 décembre : ton inscription est arrivée hors délai et reste en attente d’approbation par l’organisation. Nous te préviendrons dès que nous l’aurons examinée.",
     "SICOP (institución pública)": "SICOP (institution publique)",
     "El tesorero de la institución hace todo el trámite en SICOP, la factura y el pago.": "Le trésorier de l’institution s’occupe de toute la démarche dans SICOP, la facture et le paiement.",
     "No hace falta subir comprobante ni llenar datos de factura.": "Inutile de joindre un justificatif ou de remplir les données de facture.",

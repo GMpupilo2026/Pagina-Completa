@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261221145142
+# al-dia-con: 20261221150234
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -4230,6 +4230,7 @@ funcion  interno.metropolitano_drive_tocar()  definer  anon=false  auth=false
 funcion  interno.metropolitano_en_equipo()  definer  anon=false  auth=true
 funcion  interno.metropolitano_escena_error(e jsonb, al_aire boolean)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_factura(f jsonb)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_fuera_de_plazo()  invoker  anon=false  auth=false
 funcion  interno.metropolitano_juega_por_cr(p_rol text, p_fed text, p_origen text)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_licencia_crc(p_rol text, p_titulo text, p_fed text, p_origen text, p_fide text, p_nacimiento text)  definer  anon=false  auth=false
 funcion  interno.metropolitano_licencia_reinicia()  invoker  anon=false  auth=false
@@ -5622,6 +5623,7 @@ trigger  metropolitano_fp_enlaces  auditar
 trigger  metropolitano_hospedaje  auditar
 trigger  metropolitano_inscripciones  auditar
 trigger  metropolitano_inscripciones  metropolitano_correo_avisa
+trigger  metropolitano_inscripciones  metropolitano_fuera_de_plazo
 trigger  metropolitano_inscripciones  metropolitano_licencia_reinicia
 trigger  metropolitano_inscripciones  metropolitano_menu_fijo
 trigger  metropolitano_inscripciones  metropolitano_pago_avisa

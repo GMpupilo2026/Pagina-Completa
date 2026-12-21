@@ -43,7 +43,7 @@ export type Fila = {
   menu?: { comida: string; dia?: string; nombre: string; cocina?: string | null; precio_usd: number | string; dias: number; usd: number | string }[] | null;
   comidas_dias?: { dia: string; comida: string; menu?: string | null }[] | null;
   tal_vez?: { comidas?: string[]; desde?: string; hasta?: string } | null;
-  aceptada?: boolean; pendientes?: string[] | null; agregado_a?: string | null;
+  aceptada?: boolean; pendientes?: string[] | null; agregado_a?: string | null; creado?: string | null;
   // La habitación del albergue ya confirmada de quien se inscribió (persona 0) y de cada
   // acompañante (1, 2…). La agrega index.ts (conAlbergue) desde metropolitano_albergue.
   albergue?: Albergue[] | null;
@@ -201,6 +201,17 @@ const botonCorregir = (enlace: string, texto: string) => enlace
   ? `<p style="margin:0 0 14px"><a href="${esc(enlace)}" style="display:inline-block;background:#102a43;color:#ffffff;font-weight:bold;text-decoration:none;padding:10px 16px;border-radius:8px">${esc(texto)}</a></p>`
   : "";
 
+/* Fuera de plazo (la reapertura del 21/12/2026, hasta las 4:00 p. m.): un clásico inscrito
+   después del 20 (hora de Costa Rica) que administración todavía no acepta. Se deduce de
+   `creado`; la base deja esas filas sin aceptar (interno.metropolitano_fuera_de_plazo). */
+export function fueraDePlazo(x: Fila) {
+  const t = Date.parse(String(x.creado || ""));
+  if (!Number.isFinite(t) || x.aceptada) return false;
+  const diaCR = new Date(t - 6 * 3600 * 1000).toISOString().slice(0, 10); // Costa Rica es UTC−6 todo el año
+  return diaCR > "2026-12-20" && (x.torneos || []).some((k) => k === "A" || k === "B" || k === "U14");
+}
+const AVISO_TARDIA = "La inscripción de los torneos clásicos cerró el 20 de diciembre: esta inscripción llegó fuera de plazo y queda pendiente de aprobación de la organización. Te avisaremos cuando la revisemos.";
+
 function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
   const hosp = filas.filter((x) => x.hospedaje || (esTitulado(x) && x.acepta_hospedaje));
   const bloquesHtml = filas.map((x) => {
@@ -226,6 +237,7 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
     + `<p style="margin:0 0 8px;font-size:15px;font-weight:bold;color:#1d4d2f">Entra al grupo de WhatsApp del torneo: ahí van todos los avisos de la organización.</p>`
     + `<p style="margin:0"><a href="${WHATSAPP}" style="display:inline-block;background:#1f6e41;color:#ffffff;font-weight:bold;text-decoration:none;padding:10px 16px;border-radius:8px">Entrar al grupo de WhatsApp</a></p></div>`
     + `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(intro)}</p>`
+    + (filas.some(fueraDePlazo) ? `<div style="border-left:4px solid #b42318;background:#fff4f2;padding:12px 14px;margin:0 0 14px;font-size:15px;font-weight:bold;color:#7a1a12">${esc(AVISO_TARDIA)}</div>` : "")
     + bloquesHtml
     + (conTotal ? `<p style="margin:0 0 14px;font-size:15px;font-weight:bold;color:#102a43">${esc(pagoTexto(filas))}</p>` : "")
     + avisoHosp
@@ -237,6 +249,7 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
     + (enlace ? `<p style="margin:14px 0 6px;font-size:14px;color:#243b53">¿Algún dato está mal? Con este enlace corriges el teléfono, el correo, la emergencia, el viaje, las fechas del hospedaje y la alimentación, la foto o la placa, y subes otro comprobante. Guárdalo: es solo tuyo.</p>` + botonCorregir(enlace, "Corregir mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Si algún dato está mal o quieres corregir algo, responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
   const texto = ["Entra al grupo de WhatsApp del torneo (ahí van todos los avisos): " + WHATSAPP, "", intro, "",
+    ...(filas.some(fueraDePlazo) ? [AVISO_TARDIA, ""] : []),
     ...filas.flatMap((x) => [codigoDe(x) + " · " + nombreDe(x), ...lineas(x).map(([k, v]) => "  " + k + ": " + v), ...(enlaceRonda(x) ? ["  Mi ronda y mi mesa: " + enlaceRonda(x)] : []), ""]),
     ...(conTotal ? [pagoTexto(filas), ""] : []),
     ...(hosp.length ? ["Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + "Trae toda tu ropa de cama y tus artículos de aseo: la organización da solo el espacio y la cama, y no da sábanas, almohada, cobija, toalla ni cortinas, tampoco a los GM, IM y WGM." + " Todas las condiciones: " + PAGINA + "#hospedaje", ""] : []),
