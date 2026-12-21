@@ -6732,7 +6732,14 @@ una federación vacía). Con esa tabla:
   (revisando o sin conexión): la base cobraría distinto que la página;
 - la **lista de inscritos** lee `licencia_fca` y `licencia_crc` de cada fila
   (ya no llama a la Edge Function): el borde y la etiqueta, el filtro y «incluye
-  la licencia FCA de un torneo (₡5 000)» en el pago;
+  la licencia FCA de un torneo (₡5 000)» en el pago. **Quien no la paga no
+  sale en rojo** (pedido del dueño, 21/12/2026: MET-0509, nacido en 1960 y sin
+  ID FIDE, salía «⚠ Sin ID FIDE: licencia sin comprobar» y en el filtro de
+  «sin licencia», aunque la base le cobró ₡0): `licenciaDe()` le pregunta a
+  `R.licenciaCrc()` —las mismas reglas que cobran— como si no tuviera la
+  licencia activa, y si así tampoco paga es `exento`: «✓ No paga licencia FCA
+  (mayor de 65 o titulado invitado)», en verde, tenga o no ID FIDE. Lo prueba
+  `verificar-licencia-fca.js` corriendo la función de la página;
 - el **correo de confirmación** dice en «Licencia FCA» que el monto la incluye
   y por qué.
 

@@ -105,6 +105,22 @@ cierto("y no deja mandar mientras no sabe si la tiene", /yo\.licEstado\(\) === "
 const ins = leer("js/metropolitano-inscritos.js");
 cierto("la lista de inscritos lee de la fila el estado (licencia_fca) y lo que paga (licencia_crc)",
   /\[x\.licencia_fca\]/.test(ins) && /x\.licencia_crc/.test(ins) && !/PareoEloNacional/.test(ins));
+// Quien no paga no sale en rojo (21/12/2026: un mayor de 65 sin ID FIDE salía «licencia sin
+// comprobar»). Se corre la licenciaDe de la página de verdad, con las reglas de verdad.
+{
+  const m = ins.match(/\n  function licenciaDe\(x\) \{[\s\S]*?\n  \}\n/);
+  const licenciaDe = m ? new Function("R", m[0] + "return licenciaDe;")(R) : () => "?";
+  const D = (o) => licenciaDe(Object.assign({ rol: "jugador", federacion: "CRC", origen: "cr", fide_id: null, licencia_fca: null, titulo: null, nacimiento: "1990-02-02" }, o));
+  const casos = [D({}), D({ nacimiento: "1960-10-23" }), D({ nacimiento: "1961-12-31" }), D({ nacimiento: "1962-01-01" }), D({ titulo: "IM" }),
+    D({ fide_id: "6544126", licencia_fca: "sin", nacimiento: "1950-01-01" }), D({ fide_id: "6544126", licencia_fca: "sin" }), D({ fide_id: "6544126", licencia_fca: "con" }),
+    D({ federacion: "GUA", origen: "fuera" })];
+  const esperado = ["sin_fide", "exento", "exento", "sin_fide", "exento", "exento", "no_activa", "al_dia", ""];
+  cierto("en la lista, el mayor de 65 y el titulado invitado no pagan (exento, en verde), tengan o no ID FIDE; los demás, como antes",
+    JSON.stringify(casos) === JSON.stringify(esperado), JSON.stringify(casos));
+  cierto("y el exento lleva la etiqueta escrita en verde y no entra en el filtro de «sin licencia»",
+    /exento: "✓ No paga licencia FCA \(mayor de 65 o titulado invitado\)"/.test(ins) && /sin_fide: ROJO_LIC, exento: VERDE_LIC/.test(ins)
+    && /\["no_activa", "no_aparece", "sin_fide"\]\.includes\(licenciaDe\(x\)\)/.test(ins));
+}
 const correo = leer("supabase/functions/metropolitano-correo/correo.ts"), correoIdx = leer("supabase/functions/metropolitano-correo/index.ts");
 cierto("el correo de confirmación dice que el monto incluye la licencia, y a los ya inscritos les llega el aviso",
   /\["Licencia FCA", "Incluye la licencia de un torneo/.test(correo) && /export function correoLicencia/.test(correo)
