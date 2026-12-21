@@ -34,7 +34,7 @@
   const R = window.MetropolitanoReglas;
   const BUCKET = "metropolitano-2026";
   const hoy = window.HoraCR.hoy();
-  const plazo = R.abierto(hoy);
+  const plazo = R.abierto(hoy, Date.now());
   // La fecha del pago arranca en hoy (casi siempre se paga el mismo día que se inscribe); se puede cambiar.
   if ($("pago_fecha") && !$("pago_fecha").value) $("pago_fecha").value = hoy;
   const ROJO = "text-red-700 dark:text-red-400";
@@ -48,7 +48,9 @@
     $("cerrado").classList.remove("hidden");
     return;
   }
-  $("aviso-plazo").textContent = !plazo.clasicos
+  $("aviso-plazo").textContent = plazo.fueraDePlazo
+    ? "La inscripción de los clásicos cerró ayer, 20 de diciembre. Hoy se reciben solo hasta las 4:00 p. m. (hora de Costa Rica), con el 30 % de recargo, y cada inscripción queda pendiente de aprobación de la organización. El blitz se recibe hasta el 26."
+    : !plazo.clasicos
     ? "Los torneos clásicos ya cerraron (el 20 de diciembre). Todavía se reciben jugadores para el blitz, hasta el 26 de diciembre."
     : plazo.recargo
       ? "La inscripción regular cerró el 16 de diciembre: hasta el 20, los clásicos llevan el 30 % de recargo de las bases."
@@ -2533,6 +2535,8 @@
         + (!algunGafete ? " Quien solo juega el Blitz no lleva gafete."
           : envio.personas.every(conGafete) ? " El gafete ya está listo: revísalo aquí en digital y no tienes que imprimirlo."
           : " El gafete ya está listo: revísalo aquí en digital y no tienes que imprimirlo. Quien solo juega el Blitz no lleva gafete.");
+      // Fuera de plazo (la reapertura del 21/12/2026): la base la deja sin aceptar, y aquí se avisa.
+      $("listo-tardia").hidden = !(plazo.fueraDePlazo && envio.personas.some((x) => (x.datos.torneos || []).some((t) => R.TORNEOS[t] && R.TORNEOS[t].clasico)));
       // El enlace para corregir: el secreto va detrás del #, que no viaja al servidor.
       if (data.enlace) {
         const url = new URL("metropolitano-mi-inscripcion.html", location.href);

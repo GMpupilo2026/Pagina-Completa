@@ -6835,3 +6835,35 @@ Rompiendo a propósito el precio de la cena, el cierre (en UTC en vez de hora
 de Costa Rica) y el tope de dos acompañamientos, saltaron nueve
 comprobaciones. En la base se probó un envío en una transacción que se
 deshace: guardó las listas y descartó una clave inventada.
+
+#### La reapertura de los clásicos el 21 de diciembre
+
+Pedido del dueño (21/12/2026): «abrir hoy el formulario de inscripción hasta
+las 4pm hora tica, que les llegue el aviso que la inscripción cerró ayer y que
+está pendiente de aprobación».
+
+- **La base decide la hora**: `interno.metropolitano_persona()` (migración
+  `20261221150234_metropolitano_clasicos_reapertura`) rechaza un clásico después
+  del 20 solo desde `2026-12-21 16:00-06`. El 21 lleva el **30 % de recargo**
+  de la inscripción tardía, como del 17 al 20: abrir un día después no podía
+  salir más barato que inscribirse a tiempo con recargo. La lista sin recargo
+  vale igual. Cambiar los torneos con el enlace (`metropolitano_torneos_cambio`)
+  no se reabrió: agregar un clásico desde ahí sigue cerrado desde el 20.
+- **Pendiente de aprobación**: el trigger `metropolitano_fuera_de_plazo`
+  (BEFORE INSERT) deja sin aceptar toda inscripción con clásico que entra
+  después del 20 y le antepone a `nota_organizacion` «Fuera de plazo: se
+  inscribió el 21/12 a las HH:MM… Pendiente de aprobación». Administración la
+  acepta con «Aceptada» en `metropolitano-inscritos.html` (o la anula).
+- **El aviso a quien se inscribe**: `js/metropolitano-reglas.js` tiene
+  `REAPERTURA` y `REAPERTURA_HASTA`; `abierto(hoy, ahora)` da `fueraDePlazo`
+  solo con la hora (sin ella, el 21 los clásicos siguen cerrados, para las
+  demás páginas). El formulario lo dice arriba (`#aviso-plazo`) y en la
+  pantalla final (`#listo-tardia`), en los tres idiomas. El correo de
+  confirmación (`metropolitano-correo`, `fueraDePlazo()`) lo deduce de
+  `creado` y de `aceptada`, sin guardarlo: deja de decirlo cuando ya se aceptó.
+
+`verificar-metropolitano.js`: el plazo a las 3:59 y a las 4:00 p. m., el 30 %
+del 21, la hora y el recargo en la migración, y el aviso del correo (no sale si
+ya se aceptó, si se inscribió el 20 en hora de Costa Rica o si es solo blitz).
+La migración se probó en una transacción deshecha: el clásico del 21 pasa el
+plazo, la fila queda sin aceptar con la nota, y la de solo blitz no se toca.

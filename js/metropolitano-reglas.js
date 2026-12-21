@@ -69,6 +69,11 @@
   const CIERRE_REGULAR = "2026-12-16";    // hasta este día, sin recargo
   const CIERRE_CLASICOS = "2026-12-20";   // del 17 al 20, con el 30 % de recargo
   const CIERRE_BLITZ = "2026-12-26";
+  // La reapertura de los clásicos (pedido del dueño, 21/12/2026): el lunes 21, hasta las
+  // 4:00 p. m. de Costa Rica, con el recargo y pendiente de aprobación. La misma hora que
+  // interno.metropolitano_persona() en la base, que es la que decide.
+  const REAPERTURA = "2026-12-21";
+  const REAPERTURA_HASTA = "2026-12-21T16:00:00-06:00";
   const RECARGO = 0.30;
   const EDAD_SENIOR = 65;                 // «mayores de 65 años»: 10 % en los clásicos, contados por año
   const ANIO_TORNEO = 2026;
@@ -189,9 +194,14 @@
     return { si, no };
   }
 
-  // Si todavía se recibe cada tipo de torneo el día `hoy` (hora de Costa Rica).
-  function abierto(hoy) {
-    return { clasicos: hoy <= CIERRE_CLASICOS, blitz: hoy <= CIERRE_BLITZ, recargo: hoy > CIERRE_REGULAR && hoy <= CIERRE_CLASICOS };
+  /* Si todavía se recibe cada tipo de torneo el día `hoy` (hora de Costa Rica).
+     `ahora` (milisegundos, opcional): solo con él cuenta la reapertura del 21
+     hasta las 4:00 p. m. (`fueraDePlazo`); sin él, ese día los clásicos están
+     cerrados. El recargo vale también el 21, como en la base. */
+  function abierto(hoy, ahora) {
+    const fueraDePlazo = hoy === REAPERTURA && Number.isFinite(ahora) && ahora < Date.parse(REAPERTURA_HASTA);
+    return { clasicos: hoy <= CIERRE_CLASICOS || fueraDePlazo, blitz: hoy <= CIERRE_BLITZ,
+      recargo: hoy > CIERRE_REGULAR && (hoy <= CIERRE_CLASICOS || hoy === REAPERTURA), fueraDePlazo };
   }
 
   const redondear = (x) => Math.round(x * 100) / 100;
@@ -386,7 +396,7 @@
      se le cobró: 0 sin factura). */
   function recargoTardia(o) {
     const torneos = Array.isArray(o.torneos) ? o.torneos : [];
-    if ((o.rol || "jugador") !== "jugador" || !o.dia || o.dia <= CIERRE_REGULAR || o.dia > CIERRE_CLASICOS) return 0;
+    if ((o.rol || "jugador") !== "jugador" || !o.dia || o.dia <= CIERRE_REGULAR || (o.dia > CIERRE_CLASICOS && o.dia !== REAPERTURA)) return 0;
     if (TITULOS_GRATIS.includes(String(o.titulo || "").toUpperCase())) return 0;
     const factor = 1 - Math.max(0, Math.min(100, Number(o.pctInscripcion) || 0)) / 100;
     if (factor <= 0) return 0;
@@ -474,7 +484,7 @@
   };
 
   const api = {
-    TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, llevaGafete, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
+    TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, llevaGafete, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ, REAPERTURA, REAPERTURA_HASTA,
     RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, porcentajesCodigo, soloInscripcion, nombresTorneos, recargoTardia,
     edad, elegibles, abierto, precio, dinero, colones, ambos, tipoCambioDe, crcDe, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
   };
