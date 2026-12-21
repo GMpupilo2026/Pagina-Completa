@@ -3051,3 +3051,26 @@ El dueño lo pidió el 23/11/2026, con una captura del encabezado del sitio: «q
 - el login: administración, un organizador y una cuenta de árbitro van al panel de arbitraje; un profesor sin licencias, a la Academia; y quien venía de otra página vuelve a esa.
 
 Rompiendo a propósito la redirección del login o la condición del movimiento, salta.
+
+### La pizarra del seminario (20/12/2026)
+
+- **El instructor raya la diapositiva** desde su consola («✏️ Pizarra»:
+  colores, fino o grueso, resaltador, «Deshacer» y «Borrar todo») con el
+  dedo, el lápiz o el ratón, y **los árbitros lo ven en su lámina**.
+  `js/arbitro-seminario/pizarra.js`.
+- **Los trazos van en la fila de la sala** (`seminario_salas.pizarra`,
+  migración `seminario_pizarra`) y llegan por el mismo Realtime de
+  `seminario_salas` que ya escucha cada árbitro, con su RLS y sus dos pasos.
+  No se usó un canal de broadcast: abierto, cualquier árbitro podría dibujar
+  en la pantalla de los demás. Solo escribe `seminario_pizarra`, que exige ser
+  el instructor de la sala abierta, con tope de 400 trazos y 200 kB.
+- **Los trazos se quedan en su diapositiva**: la pizarra guarda `tema` y `d`,
+  y la página la pinta solo si son los de la lámina que se ve. Al volver a esa
+  diapositiva, lo dibujado reaparece; al dibujar en otra, la reemplaza.
+- Los puntos van de 0 a 1000 sobre la lámina y el grosor se escala con su
+  ancho: el trazo cae en el mismo lugar en el proyector y en el celular (en un
+  celular angosto la lámina deja de ser 16:9 y el trazo puede correrse un
+  poco). Solo se pintan los colores de la lista; otro llega en rojo.
+- La capa es `aria-hidden` y no atrapa el puntero salvo con la pizarra
+  prendida; quien usa lector oye «El instructor dibujó N trazos sobre esta
+  diapositiva». Lo revisa `verificar-seminario-arbitraje.js`.

@@ -86,6 +86,11 @@
     const TEMAS = [];
     (C && C.modulos || []).forEach((m) => m.temas.forEach((t) => TEMAS.push(Object.assign({ modulo: m.nombre }, t))));
     const temaPorId = (id) => TEMAS.find((t) => t.id === id) || null;
+    // Los trazos de la pizarra, solo si son de la diapositiva que se ve.
+    const trazosDe = (s) => {
+        const pz = s && s.pizarra;
+        return pz && (pz.tema || null) === (s.tema || null) && pz.d === s.diapositiva ? pz.trazos : [];
+    };
 
     function pintarTablero(cont, fen, pie, clase) {
         const fig = el("figure", clase || "sem-diagrama");
@@ -547,7 +552,7 @@
             mano.disabled = false;
         });
 
-        let ultima = null;
+        let ultima = null, hojaArb = null;
         const pintar = async () => {
             const r = await sb.from("seminario_salas").select("*").eq("id", info.sala_id).maybeSingle();
             if (salaArbitro !== info.sala_id || r.error) return; // un corte de red no saca a nadie: se vuelve a mirar
@@ -557,7 +562,10 @@
             enfocar(!!s.sin_distracciones);
             if (!u || u.tema !== s.tema || u.diapositiva !== s.diapositiva) {
                 esc.vista.replaceChildren(diapositiva(temaPorId(s.tema), s.diapositiva, info.titulo, info.instructor));
-            }
+                const marco = esc.vista.querySelector(".sem-l-marco");
+                hojaArb = marco && window.SeminarioPizarra ? SeminarioPizarra.capa(marco) : null;
+                if (hojaArb) hojaArb.pintar(trazosDe(s));
+            } else if (hojaArb && JSON.stringify(u.pizarra) !== JSON.stringify(s.pizarra)) hojaArb.pintar(trazosDe(s));
             if (!u || u.pregunta_id !== s.pregunta_id || u.correcta !== s.correcta || !u.solucion !== !s.solucion || u.pregunta_hasta !== s.pregunta_hasta) {
                 const nueva = !!s.pregunta_id && (!u || u.pregunta_id !== s.pregunta_id);
                 await pintarPreguntaArbitro(esc, s, nueva);
@@ -989,6 +997,20 @@
         const proyectar = boton("Proyectar este tema", "sem-btn");
         ctrl.append(selLab, sel, proyectar, ini, ant, sig);
         izq.appendChild(ctrl);
+        // La pizarra: lo que se dibuja se guarda en la sala y les llega a todos.
+        let envio = null;
+        const pizarra = window.SeminarioPizarra ? SeminarioPizarra.editor({
+            alCambiar(trazos) {
+                const pz = { tema: sala.tema || null, d: sala.diapositiva, trazos };
+                sala.pizarra = pz;
+                clearTimeout(envio);
+                envio = setTimeout(async () => {
+                    try { await rpc("seminario_pizarra", { p_sala: sala.id, p_pizarra: pz }); }
+                    catch (e) { avisar("No se pudo guardar la pizarra: " + errorDe(e)); }
+                }, 150);
+            },
+        }) : null;
+        if (pizarra) izq.appendChild(pizarra.barra);
         esc = escenario();
         izq.append(esc.tira, esc.caja);
         const pregCaja = el("div", "sem-lanzar");
@@ -1004,6 +1026,8 @@
         const pintarVista = () => {
             const t = temaPorId(sala.tema);
             esc.vista.replaceChildren(diapositiva(t, sala.diapositiva, sala.titulo, soyAdmin ? INSTRUCTOR_IA : null));
+            const marco = esc.vista.querySelector(".sem-l-marco");
+            if (pizarra && marco) pizarra.poner(marco, trazosDe(sala));
             // Antes de la primera diapositiva de cada tema está la portada.
             ini.disabled = ant.disabled = !t;
             sig.disabled = !!t && sala.diapositiva >= t.diapositivas.length - 1;
