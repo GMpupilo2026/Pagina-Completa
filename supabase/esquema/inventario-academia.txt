@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261221002607
+# al-dia-con: 20261221003545
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -3502,6 +3502,7 @@ columna  seminario_salas.diapositiva  integer
 columna  seminario_salas.examen_abierto  boolean
 columna  seminario_salas.id  uuid
 columna  seminario_salas.instructor_id  uuid
+columna  seminario_salas.pizarra  jsonb
 columna  seminario_salas.pregunta  jsonb
 columna  seminario_salas.pregunta_hasta  timestamp with time zone
 columna  seminario_salas.pregunta_id  text
@@ -4755,6 +4756,7 @@ funcion  seminario_mostrar(p_sala uuid, p_tema text, p_diapositiva integer)  def
 funcion  seminario_palabra(p_sala uuid, p_arbitro uuid, p_accion text)  definer  anon=false  auth=true
 funcion  seminario_participantes_de(p_sala uuid)  definer  anon=false  auth=true
 funcion  seminario_pedir_entrar(p_sala uuid)  definer  anon=false  auth=true
+funcion  seminario_pizarra(p_sala uuid, p_pizarra jsonb)  definer  anon=false  auth=true
 funcion  seminario_preguntar(p_sala uuid, p_pregunta_id text, p_texto text, p_opciones text[], p_segundos integer)  definer  anon=false  auth=true
 funcion  seminario_quitar_pregunta(p_sala uuid)  definer  anon=false  auth=true
 funcion  seminario_resolver(p_sala uuid, p_correcta integer, p_solucion jsonb)  definer  anon=false  auth=true

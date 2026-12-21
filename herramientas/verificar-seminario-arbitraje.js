@@ -15,7 +15,9 @@
  *    (migración seminario_como_clase);
  *  - el examen cerrado le sigue enseñando la nota al árbitro, o la entrega
  *    guarda un detalle por pregunta que no cuadra con los aciertos, o el
- *    instructor no ve las notas por pregunta (seminario_examen_por_pregunta).
+ *    instructor no ve las notas por pregunta (seminario_examen_por_pregunta);
+ *  - la pizarra la puede escribir cualquiera, o el árbitro ve los trazos de
+ *    otra diapositiva, o no los ve (seminario_pizarra).
  *
  * Primero lee las promesas en la migración y el contenido; después abre
  * arbitro.html con un Supabase de mentira, como instructor y como árbitro.
@@ -122,6 +124,15 @@ ok(/coalesce\(s\.instructor_id = \(select auth\.uid\(\)\) or public\.soy_admin\(
 ["seminario_entregar_examen(uuid, integer, integer, jsonb)", "seminario_examenes_de(uuid)"].forEach((f) =>
   ok(sin3.includes("revoke execute on function public." + f + " from public, anon;"), f.split("(")[0] + ": revoke de public y anon"));
 ok((sin3.match(/auth\.uid\(\)/g) || []).length === (sin3.match(/\(select auth\.uid\(\)\)/g) || []).length, "auth.uid() siempre envuelto en (select …)");
+
+console.log("\nLa base (migración seminario_pizarra)");
+const mig4 = fs.readdirSync(path.join(RAIZ, "supabase", "migraciones")).filter((f) => /_seminario_pizarra\.sql$/.test(f));
+ok(mig4.length === 1, "hay una migración seminario_pizarra");
+const sin4 = (mig4.length ? leer("supabase/migraciones/" + mig4[0]) : "").replace(/^\s*--.*$/gm, "");
+ok(/perform interno\.seminario_mia_abierta\(p_sala\);/.test(sin4), "la pizarra la escribe solo el instructor de la sala abierta");
+ok(/octet_length\(pizarra::text\) <= 200000/.test(sin4) && /jsonb_array_length\(p_pizarra->'trazos'\) > 400/.test(sin4), "con tope de tamaño y de trazos");
+ok(!/create policy/.test(sin4), "sin política de escritura nueva");
+ok(sin4.includes("revoke execute on function public.seminario_pizarra(uuid, jsonb) from public, anon;"), "seminario_pizarra: revoke de public y anon");
 
 // ---------------------------------------------------------------- el contenido
 console.log("\nEl contenido (js/arbitro-seminario/contenido.js)");
@@ -387,6 +398,20 @@ const SALA = { id: "sala-1", instructor_id: "otro", titulo: "Seminario AF", cerr
     await c.close();
   }
 
+  console.log("\narbitro.html, árbitro admitido: la pizarra del instructor, solo en su diapositiva");
+  for (const [d, esperados] of [[3, 2], [4, 0]]) {
+    const pz = { tema: "ilegal", d, trazos: [{ c: "rojo", g: 3, p: [[100, 100], [300, 300]] }, { c: "javascript:alert(1)", g: 7, p: [[500, 500]] }] };
+    const sala = Object.assign({}, SALA, { pizarra: pz });
+    const { ctx: c, page, errores } = await abrir(browser, { perfil: ARB, rpc: ADMITIDO, tablas: { seminario_salas: sala } });
+    await page.waitForSelector(".sem-vista .sem-l-marco svg.sem-pizarra", { state: "attached", timeout: 15000 });
+    const r = await page.evaluate(() => { const svg = document.querySelector(".sem-vista svg.sem-pizarra");
+      return [svg.querySelectorAll("path").length, [...svg.querySelectorAll("path")].map((x) => x.getAttribute("stroke")), getComputedStyle(svg).pointerEvents, document.querySelector(".sem-vista .sem-sr").textContent]; });
+    if (esperados) igual("trazos de esta diapositiva: se ven, un color raro sale rojo, y no se puede dibujar", r, [2, ["#dc2626", "#dc2626"], "none", "El instructor dibujó 2 trazos sobre esta diapositiva."]);
+    else igual("trazos de otra diapositiva: no se ven", [r[0], r[3]], [0, ""]);
+    igual("sin errores en la consola", errores, []);
+    await c.close();
+  }
+
   const ORG = { full_name: "Oscar", role: "profesor", is_admin: false };
   // Dos entregas con el detalle (Luis falla la segunda) y una vieja sin él.
   const q0 = C.examen[0], q1 = C.examen[1], malaQ1 = q1.correcta === 0 ? 1 : 0;
@@ -435,6 +460,27 @@ const SALA = { id: "sala-1", instructor_id: "otro", titulo: "Seminario AF", cerr
     await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_enfoque"));
     igual("desmarcarlo lo apaga para los estudiantes", await llamadas(page, "seminario_enfoque"), [{ p_sala: "sala-1", p_activo: false }]);
     igual("«dejar cambiar la respuesta» viene apagado", await page.isChecked("#sem-cambiar-chk"), false);
+    // La pizarra: se prende, se dibuja con el puntero y se guarda en la sala.
+    await page.click(".sem-pizarra-barra button:has-text('Pizarra')");
+    await page.click(".sem-pizarra-color[aria-label='Azul']");
+    const caja = await page.$eval(".sem-vista svg.sem-pizarra", (x) => { const r = x.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+    await page.mouse.move(caja[0] + caja[2] * 0.2, caja[1] + caja[3] * 0.5);
+    await page.mouse.down();
+    for (let i = 1; i <= 6; i++) await page.mouse.move(caja[0] + caja[2] * (0.2 + i * 0.05), caja[1] + caja[3] * 0.5);
+    await page.mouse.up();
+    await page.waitForFunction(() => window.__rpc.some((r) => r[0] === "seminario_pizarra"), null, { timeout: 5000 });
+    const pzs = await llamadas(page, "seminario_pizarra");
+    const t0 = pzs[0].p_pizarra;
+    igual("dibujar guarda un trazo azul, en la diapositiva que se ve, de izquierda a derecha",
+      [pzs[0].p_sala, t0.tema, t0.d, t0.trazos.length, t0.trazos[0].c, t0.trazos[0].p[0][0] < t0.trazos[0].p[t0.trazos[0].p.length - 1][0], Math.abs(t0.trazos[0].p[0][1] - 500) <= 2],
+      ["sala-1", "tocada", 0, 1, "azul", true, true]);
+    igual("y se ve en la lámina del instructor", await page.$$eval(".sem-vista svg.sem-pizarra path", (x) => x.length), 1);
+    if (process.env.SEMINARIO_FOTOS) await page.screenshot({ path: path.join(process.env.SEMINARIO_FOTOS, "pizarra-instructor.png") });
+    await page.click(".sem-pizarra-barra button:has-text('Deshacer')");
+    await page.waitForFunction(() => window.__rpc.filter((r) => r[0] === "seminario_pizarra").length === 2, null, { timeout: 5000 });
+    igual("«Deshacer» quita el último trazo para todos", (await llamadas(page, "seminario_pizarra"))[1].p_pizarra.trazos, []);
+    await page.click(".sem-pizarra-barra button:has-text('Pizarra')");
+    igual("apagada, la lámina no atrapa el puntero", await page.$eval(".sem-vista svg.sem-pizarra", (x) => getComputedStyle(x).pointerEvents), "none");
     // Lanzar la primera pregunta del tema: mismas opciones, barajadas, sin la buena.
     await page.click("details.sem-del-tema > summary");
     await page.click("details.sem-del-tema button:has-text('Lanzar') >> nth=0");
