@@ -16,7 +16,7 @@
   "use strict";
   const C = window.SEMINARIO_CONTENIDO;
   if (!C) return;
-  const MEDIDAS = /* medidas: inicio */{"anotado":[1158,651],"aviso":[1158,189],"aviso-espera":[1158,317],"ayuda":[1110,102],"banos":[1200,675],"mesa-lista":[1200,900],"mesa-lista-2":[900,1200],"blitz-mesa":[563,605],"ensayo":[1158,318],"entrar":[864,491],"finalizar":[1158,840],"fp-aviso":[1158,261],"fp-mesa":[563,968],"fp-retener":[563,1055],"fp-retenido":[533,177],"ilegal":[672,672],"ilegal-primera":[672,276],"ilegal-segunda":[672,642],"inicio":[1230,881],"inicio-ronda":[1158,252],"irregularidad":[672,726],"llego":[563,914],"mesa":[563,914],"planilla-camara":[1770,1230],"planilla-iconos":[513,111],"planilla-lista":[513,111],"planilla-revision":[1770,1230],"relojes":[1158,446],"resultado":[563,947],"sala-ab":[1200,703],"sala-u14":[1200,675],"tableros":[1158,446],"terminar":[816,1077],"tiempos":[650,771],"tx-aviso":[1158,225],"tx-bandera":[1158,291],"tx-fin":[1158,252],"tx-ilegal":[1158,291],"tx-mesa":[563,1068],"tx-noregistrada":[1158,329],"tx-triple":[1158,252],"vista":[336,292]}/* medidas: fin */;
+  const MEDIDAS = /* medidas: inicio */{"anotado":[1158,651],"aviso":[1158,189],"aviso-espera":[1158,317],"ayuda":[1110,102],"banos":[1200,675],"blitz-mesa":[563,605],"ensayo":[1158,318],"entrar":[864,491],"finalizar":[1158,840],"fp-aviso":[1158,261],"fp-mesa":[563,968],"fp-presentacion-1":[1600,900],"fp-presentacion-2":[1600,900],"fp-presentacion-3":[1600,900],"fp-presentacion-4":[1600,900],"fp-presentacion-5":[1600,900],"fp-presentacion-6":[1600,900],"fp-presentacion-7":[1600,900],"fp-presentacion-8":[1600,900],"fp-retener":[563,1055],"fp-retenido":[533,177],"ilegal":[672,672],"ilegal-primera":[672,276],"ilegal-segunda":[672,642],"inicio":[1230,881],"inicio-ronda":[1158,252],"irregularidad":[672,726],"llego":[563,914],"mesa":[563,914],"mesa-lista":[1200,900],"mesa-lista-2":[900,1200],"planilla-camara":[1770,1230],"planilla-iconos":[513,111],"planilla-lista":[513,111],"planilla-revision":[1770,1230],"relojes":[1158,446],"resultado":[563,947],"sala-ab":[1200,703],"sala-u14":[1200,675],"tableros":[1158,446],"terminar":[816,1077],"tiempos":[650,771],"tx-aviso":[1158,225],"tx-bandera":[1158,291],"tx-fin":[1158,252],"tx-ilegal":[1158,291],"tx-mesa":[563,1068],"tx-noregistrada":[1158,329],"tx-triple":[1158,252],"vista":[336,292]}/* medidas: fin */;
   // Una captura: el nombre del archivo y lo que muestra (lo lee el lector de pantalla).
   const captura = (nombre, texto) => {
     const [ancho, alto] = MEDIDAS[nombre] || [1, 1];
@@ -263,8 +263,27 @@
         ],
       },
       {
+        id: "cm-fair-play",
+        titulo: "6. Fair Play: el reglamento anti-trampas",
+        diapositivas: [
+          { titulo: "Reglamento anti-trampas para árbitros", imagen: captura("fp-presentacion-1", "Portada: «Reglamento anti-trampas para árbitros». Por: Kyara Muñoz Ramírez y Pablo Mora Arias. Dos caballos de ajedrez a los lados.") },
+          { titulo: "Aspectos generales", imagen: captura("fp-presentacion-2", "«Aspectos Generales», junto a la foto de un rey blanco entre peones.") },
+          { titulo: "Nuestro objetivo", imagen: captura("fp-presentacion-3", "«Nuestro objetivo»: 01 Prevención anti-trampa; 02 Eliminación de contaminación; 03 Aplicación de sanciones. Con fotos de un reloj de ajedrez y de piezas.") },
+          { titulo: "Procedimientos de FP", imagen: captura("fp-presentacion-4", "«Procedimientos de FP»: 1. Chequeos antes de la ronda. 2. Seleccionar jugadores para chequeos personales. 3. Control de delegados y personas externas. 4. Solicitud de contacto entre partidas. 5. Revisión de baños y sala de juego. 6. Chequeos personales una vez terminada la partida del jugador seleccionado.") },
+          { titulo: "Artículos personales de jugadores", imagen: captura("fp-presentacion-5", "«Artículos personales de jugadores». No se permite: dispositivos electrónicos (móviles, cualquier tipo de relojes, auriculares, etc.), bolígrafos personales, mochilas ni ningún otro accesorio, ningún otro artículo personal como billeteras o tarjeteros, ningún tipo de gorras, sombreros o prendas parecidas. Se permite: tablas portapapeles, llaves de habitación, botellas, ropa y zapatos con elementos metálicos (pero se sugiere no traerlos para evitar atrasos). En caso de encontrarse con algún artículo sospechoso, comunicarlo con el equipo de FP: no es necesario preguntarle o interrumpir directamente al jugador.") },
+          { titulo: "Casos pasados", imagen: captura("fp-presentacion-6", "«Casos pasados», Centroamericano y del Caribe: un jugador hizo sus necesidades en media partida y se permitió que entrara al baño con su encargado legal sin autorización de FP. Un jugador se enfermó y lo llevaron a atención médica; el árbitro se retiró para seguir con su trabajo. Después llegó la mamá a acompañarlo, pero ya no había nadie cuidando.") },
+          { titulo: "Sanciones", imagen: captura("fp-presentacion-7", "«Sanciones», con la foto de un árbitro junto a una mesa de juego.") },
+          { titulo: "Gracias por su atención", imagen: captura("fp-presentacion-8", "«Gracias por su atención», con cuatro fotos pequeñas de piezas y tableros.") },
+        ],
+        preguntas: [
+          { texto: "Ves en el bolsillo de un jugador algo que parece un celular. La partida sigue. ¿Qué haces?", opciones: ["Le pides que lo saque", "Detienes el reloj", "Avisas a Fair Play sin interrumpirlo", "Le das la partida por perdida"], correcta: 2, explicacion: "No hace falta preguntarle ni interrumpirlo: Fair Play decide cómo revisarlo." },
+          { texto: "¿Cuál de estas cosas sí puede entrar a la sala?", opciones: ["La billetera", "Una gorra", "Un lapicero propio", "La llave de la habitación"], correcta: 3, explicacion: "Entran la tabla portapapeles, la llave, la botella y la ropa con partes metálicas. Billetera, gorra y lapicero propio no." },
+          { texto: "Un jugador tiene una urgencia y su mamá quiere acompañarlo al baño. ¿Qué haces?", opciones: ["La dejas ir con él", "Llamas a Fair Play para que autorice o acompañe", "Le dices que espere al final", "Vas tú y dejas el sector"], correcta: 1, explicacion: "Nadie acompaña al baño sin autorización de Fair Play, y tú no dejas tu sector solo." },
+        ],
+      },
+      {
         id: "cm-casos",
-        titulo: "6. Casos de estudio",
+        titulo: "7. Casos de estudio",
         diapositivas: [
           { titulo: "Piezas derribadas", icono: "♟️", articulo: "Arts. 7.4 y 12.9",
             parrafos: ["Quien las bota las acomoda, en SU tiempo. Si hace falta, detén el reloj y ayuda.", "Si aprieta el reloj sin acomodarlas, el rival puede detenerlo y llamarte: se puede sancionar.", "Las Leyes no fijan una escala automática: usamos la misma medida en todas las mesas."] },

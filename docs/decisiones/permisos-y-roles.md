@@ -2698,8 +2698,14 @@ con capturas, cómo se suben las planillas y los avisos que le pueden llegar al
   (`sala-ab`, `sala-u14`, `banos`), sin personas y achicadas a 1200 px. No
   las escribe el script de capturas: si se vuelve a correr, sus medidas se
   conservan.
+- **El tema de Fair Play** (`cm-fair-play`, el 21/12) es la presentación del
+  equipo de Juego Limpio **tal cual**: sus 8 diapositivas como imágenes
+  (`fp-presentacion-1` a `-8`, sacadas del PDF), con sus fotos y los nombres
+  de quienes la hicieron, porque así lo pidió el dueño. Una lámina con
+  `imagen` y sin texto la muestra a lo ancho (`sem-l-sola`); el `alt` lleva
+  todo el texto de la diapositiva. Las preguntas sí son propias.
 - **El archivo es público**: no lleva quién cuida qué sector ni quiénes son
-  los responsables de Juego Limpio («se confirman en esta reunión»).
+  los responsables de Juego Limpio (salvo la portada de su propia presentación) («se confirman en esta reunión»).
 - **El ritmo de los relojes en la Mesa:** el paso «Los relojes» decía «90
   minutos» en todo torneo clásico (el ritmo del Centroamericano). Desde el
   20/12 lo toma de `js/metropolitano-reglas.js` por el número de chess-results

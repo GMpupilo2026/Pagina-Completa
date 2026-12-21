@@ -19257,7 +19257,7 @@
   ]
  },
  "imagenes": {
-  "total": 1603,
+  "total": 1613,
   "grupos": [
    {
     "carpeta": "entreno/img/facil",
@@ -28519,6 +28519,54 @@
       "kb": 62
      },
      {
+      "ruta": "img/congresillo-metropolitano/fp-presentacion-1.webp",
+      "titulo": "Fp presentacion 1",
+      "tipo": "otro",
+      "kb": 36
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/fp-presentacion-2.webp",
+      "titulo": "Fp presentacion 2",
+      "tipo": "otro",
+      "kb": 20
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/fp-presentacion-3.webp",
+      "titulo": "Fp presentacion 3",
+      "tipo": "otro",
+      "kb": 55
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/fp-presentacion-4.webp",
+      "titulo": "Fp presentacion 4",
+      "tipo": "otro",
+      "kb": 86
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/fp-presentacion-5.webp",
+      "titulo": "Fp presentacion 5",
+      "tipo": "otro",
+      "kb": 79
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/fp-presentacion-6.webp",
+      "titulo": "Fp presentacion 6",
+      "tipo": "otro",
+      "kb": 76
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/fp-presentacion-7.webp",
+      "titulo": "Fp presentacion 7",
+      "tipo": "otro",
+      "kb": 31
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/fp-presentacion-8.webp",
+      "titulo": "Fp presentacion 8",
+      "tipo": "otro",
+      "kb": 35
+     },
+     {
       "ruta": "img/congresillo-metropolitano/fp-retener.webp",
       "titulo": "Fp retener",
       "tipo": "otro",
@@ -28571,6 +28619,18 @@
       "titulo": "Llego",
       "tipo": "otro",
       "kb": 42
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/mesa-lista-2.webp",
+      "titulo": "Mesa lista 2",
+      "tipo": "otro",
+      "kb": 84
+     },
+     {
+      "ruta": "img/congresillo-metropolitano/mesa-lista.webp",
+      "titulo": "Mesa lista",
+      "tipo": "otro",
+      "kb": 99
      },
      {
       "ruta": "img/congresillo-metropolitano/mesa.webp",

@@ -242,8 +242,10 @@
             return art;
         }
         // Con imagen (una captura de pantalla): al lado del texto, o encima si es apaisada. `ancho` y `alto` son los del
-        // archivo: la caja ya tiene su medida antes de que cargue, y ajustar() no mide una imagen vacía.
+        // archivo: la caja ya tiene su medida antes de que cargue, y ajustar() no mide una imagen vacía. Sin texto, la
+        // imagen ocupa la lámina (la diapositiva de otra presentación, tal cual).
         const img = d.imagen, apaisada = !!img && img.ancho / img.alto > 2.2;
+        const sola = !!img && !(d.parrafos || []).length && !(d.lista || []).length;
         const { art, marco } = lamina(d.fen || img ? "sem-l-con-tablero" : "");
         const cuenta = el("span", "sem-l-cuenta", (n + 1) + " / " + tema.diapositivas.length);
         cuenta.setAttribute("aria-label", "Diapositiva " + (n + 1) + " de " + tema.diapositivas.length);
@@ -259,7 +261,7 @@
             lado.appendChild(destino);
             cuerpo.appendChild(lado);
         } else if (img) {
-            const lado = el("div", apaisada ? "sem-l-lado sem-l-apilado" : "sem-l-lado");
+            const lado = el("div", sola ? "sem-l-lado sem-l-sola" : apaisada ? "sem-l-lado sem-l-apilado" : "sem-l-lado");
             const caja = el("figure", "sem-l-imagen sem-l-caja");
             caja.style.setProperty("--prop", (img.ancho / img.alto).toFixed(3));
             const foto = el("img");
