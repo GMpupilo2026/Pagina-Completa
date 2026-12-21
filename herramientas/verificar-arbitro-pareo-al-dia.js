@@ -35,7 +35,7 @@ function igual(nombre, hallado, esperado) {
 const UUID = "0f3c2a1b-9d8e-4c7b-a6f5-1e2d3c4b5a69";
 const TNR = "p" + UUID.replace(/-/g, "");
 const ORIGINAL_LEER = 'tnr: "1529737", torneo: "Sub-10 Femenino", categoria: "Sub-10", rama: "Femenino"';
-const ORIGINAL_MESAS = "mesas: MESAS.map((m) => conFed(Object.assign({}, m)))";
+const ORIGINAL_MESAS = "mesas: MESAS.map((m) => conFed(Object.assign({}, m, { por: porDe(m) })))";
 
 // El doble de siempre; con `pareo`, «leer» contesta un torneo de Pareo Integral cuyas mesas salen de window.__mesasPareo
 // (la prueba les cambia el resultado, como lo publicaría el principal), y window.sb.from contesta pareo_publicados con
@@ -43,7 +43,7 @@ const ORIGINAL_MESAS = "mesas: MESAS.map((m) => conFed(Object.assign({}, m)))";
 function doble(pareo) {
     let d = dobleArbitro();
     if (!d.includes(ORIGINAL_LEER) || !d.includes(ORIGINAL_MESAS)) throw new Error("El doble del árbitro cambió: no se encontró «leer».");
-    d = d.replace(ORIGINAL_MESAS, "mandados: (window.__mandadosPareo || []), mesas: (window.__mesasPareo || MESAS).map((m) => conFed(Object.assign({}, m)))");
+    d = d.replace(ORIGINAL_MESAS, "mandados: (window.__mandadosPareo || []), mesas: (window.__mesasPareo || MESAS).map((m) => conFed(Object.assign({}, m, { por: porDe(m) })))");
     if (pareo) d = d.replace(ORIGINAL_LEER, 'fuente: "pareo", marca: "ajedrez-integral", tnr: "' + TNR + '", torneo: "Abierto de prueba", categoria: "Abierto", rama: "Mixto"');
     return d + `
 (function(){

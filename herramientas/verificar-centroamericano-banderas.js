@@ -99,7 +99,7 @@ console.log("\n=== Que ninguna lectura que se sirve se olvide de quitarlas ===")
   {
     const ini = idx.indexOf("const [filas, { data: fin }"), cabeza = idx.slice(ini, idx.indexOf("] = await Promise.all([", ini));
     const nombres = cabeza.replace("const [", "").split(/,(?![^{]*\})/).map((x) => x.trim());
-    igual("leer: un nombre por cada petición del Promise.all, en el mismo orden (guardarAvance y la hora de inicio no se pisan)", [nombres.length, nombres.slice(-3)], [11, ["_avance", "{ data: inicioRonda }", "feds"]]);
+    igual("leer: un nombre por cada petición del Promise.all, en el mismo orden (guardarAvance y la hora de inicio no se pisan)", [nombres.length, nombres.slice(-4)], [12, ["_avance", "{ data: inicioRonda }", "feds", "{ data: deResultados }"]]);
   }
   igual("leer pide la lista de inscritos con un tope de espera: sin ella, sin banderas y nada más se retrasa", /fedsDe\(a\.tnr, 3000\)\.catch/.test(idx), true);
   const armar = leer("herramientas/funciones-armar.js");
