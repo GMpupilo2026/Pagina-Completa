@@ -20,7 +20,9 @@
  *    otra diapositiva, o no los ve (seminario_pizarra);
  *  - un árbitro dibuja sin el permiso del instructor, borra lo de otros, o en
  *    el celular los trazos caen en otro lado porque la lámina se apiló
- *    (seminario_pizarra_permiso).
+ *    (seminario_pizarra_permiso);
+ *  - la portada saca el título por arriba de la lámina (la capa de la
+ *    pizarra se metía en el flujo junto al avatar).
  *
  * Primero lee las promesas en la migración y el contenido; después abre
  * arbitro.html con un Supabase de mentira, como instructor y como árbitro.
@@ -611,6 +613,31 @@ const SALA = { id: "sala-1", instructor_id: "otro", titulo: "Seminario AF", cerr
       [{ p_sala: "sala-1", p_correcta: buenaBarajada, p_solucion: { explicacion: "Porque sí." } }]);
     igual("sin errores en la consola", r2.errores, []);
     await r2.ctx.close();
+  }
+
+  // La portada de la sala de administración (la da «IA Oscar Angulo Cubero», con su dibujo) y un título largo: todo el
+  // texto cabe en la lámina y la pizarra es una capa encima. El relative de los textos junto al avatar se le pegaba a
+  // la capa de la pizarra, que entraba al flujo con el alto de la lámina, y el centrado sacaba el título por arriba.
+  console.log("\narbitro.html, la portada con un título largo");
+  for (const [ancho, alto] of [[1440, 900], [390, 800]]) {
+    const sala = Object.assign({}, SALA, { instructor_id: "yo", titulo: "Congresillo Técnico para árbitros Metro", tema: null, diapositiva: 0, sin_distracciones: true });
+    const { ctx: c, page, errores } = await abrir(browser, { perfil: { full_name: "Oscar", role: "profesor", is_admin: true },
+      rpc: { mis_herramientas: [], mi_acceso: { vigente: true, motivo: "equipo" }, arbitros_puedo_dar: ["pareo"], seminario_participantes_de: [], seminario_examenes_de: [] },
+      tablas: { seminario_salas: sala } });
+    await page.setViewportSize({ width: ancho, height: alto });
+    await page.waitForSelector(".sem-vista .sem-l-portada.sem-l-con-avatar svg.sem-pizarra", { timeout: 15000 });
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    igual("a " + ancho + " px: el título, el subtítulo y el instructor caben enteros, y la pizarra cubre la lámina", await page.evaluate(() => {
+      const marco = document.querySelector(".sem-vista .sem-l-portada .sem-l-marco"), m = marco.getBoundingClientRect();
+      const fuera = [".sem-l-seccion", ".sem-l-portada-titulo", ".sem-l-portada-sub", ".sem-l-portada-instructor"].filter((q) => {
+        const x = marco.querySelector(q), r = x && x.getBoundingClientRect();
+        return !r || !r.height || r.top < m.top - 1 || r.bottom > m.bottom + 1 || r.left < m.left - 1 || r.right > m.right + 1;
+      });
+      const p = marco.querySelector("svg.sem-pizarra").getBoundingClientRect();
+      return [fuera, Math.abs(p.top - m.top) <= 1 && Math.abs(p.height - m.height) <= 1, marco.querySelector(".sem-l-portada-titulo").textContent];
+    }), [[], true, "Congresillo Técnico para árbitros Metro"]);
+    igual("sin errores en la consola", errores, []);
+    await c.close();
   }
 
   // Todas las láminas del congresillo, pasadas con «Siguiente» como en la reunión: la captura carga con las medidas que dice
