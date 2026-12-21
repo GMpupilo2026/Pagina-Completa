@@ -2534,6 +2534,18 @@ const FILAS_FIDE = [
       });
       await lt.goto(BASE + "/metropolitano-inscritos.html");
       await lt.waitForSelector("#filas tr", { timeout: 15000 });
+      // Con el filtro «Torneo» (21/12/2026: «empecemos con los del B»): solo los envíos con alguien a la vista.
+      const filtrar = (v) => lt.evaluate((v) => { const f = document.getElementById("f-torneo"); f.value = v; f.dispatchEvent(new Event("change", { bubbles: true })); }, v);
+      await filtrar("A");
+      await lt.click("#listo-lote");
+      await lt.locator("dialog[open]").waitFor();
+      const conFiltro = await lt.locator("dialog[open]").textContent();
+      cierto("«Todo listo» a los completos respeta el filtro «Torneo»: con el A, solo la delegación que tiene jugadores del A, y dice que va completa",
+        /1 envío completo con los filtros de la lista/.test(conFiltro) && /salen 1 envío/.test(conFiltro) && /una delegación va completa/.test(conFiltro), conFiltro);
+      await lt.getByRole("button", { name: "Cancelar", exact: true }).click();
+      await lt.locator("dialog[open]").waitFor({ state: "detached" }).catch(() => {});
+      igual("y al cancelar no manda nada", pedidos.length, 0);
+      await filtrar("");
       await lt.click("#listo-lote");
       const dialogo = lt.locator("dialog[open]");
       await dialogo.waitFor();

@@ -1239,7 +1239,10 @@
      recibió. Como mucho LISTO_POR_DIA al día en hora de Costa Rica, contando también los
      que se mandaron uno por uno: el plan de Resend da 100 diarios y quedan libres para
      las confirmaciones y los avisos de pago. Va de uno en uno; al volver a tocarlo (o al
-     otro día) sigue con los que faltan, porque listo_en dice cuáles ya salieron. */
+     otro día) sigue con los que faltan, porque listo_en dice cuáles ya salieron.
+     Respeta los filtros de la lista (pedido del dueño, 21/12/2026: «empecemos con los
+     del B»): entra el envío que tiene al menos una persona a la vista; el correo va
+     igual con todas sus personas. El tope del día cuenta todos, con filtro o sin él. */
   const LISTO_POR_DIA = 80;
   let loteListo = null; // { parar: bool } mientras corre
   function enviosDe(lista) {
@@ -1251,21 +1254,25 @@
     const envios = enviosDe(filas);
     const hoy = window.HoraCR.hoy();
     const hoyYa = envios.filter((e) => e.some((y) => y.listo_en && window.HoraCR.dia(y.listo_en) === hoy)).length;
-    const faltan = envios.filter((e) => !e.some((y) => y.listo_en) && e.every((y) => y.aceptada && !pendientesDe(y).length))
+    const vistas = new Set(visibles().map((y) => y.id));
+    const filtrado = vistas.size < filas.filter((y) => y.estado === "activa").length;
+    const faltan = envios.filter((e) => e.some((y) => vistas.has(y.id)) && !e.some((y) => y.listo_en) && e.every((y) => y.aceptada && !pendientesDe(y).length))
       .sort((a, b) => Math.min(...a.map((y) => y.numero)) - Math.min(...b.map((y) => y.numero)));
-    return { hoyYa, faltan, cupo: Math.max(0, LISTO_POR_DIA - hoyYa) };
+    return { hoyYa, faltan, filtrado, cupo: Math.max(0, LISTO_POR_DIA - hoyYa) };
   }
   async function mandarListoATodos() {
     const boton = $("listo-lote");
     if (loteListo) { loteListo.parar = true; boton.disabled = true; boton.textContent = "Deteniendo…"; return; }
-    const { hoyYa, faltan, cupo } = estadoLoteListo();
-    if (!faltan.length) { window.Avisos.avisar("No hay ningún envío completo esperando «Todo listo»: todos los que ya no deben nada lo recibieron."); return; }
+    const { hoyYa, faltan, cupo, filtrado } = estadoLoteListo();
+    const conFiltros = filtrado ? " con los filtros de la lista" : "";
+    if (!faltan.length) { window.Avisos.avisar("No hay ningún envío completo esperando «Todo listo»" + conFiltros + ": todos los que ya no deben nada lo recibieron."); return; }
     if (!cupo) { window.Avisos.avisar("Hoy ya salieron " + hoyYa + " correos «Todo listo», el tope de " + LISTO_POR_DIA + " por día. Quedan " + faltan.length + ": mañana sigue con ellos.", { tipo: "error" }); return; }
     const van = faltan.slice(0, cupo);
     const pl = (k) => (k === 1 ? "1 envío" : k + " envíos");
-    if (!(await window.Avisos.confirmar(pl(faltan.length) + " completos (todas sus personas aceptadas y sin nada pendiente) no han recibido «Todo listo». "
+    if (!(await window.Avisos.confirmar(pl(faltan.length) + (faltan.length === 1 ? " completo" : " completos") + conFiltros + " (todas sus personas aceptadas y sin nada pendiente) no han recibido «Todo listo». "
       + "Hoy " + (hoyYa ? "ya salieron " + hoyYa + " y " : "") + "salen " + pl(van.length) + (faltan.length > van.length ? "; los otros " + (faltan.length - van.length) + ", mañana o cuando lo vuelvas a tocar" : "") + " (tope de " + LISTO_POR_DIA + " por día). "
-      + "Cada uno lleva el gafete digital de sus personas y va a quien mandó la inscripción o al delegado.",
+      + "Cada uno lleva el gafete digital de sus personas y va a quien mandó la inscripción o al delegado"
+      + (filtrado ? "; una delegación va completa, también con quienes no se ven con el filtro." : "."),
       { titulo: "¿Mandar «Todo listo» a los completos?", aceptar: "Mandar " + pl(van.length) }))) return;
     loteListo = { parar: false };
     const antes = [...boton.childNodes];
@@ -1292,10 +1299,11 @@
       boton.disabled = false; boton.replaceChildren(...antes); boton.removeAttribute("aria-pressed");
       $("estado").textContent = "";
     }
-    const quedan = estadoLoteListo().faltan.length;
+    const { faltan: quedanLista, filtrado: aunFiltrado } = estadoLoteListo();
+    const quedan = quedanLista.length;
     window.Avisos.avisar((salieron === 1 ? "Salió 1 correo «Todo listo»." : "Salieron " + salieron + " correos «Todo listo».")
       + (corte ? " " + corte : "") + (fallos.length ? " No salieron: " + fallos.join(" · ") + "." : "")
-      + (quedan ? " Quedan " + pl(quedan) + " completos por mandar." : " Ya no queda ninguno."), { tipo: fallos.length || corte ? "error" : "ok" });
+      + (quedan ? " Quedan " + pl(quedan) + (quedan === 1 ? " completo" : " completos") + " por mandar" + (aunFiltrado ? " con estos filtros." : ".") : " Ya no queda ninguno" + (aunFiltrado ? " con estos filtros." : ".")), { tipo: fallos.length || corte ? "error" : "ok" });
     await cargar();
   }
   $("listo-lote").addEventListener("click", mandarListoATodos);
