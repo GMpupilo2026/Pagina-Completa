@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261221192217
+# al-dia-con: 20261221211856
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -219,6 +219,8 @@ tabla  metropolitano_albergue_especial  rls=true
 tabla  metropolitano_albergue_sexo  rls=true
 tabla  metropolitano_camaras_senal  rls=true
 tabla  metropolitano_codigos  rls=true
+tabla  metropolitano_descanso_solicitudes  rls=true
+tabla  metropolitano_descansos  rls=true
 tabla  metropolitano_dispositivos  rls=true
 tabla  metropolitano_embudo  rls=true
 tabla  metropolitano_encuesta  rls=true
@@ -2279,6 +2281,30 @@ columna  metropolitano_codigos.porcentajes  jsonb
 columna  metropolitano_codigos.torneos  text[]
 columna  metropolitano_codigos.usado_en  timestamp with time zone
 columna  metropolitano_codigos.usado_por  uuid
+columna  metropolitano_descanso_solicitudes.anotado_por  uuid
+columna  metropolitano_descanso_solicitudes.correo_en  timestamp with time zone
+columna  metropolitano_descanso_solicitudes.correo_error  text
+columna  metropolitano_descanso_solicitudes.correo_intentos  integer
+columna  metropolitano_descanso_solicitudes.correo_tomado  timestamp with time zone
+columna  metropolitano_descanso_solicitudes.id  uuid
+columna  metropolitano_descanso_solicitudes.inscripcion  uuid
+columna  metropolitano_descanso_solicitudes.motivo  text
+columna  metropolitano_descanso_solicitudes.origen  text
+columna  metropolitano_descanso_solicitudes.para  text
+columna  metropolitano_descanso_solicitudes.pedido_en  timestamp with time zone
+columna  metropolitano_descanso_solicitudes.token  text
+columna  metropolitano_descanso_solicitudes.torneo  text
+columna  metropolitano_descansos.cancelado_en  timestamp with time zone
+columna  metropolitano_descansos.cancelado_por  text
+columna  metropolitano_descansos.cancelado_quien  uuid
+columna  metropolitano_descansos.cargado_en  timestamp with time zone
+columna  metropolitano_descansos.cargado_por  uuid
+columna  metropolitano_descansos.confirmado_en  timestamp with time zone
+columna  metropolitano_descansos.id  uuid
+columna  metropolitano_descansos.inscripcion  uuid
+columna  metropolitano_descansos.ronda  integer
+columna  metropolitano_descansos.solicitud  uuid
+columna  metropolitano_descansos.torneo  text
 columna  metropolitano_dispositivos.activo  boolean
 columna  metropolitano_dispositivos.aparato  jsonb
 columna  metropolitano_dispositivos.bloqueado  boolean
@@ -4219,11 +4245,15 @@ funcion  interno.metropolitano_albergue_camarotes(p_tipo text, p_camas text)  in
 funcion  interno.metropolitano_albergue_estadias()  definer  anon=false  auth=false
 funcion  interno.metropolitano_archivo_de_pago(p_nombre text)  definer  anon=false  auth=true
 funcion  interno.metropolitano_avisos_hay()  definer  anon=false  auth=false
+funcion  interno.metropolitano_clasico_de(p_torneos text[])  invoker  anon=false  auth=false
+funcion  interno.metropolitano_codigo_num(p_codigo text)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_come(p_comidas text[], p_desde date, p_hasta date, p_dias jsonb, p_comida text, p_dia date)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_comprobantes_extra(p jsonb)  definer  anon=false  auth=false
 funcion  interno.metropolitano_coordina()  definer  anon=false  auth=true
 funcion  interno.metropolitano_correo_avisa()  definer  anon=false  auth=false
 funcion  interno.metropolitano_correo_tocar()  definer  anon=false  auth=false
+funcion  interno.metropolitano_descanso_corte(p_torneo text, p_ronda integer)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_descanso_tocar()  definer  anon=false  auth=false
 funcion  interno.metropolitano_dia(d date)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_dispositivo_puede(p_funcion text)  definer  anon=false  auth=true
 funcion  interno.metropolitano_drive_tocar()  definer  anon=false  auth=false
@@ -4419,6 +4449,15 @@ funcion  metropolitano_codigos_crear(p_porcentaje integer, p_cantidad integer, p
 funcion  metropolitano_codigos_crear(p_porcentajes jsonb, p_cantidad integer, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_corregir(p_token text, p jsonb)  definer  anon=true  auth=true
 funcion  metropolitano_correo_aviso()  definer  anon=false  auth=false
+funcion  metropolitano_descanso_anotar(p_codigo text, p_ronda integer, p_motivo text)  definer  anon=false  auth=true
+funcion  metropolitano_descanso_anular(p_id uuid)  definer  anon=false  auth=true
+funcion  metropolitano_descanso_cancelar(p_token text, p_ronda integer)  definer  anon=true  auth=true
+funcion  metropolitano_descanso_cargar(p_id uuid, p_cargado boolean)  definer  anon=false  auth=true
+funcion  metropolitano_descanso_confirmar(p_token text)  definer  anon=true  auth=true
+funcion  metropolitano_descanso_pedir(p_codigo text, p_nacimiento date, p_torneo text, p_rondas integer[], p_motivo text, p_acepta boolean)  definer  anon=true  auth=true
+funcion  metropolitano_descanso_ver(p_token text)  definer  anon=true  auth=true
+funcion  metropolitano_descansos_lista()  definer  anon=false  auth=true
+funcion  metropolitano_descansos_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_dispositivo_bloquear(p_ids uuid[], p_bloqueado boolean)  definer  anon=false  auth=true
 funcion  metropolitano_dispositivo_cambiar(p_id uuid, p_nombre text, p_funcion text, p_activo boolean)  definer  anon=false  auth=true
 funcion  metropolitano_dispositivo_canjear(p_codigo text)  definer  anon=false  auth=false
@@ -6200,6 +6239,13 @@ indice  metropolitano_albergue_sexo  metropolitano_albergue_sexo_pkey
 indice  metropolitano_camaras_senal  metropolitano_camaras_senal_pkey
 indice  metropolitano_codigos  metropolitano_codigos_pkey
 indice  metropolitano_codigos  metropolitano_codigos_usado_por_key
+indice  metropolitano_descanso_solicitudes  metropolitano_descanso_solicitudes_inscripcion
+indice  metropolitano_descanso_solicitudes  metropolitano_descanso_solicitudes_pkey
+indice  metropolitano_descanso_solicitudes  metropolitano_descanso_solicitudes_token_key
+indice  metropolitano_descansos  metropolitano_descansos_pkey
+indice  metropolitano_descansos  metropolitano_descansos_solicitud
+indice  metropolitano_descansos  metropolitano_descansos_solicitud_ronda_key
+indice  metropolitano_descansos  metropolitano_descansos_una_vez
 indice  metropolitano_dispositivos  metropolitano_dispositivos_numero_key
 indice  metropolitano_dispositivos  metropolitano_dispositivos_persona_id_key
 indice  metropolitano_dispositivos  metropolitano_dispositivos_pkey

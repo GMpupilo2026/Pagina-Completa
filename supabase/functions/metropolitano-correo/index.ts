@@ -43,10 +43,15 @@
 // enlace para subir otro comprobante) y los enlaces para corregir pedidos
 // otra vez con el código y el correo. El enlace secreto lo lee de
 // metropolitano_enlaces, que nadie más lee. Ver «Los correos del pago».
+//
+// EL DESCANSO PEDIDO (desde el 21/12/2026)
+// Con `solo: "descansos"`, la base (interno.metropolitano_descanso_tocar, al pedirse uno en
+// metropolitano-descanso.html) pide el correo para confirmarlo. Sale aunque el interruptor
+// general esté apagado. Ver «El descanso pedido».
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { envioFallido, motivoNoLlego } from "./envio-resend.ts";
-import { CONTACTO, codigoDe, correoEncuesta, correoEnlace, correoListo, correoLicencia, correoPago, correoPendientes, correoPrevio, correosDeEnvio, porEnvio, type Correo, type Envio, type Fila } from "./correo.ts";
+import { CONTACTO, codigoDe, correoDescanso, correoEncuesta, correoEnlace, correoListo, correoLicencia, correoPago, correoPendientes, correoPrevio, correosDeEnvio, porEnvio, type Correo, type Descanso, type Envio, type Fila } from "./correo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -211,6 +216,28 @@ async function mandarAvisos(admin: ReturnType<typeof createClient>, apiKey: stri
     await admin.from("metropolitano_inscripciones").update({ enlace_enviado_en: new Date().toISOString(), enlace_error: err, enlace_tomado: null }).eq("id", id);
   }
   return { pagos, enlaces, errores };
+}
+
+// Los correos para confirmar un descanso pedido (desde el 21/12/2026): la base los toma
+// (metropolitano_descansos_tomar) y aquí salen. Sin interruptor: los pide la persona misma, y
+// sin el correo el descanso no se puede confirmar. Si uno falla, se anota y se suelta para
+// reintentarlo (hasta 3 veces, en la próxima solicitud o vuelta).
+async function mandarDescansos(admin: ReturnType<typeof createClient>, apiKey: string) {
+  const { data, error } = await admin.rpc("metropolitano_descansos_tomar");
+  if (error || !Array.isArray(data)) return { enviados: 0, errores: 0 };
+  let enviados = 0, errores = 0;
+  for (const d of data as (Descanso & { intentos?: number })[]) {
+    const c = correoDescanso(d);
+    const err = c ? await mandar(apiKey, c) : "Sin un correo válido al que escribir.";
+    if (err) {
+      errores++;
+      await admin.from("metropolitano_descanso_solicitudes").update({ correo_error: err, correo_intentos: (Number(d.intentos) || 0) + 1, correo_tomado: null }).eq("id", d.id);
+    } else {
+      enviados++;
+      await admin.from("metropolitano_descanso_solicitudes").update({ correo_en: new Date().toISOString(), correo_error: null, correo_tomado: null }).eq("id", d.id);
+    }
+  }
+  return { enviados, errores };
 }
 
 // Manda los correos de un envío; true si salió el principal (el primero).
@@ -385,6 +412,7 @@ Deno.serve(async (req) => {
 
   if (accion !== "enviar") return json({ error: "La base solo puede mandar lo pendiente." }, 403);
   const solo = String(body.solo ?? "");
+  if (solo === "descansos") return json({ ok: true, descansos: await mandarDescansos(admin, apiKey) });
   if (solo && solo !== "confirmacion") return json({ error: "Eso no se manda solo." }, 400);
   // Tomar lo pendiente en un solo update: dos llamadas a la vez no se reparten la misma fila.
   const ahora = new Date();

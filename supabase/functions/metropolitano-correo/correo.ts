@@ -538,3 +538,40 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0, i
     ...(mas ? [mas] : []), ...(adjunto ? ["", adjunto] : []), ...(placaAviso ? ["", placaAviso] : []), ...(albergueAviso ? ["", albergueAviso] : []), ...(juegaAlguien(filas) ? ["", CONGRESILLO, "", FAIR_PLAY] : []), "", "Toda la información: " + PAGINA, "Grupo de WhatsApp: " + WHATSAPP, ...(enlace ? ["Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n").replace(/\n{3,}/g, "\n\n");
   return { para: String(p.correo).trim().toLowerCase(), asunto: "Todo listo para el Metropolitano 2026 · " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)), html, texto, ids: filas.map((x) => x.id) };
 }
+
+/** El correo para confirmar un descanso pedido (desde el 21/12/2026; pedido del dueño). Lo pide
+ *  el formulario metropolitano-descanso.html y lo arma la base (metropolitano_descansos_tomar):
+ *  va al correo registrado del jugador (el suyo si es mayor de edad; si no, el de quien lo
+ *  inscribió). El descanso cuenta solo si alguien lo confirma con el botón de la página: así,
+ *  nadie se lo pide a otro. Ver «El descanso pedido» en docs/decisiones/cuentas-y-formularios.md. */
+export type Descanso = { id: string; token: string; para: string; torneo: string; motivo?: string | null; codigo: string;
+  nombre: string; apellidos: string; menor: boolean; rondas: { ronda: number; corte: string }[] };
+export const enlaceDescanso = (token: string) => "https://ajedrez-integral.com/metropolitano-descanso.html#c=" + token;
+const corteTexto = (iso: string) => new Date(iso).toLocaleString("es-CR", { timeZone: "America/Costa_Rica", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true });
+export function correoDescanso(d: Descanso): Correo | null {
+  if (!correoOk(d.para) || !/^[0-9a-f]{64}$/.test(d.token) || !d.rondas || !d.rondas.length) return null;
+  const nombre = (String(d.nombre || "") + " " + String(d.apellidos || "")).trim();
+  const torneo = TORNEOS[d.torneo] || d.torneo;
+  const rondas = d.rondas.map((r) => r.ronda);
+  const cuales = rondas.length === 1 ? "la ronda " + rondas[0] : "las rondas " + rondas.join(" y ");
+  const enlace = enlaceDescanso(d.token);
+  const intro = "Alguien pidió un descanso para " + nombre + " (" + d.codigo + "): que no se le empareje en " + cuales + " del " + torneo + ". "
+    + (d.menor ? "Te escribimos a ti porque eres quien hizo su inscripción." : "Te escribimos al correo que diste al inscribirte.");
+  const pasos = "Si lo pediste tú" + (d.menor ? " (o quien juega, con tu permiso)" : "") + ", abre el enlace y aprieta «Confirmar el descanso». Sin esa confirmación, el descanso no cuenta y se le empareja como siempre.";
+  const reglas = "Cada descanso pedido vale medio punto. Se piden como mucho 2 en el torneo, de la ronda 1 a la 7. Con el mismo enlace lo puedes cancelar hasta el cierre de cada ronda:";
+  const cortes = d.rondas.map((r) => "Ronda " + r.ronda + ": hasta el " + corteTexto(r.corte));
+  const vence = "Si no lo confirmas en 24 horas, la solicitud vence.";
+  const noFui = "Si no lo pediste tú, no hagas nada: sin tu confirmación no pasa nada. Si te preocupa, responde este correo.";
+  const html = marco("Confirmar un descanso · Metropolitano 2026",
+    `<p style="margin:0 0 12px;font-size:15px;color:#243b53">${esc(intro)}</p>`
+    + (d.motivo ? `<p style="margin:0 0 12px;font-size:14px;color:#486581">Motivo que se escribió: ${esc(d.motivo)}</p>` : "")
+    + `<p style="margin:0 0 12px;font-size:15px;color:#243b53">${esc(pasos)}</p>`
+    + botonCorregir(enlace, "Revisar y confirmar el descanso")
+    + `<p style="margin:0 0 6px;font-size:14px;color:#486581">${esc(reglas)}</p>`
+    + `<ul style="margin:0 0 12px;padding-left:20px;font-size:14px;color:#486581">${cortes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`
+    + `<p style="margin:0 0 12px;font-size:14px;color:#486581">${esc(vence)}</p>`
+    + `<p style="margin:0 0 14px;font-size:14px;font-weight:bold;color:#243b53">${esc(noFui)}</p>`
+    + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Consultas: ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
+  const texto = [intro, ...(d.motivo ? ["", "Motivo que se escribió: " + d.motivo] : []), "", pasos, "", enlace, "", reglas, ...cortes.map((c) => "- " + c), "", vence, "", noFui, "", "Consultas: " + CONTACTO].join("\n");
+  return { para: d.para.trim().toLowerCase(), asunto: "Confirma el descanso de " + nombre + " · Metropolitano 2026", html, texto, ids: [d.id] };
+}
