@@ -21318,6 +21318,33 @@ formularios de Lichess) en `js/pareo/dgt.js`.
   una partida con jugadas. `verificar-pareo-dgt-lector.js` lo prueba con
   chess-results contestando sin partidas, una recarga en medio y la ronda que
   llega después.
+
+### El resultado con los reyes en el centro
+
+Lo pidió el dueño el 21/12/2026, con la diapositiva del congresillo del
+Metropolitano 2026: en un tablero electrónico, los reyes en el centro dicen el
+resultado. Los dos en casillas blancas (e4 y d5), ganan blancas; los dos en
+negras (d4 y e5), ganan negras; uno en cada color (e4 y e5, o d4 y d5), tablas.
+
+- **Se lee del tablero de verdad** (`t.fisico`), no de la partida: esa
+  posición no es legal (los dos reyes quedan juntos), así que una partida no
+  la puede tener y no hay cómo confundirla con un final de verdad. Girado el
+  tablero, e4 y d5 se cambian entre sí y d4 y e5 también: el color de cada
+  casilla no cambia, y no hace falta saber de qué lado están las blancas.
+- **Quietos 3 s** (`REYES_MS`), para no tomar un rey que va pasando, y solo en
+  una partida que ya tiene jugadas. Se anota como el resultado puesto a mano
+  (`puesto`): va a la fila, a la bitácora y a Lichess. Lo que se movió con el
+  reloj ya parado (al llevar los reyes al centro) se quita con `terminarEn`,
+  como «la partida terminó».
+- **El de chess-results manda**: si el árbitro ya lo anotó, los reyes no lo
+  cambian, y si después anota otro, sale el aviso de que no cuadra.
+- **No abre «¿cuál es este tablero?»**: el rey en e4 del 1-0 caía en la
+  casilla del rey para identificar. `reyPuesto()` no cuenta los dos reyes en
+  el centro.
+
+`verificar-pareo-dgt-lector.js` lo prueba: los reyes recién puestos todavía no
+anotan nada; quietos, el 1-0 va a la fila, a la bitácora y a Lichess con las
+jugadas de la partida, sin abrir el panel del rey; y después el 0-1 y las tablas.
 - **La pestaña «Tournament» de LiveChess no se puede automatizar, y se
   ahorra lo que sí.** Título corto, nombre, lugar, país, control de tiempo y
   número de rondas se escriben a mano en LiveChess: no tiene API ni importación

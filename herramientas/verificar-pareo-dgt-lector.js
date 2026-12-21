@@ -807,6 +807,26 @@ async function pruebaPagina(browser) {
     await esperarEmpuje("rondaB02", '\\[White "Abierto R3 blancas 1"\\][\\s\\S]*1\\. e4 \\{ \\[%clk [\\d:]+\\] \\} e5'), (empujados.rondaB02 || "").slice(0, 400));
   igual("y ya no queda como partida sin ronda", await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("pareo-dgt-directo")).sinRonda || {})), []);
 
+  // El resultado con los reyes en el centro (congresillo del Metropolitano
+  // 2026): los dos en casillas blancas (e4 y d5), 1-0; en negras (d4 y e5),
+  // 0-1. Quietos unos segundos; y el rey en e4 no abre «¿cuál es este tablero?».
+  const resultadoFila3 = () => p.$eval("#directo-tableros tr:nth-child(3) select[aria-label^='Resultado']", (x) => x.value);
+  await p.evaluate(() => window.__tabs[2].ponerFen("8/pp6/8/3k4/4K3/8/PP6/8"));
+  await p.waitForTimeout(1000);
+  igual("con los reyes recién puestos en el centro, todavía nada (tienen que quedarse quietos)", await resultadoFila3(), "*");
+  await p.waitForFunction(() => document.querySelector("#directo-tableros tr:nth-child(3) select[aria-label^='Resultado']").value === "1-0", null, { timeout: 15000 });
+  cierto("los dos reyes en casillas blancas (e4 y d5), quietos: ganan blancas, anotado en su fila", true);
+  cierto("queda en la bitácora", /Tablero 10003 \(Abierto, mesa 1\): reyes en el centro, 1-0\./.test(await p.textContent("#bitacora")));
+  igual("el rey en e4 del resultado no abre «¿cuál es este tablero?»", await p.evaluate(() => document.getElementById("directo-rey-panel").checkVisibility()), false);
+  cierto("y el 1-0 llega a Lichess, con las jugadas de la partida",
+    await esperarEmpuje("rondaB02", '\\[White "Abierto R3 blancas 1"\\][\\s\\S]*\\[Result "1-0"\\][\\s\\S]*1\\. e4 \\{[^}]*\\} e5 \\{[^}]*\\} 1-0'), (empujados.rondaB02 || "").slice(0, 400));
+  await p.evaluate(() => window.__tabs[2].ponerFen("8/pp6/8/4k3/3K4/8/PP6/8"));
+  await p.waitForFunction(() => document.querySelector("#directo-tableros tr:nth-child(3) select[aria-label^='Resultado']").value === "0-1", null, { timeout: 15000 });
+  cierto("los dos en casillas negras (d4 y e5): ganan negras", true);
+  await p.evaluate(() => window.__tabs[2].ponerFen("8/pp6/8/3k4/3K4/8/PP6/8"));
+  await p.waitForFunction(() => document.querySelector("#directo-tableros tr:nth-child(3) select[aria-label^='Resultado']").value === "1/2-1/2", null, { timeout: 15000 });
+  cierto("uno en cada color (d4 y d5): tablas", true);
+
   // Una mesa de una categoría, un tablero.
   await p.fill("#directo-tableros tr:nth-child(2) input[aria-label^='Mesa']", "1");
   await p.press("#directo-tableros tr:nth-child(2) input[aria-label^='Mesa']", "Enter");
