@@ -18,7 +18,7 @@
   // Las reglas de las ilegales y los tipos de ilegal e irregularidad son UNA sola copia, en js/mesa-arbitro.js
   // (la Mesa del árbitro general las usa igual): acá se toman de ahí y se siguen exportando con el mismo nombre.
   const MA = enNode ? require("./mesa-arbitro.js") : raiz.MesaArbitro;
-  const { ARTICULO_ILEGAL, marcasTexto, avisoIlegal, minutosIlegal, TIPOS_ILEGAL, TIPOS_IRREGULARIDAD, textoTipo,
+  const { ARTICULO_ILEGAL, marcasTexto, avisoIlegal, articuloIlegal, minutosIlegal, TIPOS_ILEGAL, TIPOS_IRREGULARIDAD, textoTipo,
     SANCIONES_TIEMPO, ARTICULO_SANCION, sancionTexto, leerSancion, leerTiempo, ponerDosPuntos, tiempoEnPalabras, formatoTiempo,
     RITMO, BONO_ILEGAL, relojApagado } = MA;
   // El control de tiempos, el reloj que se apaga y la sanción de tiempo viven en js/mesa-arbitro.js desde que la Mesa
@@ -408,7 +408,7 @@
     return b && !n ? "blancas" : n && !b ? "negras" : "mesa";
   }
 
-  const api = { fairPlayDeMesa, fairPlayAlcance, ARTICULO_ILEGAL, ritmoRapido, RITMOS, ritmoDe, configDeRitmo, minutosIlegal, FIN_DEL_TORNEO, marcasTexto, avisoIlegal, estadoMesa, estadoAsignacion, vencimiento, enlaceArbitro, CODIGO_CORTO, PUERTA_CORTA, limpiarCodigo, codigoLindo, textoWhatsapp, leerClaves, jugadoresMarcados, repartirMesas, leerRango, nombrePorDefinir, enLinea, bateriaTablet, BATERIA_BAJA, hace, enviosAgrupados, TIPOS_ILEGAL, TIPOS_IRREGULARIDAD, SANCIONES_TIEMPO, ARTICULO_SANCION, sancionTexto, leerSancion, textoTipo, listaMesas, rondasPorTorneo, textoRondas, resumenRonda, sugerirAyuda, textoSugerencia, leerTiempo, ponerDosPuntos, tiempoEnPalabras, formatoTiempo, ultimasLecturas, RITMO, BONO_ILEGAL, relojApagado, bonosIlegales, ARTICULO_TARDE, leerTarde, llegadasTarde, ultimoControl, jugadoresQueFaltan, presenciaDeLaMesa };
+  const api = { fairPlayDeMesa, fairPlayAlcance, ARTICULO_ILEGAL, ritmoRapido, RITMOS, ritmoDe, configDeRitmo, minutosIlegal, FIN_DEL_TORNEO, marcasTexto, avisoIlegal, articuloIlegal, estadoMesa, estadoAsignacion, vencimiento, enlaceArbitro, CODIGO_CORTO, PUERTA_CORTA, limpiarCodigo, codigoLindo, textoWhatsapp, leerClaves, jugadoresMarcados, repartirMesas, leerRango, nombrePorDefinir, enLinea, bateriaTablet, BATERIA_BAJA, hace, enviosAgrupados, TIPOS_ILEGAL, TIPOS_IRREGULARIDAD, SANCIONES_TIEMPO, ARTICULO_SANCION, sancionTexto, leerSancion, textoTipo, listaMesas, rondasPorTorneo, textoRondas, resumenRonda, sugerirAyuda, textoSugerencia, leerTiempo, ponerDosPuntos, tiempoEnPalabras, formatoTiempo, ultimasLecturas, RITMO, BONO_ILEGAL, relojApagado, bonosIlegales, ARTICULO_TARDE, leerTarde, llegadasTarde, ultimoControl, jugadoresQueFaltan, presenciaDeLaMesa };
   if (enNode) module.exports = api;
   else raiz.CentroamericanoMesas = api;
 })(typeof self !== "undefined" ? self : this);

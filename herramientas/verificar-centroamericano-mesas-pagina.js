@@ -232,7 +232,7 @@ const CONTRASTE = `(sel) => {
     }
     await p.click("#aprobar-paso");
     await p.waitForFunction(() => document.querySelector("#lista-previa h2") && document.querySelector("#lista-previa h2").textContent.includes("paso 2 de 2"));
-    igual("el segundo paso son los tableros (piezas bien puestas) y el primero queda marcado", await p.evaluate(() => [document.getElementById("aprobar-paso").dataset.paso, document.getElementById("lista-previa").textContent.includes("piezas"), document.querySelector("#lista-previa li[data-estado=hecho]").textContent]), ["tableros", true, "✓ Los relojes"]);
+    igual("el segundo paso son los tableros (piezas bien puestas) y los jugadores (sin celular ni reloj), y el primero queda marcado", await p.evaluate(() => { const t = document.getElementById("lista-previa").textContent; return [document.getElementById("aprobar-paso").dataset.paso, t.includes("piezas"), t.includes("celular") && t.includes("reloj (de pulsera o inteligente)"), document.querySelector("#lista-previa li[data-estado=hecho]").textContent]; }), ["tableros", true, true, "✓ Los relojes"]);
     await p.click("#aprobar-paso");
     await p.waitForFunction(() => document.getElementById("lista-previa").hidden);
     igual("aprobados los dos pasos la lista se va, y la función los recibió en orden", await p.evaluate(() => window.__llamadas.filter((l) => l.body.action === "lista").map((l) => l.body.paso)), ["relojes", "tableros"]);
@@ -1646,15 +1646,9 @@ const CONTRASTE = `(sel) => {
         return { tB, tN, ocurrio: new Date(primera + total * 1000).toISOString() };
     }, SANS_REP);
     await pv.evaluate(() => window.CentroamericanoArbitroVivo.leer());
-    await pv.waitForSelector('#alertas-vivo .cam-alerta-vivo[data-tipo="triple"][data-mesa="2"]');
-    igual("la triple repetición le llega al árbitro arriba de todo: un aviso que se lee (role=alert), con la jugada en la notación de la planilla y el artículo",
-        await pv.evaluate(() => { const a = document.querySelector("#alertas-vivo .cam-alerta-vivo"); return [a.getAttribute("role"), a.checkVisibility(), /Triple repetición · Mesa 2/.test(a.textContent), /20… Ag7/.test(a.textContent), /art\. 9\.2/.test(a.textContent), document.getElementById("app").firstElementChild.id === "alertas-vivo" || !!document.querySelector("#app > #alertas-vivo")]; }),
-        ["alert", true, true, true, true, true]);
-    await pv.evaluate(() => window.CentroamericanoArbitroVivo.leer());
-    igual("al volver a leer no se repite el aviso (uno por mesa, tipo y jugada)", await pv.$$eval("#alertas-vivo .cam-alerta-vivo", (l) => l.length), 1);
-    await pv.click('#alertas-vivo [data-accion="entendido-tablas"]');
-    igual("«Entendido» lo quita", await pv.$eval("#alertas-vivo", (e) => e.checkVisibility()), false);
-    // El control de tiempos de la mesa 2: las casillas se llenan solas con los relojes de la transmisión y su hora.
+    await pv.waitForFunction(() => window.__vivoLecturas > 0);
+    await pv.waitForTimeout(1200);
+    igual("la triple repetición NO le salta al árbitro (21/12: los avisos de la transmisión los ve el encargado, que decide si se los manda): no hay caja de avisos", await pv.evaluate(() => [document.getElementById("alertas-vivo"), document.querySelectorAll(".cam-alerta-vivo").length]), [null, 0]);    // El control de tiempos de la mesa 2: las casillas se llenan solas con los relojes de la transmisión y su hora.
     await pv.click('.cam-mesa[data-mesa="2"] [data-accion="tiempo"]');
     await pv.waitForSelector("#lt-tx");
     igual("el control de tiempos se llena solo: los dos relojes, las jugadas de cada uno y la hora real de la última jugada (marcada, no la de ahora)",
@@ -1704,10 +1698,8 @@ const CONTRASTE = `(sel) => {
             mesas: [{ mesa: 1, fuente: "livechess", jugadas: ["e4 5457+5", "c5 40+20", "Nf3 5482+5"], primera: Date.now() - 60000, en_vivo: true, estado: "*", reloj: { white: 5400, black: 2, run: false, time: Date.now() - 5000 } }] }, error: null });
     });
     await pv.evaluate(() => window.CentroamericanoArbitroVivo.leer());
-    await pv.waitForSelector('#alertas-vivo .cam-alerta-vivo[data-tipo="bandera"][data-mesa="1"]', { timeout: 5000 });
-    igual("la bandera caída le llega al árbitro arriba de todo, con el color, la mesa y el art. 6.9", await pv.evaluate(() => { const a = document.querySelector('#alertas-vivo .cam-alerta-vivo[data-tipo="bandera"]'); return [a.getAttribute("role"), /Bandera caída · Mesa 1/.test(a.textContent), /a las negras de la mesa 1 se les acabó el tiempo/.test(a.textContent), /art\. 6\.9/.test(a.textContent)]; }), ["alert", true, true, true]);
     await pv.waitForTimeout(1500);
-    igual("y no se repite en los latidos siguientes", await pv.$$eval('#alertas-vivo .cam-alerta-vivo[data-tipo="bandera"]', (l) => l.length), 1);
+    igual("la bandera caída tampoco le salta al árbitro", await pv.$$eval('.cam-alerta-vivo', (l) => l.length), 0);
     // La jugada imposible en la transmisión (el rey de e1 a e3): el aviso de posible jugada ilegal.
     await pv.evaluate(() => {
         const antes = window.sb.functions.invoke;
@@ -1715,22 +1707,8 @@ const CONTRASTE = `(sel) => {
             mesas: [{ mesa: 2, fuente: "livechess", jugadas: ["e4 5457+5", "e5 5440+20", "Nf3 5480+10", "Nc6 5450+20", "Ke3 5470+10"], primera: Date.now() - 100000, en_vivo: true, estado: "*" }] }, error: null });
     });
     await pv.evaluate(() => window.CentroamericanoArbitroVivo.leer());
-    await pv.waitForSelector('#alertas-vivo .cam-alerta-vivo[data-tipo="ilegal"][data-mesa="2"]', { timeout: 5000 });
-    igual("una jugada imposible en la transmisión le llega como posible jugada ilegal, con la jugada y el art. 7.5.5", await pv.evaluate(() => { const a = document.querySelector('#alertas-vivo .cam-alerta-vivo[data-tipo="ilegal"]'); return [/Posible jugada ilegal · Mesa 2/.test(a.textContent), /jugada imposible \(3\. Re3\)/.test(a.textContent), /7\.5\.5/.test(a.textContent)]; }), [true, true, true]);
-    // Anotar desde el aviso: la ilegal es de las blancas (3. Re3) y el cuadro de siempre llega con lo que dijo la transmisión.
-    igual("el aviso trae «Anotar la ilegal de las blancas»", await pv.$eval('#alertas-vivo .cam-alerta-vivo[data-tipo="ilegal"] [data-accion="alerta-ilegal"]', (b) => b.textContent), "Anotar la ilegal de las blancas");
-    await pv.click('#alertas-vivo .cam-alerta-vivo[data-tipo="ilegal"] [data-accion="alerta-ilegal"]');
-    await pv.waitForSelector('dialog[data-avisos="formulario"] textarea');
-    igual("se abre el cuadro de la ilegal, con lo que dijo la transmisión en el detalle", await pv.evaluate(() => { const d = document.querySelector('dialog[data-avisos="formulario"]'); return [/Jugada ilegal de .* \(mesa 2\)/.test(d.textContent), /^Avisada por la transmisión: .*3\. Re3/.test(d.querySelector("textarea").value)]; }), [true, true]);
-    const anotadasAntes = await pv.evaluate(() => window.__llamadas.filter((l) => l.body.action === "anotar").length);
-    await pv.click('dialog[data-avisos="formulario"] [data-avisos-aceptar]');
-    await pv.waitForFunction((n) => window.__llamadas.filter((l) => l.body.action === "anotar").length > n, anotadasAntes, { timeout: 5000 });
-    igual("al aceptar, la ilegal queda anotada a las blancas de la mesa 2, con el aviso en la bitácora", await pv.evaluate(() => { const l = window.__llamadas.filter((x) => x.body.action === "anotar").pop().body; return [l.mesa, l.color, l.tipo, /Avisada por la transmisión/.test(l.texto)]; }), [2, "blancas", "ilegal", true]);
-    await pv.waitForSelector('dialog[data-avisos="alerta"]');
-    await pv.keyboard.press("Enter");
-    await pv.waitForFunction(() => !document.querySelector('#alertas-vivo .cam-alerta-vivo[data-tipo="ilegal"]'));
-    igual("y el aviso se quita solo", await pv.$$eval('#alertas-vivo .cam-alerta-vivo[data-tipo="ilegal"]', (l) => l.length), 0);
-
+    await pv.waitForTimeout(1500);
+    igual("una jugada imposible en la transmisión tampoco le salta al árbitro (la ve el encargado de transmisión)", await pv.$$eval('.cam-alerta-vivo', (l) => l.length), 0);
     // El final de la partida: mate en la mesa 2 → el aviso y la tarjeta ofrecen «Guardar 1-0», que pregunta antes.
     console.log("\n=== El resultado que dice la transmisión ===");
     for (let i = 0; i < 3; i++) { if (await pv.$("#aprobar-paso")) await pv.click("#aprobar-paso").catch(() => {}); await pv.waitForTimeout(250); }
@@ -1742,8 +1720,6 @@ const CONTRASTE = `(sel) => {
         window.sb.functions.invoke = f;
     });
     await pv.evaluate(() => window.CentroamericanoArbitroVivo.leer());
-    await pv.waitForSelector('#alertas-vivo .cam-alerta-vivo[data-tipo="fin"][data-mesa="2"]', { timeout: 5000 });
-    igual("el mate llega como «Terminó la partida», con el resultado y su botón", await pv.evaluate(() => { const a = document.querySelector('#alertas-vivo .cam-alerta-vivo[data-tipo="fin"]'); return [/Terminó la partida · Mesa 2/.test(a.textContent), /terminó 1-0 \(jaque mate de las blancas\)/.test(a.textContent), a.querySelector('[data-accion="alerta-resultado"]').textContent]; }), [true, true, "Guardar 1-0"]);
     await pv.waitForSelector('.cam-mesa[data-mesa="2"] [data-accion="guardar-tx"]', { timeout: 5000 });
     igual("la tarjeta de la mesa 2 también lo dice, con «Guardar 1-0» (y la mesa 1 no)", await pv.evaluate(() => [/La transmisión: 1-0 \(jaque mate de las blancas\)/.test(document.querySelector('.cam-mesa[data-mesa="2"] .cam-tx-resultado').textContent), document.querySelector('.cam-mesa[data-mesa="2"] .cam-tx-resultado').checkVisibility(), !!document.querySelector('.cam-mesa[data-mesa="1"] .cam-tx-resultado')]), [true, true, false]);
     const guardadosTx = await pv.evaluate(() => window.__llamadas.filter((l) => l.body.action === "guardar").length);
@@ -1753,13 +1729,14 @@ const CONTRASTE = `(sel) => {
     await pv.keyboard.press("Escape");
     await pv.waitForTimeout(300);
     igual("si no confirma, no se guarda nada", await pv.evaluate((n) => window.__llamadas.filter((l) => l.body.action === "guardar").length === n, guardadosTx), true);
-    await pv.click('#alertas-vivo .cam-alerta-vivo[data-tipo="fin"] [data-accion="alerta-resultado"]');
+    igual("el mate NO le salta como aviso: solo lo dice la tarjeta", await pv.evaluate(() => document.querySelectorAll('.cam-alerta-vivo').length), 0);
+    await pv.click('.cam-mesa[data-mesa="2"] [data-accion="guardar-tx"]');
     await pv.waitForSelector('dialog[data-avisos="confirmar"]');
     await pv.click('dialog[data-avisos="confirmar"] [data-avisos-aceptar]');
     await pv.waitForFunction((n) => window.__llamadas.filter((l) => l.body.action === "guardar").length > n, guardadosTx, { timeout: 5000 });
-    igual("al confirmar desde el aviso, guarda 1-0 en la mesa 2 con el guardar de siempre", await pv.evaluate(() => window.__llamadas.filter((l) => l.body.action === "guardar").pop().body.cambios.map((c) => [c.mesa, c.valor])), [[2, "1"]]);
-    await pv.waitForFunction(() => !document.querySelector('#alertas-vivo .cam-alerta-vivo[data-tipo="fin"]'), null, { timeout: 5000 });
-    igual("con el resultado guardado, se quita el aviso y la tarjeta ya no lo ofrece", await pv.evaluate(() => [!!document.querySelector('#alertas-vivo .cam-alerta-vivo[data-tipo="fin"]'), !!document.querySelector('.cam-mesa[data-mesa="2"] [data-accion="guardar-tx"]')]), [false, false]);
+    igual("al confirmar desde la tarjeta, guarda 1-0 en la mesa 2 con el guardar de siempre", await pv.evaluate(() => window.__llamadas.filter((l) => l.body.action === "guardar").pop().body.cambios.map((c) => [c.mesa, c.valor])), [[2, "1"]]);
+    await pv.waitForFunction(() => !document.querySelector('.cam-mesa[data-mesa="2"] [data-accion="guardar-tx"]'), null, { timeout: 5000 });
+    igual("con el resultado guardado, la tarjeta ya no lo ofrece", await pv.evaluate(() => !!document.querySelector('.cam-mesa[data-mesa="2"] [data-accion="guardar-tx"]')), false);
 
     // El reclamo de tablas desde «Mis mesas en vivo».
     console.log("\n=== El reclamo de tablas ===");
@@ -1780,29 +1757,7 @@ const CONTRASTE = `(sel) => {
     await pv.keyboard.press("Enter");
     await pv.evaluate(() => document.getElementById("mesas-en-vivo").close());
 
-    // El ensayo: las mesas que juegan solas, sin anotar nada.
-    console.log("\n=== El ensayo de los avisos ===");
-    const llamadasAntesEnsayo = await pv.evaluate(() => window.__llamadas.filter((l) => ["guardar", "anotar"].includes(l.body.action)).length);
-    await pv.evaluate(() => { document.getElementById("ensayo-vivo").open = true; });
-    await pv.click("#ensayar-vivo");
-    await pv.waitForSelector('dialog[data-avisos="confirmar"]');
-    await pv.keyboard.press("Enter");
-    await pv.waitForSelector("#mesas-en-vivo .cv-ensayo", { timeout: 5000 });
-    igual("el ensayo abre «Mis mesas en vivo» con las cinco mesas de ensayo y lo dice escrito", await pv.evaluate(() => [document.querySelectorAll("#mesas-en-vivo .cv-mesa").length, /ENSAYO/.test(document.querySelector("#mesas-en-vivo .cv-ensayo").textContent), /Mesa de ensayo 1/.test(document.querySelector("#mesas-en-vivo").textContent)]), [5, true, true]);
-    // Se adelanta el reloj del ensayo para no esperar 3 minutos.
-    await pv.evaluate(() => { const R = Date; const d = 3 * 60000; window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + d); } static now() { return R.now() + d; } }; });
-    await pv.evaluate(() => window.CentroamericanoArbitroVivo.leer());
-    await pv.waitForSelector('#alertas-vivo .cam-alerta-vivo[data-ensayo="si"][data-tipo="bandera"]', { timeout: 8000 });
-    igual("llegan los avisos del ensayo, marcados «ENSAYO» (triple, mate, bandera, imposible)", await pv.evaluate(() => [...document.querySelectorAll('#alertas-vivo .cam-alerta-vivo[data-ensayo="si"]')].map((a) => a.dataset.tipo + ":" + a.dataset.mesa + ":" + /^ENSAYO · /.test(a.querySelector(".cam-alerta-vivo-titulo").textContent.trim().replace(/^\S+\s/, ""))).sort()),
-        ["bandera:3:true", "fin:2:true", "ilegal:4:true", "triple:1:true"]);
-    await pv.evaluate(() => document.getElementById("mesas-en-vivo").close());
-    await pv.click('#alertas-vivo .cam-alerta-vivo[data-ensayo="si"][data-tipo="fin"] [data-accion="alerta-resultado"]');
-    await pv.waitForSelector('dialog[data-avisos="alerta"]');
-    igual("un botón del ensayo solo explica qué haría: no guarda ni anota nada", await pv.evaluate((n) => [/En el ensayo no se anota nada/.test(document.querySelector('dialog[data-avisos="alerta"]').textContent), window.__llamadas.filter((l) => ["guardar", "anotar"].includes(l.body.action)).length === n], llamadasAntesEnsayo), [true, true]);
-    await pv.keyboard.press("Enter");
-    igual("durante el ensayo, la tablet no le pide nada a la transmisión real", await pv.evaluate(() => window.CentroamericanoArbitroVivo.enEnsayo() && window.CentroamericanoArbitroVivo.deLaMesa(2) === null), true);
-    await pv.evaluate(() => window.CentroamericanoArbitroVivo.terminarEnsayo());
-    igual("al terminar, se van los avisos del ensayo", await pv.evaluate(() => [window.CentroamericanoArbitroVivo.enEnsayo(), document.querySelectorAll('#alertas-vivo [data-ensayo="si"]').length]), [false, 0]);
+    igual("ya no está el «Ensayar los avisos de la transmisión» (no hay avisos que ensayar)", await pv.evaluate(() => [document.getElementById("ensayo-vivo"), document.getElementById("ensayar-vivo")]), [null, null]);
     igual("sin errores en la página", vv.errores, []);
     await vv.ctx.close();
 

@@ -724,7 +724,7 @@
     // Paso a paso, en este orden. Sin los dos pasos aprobados la función no guarda resultados de la ronda.
     const PASOS_LISTA = [
         { id: "relojes", titulo: "Los relojes", get texto() { return textoRelojes(); }, boton: "Sí, revisé los relojes de mis mesas" },
-        { id: "tableros", titulo: "Los tableros", texto: "Revisa el tablero de cada una de tus mesas: bien orientado (casilla blanca a la derecha de cada jugador), con las 32 piezas y todas bien puestas (la dama en su color, los reyes enfrentados, los peones en su fila).", boton: "Sí, revisé los tableros de mis mesas" },
+        { id: "tableros", titulo: "Los tableros y los jugadores", texto: "Revisa el tablero de cada una de tus mesas: bien orientado (casilla blanca a la derecha de cada jugador), con las 32 piezas y todas bien puestas (la dama en su color, los reyes enfrentados, los peones en su fila). Y revisa a los jugadores: ninguno puede tener encima un celular ni un reloj (de pulsera o inteligente).", boton: "Sí, revisé tableros y jugadores de mis mesas" },
     ];
     const listaOk = () => ((estado && estado.lista) || []);
     const listaCompleta = () => PASOS_LISTA.every((x) => listaOk().includes(x.id));
@@ -746,14 +746,14 @@
             el("p", { class: "cam-herramientas-nota mt-2", texto: "Hasta aprobar los dos pasos no se pueden guardar resultados de esta ronda." }));
     }
 
-    // En el Rápido y el Blitz, la revisión previa es UN botón: relojes (con el ritmo de este torneo) y tableros. La función
+    // En el Rápido y el Blitz, la revisión previa es UN botón: relojes (con el ritmo de este torneo), tableros y jugadores sin celular ni reloj. La función
     // sigue pidiendo los dos pasos en orden: se aprueban uno detrás del otro.
     function pintarListaRapida(caja) {
         const ritmo = rapido() === "blitz" ? "el Blitz" : "el Rápido";
         caja.replaceChildren(
             el("h2", { id: "lista-titulo", class: "font-bold text-xl", texto: "Antes de la ronda " + estado.ronda + " de " + ritmo }),
-            el("p", { class: "mt-1", texto: "Relojes con el ritmo de " + ritmo + " y listos para las blancas; tableros bien orientados y con las 32 piezas en su lugar." }),
-            el("div", { class: "cam-acciones" }, el("button", { type: "button", id: "aprobar-paso", class: "cam-btn", "data-paso": "todos", onclick: aprobarTodo }, "Relojes y tableros listos")),
+            el("p", { class: "mt-1", texto: "Relojes con el ritmo de " + ritmo + " y listos para las blancas; tableros bien orientados y con las 32 piezas en su lugar; ningún jugador con celular ni reloj encima." }),
+            el("div", { class: "cam-acciones" }, el("button", { type: "button", id: "aprobar-paso", class: "cam-btn", "data-paso": "todos", onclick: aprobarTodo }, "Relojes, tableros y jugadores listos")),
             el("p", { class: "cam-herramientas-nota mt-2", texto: "Hasta tocarlo no se pueden guardar resultados de esta ronda." }));
     }
     async function aprobarTodo() {
@@ -1224,60 +1224,11 @@
 
     // ------------------------------------------------------------- la transmisión sin atraso
 
-    // Una tabla que la transmisión acaba de ver (triple o quíntuple repetición, 50 o 75 jugadas): un aviso arriba que no se
-    // pierde hasta «Entendido», con «Ver la posición». Vibra (sin sonido: en un torneo no hay ruido). El aviso no decide
-    // nada: la triple y las 50 las reclama un jugador (arts. 9.2 y 9.3); la quíntuple y las 75 son tablas sin reclamo (9.6).
-    function alertaDeTablas(a) {
-        const caja = $("alertas-vivo");
-        if (!caja) return;
-        const V = window.CentroamericanoArbitroVivo;
-        const m = a.ensayo ? null : ((estado && estado.mesas) || []).find((x) => x.mesa === a.mesa);
-        // El final de una partida solo se avisa si chess-results todavía no tiene resultado en esa mesa.
-        if (a.tipo === "fin" && !a.ensayo && (!m || m.valor !== "0")) return;
-        const titulo = { triple: "Triple repetición", cinco: "Quíntuple repetición: tablas", "50": "50 jugadas sin peón ni captura", "75": "75 jugadas: tablas", bandera: "Bandera caída", ilegal: "Posible jugada ilegal", fin: "Terminó la partida" }[a.tipo] || "Tablas";
-        const cerrar = () => { tarjeta.remove(); caja.hidden = !caja.children.length; };
-        // Lo que se puede hacer desde el aviso (en el ensayo, los botones solo dicen qué harían).
-        const accion = accionDeAlerta(a);
-        const hacer = async () => {
-            if (a.ensayo) { await Avisos.alerta("En el ensayo no se anota nada. En una ronda real, este botón " + accion.real + ".", { titulo: "Ensayo", aceptar: "Entendido" }); return; }
-            if (!m) { avisar("Esa mesa ya no está en tu lista: anótalo en la mesa.", true); return; }
-            const hecho = await accion.hacer(m);
-            if (hecho) cerrar();
-        };
-        const tarjeta = el("div", { class: "cam-alerta-vivo", role: "alert", "data-tipo": a.tipo, "data-mesa": String(a.mesa), "data-ensayo": a.ensayo ? "si" : null },
-            el("p", { class: "cam-alerta-vivo-titulo" }, el("span", { "aria-hidden": "true", texto: a.tipo === "bandera" ? "⚑ " : a.tipo === "ilegal" ? "⚠ " : a.tipo === "fin" ? "🏁 " : "⚖ " }), el("span", { texto: (a.ensayo ? "ENSAYO · " : "") + titulo + " · Mesa " + a.mesa })),
-            el("p", { class: "cam-alerta-vivo-texto", texto: a.texto }),
-            el("div", { class: "cam-acciones" },
-                accion && (a.ensayo || (m && accion.puede(m))) ? el("button", { type: "button", class: "cam-btn", "data-accion": "alerta-" + accion.id, onclick: hacer }, accion.texto) : null,
-                el("button", { type: "button", class: "cam-btn cam-btn-claro", "data-accion": "ver-posicion", onclick: () => V.abrir(a.mesa) }, "Ver la posición"),
-                el("button", { type: "button", class: "cam-btn cam-btn-claro", "data-accion": "entendido-tablas", onclick: cerrar }, "Entendido")));
-        caja.prepend(tarjeta);
-        caja.hidden = false;
-        try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) { /* el iPad no vibra: se ve igual */ }
-    }
-
-    // El botón de cada aviso: anotar la ilegal (con el color que dice la transmisión), guardar el resultado (después de
-    // confirmarlo) o revisar el reclamo de tablas. `puede(m)`: si tiene sentido en esa mesa ahora.
+    // Los avisos de la transmisión (triple, quíntuple, 50 y 75 jugadas, posible ilegal, jugada no registrada, mate,
+    // bandera) ya NO salen solos en la tablet (21/12, pedido de Oscar): le llegan al encargado de transmisión
+    // (js/centroamericano-transmision.js), que decide si se los manda al árbitro con «Avisar al árbitro»; eso llega
+    // como aviso de la organización, con su «Entendido».
     const VALOR_RES = { "1": "1-0", "2": "½-½", "3": "0-1" };
-    function accionDeAlerta(a) {
-        const V = window.CentroamericanoArbitroVivo;
-        const sinResultado = (m) => m.valor === "0";
-        const guardarRes = (valor, motivo) => ({ id: "resultado", texto: "Guardar " + VALOR_RES[valor], real: "guarda " + VALOR_RES[valor] + " en " + DONDE() + " después de que lo confirmes", puede: sinResultado,
-            hacer: (m) => guardarDeTransmision(m, valor, motivo) });
-        if (a.tipo === "ilegal" && a.color) return { id: "ilegal", texto: "Anotar la ilegal de las " + a.color, real: "anota la jugada ilegal de las " + a.color + " en la bitácora (con el aviso de los 2 minutos o de la partida perdida)", puede: () => true,
-            hacer: (m) => ilegal(m, a.color, "Avisada por la transmisión: " + a.texto.replace(/ Mira la mesa:.*$/, "")) };
-        if (a.tipo === "bandera" && a.color) {
-            const v = V && V.deLaMesa(a.mesa);
-            const s = v ? V.sugerencia(v.m, Date.now(), v.leida) : null;
-            const valor = s && s.por === "bandera" ? s.valor : a.color === "blancas" ? "3" : "1";
-            return guardarRes(valor, s ? s.motivo : "cayó la bandera de las " + a.color + ", art. 6.9");
-        }
-        if (a.tipo === "cinco") return guardarRes("2", "la misma posición cinco veces, art. 9.6.1");
-        if (a.tipo === "75") return guardarRes("2", "75 jugadas de cada uno sin peón ni captura, art. 9.6.2");
-        if (a.tipo === "fin" && a.valor) return guardarRes(a.valor, a.motivo || "lo dice la transmisión");
-        if (a.tipo === "triple" || a.tipo === "50") return { id: "reclamo", texto: "Revisar el reclamo", real: "revisa si el reclamo de tablas procede", puede: () => true, hacer: () => { V.revisarReclamo(a.mesa); return false; } };
-        return null;
-    }
 
     // Guardar el resultado que dice la transmisión: SIEMPRE con la confirmación del árbitro, y con el mismo guardar() de
     // siempre (que vuelve a preguntar si chess-results ya tenía otro). Devuelve true si quedó guardado (o en la cola).
@@ -2441,7 +2392,7 @@
             "Jugada ilegal de " + nombre + " (mesa " + m.mesa + ")",
             segunda
                 ? "Esta sería la SEGUNDA jugada ilegal de " + nombre + " en esta partida: pierde la partida (art. 7.5.5)."
-                : "Elige qué jugada ilegal fue: queda en la bitácora. Es la primera de " + nombre + ": se le dan " + textoMinutos() + " más a su rival (art. 7.5.5).",
+                : "Elige qué jugada ilegal fue: queda en la bitácora. Es la primera de " + nombre + ": se le dan " + textoMinutos() + " más a su rival (art. " + C.articuloIlegal(minutosIlegal()) + ").",
             C.TIPOS_ILEGAL, "¿Qué jugada ilegal fue?", segunda ? "Anotar la SEGUNDA ilegal" : "Anotar la ilegal", segunda, false, detalle);
         if (!t) return false;
         ocupadas.add(m.mesa);
@@ -2726,17 +2677,9 @@
         setInterval(() => { if (document.hidden) return; if (liviano() && (vueltaFp++ % 3)) return; cargarFairPlay(); }, 20000);
         // «Mis mesas en vivo»: solo aparece si la organización conectó la transmisión privada sin atraso.
         if (window.CentroamericanoArbitroVivo) {
-            window.CentroamericanoArbitroVivo.iniciar({ token, boton: $("ver-vivo"), alAlertar: alertaDeTablas, alActualizar: alActualizarVivo,
+            window.CentroamericanoArbitroVivo.iniciar({ token, boton: $("ver-vivo"), alActualizar: alActualizarVivo,
                 // El aviso del principal de una mesa también pone en rojo esa mesa en la ventana en vivo, con su «Entendido».
-                avisosDe: (mesa) => pendientes.filter((p) => p.mesa === mesa), entendido: (id) => entendido(id),
-                // Al terminar el ensayo se quitan sus avisos (los reales se quedan).
-                alTerminarEnsayo: () => { const caja = $("alertas-vivo"); if (!caja) return; caja.querySelectorAll('[data-ensayo="si"]').forEach((x) => x.remove()); caja.hidden = !caja.children.length; } });
-            const b = $("ensayar-vivo");
-            if (b) b.addEventListener("click", async () => {
-                const si = await Avisos.confirmar("Durante 4 minutos, cinco mesas de ensayo juegan solas y terminan en lo que hay que practicar: triple repetición, mate, bandera caída, una jugada imposible y una que el tablero no registró. No se anota nada. Mientras dura, los avisos reales de tus mesas no llegan: hazlo antes de la ronda.",
-                    { titulo: "¿Ensayar los avisos de la transmisión?", aceptar: "Empezar el ensayo" });
-                if (si) window.CentroamericanoArbitroVivo.iniciarEnsayo();
-            });
+                avisosDe: (mesa) => pendientes.filter((p) => p.mesa === mesa), entendido: (id) => entendido(id) });
         }
         document.addEventListener("visibilitychange", () => {
             if (document.hidden) return;

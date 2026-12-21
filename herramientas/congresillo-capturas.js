@@ -210,7 +210,7 @@ function doble(blitz) {
         await p.waitForSelector("#aviso-ilegal");
     };
 
-    // Los avisos que le pueden llegar: el tiempo de espera, Fair Play y la transmisión (con el ensayo de la propia página).
+    // Los avisos que le pueden llegar: el tiempo de espera, Fair Play y lo que le manda Transmisión.
     const avisos = async () => {
         const p = await abrir(false, TOKEN);
         await p.click("#aprobar-paso");
@@ -261,21 +261,6 @@ function doble(blitz) {
         await p.evaluate(() => { window.__avisos.mensajes = []; });
     };
 
-    // El ensayo de la propia página: cinco mesas que corren solas (4 minutos) y terminan cada una en un aviso.
-    const ensayo = async () => {
-        const p = await abrir(false, TOKEN);
-        await p.locator("#ensayo-vivo > summary").click();
-        await foto(p, "#ensayo-vivo", "ensayo");
-        await p.click("#ensayar-vivo");
-        await p.waitForSelector("dialog[open]");
-        await dialogo(p).getByRole("button", { name: "Empezar el ensayo" }).click();
-        for (const [sel, nombre] of [['[data-tipo="fin"]', "tx-fin"], ['[data-tipo="triple"]', "tx-triple"], ['[data-tipo="bandera"]', "tx-bandera"], ['[data-tipo="ilegal"][data-mesa="4"]', "tx-ilegal"], ['[data-tipo="ilegal"][data-mesa="5"]', "tx-noregistrada"]]) {
-            await p.waitForSelector("#alertas-vivo " + sel, { state: "attached", timeout: 150000 });
-            while (await p.locator("dialog[open]").count()) { await p.keyboard.press("Escape"); await p.waitForFunction(() => !document.querySelector("dialog[open]")); }
-            await foto(p, "#alertas-vivo " + sel, nombre);
-        }
-    };
-
     // La foto de las planillas: la cámara con guía, con dos planillas dibujadas como video de la cámara.
     const planillas = async () => {
         const G = require("../js/guia-planillas.js");
@@ -324,8 +309,8 @@ function doble(blitz) {
     };
 
     // Cada recorrido va en su propia página, uno tras otro.
-    // Con CONGRESILLO_SOLO=ensayo,avisos se repiten solo esos.
-    const todos = { vista, entrada, clasico, blitz, avisos, planillas, ensayo }, solo = (process.env.CONGRESILLO_SOLO || "").split(",").filter(Boolean);
+    // Con CONGRESILLO_SOLO=clasico,avisos se repiten solo esos.
+    const todos = { vista, entrada, clasico, blitz, avisos, planillas }, solo = (process.env.CONGRESILLO_SOLO || "").split(",").filter(Boolean);
     for (const k of Object.keys(todos)) if (!solo.length || solo.includes(k)) await todos[k]();
     await browser.close();
     // Las medidas de cada captura, en el módulo que las muestra (solo al escribir en la carpeta del sitio).

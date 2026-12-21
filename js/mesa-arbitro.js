@@ -56,6 +56,8 @@
   // Lo que se le dice al árbitro al anotar una ilegal. `n` es la cuenta de ESA
   // partida y ESE jugador, ya con la que acaba de anotar.
   // `minutos`: los que se le dan al rival por la primera (2; 1 en rápidas y blitz, Leyes del Ajedrez, apéndice A.3).
+  // En el Rápido y el Blitz (1 minuto) la regla es la misma 7.5.5 con el apéndice A.3, que cambia los dos minutos por uno.
+  const articuloIlegal = (minutos) => (minutos === 1 ? ARTICULO_ILEGAL + " y A.3" : ARTICULO_ILEGAL);
   function avisoIlegal(n, nombre, color, minutos) {
     const min = minutos === 1 ? "1 minuto" : "2 minutos";
     const quien = nombre || (color === "negras" ? "Las negras" : "Las blancas");
@@ -73,7 +75,7 @@
     return {
       nivel: "primera",
       titulo: "Primera jugada ilegal",
-      texto: quien + " hizo una jugada ilegal: dale " + min + " más a su rival (art. " + ARTICULO_ILEGAL + "). Con otra, pierde la partida.",
+      texto: quien + " hizo una jugada ilegal: dale " + min + " más a su rival (art. " + articuloIlegal(minutos) + "). Con otra, pierde la partida.",
       resultado: null,
     };
   }
@@ -642,7 +644,7 @@
   }
 
   const api = { RESULTADOS, TIPOS, textoResultado, nombreBitacora, cambios, lineasDeCambios, listaParaTeclear, detalle, documento,
-    ARTICULO_ILEGAL, BUCKET_PLANILLAS, LADO_PLANILLA, rutaPlanilla, planillasDeMesa, pieDePlanilla, marcasTexto, avisoIlegal, minutosIlegal, TIPOS_ILEGAL, TIPOS_IRREGULARIDAD, textoTipo, claveMarca, marcas,
+    ARTICULO_ILEGAL, BUCKET_PLANILLAS, LADO_PLANILLA, rutaPlanilla, planillasDeMesa, pieDePlanilla, marcasTexto, avisoIlegal, articuloIlegal, minutosIlegal, TIPOS_ILEGAL, TIPOS_IRREGULARIDAD, textoTipo, claveMarca, marcas,
     DE_PAREO, valorDePareo, fuente,
     SANCIONES_TIEMPO, ARTICULO_SANCION, sancionTexto, leerSancion, leerTiempo, ponerDosPuntos, tiempoEnPalabras, formatoTiempo, RITMO, BONO_ILEGAL, relojApagado,
     RITMO_POR_DEFECTO, ritmoValido, modalidad, NOMBRE_MODALIDAD, textoRitmo, CASOS_RELOJ, corregirReloj, bonosDeMesa,
