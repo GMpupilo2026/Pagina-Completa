@@ -6956,3 +6956,7 @@ Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
   y en `js/metropolitano-reglas.js`, para apagar las rondas cerradas en la
   pantalla—, así que el verificador los compara ronda por ronda. Si cambia el
   horario, se cambian los dos. La página va solo en español.
+- Las columnas de quién anotó, anuló o cargó un descanso ponen null al borrar
+  esa cuenta, y el descanso se borra con su inscripción
+  (`20261221211856_metropolitano_descanso_claves_al_borrar.sql`): la primera
+  migración las dejó sin `on delete` y lo atajó `verificar-borrar-cuenta.js`.
