@@ -19257,7 +19257,7 @@
   ]
  },
  "imagenes": {
-  "total": 1613,
+  "total": 1607,
   "grupos": [
    {
     "carpeta": "entreno/img/facil",
@@ -28489,12 +28489,6 @@
       "kb": 27
      },
      {
-      "ruta": "img/congresillo-metropolitano/ensayo.webp",
-      "titulo": "Ensayo",
-      "tipo": "otro",
-      "kb": 54
-     },
-     {
       "ruta": "img/congresillo-metropolitano/entrar.webp",
       "titulo": "Entrar",
       "tipo": "otro",
@@ -28690,7 +28684,7 @@
       "ruta": "img/congresillo-metropolitano/tableros.webp",
       "titulo": "Tableros",
       "tipo": "otro",
-      "kb": 57
+      "kb": 75
      },
      {
       "ruta": "img/congresillo-metropolitano/terminar.webp",
@@ -28711,40 +28705,10 @@
       "kb": 20
      },
      {
-      "ruta": "img/congresillo-metropolitano/tx-bandera.webp",
-      "titulo": "Tx bandera",
-      "tipo": "otro",
-      "kb": 60
-     },
-     {
-      "ruta": "img/congresillo-metropolitano/tx-fin.webp",
-      "titulo": "Tx fin",
-      "tipo": "otro",
-      "kb": 46
-     },
-     {
-      "ruta": "img/congresillo-metropolitano/tx-ilegal.webp",
-      "titulo": "Tx ilegal",
-      "tipo": "otro",
-      "kb": 63
-     },
-     {
       "ruta": "img/congresillo-metropolitano/tx-mesa.webp",
       "titulo": "Tx mesa",
       "tipo": "otro",
       "kb": 49
-     },
-     {
-      "ruta": "img/congresillo-metropolitano/tx-noregistrada.webp",
-      "titulo": "Tx noregistrada",
-      "tipo": "otro",
-      "kb": 66
-     },
-     {
-      "ruta": "img/congresillo-metropolitano/tx-triple.webp",
-      "titulo": "Tx triple",
-      "tipo": "otro",
-      "kb": 44
      },
      {
       "ruta": "img/congresillo-metropolitano/vista.webp",
