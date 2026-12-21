@@ -6900,3 +6900,59 @@ del 21, la hora y el recargo en la migración, y el aviso del correo (no sale si
 ya se aceptó, si se inscribió el 20 en hora de Costa Rica o si es solo blitz).
 La migración se probó en una transacción deshecha: el clásico del 21 pasa el
 plazo, la fila queda sin aceptar con la nota, y la de solo blitz no se toca.
+
+## El descanso pedido
+
+Pedido del dueño (21/12/2026): un formulario para pedir que a un jugador no se
+le empareje en una ronda del Metropolitano 2026, que garantice que lo pide la
+persona misma. Con las reglas comunes de FIDE, porque las bases no dicen nada:
+**vale medio punto, solo en el A, el B y el U14, de la ronda 1 a la 7 (nunca en
+la 8 ni la 9), como mucho 2 por jugador, y se pide hasta que termina la ronda
+anterior** (la ronda 1, hasta las 8:00 p. m. de la víspera).
+
+Piezas: `metropolitano-descanso.html` con `js/metropolitano-descanso.js`;
+la sección «🛌 Descansos pedidos» de `metropolitano-inscritos.html` con
+`js/metropolitano-descansos-admin.js`; los plazos en `js/metropolitano-reglas.js`
+(`corteDescanso`, `MAX_DESCANSOS`, `ULTIMA_RONDA_DESCANSO`); el correo
+`correoDescanso()` de `metropolitano-correo/correo.ts`; y las migraciones
+`20261221203548_metropolitano_descanso_pedido.sql` y
+`20261221203656_metropolitano_descanso_codigo_con_espacio.sql`.
+Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
+
+- **El formulario solo empieza la solicitud: cuenta cuando se confirma desde
+  el correo.** Se pide el código MET y la fecha de nacimiento del jugador (la
+  tienen los 351; el documento, solo 47). Si coinciden, la base guarda la
+  solicitud con un secreto de 64 caracteres y le manda un enlace
+  (`metropolitano-descanso.html#c=…`) al correo de la inscripción: el del
+  jugador si es mayor de edad y lo dio; si no, el de quien hizo su inscripción
+  (`interno.metropolitano_principal()`). El código y la fecha están en el
+  gafete y en manos de otros; el correo, no.
+- **La página contesta lo mismo si el código no existe o la fecha no
+  coincide** («Si los datos coinciden, te llega un correo…»): no dice quién
+  está inscrito. Y pasa por el freno de los envíos públicos
+  (`interno.frenar_envio_publico('descanso', …)`: 40 por IP por hora, 5 por
+  código al día, 200 en total por hora), para que nadie le llene el correo a
+  una familia.
+- **Abrir el enlace no confirma nada**: muestra la solicitud y confirma con el
+  botón. Los antivirus y las vistas previas del correo abren los enlaces solos.
+  El enlace vence a las 24 h (después hay que pedirlo otra vez) y sirve
+  también para cancelar, ronda por ronda, mientras no cierre su plazo.
+- **El máximo y «una sola vez» los garantiza la base**: un índice único de los
+  confirmados sin cancelar por `(inscripcion, ronda)`, y al confirmar se
+  bloquea la inscripción (`for update`) y se confirma todo o nada si pasaría de
+  2. Lo que ya estaba confirmado en otra solicitud se deja como está.
+- **El correo sale aunque los correos del Metropolitano estén frenados a
+  mano** (ver «Los correos de confirmación»): lo pide la persona misma,
+  y sin él no hay forma de confirmar. `interno.metropolitano_descanso_tocar()`
+  llama a la función con `solo: "descansos"`, que manda únicamente estos y no
+  mira el interruptor. El secreto nunca sale de la base salvo en ese correo:
+  las tablas no tienen permisos para nadie y la lista del árbitro no lo trae.
+- **La base no carga nada en Swiss-Manager.** El árbitro ve los confirmados en
+  Inscritos, los carga a mano como bye de medio punto y marca «Cargado en
+  Swiss-Manager». Ahí mismo anota los que se piden en la mesa (con la
+  identificación a la vista: van confirmados, con el máximo de 2 y sin mirar el
+  plazo) y anula los que haga falta.
+- Los plazos están dos veces —en la base (`interno.metropolitano_descanso_corte`)
+  y en `js/metropolitano-reglas.js`, para apagar las rondas cerradas en la
+  pantalla—, así que el verificador los compara ronda por ronda. Si cambia el
+  horario, se cambian los dos. La página va solo en español.

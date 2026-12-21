@@ -193,6 +193,37 @@
                 </div>
             </section>
 
+            <!-- Los descansos pedidos (bye de medio punto; pedido del dueño, 21/12/2026): los que se
+                 confirmaron por correo desde metropolitano-descanso.html y los que el árbitro anota en la
+                 mesa. Se cargan a mano en Swiss-Manager y aquí se marcan. js/metropolitano-descansos-admin.js;
+                 ver «El descanso pedido» en docs/decisiones/cuentas-y-formularios.md. -->
+            <section class="mt-10" aria-labelledby="descansos-titulo">
+                <h2 id="descansos-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">🛌</span> Descansos pedidos</h2>
+                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Medio punto, de la ronda 1 a la 7, como mucho 2 por jugador. Del formulario (<a href="metropolitano-descanso.html" class="underline font-semibold">metropolitano-descanso.html</a>) solo valen los <strong>confirmados</strong> desde el correo registrado del jugador. Antes de emparejar cada ronda, cárgalos en Swiss-Manager y márcalos aquí. En la mesa, con el gafete o la cédula, se anotan ya confirmados.</p>
+                <form id="desc-form" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 flex flex-wrap items-end gap-3">
+                    <div><label for="desc-codigo" class="block text-xs font-semibold mb-1">Código</label><input id="desc-codigo" maxlength="12" placeholder="MET-0012" autocomplete="off" class="w-32 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <div><label for="desc-ronda" class="block text-xs font-semibold mb-1">Ronda</label><select id="desc-ronda" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></div>
+                    <div class="grow min-w-[14rem]"><label for="desc-motivo" class="block text-xs font-semibold mb-1">Motivo (queda anotado)</label><input id="desc-motivo" maxlength="500" placeholder="Lo pidió en la mesa, con su cédula" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <button type="submit" id="desc-anotar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Anotar en la mesa</button>
+                    <p id="desc-msg" class="w-full text-sm" role="status" aria-live="polite"></p>
+                </form>
+                <div class="flex flex-wrap items-center gap-4 mb-3 text-sm">
+                    <label class="flex items-center gap-2"><input type="checkbox" id="desc-todos"> Ver también los sin confirmar, vencidos y cancelados</label>
+                    <button type="button" id="desc-actualizar" class="border border-brand-300 dark:border-brand-600 font-semibold px-3 py-1 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Actualizar</button>
+                    <button type="button" id="desc-excel" class="border border-brand-300 dark:border-brand-600 font-semibold px-3 py-1 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Bajar en Excel</button>
+                    <span id="desc-cuenta" class="text-brand-600 dark:text-brand-300"></span>
+                </div>
+                <div class="overflow-x-auto bg-white dark:bg-brand-900 rounded-2xl shadow-md">
+                    <table class="w-full text-sm">
+                        <caption class="sr-only">Descansos pedidos, por torneo y ronda</caption>
+                        <thead class="text-left text-xs uppercase tracking-wide text-brand-500 dark:text-brand-300 border-b border-brand-200 dark:border-brand-700">
+                            <tr><th scope="col" class="p-3">Torneo y ronda</th><th scope="col" class="p-3">Jugador</th><th scope="col" class="p-3">Estado</th><th scope="col" class="p-3">Cómo se pidió</th><th scope="col" class="p-3">Swiss-Manager</th><th scope="col" class="p-3"><span class="sr-only">Acciones</span></th></tr>
+                        </thead>
+                        <tbody id="desc-filas"></tbody>
+                    </table>
+                </div>
+            </section>
+
             <!-- El parqueo: si se ofrece, cuánto cuesta y cuántos espacios hay
                  (metropolitano_parqueo_configurar). Lleno, la inscripción deja de
                  ofrecerlo y la base no deja pasar ninguno más. -->
@@ -335,6 +366,7 @@
     <script src="js/norma-arbitro-fide.js"></script>
     <script src="js/metropolitano-inscritos.js"></script>
     <script src="js/metropolitano-menu-admin.js"></script>
+    <script src="js/metropolitano-descansos-admin.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
 </html>
 
