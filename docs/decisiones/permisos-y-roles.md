@@ -2809,6 +2809,31 @@ funciones empiezan con `seminarios_`, en plural. Lo que se pidió como «tabla
 **El diseño es de Ajedrez Integral:** no se copió ningún texto, diapositiva ni
 diseño de la otra escuela.
 
+### El examen del seminario, pregunta por pregunta (20/12/2026)
+
+- **El instructor ve las notas por pregunta.** La entrega
+  (`seminario_entregar_examen`) manda también `p_detalle`, una fila por
+  pregunta `{i, t, ok, r}`: el índice en el banco, el enunciado, si acertó y la
+  opción elegida **del banco, sin barajar**. Va en
+  `seminario_examenes.detalle` (migración `seminario_examen_por_pregunta`). En
+  la consola salen dos `details`: «Notas por pregunta» (la más fallada arriba,
+  con la buena, cuántos acertaron y quién la falló) y «Cada árbitro, pregunta
+  por pregunta».
+- **El detalle tiene que cuadrar**: tantas filas como preguntas y tantos `ok`
+  como aciertos, o la base lo rechaza. Sigue siendo práctica corregida en la
+  página (el banco está en `contenido.js`), no un acta.
+- **Se empareja por el enunciado, no por el índice**: si el banco cambia de
+  orden, un índice viejo colgaría la respuesta en otra pregunta. El índice
+  solo se usa si la fila no trae texto.
+- `p_detalle` tiene valor por defecto y se borró la versión de tres
+  argumentos (dos versiones serían ambiguas para PostgREST): una página vieja
+  abierta sigue entregando, sin detalle. Las entregas de antes del 20/12 no lo
+  tienen y la consola lo dice.
+- **Con el examen cerrado, el árbitro no ve nada del examen**: ni la portada,
+  ni el examen a medias, ni su nota (lo pidió el instructor: cerrar el examen
+  es quitarlo de la pantalla). Lo contestado a medias sigue en la pestaña por
+  si se vuelve a abrir. Lo revisa `verificar-seminario-arbitraje.js`.
+
 ### El acceso es una fila de `seminario_inscritos`, no una licencia
 
 Se pensó en usar `licencias_herramientas`, como las herramientas de un

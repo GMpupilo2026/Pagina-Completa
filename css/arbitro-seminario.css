@@ -330,5 +330,12 @@ html.sem-sin-scroll { overflow: hidden; }
 .sem-notas { width: 100%; border-collapse: collapse; font-size: .9rem; margin-top: .6rem; }
 .sem-notas th, .sem-notas td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid rgb(var(--c-brand-100)); }
 .dark .sem-notas th, .dark .sem-notas td { border-color: rgb(var(--c-brand-800)); }
+/* Notas por pregunta (instructor) */
+.sem-por-pregunta { margin-top: .8rem; border: 1px solid rgb(var(--c-brand-100)); border-radius: .6rem; padding: .5rem .7rem; }
+.dark .sem-por-pregunta { border-color: rgb(var(--c-brand-800)); }
+.sem-por-pregunta > summary, .sem-por-arbitro > summary { cursor: pointer; font-weight: 600; padding: .2rem 0; }
+.sem-por-arbitro { margin-top: .4rem; }
+.sem-por-arbitro .sem-revision { margin-top: .3rem; }
+.sem-bloque { display: block; margin-top: .15rem; }
 
 /*! rev bfb5bbb0d2d82f9f */

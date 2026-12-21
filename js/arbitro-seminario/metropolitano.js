@@ -16,7 +16,7 @@
   "use strict";
   const C = window.SEMINARIO_CONTENIDO;
   if (!C) return;
-  const MEDIDAS = /* medidas: inicio */{"anotado":[1158,651],"aviso":[1158,189],"aviso-espera":[1158,317],"ayuda":[1110,102],"banos":[1200,675],"blitz-mesa":[563,605],"ensayo":[1158,318],"entrar":[864,491],"finalizar":[1158,840],"fp-aviso":[1158,261],"fp-mesa":[563,968],"fp-retener":[563,1055],"fp-retenido":[533,177],"ilegal":[672,672],"ilegal-primera":[672,276],"ilegal-segunda":[672,642],"inicio":[1230,881],"inicio-ronda":[1158,252],"irregularidad":[672,726],"llego":[563,914],"mesa":[563,914],"planilla-camara":[1770,1230],"planilla-iconos":[513,111],"planilla-lista":[513,111],"planilla-revision":[1770,1230],"relojes":[1158,446],"resultado":[563,947],"sala-ab":[1200,703],"sala-u14":[1200,675],"tableros":[1158,446],"terminar":[816,1077],"tiempos":[650,771],"tx-aviso":[1158,225],"tx-bandera":[1158,291],"tx-fin":[1158,252],"tx-ilegal":[1158,291],"tx-mesa":[563,1068],"tx-noregistrada":[1158,329],"tx-triple":[1158,252],"vista":[336,292]}/* medidas: fin */;
+  const MEDIDAS = /* medidas: inicio */{"anotado":[1158,651],"aviso":[1158,189],"aviso-espera":[1158,317],"ayuda":[1110,102],"banos":[1200,675],"mesa-lista":[1200,900],"mesa-lista-2":[900,1200],"blitz-mesa":[563,605],"ensayo":[1158,318],"entrar":[864,491],"finalizar":[1158,840],"fp-aviso":[1158,261],"fp-mesa":[563,968],"fp-retener":[563,1055],"fp-retenido":[533,177],"ilegal":[672,672],"ilegal-primera":[672,276],"ilegal-segunda":[672,642],"inicio":[1230,881],"inicio-ronda":[1158,252],"irregularidad":[672,726],"llego":[563,914],"mesa":[563,914],"planilla-camara":[1770,1230],"planilla-iconos":[513,111],"planilla-lista":[513,111],"planilla-revision":[1770,1230],"relojes":[1158,446],"resultado":[563,947],"sala-ab":[1200,703],"sala-u14":[1200,675],"tableros":[1158,446],"terminar":[816,1077],"tiempos":[650,771],"tx-aviso":[1158,225],"tx-bandera":[1158,291],"tx-fin":[1158,252],"tx-ilegal":[1158,291],"tx-mesa":[563,1068],"tx-noregistrada":[1158,329],"tx-triple":[1158,252],"vista":[336,292]}/* medidas: fin */;
   // Una captura: el nombre del archivo y lo que muestra (lo lee el lector de pantalla).
   const captura = (nombre, texto) => {
     const [ancho, alto] = MEDIDAS[nombre] || [1, 1];
@@ -39,13 +39,13 @@
             lista: ["A (1900 o más de Elo FIDE): 90 min + 30 s", "B (menos de 1900 o sin Elo): 60 min + 30 s", "U14 (nacidos desde 2012): 30 min + 30 s", "Blitz (abierto): 3 min + 2 s"] },
           { titulo: "Dónde juega A y B", icono: "🏟️",
             imagen: captura("sala-ab", "La sala de A y B: un salón amplio de piso cerámico claro, con columnas y ventanales con cortinas a lo largo de una pared."),
-            parrafos: ["El A y el B juegan en esta sala, a la vez.", "Hay columnas: si una te tapa parte del sector, muévete para verlo entero.", "Si el sol de los ventanales cae sobre un tablero o un reloj, baja la cortina o avisa a la organización."] },
+            parrafos: ["El A y el B juegan en esta sala, a la vez.", "Si el sol de los ventanales cae sobre un tablero o un reloj, baja la cortina o avisa a la organización."] },
           { titulo: "Dónde juega el U14", icono: "🏃",
             imagen: captura("sala-u14", "La sala del U14: un espacio amplio sobre una pista de atletismo bajo techo, con columnas y la salida señalada."),
-            parrafos: ["El U14 juega aquí, sobre la pista bajo techo.", "Las columnas cortan la vista: reparte bien el sector y camínalo.", "Los acompañantes se quedan fuera de la zona de juego, aunque sean menores los que juegan."] },
+            parrafos: ["El U14 juega aquí, sobre la pista bajo techo.", "Los acompañantes se quedan fuera de la zona de juego, aunque sean menores los que juegan."] },
           { titulo: "Los baños", icono: "🚻",
             imagen: captura("banos", "El vestíbulo de los baños: tres puertas al fondo, con la señal de cada baño, y la salida señalada a la derecha."),
-            parrafos: ["Un jugador puede ir al baño en su tiempo, sin pedirlo, pero no puede ir con el celular.", "Marca «Se levantó» en la Mesa cada vez: si las salidas son frecuentes, avisa a Juego Limpio.", "Si tarda mucho, anota la hora y avisa al principal."] },
+            parrafos: ["Un jugador puede ir al baño en su tiempo, sin pedirlo, pero no puede hablar con nadie.", "Marca «Se levantó» en la Mesa cada vez: si las salidas son frecuentes, avisa a Juego Limpio.", "Si tarda mucho, anota la hora y avisa al principal."] },
           { titulo: "Sistema y tiempo de espera", icono: "🧩",
             parrafos: ["Suizo a 9 rondas, o todos contra todos si hay pocos jugadores: lo decide el árbitro principal.", "En A, B y U14 se esperan 30 minutos desde que inicia la ronda. En el Blitz, 3 minutos.", "Con 30 segundos por jugada, en A, B y U14 se anota TODA la partida (art. 8.4)."] },
           { titulo: "Desempates, en este orden",
@@ -70,19 +70,25 @@
         titulo: "2. El equipo",
         diapositivas: [
           { titulo: "Cómo trabajamos",
-            lista: ["Apoya al sector que lo necesite sin dejar solo el tuyo", "Mismo caso, mismo procedimiento: decide y di el artículo", "Trato sereno con jugadores y compañeros", "De pie y mirando: anticipa el problema"] },
+            lista: ["Apoya al sector que lo necesite sin dejar solo el tuyo", "Mismo caso, mismo procedimiento: decide", "Trato sereno con jugadores y compañeros", "De pie y mirando: anticipa el problema"] },
           { titulo: "Conducta y menores", icono: "🤝",
             parrafos: ["Vestimenta casual-formal. Voz baja siempre: la sala está jugando.", "Con menores: instrucciones cortas, trato respetuoso y nunca a solas.", "Si un acompañante reclama, atiéndelo fuera de la zona de juego o llama al principal."] },
           { titulo: "Juego limpio en la sala", icono: "🛡️",
             parrafos: ["El jugador no tiene en la sala celular, reloj inteligente ni audífonos (art. 11.3.2).", "Los lapiceros los da la Federación: no se usan personales.", "Tú también: en la sala usa solo el aparato autorizado para la Mesa, en silencio."] },
           { titulo: "Prensa y transmisión", icono: "📡",
-            parrafos: ["En A, B y U14 hay mesas con tablero electrónico: se transmiten con retraso.", "No comentes una posición ni digas por dónde va la transmisión.", "Respeta las zonas restringidas del estadio y pregunta antes de dejar pasar a alguien."] },
+            parrafos: ["En A, B y U14 hay mesas con tablero electrónico: se transmiten con retraso.", "Nunca comentes una partida: por más ganas que tengamos, no se hacen observaciones.", "Respeta las zonas restringidas del estadio y pregunta antes de dejar pasar a alguien."] },
           { titulo: "A quién le avisas",
             parrafos: ["Los sectores y los responsables se confirman en esta reunión:"],
             lista: ["Reglas, reclamos o incidentes: al árbitro principal", "Sospechas: solo a Juego Limpio, en voz baja", "Tablero o reloj electrónico: a Transmisión", "Resultados y pareos: al encargado del pareo"] },
           { titulo: "Antes de la ronda",
             parrafos: ["Llega 1 hora antes, y está en tu sector 20 minutos antes:"],
             lista: ["Relojes: ritmo, batería y lado correcto", "Tableros: casilla blanca a la derecha y las 32 piezas", "Planillas y lapiceros en cada mesa", "Tus mesas, abiertas en la Mesa del árbitro"] },
+          { titulo: "Así se ve la mesa antes de empezar", icono: "✅",
+            imagen: captura("mesa-lista", "Una mesa con dos tableros listos: piezas en su lugar, cada reloj a un lado, las cuatro planillas derechas junto a los tableros con su lapicero encima y las cuatro sillas bien puestas."),
+            parrafos: ["Siempre así, en todas las mesas, antes de que entren los jugadores.", "Planillas bien colocadas, no tiradas, y lapiceros ordenados.", "Sillas bien puestas, frente a cada tablero."] },
+          { titulo: "Otra mesa lista", icono: "✅",
+            imagen: captura("mesa-lista-2", "Una mesa del U18 femenino con los tableros 01 y 02: piezas en su lugar, el número de mesa entre los tableros, planillas derechas con su lapicero, el reloj en su lado y las sillas alineadas."),
+            parrafos: ["El número de mesa a la vista, las planillas derechas y el lapicero encima.", "Si al llegar algo no está así, arréglalo antes de la ronda."] },
           { titulo: "Cuando llegan los jugadores", icono: "🪑",
             parrafos: ["Revisa el gafete y que la persona, la mesa y el color sean los del pareo.", "Si algo no calza, no inicies esa partida: avisa al principal.", "Al inicio, mira que cada reloj esté andando del lado de las blancas."] },
           { titulo: "Durante la ronda",
@@ -92,7 +98,7 @@
           { titulo: "Los reyes en la transmisión", parrafos: ["En un tablero electrónico, los reyes en el centro dicen el resultado:"],
             lista: ["Ganan blancas: los dos en casillas blancas (e4 y d5)", "Ganan negras: los dos en casillas negras (d4 y e5)", "Tablas: uno en cada color (e4 y e5, o d4 y d5)"] },
           { titulo: "Para salir de la sala", icono: "🚪",
-            parrafos: ["Si terminas tu sector, ofrece ayuda en los que siguen jugando.", "Antes de irte a comer o a descansar, pide permiso al principal.", "Nunca dejes mesas en juego sin un árbitro que las mire."] },
+            parrafos: ["Si termina tu sector, revisa todo en la mesa del árbitro: puede que te reubiquen.", "El principal o el adjunto te pueden enviar a comer o a descansar: no vayas sin que lo sepan.", "Nunca dejes mesas en juego sin un árbitro que las mire."] },
         ],
         preguntas: [
           { texto: "Sospechas que un jugador consulta un celular en el baño. ¿Qué haces primero?", opciones: ["Lo enfrentas en la mesa", "Avisas a Juego Limpio con discreción", "Le das la partida al rival", "Lo comentas con su rival"], correcta: 1, explicacion: "Observa, anota la hora y los hechos, y avisa a Juego Limpio. Una sospecha no es una acusación." },
