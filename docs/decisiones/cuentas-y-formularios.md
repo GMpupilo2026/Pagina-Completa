@@ -6106,8 +6106,10 @@ el 29/11/2026** («que tesorería pueda cambiar el estado del pago»): ver
   llevaba el motivo de la corrección («Se quitó el código de descuento…»): el
   tesorero veía $10.87 explicados con algo que no tenía nada que ver. Ahora la
   licencia, el 10 % senior y el recargo del 30 % tienen su línea, y cada comida
-  sale con su plato y sus días si la fila trae `menu`. `metropolitano_tesoreria_pagos()`
-  no devuelve `licencia_crc` ni `nacimiento`, así que **se nombran solo si su
+  sale con su plato y sus días si la fila trae `menu`. Desde la migración
+  `20261221192217_metropolitano_tesoreria_pagos_licencia`,
+  `metropolitano_tesoreria_pagos()` devuelve `licencia_crc`, `nacimiento` y
+  `menu`; antes no, y por eso la página, sin el dato, **los nombra solo si su
   cuenta calza al céntimo** con lo guardado: la licencia solo puede valer ₡0 o
   ₡5 000 (lo exige la base), y si lo que falta es justo ₡5 000 al tipo de
   cambio de la fila, es ella; igual el senior (−10 % de los clásicos) y el
