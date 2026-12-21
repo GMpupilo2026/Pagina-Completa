@@ -117,30 +117,75 @@
      código de descuento, el recargo del 30 %, el 10 % senior) sale en su
      propia línea con la diferencia, así el total SIEMPRE es el monto guardado
      y nada se inventa. */
+  /* Todo desglosado (pedido del dueño, 21/12/2026: «que desglose todo lo que
+     está pagando»): la licencia FCA de un torneo, el 10 % senior y el recargo
+     del 30 % de los clásicos, y cada comida, en su propia línea. Antes la
+     licencia (₡5 000 = $10.87) caía en la línea de la diferencia y, en un
+     cobro corregido a mano, salía con el motivo de la corrección. La licencia
+     solo vale ₡0 o ₡5 000 (lo exige la base): si la fila no trae
+     `licencia_crc` y lo que falta es justo ₡5 000 al tipo de cambio, es ella.
+     El senior y el recargo, igual: se nombran solo si su cuenta calza al
+     céntimo con lo guardado; si no, la diferencia queda en su línea. */
   function conceptos(x, metodoPago) {
     const L = [];
     const titulado = R.TITULOS_GRATIS.includes(String(x.titulo || "").toUpperCase());
-    let lista = 0;
-    (x.torneos || []).forEach((t) => {
+    const tc = Number(x.tipo_cambio) || R.tipoCambioDe(x);
+    const juega = !x.rol || x.rol === "jugador";
+    const anioNac = x.nacimiento ? Number(String(x.nacimiento).slice(0, 4)) : null;
+    const senior = anioNac ? R.ANIO_TORNEO - anioNac >= R.EDAD_SENIOR : null; // null: no se sabe
+    const dia = x.creado ? window.HoraCR.dia(x.creado) : "";
+    const conRecargo = juega && !titulado && dia && R.abierto(dia).recargo;
+    const clave = metodoPago === "paypal" ? "paypal" : "usd";
+    let lista = 0, recargoUsd = 0, seniorUsd = 0;
+    (juega ? x.torneos || [] : []).forEach((t) => {
       const T = R.TORNEOS[t];
       if (!T) return;
-      const precio = titulado ? 0 : (metodoPago === "paypal" ? T.paypal : T.usd);
-      L.push([T.nombre + (titulado ? " (sin costo por título " + String(x.titulo).toUpperCase() + ")" : metodoPago === "paypal" ? " · precio de PayPal ($" + T.usd + " + comisión)" : ""), precio]);
-      lista += precio;
+      const base = titulado ? 0 : T[clave];
+      let precio = base;
+      const notas = [];
+      if (titulado) notas.push("sin costo por título " + String(x.titulo).toUpperCase());
+      if (T.clasico && !titulado) {
+        // Como en R.precio(): el recargo y el senior sobre el precio de lista, redondeado una vez.
+        const factorSenior = senior ? 1 - R.DESCUENTO_SENIOR : 1;
+        if (senior) { precio = redondear(base * factorSenior); notas.push("−10 % senior"); }
+        else if (senior === null) seniorUsd = redondear(seniorUsd + redondear(base * R.DESCUENTO_SENIOR));
+        if (conRecargo) recargoUsd = redondear(recargoUsd + redondear(base * (1 + R.RECARGO) * factorSenior) - precio);
+      }
+      L.push([T.nombre + (notas.length ? " (" + notas.join(", ") + ")" : "") + (!titulado && metodoPago === "paypal" ? " · precio de PayPal ($" + T.usd + " + comisión)" : ""), precio]);
+      lista = redondear(lista + precio);
     });
     const parqueo = Number(x.parqueo_usd) || 0, comidas = Number(x.comidas_usd) || 0, iva = Number(x.iva_usd) || 0, total = Number(x.monto_usd) || 0;
-    if (parqueo > 0) { const n = (x.parqueo_dias || []).length; L.push(["Parqueo" + (n ? ", " + n + (n === 1 ? " día" : " días") : ""), parqueo]); lista += parqueo; }
-    if (comidas > 0) { L.push(["Alimentación", comidas]); lista += comidas; }
-    const diferencia = redondear(total - iva - lista);
-    if (Math.abs(diferencia) >= 0.01) {
-      const dia = x.creado ? window.HoraCR.dia(x.creado) : "";
-      L.push([x.cobro_a_mano ? "Corregido a mano: " + (x.cobro_a_mano.motivo || "sin motivo")
-        : x.codigo_descuento ? "Código de descuento " + x.codigo_descuento + " (" + textoDescuento(x) + ")"
-        : diferencia > 0 && dia && R.abierto(dia).recargo ? "Recargo del 30 % por inscripción tardía"
-          : diferencia < 0 ? "Descuento sobre el precio de lista (senior u otro)" : "Ajuste sobre el precio de lista", diferencia]);
+    if (parqueo > 0) { const n = (x.parqueo_dias || []).length; L.push(["Parqueo" + (n ? ", " + n + (n === 1 ? " día" : " días") : ""), parqueo]); lista = redondear(lista + parqueo); }
+    if (comidas > 0) {
+      const menu = (Array.isArray(x.menu) ? x.menu : []).filter((m) => Number(m.usd) > 0);
+      const sumaMenu = redondear(menu.reduce((s, m) => s + Number(m.usd), 0));
+      if (menu.length && Math.abs(sumaMenu - comidas) < 0.01) menu.forEach((m) => L.push([({ desayuno: "Desayuno", almuerzo: "Almuerzo", cena: "Cena" }[m.comida] || "Comida") + (m.nombre ? ": " + m.nombre : "") + (m.dias ? " (" + m.dias + (Number(m.dias) === 1 ? " día" : " días") + ")" : ""), redondear(Number(m.usd))]));
+      else L.push(["Alimentación", comidas]);
+      lista = redondear(lista + comidas);
     }
-    if (iva > 0) L.push(["IVA (factura electrónica)", iva]);
-    if (!L.length) L.push([x.rol && x.rol !== "jugador" ? "Sin costo: se inscribe como " + R.rolDe(x.rol, x.sexo).toLowerCase() : "Sin costo", 0]);
+    const licenciaUsd = (crc) => (tc ? redondear(crc / tc) : 0);
+    let licCrc = x.licencia_crc != null ? Number(x.licencia_crc) || 0 : 0;
+    let diferencia = redondear(total - iva - lista - licenciaUsd(licCrc));
+    const calza = (a, b) => b !== 0 && Math.abs(a - b) < 0.01;
+    // Sin el dato de la base: ¿la diferencia es la licencia, con o sin el recargo?
+    if (x.licencia_crc == null && total > 0 && R.LICENCIA_CRC) {
+      const lic = licenciaUsd(R.LICENCIA_CRC);
+      if (calza(diferencia, lic) || calza(diferencia - lic, recargoUsd) || calza(diferencia - lic, -seniorUsd)) { licCrc = R.LICENCIA_CRC; diferencia = redondear(diferencia - lic); }
+    }
+    const extras = [];
+    if (calza(diferencia, recargoUsd)) { extras.push(["Recargo del 30 % por inscripción tardía (en los clásicos)", recargoUsd]); diferencia = 0; }
+    else if (calza(diferencia, -seniorUsd)) { extras.push(["Descuento senior del 10 % (en los clásicos)", -seniorUsd]); diferencia = 0; }
+    extras.forEach((e) => L.push(e));
+    if (Math.abs(diferencia) >= 0.01) {
+      L.push([x.codigo_descuento && diferencia < 0 ? "Código de descuento " + x.codigo_descuento + " (" + textoDescuento(x) + ")"
+        : x.cobro_a_mano ? "Corrección a mano de tesorería (ver el motivo abajo)"
+        : x.codigo_descuento ? "Código de descuento " + x.codigo_descuento + " (" + textoDescuento(x) + ")"
+        : diferencia > 0 && conRecargo ? "Recargo del 30 % por inscripción tardía"
+          : diferencia < 0 ? "Descuento sobre el precio de lista" : "Ajuste sobre el precio de lista", diferencia]);
+    }
+    if (iva > 0) L.push(["IVA 13 % (factura electrónica)", iva]);
+    if (licCrc > 0) L.push(["Licencia FCA de un torneo (" + colones(licCrc) + ")", licenciaUsd(licCrc)]);
+    if (!L.length) L.push([!juega ? "Sin costo: se inscribe como " + R.rolDe(x.rol, x.sexo).toLowerCase() : "Sin costo", 0]);
     return { lineas: L, total };
   }
 
@@ -194,12 +239,14 @@
     if (crc) notas.push("En colones, al tipo de cambio de venta del Banco Central del día en que se inscribió: ₡" + (Number(p.tipo_cambio) || R.TIPO_CAMBIO) + " por dólar (la licencia y el parqueo van exactos en colones).");
     else if (p.pago_metodo === "dolares") notas.push("La comisión de la transferencia la cubre quien se inscribe: puede entrar un poco menos.");
     if (notas.length) caja.append(el("p", "text-xs text-brand-600 dark:text-brand-300", notas.join(" ")));
-    const am = p.cobro_a_mano;
-    if (am && am.en) {
-      const n = el("p", "text-xs font-semibold text-brand-700 dark:text-brand-200", "Cobro corregido a mano por " + (am.por_nombre || "tesorería") + " el "
+    // La nota de cada corrección a mano del envío (la de la persona principal o la de otra, como sumar parqueo):
+    // el motivo va aquí y no en el desglose, que dice qué se paga.
+    v.personas.filter((x) => x.cobro_a_mano && x.cobro_a_mano.en && (x === p || x.estado === "activa")).forEach((x) => {
+      const am = x.cobro_a_mano;
+      const n = el("p", "text-xs font-semibold text-brand-700 dark:text-brand-200", "Cobro " + (varias && x !== p ? "de " + codigo(x) + " " : "") + "corregido a mano por " + (am.por_nombre || "tesorería") + " el "
         + window.HoraCR.fechaHora(am.en) + ". Motivo: " + (am.motivo || "—"));
       n.dataset.cobroAMano = ""; caja.append(n);
-    }
+    });
     if (!v.anulado) caja.append(corregirCobro(v));
     if (!v.anulado) { const s = sumarParqueo(v); if (s) caja.append(s); }
     return caja;

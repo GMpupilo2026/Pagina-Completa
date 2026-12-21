@@ -6100,6 +6100,22 @@ el 29/11/2026** («que tesorería pueda cambiar el estado del pago»): ver
   el recargo si se inscribió entre el 17 y el 20 de diciembre). No se vuelve a
   calcular el precio con `precio()`: la fila no trae la fecha de nacimiento, y
   un desglose recalculado que no sume el monto guardado confundiría al tesorero.
+- **Todo desglosado** (pedido del dueño, 21/12/2026: «que desglose todo lo que
+  está pagando»). La **licencia FCA de un torneo** (₡5 000 = $10.87 a 460)
+  caía en la línea de la diferencia, y en un cobro corregido a mano esa línea
+  llevaba el motivo de la corrección («Se quitó el código de descuento…»): el
+  tesorero veía $10.87 explicados con algo que no tenía nada que ver. Ahora la
+  licencia, el 10 % senior y el recargo del 30 % tienen su línea, y cada comida
+  sale con su plato y sus días si la fila trae `menu`. `metropolitano_tesoreria_pagos()`
+  no devuelve `licencia_crc` ni `nacimiento`, así que **se nombran solo si su
+  cuenta calza al céntimo** con lo guardado: la licencia solo puede valer ₡0 o
+  ₡5 000 (lo exige la base), y si lo que falta es justo ₡5 000 al tipo de
+  cambio de la fila, es ella; igual el senior (−10 % de los clásicos) y el
+  recargo. Si la fila trae el dato (`licencia_crc`, `nacimiento`), se usa ese.
+  Lo que no calza con nada sigue en su línea de diferencia, y el motivo de una
+  corrección a mano va **solo en la nota de abajo**, una por cada persona
+  corregida del envío. Lo revisa el escenario «Desglose completo» de
+  `verificar-metropolitano-tesoreria.js`.
 - **El comprobante se abre encima de la página** (pedido del dueño, 29/11/2026:
   «que se abra por delante y se pueda cerrar esa ventana sin salir de la
   página»): `Adjuntos.celda(…, { ventana: true })` abre `Adjuntos.verEnVentana()`,
