@@ -374,6 +374,7 @@
         const partida = t.juego.partida;
         partida.memoria(c.eventos);
         if (estado.rey || recorrido) reyEnLaCasilla(t, c.eventos);
+        resultadoPorReyes(t);
         if (n % RELOJ_CADA === 0) {
             const r = await p.cadena.reloj(t.dir);
             if (!r.error) {
@@ -2576,6 +2577,46 @@
         return ".";
     }
     const casillaDelRey = () => (8 - Number(estado.casillaRey[1])) * 8 + (estado.casillaRey.charCodeAt(0) - 97);
+
+    // El resultado con los reyes en el centro, como en las transmisiones con
+    // tableros electrónicos (lo enseña el congresillo del Metropolitano 2026):
+    // los dos en casillas blancas (e4 y d5) ganan blancas; los dos en negras
+    // (d4 y e5), negras; uno en cada color, tablas. Se lee del tablero de
+    // verdad (t.fisico): esa posición no es legal (los reyes quedan juntos),
+    // así que la partida no la puede tener. Girado el tablero, e4 y d5 se
+    // cambian entre sí y d4 y e5 también: el color de las casillas no cambia.
+    const CENTRO_BLANCAS = [27, 36], CENTRO_NEGRAS = [28, 35];   // d5, e4 · e5, d4
+    const REYES_MS = 3000;   // quietos este rato, para no tomar uno que va pasando
+    function reyesAlCentro(cas) {
+        if (!cas || cas.length !== 64) return null;
+        const reyes = [];
+        for (let i = 0; i < 64; i++) if ("Kk".includes(DgtLector.LETRA[cas[i]] || ".")) reyes.push(i);
+        if (reyes.length !== 2 || !reyes.every((i) => CENTRO_BLANCAS.includes(i) || CENTRO_NEGRAS.includes(i))) return null;
+        const blancas = reyes.filter((i) => CENTRO_BLANCAS.includes(i)).length;
+        return blancas === 2 ? "1-0" : blancas === 0 ? "0-1" : "1/2-1/2";
+    }
+    function resultadoPorReyes(t) {
+        const res = reyesAlCentro(t.fisico);
+        if (!res) { t.reyes = null; return; }
+        if (!t.reyes || t.reyes.res !== res) { t.reyes = { res, desde: Date.now(), hecho: false }; return; }
+        if (t.reyes.hecho || Date.now() - t.reyes.desde < REYES_MS) return;
+        t.reyes.hecho = true;
+        const j = t.juego, p = j && j.partida;
+        // Solo al terminar una partida que tiene jugadas, y si el árbitro todavía
+        // no anotó el suyo en chess-results (ese manda; si no cuadra, se avisa).
+        if (!p || !p.jugadas().length || p.aMano() || j.oficial || j.puesto === res) return;
+        // Lo que se movió con el reloj ya parado (al llevar los reyes al centro) no es de la partida.
+        const pa = p.parado();
+        if (pa) p.terminarEn(pa.jugadas);
+        j.puesto = res;
+        p.ponerResultado(res);
+        API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): reyes en el centro, " + textoRes(res) + ".");
+        despues(t);
+        anotarJuego(t);
+        pintarFila(t);
+        pintarAlertas();
+        empujar();
+    }
     // ¿Hay un rey puesto para avisar (no uno que llegó jugando)?
     function reyPuesto(t) {
         // El tablero de verdad (t.fisico): el de la partida empieza de cero
@@ -2589,6 +2630,8 @@
         if (p && p.aMano()) return false;
         const cas = t.fisico || (p ? p.casillas() : null);
         if (!cas || cas.length !== 64) return false;
+        // Los dos reyes en el centro son un resultado (resultadoPorReyes), no «¿cuál es este tablero?».
+        if (reyesAlCentro(cas)) return false;
         const i = casillaDelRey();
         const hayRey = "Kk".includes(DgtLector.LETRA[cas[i]] || ".");
         const enLaPartida = !!p && "Kk".includes(piezaEnFen(p.fen(), p.rotado() ? 63 - i : i));
