@@ -2698,6 +2698,14 @@ con capturas, cómo se suben las planillas y los avisos que le pueden llegar al
   (`sala-ab`, `sala-u14`, `banos`), sin personas y achicadas a 1200 px. No
   las escribe el script de capturas: si se vuelve a correr, sus medidas se
   conservan.
+- **El tema de Fair Play** (`cm-fair-play`, el 21/12) pasa a láminas la
+  presentación del equipo de Juego Limpio: objetivo, los seis procedimientos,
+  lo que entra y lo que no entra a la sala, qué hacer ante una sospecha, los
+  dos casos del Centroamericano y Fair Play en la Mesa. Su lámina «Sanciones»
+  venía vacía: se llenó con las Leyes (11.3.2.2, 11.3.3 y 12.9), sin inventar
+  la sanción menor que pueden fijar las bases. No lleva las fotos de la
+  presentación (son de bancos de imágenes) ni los nombres de quienes la
+  hicieron.
 - **El archivo es público**: no lleva quién cuida qué sector ni quiénes son
   los responsables de Juego Limpio («se confirman en esta reunión»).
 - **El ritmo de los relojes en la Mesa:** el paso «Los relojes» decía «90
