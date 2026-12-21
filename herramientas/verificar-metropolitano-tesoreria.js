@@ -362,6 +362,40 @@ const FILAS = [
     igual("«Quitar» pide confirmar y llama a metropolitano_tesoreria_comprobante_quitar con el envío y la ruta", quitado, { p_id: "b1", p_ruta: "comprobante/22223333/segundo.png" });
     igual("sin errores en administración", aErr, []);
     await a.close();
+
+    // 4. Todo desglosado (pedido del dueño, 21/12/2026): la licencia FCA, el senior y cada comida en su línea.
+    // El caso real: B + Blitz con la licencia, $67.87, corregido a mano; antes los $10.87 salían como «Corregido a mano: <motivo>».
+    console.log("   Desglose completo");
+    const DES = [
+      Object.assign({}, base, { id: "e1", numero: 54, rol: "jugador", nombre: "Pedro", apellidos: "Licencia", torneos: ["B", "BLITZ"], monto_usd: 67.87, monto_crc: 31220, licencia_crc: 5000,
+        pago_metodo: "dolares", pago_estado: "por_revisar", comprobante: "comprobante/e1/x.png",
+        cobro_a_mano: { por: "u-tes", en: "2026-11-30T04:14:22Z", motivo: "Se quitó el código de descuento del 100 %: pagó el precio de lista", por_nombre: "Profe Oscar" } }),
+      // Sin licencia_crc en la fila (antes de la migración): la diferencia de ₡5 000 justos se reconoce como la licencia.
+      Object.assign({}, base, { id: "e2", numero: 55, rol: "jugador", nombre: "Pablo", apellidos: "Sinlicencia", torneos: ["B", "BLITZ"], monto_usd: 67.87, monto_crc: 31220,
+        pago_metodo: "dolares", pago_estado: "por_revisar", comprobante: "comprobante/e2/x.png" }),
+      Object.assign({}, base, { id: "e3", numero: 56, rol: "jugador", nombre: "Rosa", apellidos: "Senior", torneos: ["B"], nacimiento: "1950-03-01", monto_usd: 40.5 + 9, monto_crc: 22770, licencia_crc: 0,
+        comidas_usd: 9, menu: [{ comida: "almuerzo", nombre: "Casado de pollo", dias: 2, usd: 9 }], pago_metodo: "dolares", pago_estado: "por_revisar", comprobante: "comprobante/e3/x.png" }),
+    ];
+    const d = await ctx.newPage();
+    const dErr = []; d.on("pageerror", (e) => dErr.push(e.message));
+    await d.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
+    await d.route("**/rest/v1/rpc/metropolitano_tesoreria_pagos", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(DES) }));
+    await d.route("**/rest/v1/rpc/metropolitano_tesoreria_ver", (r) => r.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "42501", message: "Solo administración" }) }));
+    await d.route("**/storage/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
+    await d.goto(BASE + "/metropolitano-tesoreria.html");
+    await d.locator('#envios article[data-envio="e1"]').waitFor({ timeout: 10000 });
+    const des = async (id) => (await d.locator('#envios article[data-envio="' + id + '"] [data-cotejo] tbody').textContent()).replace(/\s+/g, " ");
+    const e1 = await des("e1");
+    cierto("la licencia FCA sale en su línea, con sus colones, y no como «corregido a mano»", /Metropolitano B\s?\$45\.00/.test(e1) && /Metropolitano Blitz\s?\$12\.00/.test(e1)
+      && /Licencia FCA de un torneo \(₡5 000\)\s?\$10\.87/.test(e1.replace(/[  ]/g, " ")) && !/Corregido a mano|Corrección a mano/.test(e1), e1);
+    cierto("y el motivo de la corrección sigue abajo, en su nota", /Motivo: Se quitó el código de descuento del 100 %/.test(await d.locator('#envios article[data-envio="e1"] [data-cobro-a-mano]').textContent()));
+    const e2 = await des("e2");
+    cierto("sin el dato de la licencia en la fila, los ₡5 000 justos se reconocen como la licencia", /Licencia FCA de un torneo/.test(e2) && !/Ajuste|Descuento/.test(e2), e2);
+    const e3 = await des("e3");
+    cierto("el 10 % senior va en el precio del clásico y cada comida con su plato y sus días", /Metropolitano B \(−10 % senior\)\s?\$40\.50/.test(e3) && /Almuerzo: Casado de pollo \(2 días\)\s?\$9\.00/.test(e3)
+      && !/Licencia|Ajuste|Descuento sobre/.test(e3), e3);
+    igual("sin errores en el desglose", dErr, []);
+    await d.close();
   } finally {
     await nav.close();
   }
