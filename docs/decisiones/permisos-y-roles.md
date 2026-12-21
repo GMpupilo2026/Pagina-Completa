@@ -3096,3 +3096,14 @@ Rompiendo a propósito la redirección del login o la condición del movimiento,
   px de ancho (la regla `@container` no la apila) y la achica con `zoom`
   hasta caber, con un aviso para girar el celular o poner la pantalla
   completa. Sin trazos se apila como siempre, que se lee mejor.
+- **La capa de la pizarra va siempre encima, también en la portada** (21/12,
+  en pleno congresillo). La portada con el dibujo de «IA Oscar Angulo Cubero»
+  ponía `position: relative` a todos los hijos del marco menos el avatar
+  (`:not(.sem-l-portada-avatar)`), y esa regla le ganaba a
+  `.sem-pizarra { position: absolute }`: la capa entraba al flujo con el alto
+  de la lámina, el centrado vertical sacaba el título por arriba y solo se
+  leía «árbitros Metro». Sin ningún error. Ahora la regla nombra los cuatro
+  textos de la portada, y el centrado es `safe center` (si algo no cabe, se
+  corta abajo, nunca el título). `verificar-seminario-arbitraje.js` mide con
+  `getBoundingClientRect` que cada texto quede dentro del marco y que la
+  pizarra lo cubra entero, a 1440 y a 390 px.

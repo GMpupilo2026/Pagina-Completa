@@ -105,7 +105,7 @@
 .sem-l-tabcaja .example-sq { min-width: 0; min-height: 0; overflow: hidden; font-size: 7.6cqw !important; }
 /* Portada: la lámina azul con que empieza cada sesión de asesores. */
 .sem-l-portada { background: var(--azul); color: #fff; }
-.sem-l-portada .sem-l-marco { justify-content: center; padding: 0 6.9cqw; gap: 1.6cqw; }
+.sem-l-portada .sem-l-marco { justify-content: safe center; padding: 0 6.9cqw; gap: 1.6cqw; }
 .sem-l-portada-titulo { font-size: 6.4cqw; font-weight: 700; line-height: 1.02; max-width: 62cqw; text-wrap: balance; }
 .sem-l-portada-sub { font-size: 2.6cqw; font-weight: 700; line-height: 1.2; max-width: 56cqw; }
 .sem-l-portada .sem-l-seccion { font-size: 2.1cqw; }
@@ -147,12 +147,16 @@
 .sem-avatar-chico { height: 5.5rem; flex: none; }
 .sem-instructor { font-weight: 600; }
 .sem-l-portada-instructor { font-size: 2.1cqw; font-weight: 700; opacity: .95; }
-.sem-l-con-avatar .sem-l-marco > :not(.sem-l-portada-avatar) { max-width: 58cqw; position: relative; }
+/* Solo los textos de la portada: la capa de la pizarra (.sem-pizarra) y su aviso
+   (.sem-sr) también son hijos del marco y tienen que seguir en position:absolute.
+   Con un :not(), el relative les ganaba, la pizarra entraba al flujo con todo
+   el alto de la lámina y el centrado sacaba el título por arriba. */
+.sem-l-con-avatar .sem-l-marco > :is(.sem-l-seccion, .sem-l-portada-titulo, .sem-l-portada-sub, .sem-l-portada-instructor) { max-width: 58cqw; position: relative; }
 .sem-l-portada-avatar { position: absolute; right: 4cqw; bottom: 0; height: 92%; width: 31cqw; object-fit: contain; object-position: right bottom; pointer-events: none; filter: drop-shadow(0 .6cqw 1.2cqw rgba(0, 0, 0, .25)); }
 @container (max-width: 600px) {
   .sem-l-portada-instructor { font-size: .85rem; }
   .sem-l-con-avatar .sem-l-marco { padding-right: 38%; }
-  .sem-l-con-avatar .sem-l-marco > :not(.sem-l-portada-avatar) { max-width: none; }
+  .sem-l-con-avatar .sem-l-marco > :is(.sem-l-seccion, .sem-l-portada-titulo, .sem-l-portada-sub, .sem-l-portada-instructor) { max-width: none; }
   .sem-l-portada-avatar { right: 3%; height: 80%; width: 34%; }
   .sem-l-con-avatar .sem-l-portada-sub { max-width: none; }
 }
