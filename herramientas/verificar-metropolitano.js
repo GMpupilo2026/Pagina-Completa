@@ -3095,8 +3095,8 @@ const FILAS_FIDE = [
       await a.evaluate(() => { window.__datosNorma = []; });
       const [bajaF] = await Promise.all([a.waitForEvent("download"), a.click('#normas [data-dar-normas="festival"] [data-arbitro="arb1"] [data-descargar-norma="af"]')]);
       const [, , dF] = (await a.evaluate(() => window.__datosNorma)).find((x) => x[0] === "norma");
-      igual("su FA1 sale como del festival, con el principal y quien autentica ya puestos",
-        [bajaF.suggestedFilename(), /Festival \(Metropolitano A \+ Metropolitano B\)/.test(dF.evento), dF.jugadores, dF.autentica],
+      igual("su FA1 sale como del festival (el nombre del evento solo y los dos códigos FRS), con el principal y quien autentica ya puestos",
+        [bajaF.suggestedFilename(), dF.evento === "XLVII Torneo Internacional Metropolitano 2026" && dF.frs === "A: 999111; B: 999222", dF.jugadores, dF.autentica],
         ["FA1 - Ana-Árbitra-Uno - Festival (A + B).pdf", true, "52", "Luis Eduardo Quirós Rojas, Presidente, Federación Costarricense de Ajedrez (FIDE ID 6500293)"]);
       // El IA3 del principal para subir de D a C, con el festival como torneo C (pedido del dueño, 17/12/2026).
       const ia3 = '#normas [data-normas-torneo="festival"] [data-subir-categoria]';
