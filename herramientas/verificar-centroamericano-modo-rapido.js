@@ -64,7 +64,7 @@ const rapidos = (p, mesa) => p.$$eval('.cam-mesa[data-mesa="' + mesa + '"] .cam-
     igual("por el nombre: Rápido, Rápidas, Rapid y Blitz; el clásico, no", ["Rápido Sub-10 Absoluto", "Rápidas Sub-12 Femenino", "Rapid Sub-8 Absoluto", "Blitz Sub-14 Femenino", "BLITZ sub-16", "Sub-10 Absoluto", "PRUEBA grupo A", "Sub-18 Femenino"].map((n) => C.ritmoRapido(n)),
         ["rapido", "rapido", "rapido", "blitz", "blitz", null, null, null]);
     igual("el `ritmo` de la base manda sobre el nombre", [C.ritmoRapido("Sub-10 Absoluto", "blitz"), C.ritmoRapido("Sub-10 Absoluto", "rapido"), C.ritmoRapido("Sub-10 Absoluto", "clasico")], ["blitz", "rapido", null]);
-    igual("la primera ilegal: 2 minutos en clásico; en rápidas y blitz, 1 (apéndice A.3, y B.3 lo manda al A.3)", [C.minutosIlegal(null), C.minutosIlegal("rapido"), C.minutosIlegal("blitz"), C.avisoIlegal(1, "Ana", "blancas", 1).texto.includes("dale 1 minuto más"), C.avisoIlegal(1, "Ana", "blancas").texto.includes("dale 2 minutos más")], [2, 1, 1, true, true]);
+    igual("la primera ilegal: 2 minutos en clásico; en rápidas y blitz, 1 (apéndice A.3, y B.3 lo manda al A.3)", [C.minutosIlegal(null), C.minutosIlegal("rapido"), C.minutosIlegal("blitz"), C.avisoIlegal(1, "Ana", "blancas", 1).texto.includes("dale 1 minuto más"), C.avisoIlegal(1, "Ana", "blancas").texto.includes("dale 2 minutos más"), C.avisoIlegal(1, "Ana", "blancas", 1).texto.includes("(art. 7.5.5 y A.3)"), C.avisoIlegal(1, "Ana", "blancas", 2).texto.includes("(art. 7.5.5).")], [2, 1, 1, true, true, true, true]);
 
     const browser = await chromium.launch();
 
@@ -88,8 +88,8 @@ const rapidos = (p, mesa) => p.$$eval('.cam-mesa[data-mesa="' + mesa + '"] .cam-
     igual("en el Blitz no se ofrece elegir la vista (siempre va la corta): el botón «Vista» no sale", await p.evaluate(() => [document.getElementById("vista-mesas").checkVisibility(), document.getElementById("vista-mesas").dataset.vista]), [false, "tres"]);
     igual("tres botones por mesa (1-0, ½-½, 0-1), apagados hasta la revisión previa; el guardado se ve marcado", [await rapidos(p, 1), await rapidos(p, 3)],
         [[["1-0", "false", true], ["½-½", "false", true], ["0-1", "false", true]], [["1-0", "false", true], ["½-½", "true", true], ["0-1", "false", true]]]);
-    igual("la revisión previa es UN botón, sin el ritmo del clásico", await p.evaluate(() => { const c = document.getElementById("lista-previa"); return [c.checkVisibility(), c.querySelectorAll("button").length, document.getElementById("aprobar-paso").textContent, c.textContent.includes("90 minutos")]; }),
-        [true, 1, "Relojes y tableros listos", false]);
+    igual("la revisión previa es UN botón, sin el ritmo del clásico", await p.evaluate(() => { const c = document.getElementById("lista-previa"); return [c.checkVisibility(), c.querySelectorAll("button").length, document.getElementById("aprobar-paso").textContent, c.textContent.includes("90 minutos"), c.textContent.includes("ningún jugador con celular ni reloj")]; }),
+        [true, 1, "Relojes, tableros y jugadores listos", false, true]);
     await p.click("#aprobar-paso");
     await p.waitForFunction(() => document.getElementById("lista-previa").hidden);
     igual("un toque aprueba los dos pasos en la base, en orden", (await llamadas(p, "lista")).map((b) => b.paso), ["relojes", "tableros"]);

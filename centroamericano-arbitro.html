@@ -93,9 +93,6 @@
         </div>
 
         <div id="app" hidden>
-            <!-- Las tablas que la transmisión ve apenas pasan (triple y quíntuple repetición, 50 y 75 jugadas, la bandera caída): lo primero de la
-                 página, arriba de todo (js/centroamericano-arbitro-vivo.js). -->
-            <section id="alertas-vivo" class="cam-alertas-vivo" aria-label="Avisos de la transmisión" hidden></section>
             <!-- El árbitro «por definir» pone su nombre una vez: sale en lo que se anota. -->
             <section id="nombre-caja" class="cam-tarjeta mb-4" hidden aria-labelledby="nombre-titulo">
                 <h2 id="nombre-titulo" class="font-bold text-lg">¿Cómo te llamas?</h2>
@@ -224,11 +221,6 @@
             </details>
 
             <p class="text-sm mt-6">Reglas que usa esta página (art. 7.5.5): la <strong>primera</strong> jugada ilegal de un jugador en una partida le da <span id="regla-minutos">2 minutos</span> más a su rival; la <strong>segunda</strong> hace perder la partida, salvo que el rival no pueda dar mate con ninguna serie de jugadas legales (tablas). La página solo avisa: el resultado lo decides tú.</p>
-            <details class="cam-tarjeta mt-4" id="ensayo-vivo">
-                <summary class="cac-seccion text-lg cursor-pointer"><span aria-hidden="true">🎓</span> Ensayar los avisos de la transmisión</summary>
-                <p class="text-sm mt-2">Cinco mesas de ensayo juegan solas durante 4 minutos y terminan en cada aviso que te puede llegar de los tableros electrónicos: triple repetición, mate, bandera caída, una jugada imposible y una que el tablero no registró. Así ves cómo se ven, qué hace cada botón y cómo revisar un reclamo de tablas. No se anota nada. Hazlo antes de la ronda: mientras dura, los avisos reales de tus mesas no llegan.</p>
-                <button type="button" id="ensayar-vivo" class="cam-btn cam-btn-claro mt-3"><span aria-hidden="true">🎓</span> Empezar el ensayo</button>
-            </details>
         </div>
         <!-- El control de tiempos: una ventana flotante que se puede minimizar (la arma la página). -->
         <aside id="control-tiempos" class="cam-flotante" role="dialog" aria-label="Control de tiempos" hidden></aside>

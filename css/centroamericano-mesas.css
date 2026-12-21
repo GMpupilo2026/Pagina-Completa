@@ -848,18 +848,6 @@ body:has(#control-tiempos:not([hidden])) .cam-fab { right: auto; left: 1rem; }
 .cv-aviso-mesa .cam-btn { background: #fff; color: #8a0d1b; border-color: #fff; }
 .cv-aviso-mesa .cam-btn:focus-visible { outline: 3px solid #1e2453; outline-offset: 2px; }
 
-/* Las tablas que ve la transmisión (triple y quíntuple repetición, 75 jugadas): un aviso arriba de las mesas, con los
-   mismos colores ya medidos del aviso de tiempo de espera cumplido; el texto dice qué pasó (el color nunca va solo). */
-.cam-alertas-vivo { display: grid; gap: 0.6rem; margin-bottom: 1rem; }
-.cam-alertas-vivo[hidden] { display: none; }
-.cam-alerta-vivo { padding: 0.8rem 0.95rem; border: 3px solid #b3261e; border-radius: 1rem; background: #fff5f4; color: #4a0f0b; }
-.dark .cam-alerta-vivo { background: rgb(179 38 30 / 0.18); color: #ffdad6; border-color: #ff8a80; }
-.cam-alerta-vivo-titulo { font-weight: 800; font-size: 1.1rem; }
-.cam-alerta-vivo-texto { margin: 0.3rem 0 0.5rem; }
-@media (prefers-reduced-motion: no-preference) {
-  .cam-alerta-vivo { animation: cam-alerta-vivo-entra 0.9s ease-out 2; }
-  @keyframes cam-alerta-vivo-entra { 50% { box-shadow: 0 0 0 6px rgb(179 38 30 / 0.35); } }
-}
 /* El control de tiempos desde la transmisión, en la ventana del control (borde del mismo morado de los relojes). */
 .cam-tx-control { padding: 0.5rem 0.7rem; border: 2px dashed var(--cac-morado-hondo); border-radius: 0.8rem; display: grid; gap: 0.35rem; justify-items: start; }
 .dark .cam-tx-control { border-color: #b8bbf2; }
@@ -872,7 +860,6 @@ body:has(#control-tiempos:not([hidden])) .cam-fab { right: auto; left: 1rem; }
 .cam-mesa-avisos .cam-tx-resultado { gap: 0.5rem; flex-wrap: wrap; }
 /* El ensayo: lo que no es real se ve distinto (borde a rayas y «ENSAYO» escrito). #4a3500 sobre #fff4cc: 10,6:1;
    #ffe08a sobre el fondo oscuro: 13:1. */
-.cam-alerta-vivo[data-ensayo="si"] { border-style: dashed; }
 .cv-ensayo { padding: 0.5rem 0.75rem; border: 2px dashed #4a3500; border-radius: 0.6rem; background: #fff4cc; color: #4a3500; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .dark .cv-ensayo { background: rgb(255 224 138 / 0.12); color: #ffe08a; border-color: #ffe08a; }
 

@@ -12577,12 +12577,23 @@ El 5/11 el dueño pidió, de una lista de mejoras: que el resultado llegue solo 
 las alertas de todas las mesas en la organización con su árbitro (ya hecho en #1191), una ayuda para resolver un reclamo de tablas y un modo
 ensayo para practicar. Todo sale de las mismas jugadas de LiveChess de la sección anterior.
 
+- **Desde el 21/12 la tablet del árbitro no pinta ningún aviso de la transmisión** (pedido de Oscar: «que todos los
+  avisos de transmisión lleguen a transmisión y este encargado decida si decirle o no al árbitro»). La triple, la
+  quíntuple, las 50 y las 75, la posible ilegal, la jugada no registrada, el mate y la bandera los calcula y los ve el
+  encargado de transmisión (`js/centroamericano-transmision.js`, que ya tenía todos), y él decide con «Avisar al
+  árbitro», que llega a la tablet como aviso de la organización con su «Entendido». En la Mesa se fueron la caja
+  `#alertas-vivo`, `alertaDeTablas`/`accionDeAlerta` y el «Ensayar los avisos de la transmisión» (no queda nada que
+  ensayar). Siguen «Mis mesas en vivo» y la banda de la tarjeta con «Guardar 1-0», que el árbitro mira cuando quiere.
+  El ensayo (`iniciarEnsayo`, `datosEnsayo`) sigue en `js/centroamericano-arbitro-vivo.js` sin quien lo llame.
+  Las láminas del congresillo dicen ahora «Si Transmisión te avisa: …», sin capturas de esos avisos.
 - **El resultado nunca se guarda solo.** `CentroamericanoArbitroVivo.sugerencia(m, ahora?)` dice qué terminó según la
   transmisión: el resultado que trae el tablero electrónico, el **mate**, el **ahogado** (5.2.1) y la **posición
   muerta** (5.2.2) de chess.js, la quíntuple y las 75 (9.6), y con la hora la **bandera** (6.9; tablas si al rival solo
-  le queda el rey). Con una jugada imposible no dice nada. En la tablet sale de dos formas: el aviso «🏁 Terminó la
-  partida» (solo si chess-results todavía no tiene resultado en esa mesa) y una banda en la tarjeta de la mesa con
-  «Guardar 1-0». Los dos **preguntan antes** («Confírmalo en la mesa y en las planillas firmadas») y guardan con el
+  le queda el rey). Con una jugada imposible no dice nada. En la tablet sale en una banda de la tarjeta de la
+  mesa con «Guardar 1-0». (Hasta el 21/12 salía además arriba como el aviso «🏁 Terminó la partida»; Oscar pidió
+  quitarlo: repetía lo de la tarjeta. El mismo día se quitó el aviso «⚑ Bandera caída», por lo mismo: `bandera()`
+  la sigue calculando para la tarjeta y para «Mis mesas en vivo», pero ya no hay `alertasBandera`. Arriba quedan la
+  triple, la quíntuple, las 50, las 75 y la posible ilegal.) La banda **pregunta antes** («Confírmalo en la mesa y en las planillas firmadas») y guardan con el
   `guardar()` de siempre, que además vuelve a preguntar si chess-results ya tenía otro. Si chess-results tiene uno
   distinto del de la transmisión, la banda lo dice («Ojo: … revisa cuál es el bueno»). La tarjeta se repinta solo cuando
   cambia lo que dice la transmisión (`alActualizar`), no cada 10 s bajo el dedo.
@@ -13865,8 +13876,11 @@ MISMA página (`centroamericano-arbitro.html`) y la misma función: solo cambia 
   de 30 min); el dueño lo descartó el mismo día: la tolerancia no es de 30 min, es el reloj.
 - **Lo que no se hace en el Rápido y el Blitz, no se ve**: el botón «Control de tiempos» y el reloj y la
   cámara de cada mesa (no se anotan controles ni se fotografían planillas).
-- **La revisión previa es UN botón** («Relojes y tableros listos», sin el «90 minutos» del clásico). La función
+- **La revisión previa es UN botón** («Relojes, tableros y jugadores listos», sin el «90 minutos» del clásico). La función
   sigue exigiendo los dos pasos en orden: la página los aprueba uno detrás del otro.
+- **El segundo paso también revisa a los jugadores** (21/12, pedido de Oscar): además del tablero, que nadie tenga
+  encima un celular ni un reloj (de pulsera o inteligente). Sigue siendo el paso `tableros` en la base y en la función
+  (`PASOS`, el `check` de `centroamericano_listas`): solo cambian el título, el texto y el botón, sin migración.
 - **Cerrar la ronda: una casilla** («Revisé que cada resultado es el que quedó en la mesa»). La función pide
   las tres revisiones del clásico (resultados, planillas, firmadas); en el Rápido y el Blitz no hay planillas
   que juntar, así que esa única confirmación manda las tres. No se cambió la función para no desplegarla el
@@ -14367,6 +14381,10 @@ páginas aparte. Cada artículo citado se leyó en el texto vigente de las Leyes
   sale del ritmo. En rápidas y blitz, el aviso recuerda el A.5.2 (sin un árbitro cada pocas mesas, solo se
   corrige si el rival todavía no hizo la jugada siguiente). **Lo que no se cubrió**: un blitz jugado con el B.2
   (un árbitro por partida), donde no rige el A.3 y serían 2 minutos.
+- **El aviso cita el artículo del ritmo** (21/12): «art. 7.5.5» en el clásico y «art. 7.5.5 y A.3» con el minuto de
+  rápidas y blitz (`articuloIlegal()` de `js/mesa-arbitro.js`), también en el cuadro «¿Qué jugada ilegal fue?» y en
+  el botón del aviso de la transmisión, que decía «2 minutos» fijo. **Queda pendiente**: «El reloj se apagó» calcula
+  con el ritmo del clásico (90 + 30) y suma 120 s por la primera ilegal (`BONO_ILEGAL`) en cualquier ritmo.
 - **«⏱ Reloj» en cada mesa** (`corregirReloj` en la página, `MesaArbitro.corregirReloj` en el módulo). Las Leyes no
   dan una fórmula: el árbitro pone los tiempos «según su mejor criterio» (6.10.1 con un reloj que falla, 6.10.2
   con uno mal programado). La página da un número con las cuentas a la vista, y el árbitro lo cambia si su criterio

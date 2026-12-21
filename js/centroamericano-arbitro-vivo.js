@@ -193,17 +193,8 @@
           out.push({ clave, tipo: "ilegal", mesa: m.mesa, jugada: m.ilegal.jugada, color: m.ilegal.ply % 2 === 1 ? "blancas" : "negras", texto: "La transmisión de la mesa " + m.mesa + " trae una jugada imposible (" + m.ilegal.jugada + "): puede ser una jugada ilegal, o una pieza mal puesta o mal leída por el tablero. Mira la mesa: si fue una jugada ilegal, la primera le da 2 minutos al rival y la segunda pierde la partida (art. 7.5.5)." });
         }
       }
-      // La partida terminó según la transmisión (mate, ahogado, sin material o el resultado que puso el tablero): el
-      // resultado para confirmar. La tablet lo ofrece solo si chess-results todavía no tiene ninguno.
-      // (La quíntuple y las 75 tienen su propio aviso, con «Guardar ½-½».)
-      const s = sugerencia(m);
-      if (s && s.por !== "cinco" && s.por !== "75") {
-        const clave = ronda + "|" + m.mesa + "|fin|" + s.valor;
-        if (!vistas.has(clave)) {
-          vistas.add(clave);
-          out.push({ clave, tipo: "fin", mesa: m.mesa, valor: s.valor, resultado: s.resultado, motivo: s.motivo, texto: "Según la transmisión, la partida de la mesa " + m.mesa + " terminó " + s.resultado + " (" + s.motivo + "). Confírmalo en la mesa y en las planillas firmadas; el resultado lo guardas tú." });
-        }
-      }
+      // La partida que terminó según la transmisión (mate, ahogado, sin material) ya NO se avisa arriba (21/12, pedido de
+      // Oscar: el aviso «Terminó la partida» sobraba). La tarjeta de la mesa lo sigue diciendo, con «Guardar 1-0».
       const t = m.tablas;
       if (!t) continue;
       const agregar = (tipo, x, texto) => {
@@ -250,20 +241,8 @@
     const delRival = color === "blancas" ? piezas.replace(/[^a-z]/g, "") : piezas.replace(/[^A-Z]/g, "");
     return { color, queda: Math.round(queda), jugadas, rivalSoloRey: delRival.length === 1 };
   }
-  function alertasBandera(mesas, ronda, ahora, leida, vistas) {
-    const out = [];
-    for (const m of mesas || []) {
-      const b = bandera(m, ahora, leida);
-      if (!b) continue;
-      const clave = ronda + "|" + m.mesa + "|bandera|" + b.jugadas + "|" + b.color;
-      if (vistas.has(clave)) continue;
-      vistas.add(clave);
-      const rival = b.color === "blancas" ? "las negras" : "las blancas";
-      out.push({ clave, tipo: "bandera", mesa: m.mesa, color: b.color, texto: "Según la transmisión, a las " + b.color + " de la mesa " + m.mesa + " se les acabó el tiempo y la partida sigue sin resultado. Míralo en el reloj de la mesa: si cayó la bandera, pierden, salvo que el rival no pueda dar mate con ninguna serie de jugadas legales; entonces son tablas (art. 6.9)."
-        + (b.rivalSoloRey ? " Ojo: " + rival + " solo tienen el rey, así que serían tablas." : "") });
-    }
-    return out;
-  }
+  // La bandera caída ya NO se avisa arriba (21/12, pedido de Oscar, igual que «Terminó la partida»): bandera() la sigue
+  // calculando para la tarjeta de la mesa y su «Guardar 0-1» (sugerencia()).
 
   // Una jugada que el tablero no registró: con el reloj en vivo de LiveChess, el reloj corre para quien, según el tablero,
   // acaba de jugar. Es decir: su rival apretó el reloj, pero el tablero no vio su jugada (una jugada ilegal, o una pieza
@@ -639,11 +618,10 @@
     setInterval(() => {
       if (document.hidden) return;
       latir();
-      // La bandera se mira cada segundo (el reloj corre entre lecturas), pero solo con datos de hace menos de 30 s:
-      // sin señal, una lectura vieja no puede dar una bandera que no cayó.
+      // La jugada no registrada se mira cada segundo (el reloj corre entre lecturas), pero solo con datos de hace menos
+      // de 30 s: sin señal, una lectura vieja no puede dar un aviso de algo que no pasó.
       if (conectada && datos && o.alAlertar && Date.now() - leidaMs < 30000) {
         const marca = (a) => (datos.ensayo ? Object.assign(a, { ensayo: true }) : a);
-        alertasBandera(datos.mesas, datos.ronda, Date.now(), leidaMs, vistas).forEach((a) => o.alAlertar(marca(a), {}));
         alertasNoRegistrada(datos.mesas, datos.ronda, Date.now(), vistas, pendientesIlegal).forEach((a) => o.alAlertar(marca(a), {}));
       }
       // En el modo liviano (tablet vieja o lenta, js/modo-liviano.js), con transmisión cada 20 s en vez de 10.
@@ -671,7 +649,7 @@
     return v && Date.now() - v.leida < 60000 ? sugerencia(v.m, Date.now(), v.leida) : null;
   }
 
-  const api = { huellaJugadas, pedidoTengo, unirJugadas, relojes, lectura, texto, hms, leerJugadas, control, tablas, normalizar, alertasNuevas, bandera, alertasBandera, noRegistrada, alertasNoRegistrada, pgnDe, esp,
+  const api = { huellaJugadas, pedidoTengo, unirJugadas, relojes, lectura, texto, hms, leerJugadas, control, tablas, normalizar, alertasNuevas, bandera, noRegistrada, alertasNoRegistrada, pgnDe, esp,
     sugerencia, reclamo, aIngles, datosEnsayo, ESCENARIOS, PASO_MS,
     iniciar, leer, abrir, repintar: pintar, deLaMesa, noReconoce, sugerenciaDe, revisarReclamo, iniciarEnsayo, terminarEnsayo, enEnsayo: () => !!ensayo, conectada: () => conectada };
   if (enNode) module.exports = api;

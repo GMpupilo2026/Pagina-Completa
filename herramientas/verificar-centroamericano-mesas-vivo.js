@@ -93,7 +93,6 @@ ok("una jugada antes todavía no", !V.tablas(PRINC.concat(sin50.slice(0, 99))).c
 const m50 = V.normalizar({ mesa: 5, fuente: "livechess", jugadas: PRINC.concat(sin50).map((x) => x + " 5000+10"), primera: PRIMERA, estado: "*" }, PRIMERA);
 const al50 = V.alertasNuevas([m50], 3, new Set());
 ok("el aviso de las 50: se pueden reclamar (9.3), con la jugada y dónde empezó la cuenta", al50.length === 1 && al50[0].tipo === "50" && /art\. 9\.3/.test(al50[0].texto) && /52… Aa4/.test(al50[0].texto) && /empezó con 3\. Aa6/.test(al50[0].texto), JSON.stringify(al50));
-ok("la tablet le pone su título al aviso de las 50", /"50": "50 jugadas sin peón ni captura"/.test(leer("js/centroamericano-arbitro.js")));
 // La bandera caída (art. 6.9): con el reloj en vivo de LiveChess, o con el último registrado si no llega.
 const TB = Date.UTC(2026, 10, 5, 16, 0, 0);
 const mB = V.normalizar({ mesa: 3, fuente: "livechess", jugadas: ["e4 5457+5", "c5 40+20", "Nf3 5482+5"], primera: TB - 60000, estado: "*", en_vivo: true }, TB);
@@ -107,10 +106,8 @@ ok("con el reloj detenido (lo paró el árbitro) no hay bandera", V.bandera(Obje
 ok("con la partida terminada no hay bandera", V.bandera(Object.assign({}, enVivo, { estado: "1-0" }), TB + 9000, TB) === null);
 const bSolo = V.bandera(Object.assign({}, mB, { fen: "8/8/8/8/8/8/8/K6k b - - 0 40", reloj: { white: 30, black: 0, run: false, time: TB } }), TB + 1000, TB);
 ok("si al rival solo le queda el rey, se dice (serían tablas)", bSolo && bSolo.rivalSoloRey === true, JSON.stringify(bSolo));
-const vistasB = new Set();
-const alB = V.alertasBandera([enVivo], 5, TB + 4000, TB, vistasB), alB2 = V.alertasBandera([enVivo], 5, TB + 9000, TB, vistasB);
-ok("el aviso de la bandera: una vez, con el color, la mesa y el art. 6.9", alB.length === 1 && alB[0].tipo === "bandera" && /a las negras de la mesa 3 se les acabó el tiempo/.test(alB[0].texto) && /art\. 6\.9/.test(alB[0].texto) && alB2.length === 0, JSON.stringify(alB));
-ok("la tablet le pone su título y mira la bandera y la jugada no registrada solo con datos de hace menos de 30 s", /bandera: "Bandera caída"/.test(leer("js/centroamericano-arbitro.js")) && /Date\.now\(\) - leidaMs < 30000\) \{\s*const marca = [^\n]*\n\s*alertasBandera\([^\n]*\n\s*alertasNoRegistrada\(/.test(leer("js/centroamericano-arbitro-vivo.js")));
+ok("la bandera caída ya no se avisa arriba (21/12): no queda alertasBandera, y la Mesa no le pone título", !V.alertasBandera && !/Bandera caída/.test(leer("js/centroamericano-arbitro.js")));
+ok("la jugada no registrada se mira solo con datos de hace menos de 30 s", /Date\.now\(\) - leidaMs < 30000\) \{\s*const marca = [^\n]*\n\s*alertasNoRegistrada\(/.test(leer("js/centroamericano-arbitro-vivo.js")));
 // La jugada ilegal: una jugada imposible en la transmisión, o el reloj que corre para quien ya jugó.
 const TI = Date.UTC(2026, 10, 5, 16, 0, 0);
 const mImp = V.normalizar({ mesa: 2, fuente: "livechess", jugadas: ["e4 5457+5", "e5 5440+20", "Nf3 5480+10", "Nc6 5450+20", "Ke3 5470+10"], primera: TI - 100000, estado: "*", en_vivo: true }, TI);
@@ -132,7 +129,6 @@ const visNr2 = new Set(), penNr2 = new Map();
 V.alertasNoRegistrada([mNr], 4, TI, visNr2, penNr2);
 V.alertasNoRegistrada([Object.assign({}, mNr, { reloj: { white: 5470, black: 5400, run: false, time: TI + 3000 } })], 4, TI + 4000, visNr2, penNr2);
 ok("si en la espera se arregla (el tablero registró la jugada), no se avisa", V.alertasNoRegistrada([mNr], 4, TI + 9000, visNr2, penNr2).length === 0);
-ok("la tablet le pone su título y su ícono al aviso de la jugada ilegal", /ilegal: "Posible jugada ilegal"/.test(leer("js/centroamericano-arbitro.js")) && /a\.tipo === "ilegal" \? "⚠ "/.test(leer("js/centroamericano-arbitro.js")));
 ok("la notación de la planilla", V.esp("Nxe5+") === "Cxe5+" && V.esp("O-O") === "O-O" && V.esp("e8=Q") === "e8=D" && V.esp("Kh1") === "Rh1" && V.esp("Rd1") === "Td1");
 
 // ---- la Edge Function
@@ -180,10 +176,11 @@ ok("la tablet: el botón «Mis mesas en vivo» empieza escondido", /<button type
 const i1 = tablet.indexOf('src="js/tablero-fen.js"'), i2 = tablet.indexOf('src="js/centroamericano-arbitro-vivo.js"'), i3 = tablet.indexOf('src="js/centroamericano-arbitro.js"');
 ok("la tablet carga el tablero y el módulo antes de su página", i1 > 0 && i2 > i1 && i3 > i2);
 const arb = leer("js/centroamericano-arbitro.js");
-ok("la tablet arranca el módulo con su token, su botón y el aviso de las tablas", /CentroamericanoArbitroVivo\.iniciar\(\{ token, boton: \$\("ver-vivo"\), alAlertar: alertaDeTablas, alActualizar: alActualizarVivo,/.test(arb));
+ok("la tablet arranca el módulo con su token y su botón, SIN avisos (21/12: los ve el encargado de transmisión)", /CentroamericanoArbitroVivo\.iniciar\(\{ token, boton: \$\("ver-vivo"\), alActualizar:/.test(arb) && !/alAlertar/.test(arb));
+ok("la Mesa ya no pinta avisos de la transmisión: ni títulos de aviso ni «Anotar la ilegal» desde un aviso", !/function alertaDeTablas|function accionDeAlerta|"Posible jugada ilegal"|"Avisada por la transmisión: "/.test(arb));
 const iC = tablet.indexOf('src="js/vendor/chess.js"'), iR = tablet.indexOf('src="js/reclamos-tablas.js"');
 ok("la tablet carga chess.js y la regla de las tablas antes del módulo", iC > 0 && iR > iC && i2 > iR);
-ok("el aviso de las tablas es lo primero de la página", /<div id="app" hidden>\s*<!--[\s\S]*?-->\s*<section id="alertas-vivo"/.test(tablet));
+ok("la tablet ya no tiene la caja de avisos de la transmisión", !/id="alertas-vivo"/.test(tablet));
 ok("el control de tiempos se llena solo con la transmisión y, si no la reconoce, queda a mano", /llenarConTx\(ctlTx\)/.test(arb) && /Anótalo a mano, como siempre\./.test(arb) && /anotarTodasTx/.test(arb));
 ok("el reloj apagado usa primero la transmisión sin atraso", /VIVO\.deLaMesa\(mesa\)/.test(arb) && /atraso: v\.delay/.test(arb));
 const vivo = leer("js/centroamericano-arbitro-vivo.js");
@@ -211,7 +208,7 @@ const banB = { mesa: 7, fuente: "livechess", fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8
 ok("la bandera de las blancas: 0-1, solo con la hora", V.sugerencia(banB) === null && V.sugerencia(banB, LEIDA + 9000, LEIDA).valor === "3");
 ok("con una jugada imposible no se sugiere nada", V.sugerencia(Object.assign({}, mate, { ilegal: { ply: 3, jugada: "2. Re3" } })) === null);
 const alFin = V.alertasNuevas([mate], 3, new Set());
-ok("el final de la partida se avisa, con su resultado", alFin.some((a) => a.tipo === "fin" && a.valor === "1" && a.resultado === "1-0"));
+ok("el final de la partida NO se avisa (el «Terminó la partida» se quitó el 21/12): lo dice la tarjeta de la mesa", !alFin.some((a) => a.tipo === "fin") && V.sugerencia(mate).valor === "1");
 const mImp2 = V.normalizar({ mesa: 8, fuente: "livechess", jugadas: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 Ke3 h6".split(" ").map((x) => x + " 5000+10"), primera: PRIMERA, estado: "*" }, PRIMERA);
 ok("la jugada imposible dice quién la hizo (para anotarla desde el aviso)", V.alertasNuevas([mImp2], 3, new Set()).some((a) => a.tipo === "ilegal" && a.color === "blancas"));
 
@@ -243,14 +240,13 @@ const T0 = LEIDA, FIN = T0 + 3 * 60000;
 const dE = V.datosEnsayo(T0, FIN);
 const mE = dE.mesas.map((m) => V.normalizar(m, FIN));
 const vE = new Set(), pE = new Map();
-const tiposE = new Set([...V.alertasNuevas(mE, "ensayo", vE), ...V.alertasBandera(mE, "ensayo", FIN, FIN, vE)].map((a) => a.mesa + ":" + a.tipo));
+const tiposE = new Set(V.alertasNuevas(mE, "ensayo", vE).map((a) => a.mesa + ":" + a.tipo));
 V.alertasNoRegistrada(mE, "ensayo", FIN, vE, pE);
 V.alertasNoRegistrada(mE, "ensayo", FIN + 9000, vE, pE).forEach((a) => tiposE.add(a.mesa + ":" + a.tipo + "-noregistrada"));
-ok("ensayo: llegan los cinco avisos", ["1:triple", "2:fin", "3:bandera", "4:ilegal", "5:ilegal-noregistrada"].every((x) => tiposE.has(x)), [...tiposE].join(" "));
+ok("ensayo: llegan los tres avisos (el mate y la bandera ya no dan aviso desde el 21/12)", ["1:triple", "4:ilegal", "5:ilegal-noregistrada"].every((x) => tiposE.has(x)) && !tiposE.has("2:fin") && !tiposE.has("3:bandera"), [...tiposE].join(" "));
 ok("ensayo: al empezar todavía no hay avisos", V.alertasNuevas(V.datosEnsayo(T0, T0).mesas.map((m) => V.normalizar(m, T0)), "ensayo", new Set()).length === 0);
 ok("ensayo: no toca las mesas reales (control de tiempos y sugerencias)", /function deLaMesa\(mesa\) \{\s*if \(ensayo \|\|/.test(vivo) && /function noReconoce\(mesa\) \{\s*if \(ensayo \|\|/.test(vivo));
-ok("ensayo: los botones no anotan nada", /if \(a\.ensayo\) \{ await Avisos\.alerta\("En el ensayo no se anota nada/.test(arb));
-ok("la tablet: el botón del ensayo", /id="ensayar-vivo"/.test(tablet) && /iniciarEnsayo\(\)/.test(arb));
+ok("la tablet ya no ofrece el ensayo de los avisos", !/id="ensayar-vivo"/.test(tablet) && !/iniciarEnsayo\(\)/.test(arb));
 
 // ---- ahorro de datos: solo las jugadas nuevas (ver «La señal débil: el modo liviano pide menos datos»)
 // La huella de la función, sin los tipos de TypeScript, tiene que dar EXACTAMENTE lo mismo que la de la tablet.
@@ -273,8 +269,7 @@ ok("la función le dice al navegador que guarde el permiso (sin un OPTIONS antes
 
 // ---- anotar desde el aviso, siempre confirmando
 ok("guardar el resultado de la transmisión pregunta antes", /async function guardarDeTransmision[\s\S]*?Avisos\.confirmar\([\s\S]*?if \(!si\) return false;\s*elegido\[m\.mesa\] = valor;\s*await guardar\(m\);/.test(arb));
-ok("la ilegal desde el aviso usa el mismo «ilegal()» con lo que dijo la transmisión", /hacer: \(m\) => ilegal\(m, a\.color, "Avisada por la transmisión: "/.test(arb));
-ok("el final se avisa solo si chess-results no tiene resultado", /if \(a\.tipo === "fin" && !a\.ensayo && \(!m \|\| m\.valor !== "0"\)\) return;/.test(arb));
+ok("la Mesa ya no pinta el aviso «Terminó la partida»", !/Terminó la partida/.test(arb) && !/a\.tipo === "fin"/.test(arb));
 
 if (fallas) { console.error("\n" + fallas + " de " + pruebas + " comprobaciones fallaron."); process.exit(1); }
 console.log("✓ La transmisión sin atraso para los árbitros: " + pruebas + " comprobaciones.");
