@@ -207,7 +207,7 @@ const botonCorregir = (enlace: string, texto: string) => enlace
 export function fueraDePlazo(x: Fila) {
   const t = Date.parse(String(x.creado || ""));
   if (!Number.isFinite(t) || x.aceptada) return false;
-  const diaCR = new Date(t - 6 * 3600 * 1000).toISOString().slice(0, 10); // Costa Rica es UTC−6 todo el año
+  const diaCR = new Date(t).toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
   return diaCR > "2026-12-20" && (x.torneos || []).some((k) => k === "A" || k === "B" || k === "U14");
 }
 const AVISO_TARDIA = "La inscripción de los torneos clásicos cerró el 20 de diciembre: esta inscripción llegó fuera de plazo y queda pendiente de aprobación de la organización. Te avisaremos cuando la revisemos.";
