@@ -618,6 +618,10 @@ async function verRespuestas(f) {
     respuestasActuales = { formulario: f, filas: data || [], papeles: papelesDe(f.campos) };
     document.getElementById("buscar-respuestas").value = "";
     vistaResp.individual = 0;
+    // Un pedido de comida abre en «Por persona»; esa pestaña no sale en los demás.
+    const comidas = FormularioComidas.es(f.campos);
+    document.getElementById("tab-comidas").hidden = !comidas;
+    vistaResp.panel = comidas ? "comidas" : panelGuardado();
     llenarSelectorDePregunta(f);
     pintarRespuestas();
     mostrar("vista-respuestas");
@@ -634,14 +638,20 @@ function textoDeRespuesta(r, campos) {
     ].concat((campos || []).map((c) => valorLegible(r.respuestas[c.id], c))).join(" "));
 }
 
-/* Las cuatro maneras de ver las respuestas, como en Google Forms: el resumen
+/* Las maneras de ver las respuestas, como en Google Forms: el resumen
    en gráficos, una pregunta con todo lo que contestaron, una respuesta entera
-   a la vez y la tabla. El buscador vale para las cuatro (y la cuenta de
+   a la vez y la tabla; y en un pedido de comida, además, una ficha por persona
+   (js/formulario-comidas.js). El buscador vale para todas (y la cuenta de
    arriba dice cuántas quedan); el CSV sigue bajando todas. Se pinta solo la
    pestaña abierta, y al cambiar de pestaña se pinta la nueva. */
-const PANELES = ["resumen", "pregunta", "individual", "tabla"];
-const vistaResp = { panel: "resumen", individual: 0 };
-try { const g = localStorage.getItem("formularios_vista_respuestas"); if (PANELES.includes(g)) vistaResp.panel = g; } catch (e) {}
+const PANELES = ["comidas", "resumen", "pregunta", "individual", "tabla"];
+const panelesALaVista = () => PANELES.filter((p) => !document.getElementById("tab-" + p).hidden);
+// «Por persona» no se recuerda: es de un solo tipo de formulario.
+function panelGuardado() {
+    try { const g = localStorage.getItem("formularios_vista_respuestas"); if (g !== "comidas" && PANELES.includes(g)) return g; } catch (e) {}
+    return "resumen";
+}
+const vistaResp = { panel: panelGuardado(), individual: 0 };
 
 function filasFiltradas() {
     const { formulario: f, filas: todas } = respuestasActuales;
@@ -649,11 +659,11 @@ function filasFiltradas() {
     const filas = palabras.length
         ? todas.filter((r) => { const t = textoDeRespuesta(r, f.campos); return palabras.every((p) => t.includes(p)); })
         : todas;
-    return { f, todas, filas, filtrando: palabras.length > 0 };
+    return { f, todas, filas, palabras, filtrando: palabras.length > 0 };
 }
 
 function pintarRespuestas() {
-    const { f, todas, filas, filtrando } = filasFiltradas();
+    const { f, todas, filas, palabras, filtrando } = filasFiltradas();
     const n = todas.length;
     document.getElementById("respuestas-total").textContent = n === 1 ? "1 respuesta" : `${n.toLocaleString("es-CR")} respuestas`;
     document.getElementById("buscar-respuestas-cuenta").textContent = filtrando && n
@@ -669,7 +679,8 @@ function pintarRespuestas() {
             ? "bg-white dark:bg-brand-900 text-brand-800 dark:text-white border-b-2 border-accent-500"
             : "text-brand-500 dark:text-brand-300 hover:text-brand-800 dark:hover:text-white");
     });
-    if (vistaResp.panel === "resumen") pintarResumen(f, filas, n, filtrando);
+    if (vistaResp.panel === "comidas") pintarComidas(filas, n, palabras);
+    else if (vistaResp.panel === "resumen") pintarResumen(f, filas, n, filtrando);
     else if (vistaResp.panel === "pregunta") pintarPregunta(f, filas, n);
     else if (vistaResp.panel === "individual") pintarIndividual(f, filas, n);
     else pintarTabla(f, filas, n);
@@ -677,7 +688,7 @@ function pintarRespuestas() {
 
 function abrirPanel(p, enfocar) {
     vistaResp.panel = p;
-    try { localStorage.setItem("formularios_vista_respuestas", p); } catch (e) {}
+    if (p !== "comidas") { try { localStorage.setItem("formularios_vista_respuestas", p); } catch (e) {} }
     pintarRespuestas();
     if (enfocar) document.getElementById("tab-" + p).focus();
 }
@@ -686,11 +697,12 @@ function abrirPanel(p, enfocar) {
 document.querySelectorAll(".resp-tab").forEach((tab) => {
     tab.addEventListener("click", () => abrirPanel(tab.dataset.panel));
     tab.addEventListener("keydown", (e) => {
-        const i = PANELES.indexOf(tab.dataset.panel);
-        const destino = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: PANELES.length - 1 }[e.key];
+        const paneles = panelesALaVista();
+        const i = paneles.indexOf(tab.dataset.panel);
+        const destino = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: paneles.length - 1 }[e.key];
         if (destino === undefined) return;
         e.preventDefault();
-        abrirPanel(PANELES[(destino + PANELES.length) % PANELES.length], true);
+        abrirPanel(paneles[(destino + paneles.length) % paneles.length], true);
     });
 });
 
@@ -706,6 +718,15 @@ function parrafoVacio(texto) {
 }
 
 const fechaCorta = (iso) => new Date(iso).toLocaleDateString("es-CR", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Costa_Rica" });
+
+function pintarComidas(filas, total, palabras) {
+    const caja = document.getElementById("comidas-detalle");
+    if (!filas.length) { caja.replaceChildren(parrafoVacio(textoSinRespuestas(total))); return; }
+    FormularioComidas.pintar(caja, filas, palabras);
+}
+
+// En pantalla, una lista de renglones largos va uno debajo del otro, no con comas.
+const valorEnPantalla = (v, c) => (c && c.tipo === "parrafo" && Array.isArray(v) ? v.join("\n\n") : valorLegible(v, c));
 
 function pintarTabla(f, filas, total) {
     const cabecera = document.getElementById("respuestas-cabecera");
@@ -743,7 +764,8 @@ function pintarTabla(f, filas, total) {
             } else if (c.tipo === "imagen" || c.tipo === "archivo") {
                 td.appendChild(celdaAdjuntos(r.respuestas[c.id], c, r));
             } else {
-                td.textContent = c.id === "__fecha" ? fechaCorta(r.created_at) : valorLegible(r.respuestas[c.id]);
+                td.textContent = c.id === "__fecha" ? fechaCorta(r.created_at) : valorEnPantalla(r.respuestas[c.id], c);
+                if (c.tipo === "parrafo" && td.textContent) td.className += " whitespace-pre-line min-w-[18rem]";
             }
             tr.appendChild(td);
         });
@@ -818,7 +840,7 @@ function pintarPregunta(f, filas, total) {
         // Cada respuesta distinta una vez, con cuántas veces se dio.
         const veces = new Map();
         conRespuesta.forEach((r) => {
-            const t = valorLegible(r.respuestas[c.id], c);
+            const t = valorEnPantalla(r.respuestas[c.id], c);
             veces.set(t, (veces.get(t) || 0) + 1);
         });
         [...veces.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es")).forEach(([t, n]) => {
@@ -885,7 +907,7 @@ function pintarIndividual(f, filas, total) {
         if (c.tipo === "imagen" || c.tipo === "archivo") {
             dd.appendChild(celdaAdjuntos(r.respuestas[c.id], c, r));
         } else {
-            const v = valorLegible(r.respuestas[c.id], c);
+            const v = valorEnPantalla(r.respuestas[c.id], c);
             dd.textContent = v || "Sin contestar";
             if (!v) dd.className = "text-sm text-brand-450 dark:text-brand-350 mt-0.5 italic";
         }
@@ -1018,10 +1040,14 @@ function bajarCsv() {
             : valorLegible(r.respuestas[c.id], c)
         )).join(";"));
     });
-    const blob = new Blob(["﻿" + lineas.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    guardarCsv(lineas.join("\r\n"), formulario.slug || "respuestas");
+}
+
+function guardarCsv(texto, nombre) {
+    const blob = new Blob(["﻿" + texto], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = (formulario.slug || "respuestas") + ".csv";
+    a.download = nombre + ".csv";
     document.body.appendChild(a); a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -1034,6 +1060,10 @@ document.getElementById("volver-btn").addEventListener("click", () => mostrar("v
 document.getElementById("volver-btn-2").addEventListener("click", () => mostrar("vista-lista"));
 document.getElementById("guardar-btn").addEventListener("click", guardar);
 document.getElementById("csv-btn").addEventListener("click", bajarCsv);
+document.getElementById("comidas-csv-btn").addEventListener("click", () => {
+    const { formulario, filas } = respuestasActuales;
+    guardarCsv(FormularioComidas.csv(filas), (formulario.slug || "pedidos") + "-por-persona");
+});
 document.getElementById("buscar-respuestas").addEventListener("input", () => { vistaResp.individual = 0; pintarRespuestas(); });
 document.getElementById("pregunta-elegida").addEventListener("change", pintarRespuestas);
 document.getElementById("individual-anterior").addEventListener("click", () => moverIndividual(-1));

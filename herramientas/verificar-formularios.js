@@ -295,10 +295,11 @@ async function pruebaPestanas(page) {
   console.log("\n=== Resumen, Por pregunta e Individual ===");
   const visibles = () => page.evaluate(() => ["resumen", "pregunta", "individual", "tabla"]
     .filter((p) => document.getElementById("panel-" + p).checkVisibility()));
+  igual("«Por persona» no sale en un formulario que no es de comida", await page.evaluate(() => document.getElementById("tab-comidas").checkVisibility()), false);
   igual("arriba dice cuántas respuestas hay", await page.textContent("#respuestas-total"), "2 respuestas");
   igual("abre en el Resumen, y solo se ve ese panel", await visibles(), ["resumen"]);
   igual("la pestaña abierta lo dice", await page.evaluate(() =>
-    [...document.querySelectorAll("[role=tab]")].filter((t) => t.closest("#vista-respuestas")).map((t) => t.getAttribute("aria-selected")).join(",")), "true,false,false,false");
+    [...document.querySelectorAll("[role=tab]")].filter((t) => t.closest("#vista-respuestas") && !t.hidden).map((t) => t.getAttribute("aria-selected")).join(",")), "true,false,false,false");
 
   const tarjetas = () => page.evaluate(() => [...document.querySelectorAll("#resumen-graficos .resumen-tarjeta")].map((t) => ({
     titulo: t.querySelector("h3").textContent,
@@ -1088,6 +1089,57 @@ async function pruebaImagenes(browser) {
   await p2.close();
 }
 
+/* Un pedido de comida (js/formulario-comidas.js) abre en «Por persona»: una
+   ficha por persona, con su plato en su día, y los platos sumados por día. */
+async function pruebaComidas(browser) {
+  console.log("\n=== El pedido de comida, por persona ===");
+  const campo = (id, tipo) => ({ id, etiqueta: id, tipo, requerido: false });
+  const campos = [campo("responsable", "texto"), campo("telefono", "telefono"), campo("alergias", "parrafo"), campo("desayunos_detalle", "parrafo"),
+    campo("almuerzos_detalle", "parrafo"), campo("cenas_detalle", "parrafo"), campo("total_crc", "numero")];
+  const { page, errores } = await abrir(browser, "/formularios.html", clienteFalso({
+    rpc: { informes_resumen_alumnos: [] },
+    tablas: {
+      profiles: [{ id: "u-karina", role: "profesor", is_admin: false, es_coordinador: true, full_name: "Karina" }],
+      formularios: [Object.assign({}, FORM, { campos })],
+      formulario_respuestas: [
+        { id: "p1", created_at: "2026-12-03T10:00:00Z", cuenta_id: null, respuestas: { responsable: "Zoe Mora", telefono: "80000000", total_crc: 14800,
+          alergias: ["Beto Mora — Maní; y leche"],
+          desayunos_detalle: ["Zoe Mora — sáb 26 · dom 27: Desayuno tico con huevo y queso, y café"],
+          almuerzos_detalle: ["Zoe Mora — sáb 26: Casado con pollo", "Beto Mora — sáb 26: Casado con pollo; dom 27: Casado con chuleta"],
+          cenas_detalle: ["Beto Mora — dom 27: Plato del día: casado con chuleta"] } },
+        { id: "p2", created_at: "2026-12-04T10:00:00Z", cuenta_id: null, respuestas: { responsable: "Álvaro Sol", telefono: "81111111", total_crc: 2800,
+          almuerzos_detalle: ["Álvaro Sol — lo que haya"] } },
+      ],
+    },
+  }, "u-karina"));
+  await page.waitForSelector("#app:not(.hidden)", { timeout: 20000 });
+  await page.evaluate(() => [...document.querySelectorAll("#lista button")].find((b) => b.textContent === "Respuestas").click());
+  await page.waitForSelector("#vista-respuestas:not(.hidden)");
+  const nombres = () => page.evaluate(() => [...document.querySelectorAll(".comidas-persona h4")].map((h) => h.textContent));
+  const filasDe = (sel) => page.evaluate((s) => [...document.querySelectorAll(s + " tbody tr")].map((tr) => [...tr.children].map((c) => c.textContent)), sel);
+  igual("abre en «Por persona», y se ve", await page.evaluate(() => document.getElementById("panel-comidas").checkVisibility()), true);
+  igual("una ficha por persona, en orden alfabético", await nombres(), ["Álvaro Sol", "Beto Mora", "Zoe Mora"]);
+  igual("cada plato en su día y su comida", await filasDe(".comidas-persona:nth-child(2)"),
+    [["sáb 26", "—", "Casado con pollo", "—"], ["dom 27", "—", "Casado con chuleta", "Casado con chuleta"]]);
+  igual("el desayuno se reparte en sus días", (await filasDe(".comidas-persona:nth-child(3)")).map((f) => f[1]),
+    ["Tico con huevo y queso, y café", "Tico con huevo y queso, y café"]);
+  igual("la alergia sale entera y solo en su persona", await page.evaluate(() => [...document.querySelectorAll(".comidas-alergia")].map((p) => p.parentElement.querySelector("h4").textContent + " " + p.textContent)),
+    ["Beto Mora ⚠ Alergias o restricciones: Maní; y leche"]);
+  igual("un renglón con otra forma no se pierde", await page.evaluate(() => document.querySelector(".comidas-persona").textContent.includes("Almuerzo: lo que haya")), true);
+  igual("los platos se suman por día", (await filasDe(".comidas-platos"))[0], ["sáb 26", "1 plato1 × Tico con huevo y queso, y café", "2 platos2 × Casado con pollo", "—"]);
+  await page.fill("#buscar-respuestas", "beto mora");
+  igual("el buscador deja solo a esa persona, no a todo el pedido", await nombres(), ["Beto Mora"]);
+  await page.fill("#buscar-respuestas", "");
+  const csv = await page.evaluate(() => FormularioComidas.csv(respuestasActuales.filas).split("\r\n"));
+  igual("el CSV lleva una fila por persona y día", [csv.length, csv[2].startsWith('"Beto Mora";"sáb 26";"";"Casado con pollo";""')], [6, true]);
+  await page.focus("#tab-comidas");
+  await page.keyboard.press("ArrowLeft");
+  igual("con el teclado se pasa a la Tabla", await page.evaluate(() => document.activeElement.id), "tab-tabla");
+  igual("en la Tabla, cada persona en su renglón", await page.evaluate(() => document.querySelector("#respuestas-cuerpo tr").children[5].textContent.split("\n\n").length), 2);
+  errores.forEach((e) => { console.log("  ✗ error de la página: " + e); fallos += 1; });
+  await page.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
@@ -1101,6 +1153,7 @@ async function pruebaImagenes(browser) {
     await pruebaPublica(browser);
     await pruebaPublicaCerrada(browser);
     await pruebaImagenes(browser);
+    await pruebaComidas(browser);
   } finally {
     await browser.close();
   }

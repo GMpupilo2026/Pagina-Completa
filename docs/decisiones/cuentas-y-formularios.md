@@ -178,6 +178,26 @@ se pinta solo la pestaña abierta, y la elegida se recuerda en
   del PNG va directo al `ClipboardItem`: Safari exige pedir la copia dentro
   del mismo clic.
 
+### Un pedido de comida se lee por persona (21/12/2026)
+
+En la tabla, el pedido de alimentación del Metropolitano salía con tres
+personas y cinco días en una sola celda: no se entendía. El dueño pidió la
+lista «separado de todos». Si el formulario tiene `desayunos_detalle`,
+`almuerzos_detalle` y `cenas_detalle`, las respuestas abren en una pestaña
+más, **«Por persona»** (`js/formulario-comidas.js`): una ficha por persona en
+orden alfabético, con una fila por día y una columna por comida, sus alergias
+y quién pide; y abajo, cuántos platos de cada uno por día.
+
+- **Se arma leyendo los renglones ya guardados** («Ana — sáb 26: …; dom 27:
+  …»), sin cambiar lo que se guarda. Si cambia esa forma en
+  `js/metropolitano-pedido-comida.js`, se cambia también acá. Un renglón que no
+  calza no se bota: sale tal cual en la ficha.
+- El buscador, que deja pedidos enteros, acá se afina a la persona.
+- «Bajar la lista por persona» da un CSV con una fila por persona y día.
+- La pestaña no se recuerda en `localStorage`: en los demás no existe.
+- En cualquier formulario, las listas de un párrafo salen en pantalla una
+  debajo de la otra, no pegadas con comas (el CSV de siempre no cambió).
+
 ### Archivos adjuntos: se suben, se ven y se descargan
 
 Los formularios que arma la coordinación (`formulario.html`) reciben archivos
