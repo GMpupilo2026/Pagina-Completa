@@ -351,3 +351,8 @@ html.sem-sin-scroll { overflow: hidden; }
 .dark .sem-pizarra-color[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #0f172a; }
 .sem-pizarra-barra .sem-btn[aria-pressed="true"] { outline: 3px solid currentColor; outline-offset: 1px; }
 .sem-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+/* En el celular, con trazos, la lámina 16:9 achicada (pizarra.js la arma). */
+.sem-lamina.sem-l-fija { max-width: none; }
+.sem-pizarra-nota { margin-top: .4rem; }
+.sem-pizarra-nota[hidden] { display: none; }
+.sem-persona.sem-con-pizarra .sem-persona-nombre::after { content: " · ✏️ tiene la pizarra"; font-weight: 600; }

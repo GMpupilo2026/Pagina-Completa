@@ -3074,3 +3074,19 @@ Rompiendo a propósito la redirección del login o la condición del movimiento,
 - La capa es `aria-hidden` y no atrapa el puntero salvo con la pizarra
   prendida; quien usa lector oye «El instructor dibujó N trazos sobre esta
   diapositiva». Lo revisa `verificar-seminario-arbitraje.js`.
+- **Un árbitro también puede usar la pizarra, con permiso** (migración
+  `seminario_pizarra_permiso`). El instructor se la da a UNA persona a la vez
+  con «✏️ Dar la pizarra», junto a su nombre en «En la sala», y se la quita
+  cuando quiere (`seminario_salas.pizarra_de`, que escribe solo
+  `seminario_pizarra_permiso`). Ese árbitro agrega sus trazos de a uno
+  (`seminario_pizarra_trazo`, con la fila bloqueada) y deshace solo los
+  suyos: no reemplaza la lista, así no borra lo de otros ni se pisan los dos
+  que dibujan. Su trazo cae en la diapositiva que se proyecta, la de la sala,
+  y lleva su autor. Sin «Borrar todo»: eso es del instructor. El instructor
+  escucha la sala y ve llegar los trazos del árbitro.
+- **En el celular, la lámina con dibujos se ve como en el proyector.** Bajo
+  600 px de ancho la lámina se apila (otra forma) y un trazo caería en otro
+  lado. Mientras haya trazos o se esté dibujando, `pizarra.js` la arma con 960
+  px de ancho (la regla `@container` no la apila) y la achica con `zoom`
+  hasta caber, con un aviso para girar el celular o poner la pantalla
+  completa. Sin trazos se apila como siempre, que se lee mejor.

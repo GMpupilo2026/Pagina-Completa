@@ -529,7 +529,18 @@
         aviso.setAttribute("role", "status");
         const esc = escenario();
         const exam = el("div", "sem-examen-caja");
-        caja.append(cab, aviso, esc.tira, esc.caja, exam);
+        // La pizarra: la barra sale solo si el instructor le da el permiso.
+        const avisoPz = el("p", "sem-palabra sem-palabra-mia");
+        avisoPz.setAttribute("role", "status");
+        avisoPz.hidden = true;
+        const edArb = window.SeminarioPizarra ? SeminarioPizarra.editor({
+            yo,
+            alTrazo: (t) => rpc("seminario_pizarra_trazo", { p_sala: info.sala_id, p_trazo: t, p_quitar: false }).catch((e) => avisar("No se pudo guardar el trazo: " + errorDe(e))),
+            alDeshacer: () => rpc("seminario_pizarra_trazo", { p_sala: info.sala_id, p_trazo: null, p_quitar: true }).catch((e) => avisar("No se pudo deshacer: " + errorDe(e))),
+        }) : null;
+        caja.append(cab, aviso, avisoPz);
+        if (edArb) caja.appendChild(edArb.barra);
+        caja.append(esc.tira, esc.caja, exam);
 
         // ---- la mano y la palabra
         let arriba = false;
@@ -552,7 +563,7 @@
             mano.disabled = false;
         });
 
-        let ultima = null, hojaArb = null;
+        let ultima = null;
         const pintar = async () => {
             const r = await sb.from("seminario_salas").select("*").eq("id", info.sala_id).maybeSingle();
             if (salaArbitro !== info.sala_id || r.error) return; // un corte de red no saca a nadie: se vuelve a mirar
@@ -563,9 +574,16 @@
             if (!u || u.tema !== s.tema || u.diapositiva !== s.diapositiva) {
                 esc.vista.replaceChildren(diapositiva(temaPorId(s.tema), s.diapositiva, info.titulo, info.instructor));
                 const marco = esc.vista.querySelector(".sem-l-marco");
-                hojaArb = marco && window.SeminarioPizarra ? SeminarioPizarra.capa(marco) : null;
-                if (hojaArb) hojaArb.pintar(trazosDe(s));
-            } else if (hojaArb && JSON.stringify(u.pizarra) !== JSON.stringify(s.pizarra)) hojaArb.pintar(trazosDe(s));
+                if (edArb && marco) edArb.poner(marco, trazosDe(s));
+            } else if (edArb && JSON.stringify(u.pizarra) !== JSON.stringify(s.pizarra)) edArb.actualizar(trazosDe(s));
+            const conPizarra = s.pizarra_de === yo;
+            if (edArb && (!u || (u.pizarra_de === yo) !== conPizarra)) {
+                edArb.permitir(conPizarra);
+                const QUITO = "El instructor te quitó la pizarra.";
+                if (conPizarra) { avisoPz.textContent = "✏️ El instructor te dio la pizarra: toca «✏️ Pizarra» para dibujar sobre la diapositiva."; avisoPz.hidden = false; }
+                else if (u) { avisoPz.textContent = QUITO; avisoPz.hidden = false; setTimeout(() => { if (avisoPz.textContent === QUITO) avisoPz.hidden = true; }, 6000); }
+                else avisoPz.hidden = true;
+            }
             if (!u || u.pregunta_id !== s.pregunta_id || u.correcta !== s.correcta || !u.solucion !== !s.solucion || u.pregunta_hasta !== s.pregunta_hasta) {
                 const nueva = !!s.pregunta_id && (!u || u.pregunta_id !== s.pregunta_id);
                 await pintarPreguntaArbitro(esc, s, nueva);
@@ -1069,6 +1087,13 @@
         escuchar("sem-gente-" + sala.id, { event: "*", schema: "public", table: "seminario_participantes", filter: "sala_id=eq." + sala.id }, pintarGente);
         escuchar("sem-manos-" + sala.id, { event: "*", schema: "public", table: "seminario_manos", filter: "sala_id=eq." + sala.id }, () => pintarManos());
         escuchar("sem-resp-" + sala.id, { event: "*", schema: "public", table: "seminario_respuestas", filter: "sala_id=eq." + sala.id }, () => pintarConteo());
+        // La sala: lo que dibuja el árbitro con la pizarra, y a quién se le dio.
+        escuchar("sem-sala-ins-" + sala.id, { event: "*", schema: "public", table: "seminario_salas", filter: "id=eq." + sala.id }, async () => {
+            const antes = sala;
+            await recargarSala();
+            if (pizarra && JSON.stringify(antes.pizarra) !== JSON.stringify(sala.pizarra)) pizarra.actualizar(trazosDe(sala));
+            if (antes.pizarra_de !== sala.pizarra_de) pintarGente();
+        });
         pintarGente();
         pintarExamenInstructor(examen);
     }
@@ -1137,9 +1162,18 @@
         dentro.forEach((f) => {
             const fila = el("div", "sem-persona");
             fila.appendChild(el("span", "sem-persona-nombre", f.nombre));
+            // La pizarra, a una persona a la vez.
+            const tiene = sala.pizarra_de === f.arbitro_id;
+            const pz = boton(tiene ? "Quitar la pizarra" : "✏️ Dar la pizarra", "sem-btn sem-btn-sec sem-btn-chico", async () => {
+                try { await rpc("seminario_pizarra_permiso", { p_sala: sala.id, p_arbitro: tiene ? null : f.arbitro_id }); await recargarSala(); }
+                catch (e) { avisar("No se pudo: " + errorDe(e)); }
+                pintarParticipantes(cont);
+            });
+            pz.setAttribute("aria-label", (tiene ? "Quitarle la pizarra a " : "Darle la pizarra a ") + f.nombre);
+            if (tiene) fila.classList.add("sem-con-pizarra");
             const b = boton("Sacar", "sem-btn sem-btn-sec sem-btn-chico", () => decidir(f.arbitro_id, "sacado", cont));
             b.setAttribute("aria-label", "Sacar de la sala a " + f.nombre);
-            fila.appendChild(b);
+            fila.append(pz, b);
             cont.appendChild(fila);
         });
     }
