@@ -23698,6 +23698,42 @@ espera; con chess-results no pregunta a `pareo_publicados`, y con otro `ajeno` e
 45 s; las esperas cortas de Pareo y que la función arme `ajeno` solo con chess-results, sin lo propio y en las mesas
 del enlace. Rotos a propósito el repintado, la espera del foco o `revisarAjeno`, salta.
 
+### Quién puso el resultado, en la tablet
+
+Pedido del dueño el 21/12/2026: que la tablet diga quién puso el resultado de cada mesa. Antes solo lo decía mientras
+esperaba al principal («⏳ Mandado (1-0) por …»); una vez aceptado quedaba el resultado solo.
+
+- **«leer» manda `por` en cada mesa** (`porDe` en `centroamericano-mesa`): la última línea de resultado o corrección del
+  registro de esa mesa en la ronda, de cualquier enlace, sin las anuladas. Si dice lo mismo que hay ahora, `{ de }` con el
+  nombre de ese árbitro (y `tuyo` si es de este enlace); si no hay línea o dice otra cosa, `{ principal: true }`: lo puso el
+  árbitro principal en su Pareo o en Swiss-Manager. Sin resultado, `null`.
+- **El enlace de los demás no viaja**: `asignacion_id` se lee en una consulta aparte, solo para decidir «tú»; `anotaciones`
+  sigue sin él.
+- **La tablet lo escribe debajo del resultado** (`lineaQuien`, en la ficha completa y en la corta): «Lo anotaste tú.», «Lo
+  anotó Ana.» o «Lo puso el árbitro principal…». Con una función vieja (sin `por`) no se escribe nada. Al guardar en
+  chess-results, la mesa pasa a «Lo anotaste tú» sin esperar la lectura siguiente.
+- **Lo que no cubre**: un resultado que un adjunto del Pareo de antes (el del celular, no la tablet de la Mesa) puso en el
+  Pareo del principal no deja línea en el registro, así que sale como del principal. Lo publicado de Pareo no trae
+  `porAdjunto`.
+
+### La mesa completa se oculta sola
+
+En el mismo pedido: «que cuando ya tenga resultados y planillas se oculte automáticamente».
+
+- **Completa** es con resultado y la foto de las planillas (la hoja 1) (`completa` en `js/centroamericano-arbitro.js`). En
+  el Rápido y el Blitz no hay fotos de planillas, así que ahí ninguna mesa se oculta sola: ocultarlas con el resultado
+  solo no era lo pedido, y para eso ya está «Solo las que faltan».
+- **No desaparece en el momento**: se oculta 15 s después de completarse en esa tablet (`OCULTAR_COMPLETA_MS`), para que
+  se vea el «✓ Guardado» y se pueda corregir. Lo que ya estaba completo al abrir la ronda o al cambiar de ronda se oculta
+  de una.
+- **No se oculta mientras algo de ella pide atención** (`pideAtencion`): un resultado elegido sin guardar o guardándose,
+  una foto subiendo, «Mandado» esperando al principal, un aviso del principal para esa mesa, Fair Play, o el foco adentro.
+  Si el árbitro está tocando algo de la lista cuando toca ocultar, se espera 3 s más y se vuelve a mirar: las tarjetas se
+  rearman al pintar y le quitarían el foco.
+- **Se dice cuáles se ocultaron** debajo de la lista («Las mesas 3, 5 y 7 están completas… y se ocultaron»), con
+  «Mostrarlas» / «Ocultar las completas» (`aria-expanded`). «Ir a la mesa» trae la mesa pedida aunque esté completa, hasta
+  la ronda siguiente. «Solo las que faltan» sigue como antes.
+
 ### Pareo recoge la cola de todos sus torneos
 
 El dueño lo avisó desde la sala el 22/11/2026 (Eliminatoria Cantonal JDN, dos torneos a la vez en Pareo Integral,

@@ -197,6 +197,11 @@
             </div>
             <p id="sin-mesas" class="cam-tarjeta" hidden>Todavía no hay mesas tuyas en esta ronda. Cuando la organización empareje y suba la ronda a chess-results, toca «Actualizar».</p>
             <div id="lista" class="cam-lista"></div>
+            <!-- Las mesas completas (resultado y foto de las planillas) se ocultan solas: aquí se dice cuáles y se traen de vuelta (js/centroamericano-arbitro.js, «La mesa completa se oculta sola»). -->
+            <div id="completas-ocultas" class="cam-tarjeta cam-completas" hidden>
+                <p id="completas-texto" role="status"></p>
+                <button type="button" id="completas-ver" class="cam-btn cam-btn-claro mt-2" aria-controls="lista" aria-expanded="false">Mostrarlas</button>
+            </div>
 
             <details class="cam-tarjeta mt-8" id="anotado">
                 <summary class="cac-seccion text-lg cursor-pointer">Lo que se ha anotado en tus mesas</summary>

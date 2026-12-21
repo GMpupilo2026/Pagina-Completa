@@ -419,7 +419,7 @@ Deno.serve(async (req) => {
       const p = lectura.lectura;
       visto();
       // Todo lo que sigue es independiente entre sí: una sola tanda en paralelo.
-      const [filas, { data: fin }, { data: pasosOk }, { data: plan }, { data: pres }, { data: tiem }, avisos, hermanas, _avance, { data: inicioRonda }, feds] = await Promise.all([
+      const [filas, { data: fin }, { data: pasosOk }, { data: plan }, { data: pres }, { data: tiem }, avisos, hermanas, _avance, { data: inicioRonda }, feds, { data: deResultados }] = await Promise.all([
         registroDe(p.ronda),
         servicio.from("centroamericano_finales").select("finalizada_en").eq("asignacion_id", a.id).eq("ronda", p.ronda).eq("reabierta", false).maybeSingle(),
         servicio.from("centroamericano_listas").select("paso").eq("asignacion_id", a.id).eq("ronda", p.ronda),
@@ -440,10 +440,28 @@ Deno.serve(async (req) => {
         // La federación de cada jugador, para su banderita (de la lista de inscritos, guardada en memoria; sin ella no hay banderas y nada más cambia).
         // (Con Pareo, la federación viene en el torneo publicado.)
         esPareo ? Promise.resolve((p as LecturaPareo).feds ?? new Map<string, string>()) : fedsDe(a.tnr, 3000).catch(() => new Map<string, string>()),
+        // Quién anotó el resultado de cada mesa (`porDe`): las líneas de resultado de la ronda en sus mesas, de cualquier enlace.
+        // Aparte de `filas` para no mandarle a la tablet el enlace de los demás (`asignacion_id` solo decide «tú»).
+        servicio.from("centroamericano_registro").select("id, mesa, arbitro, resultado, asignacion_id").eq("tnr", a.tnr).eq("ronda", p.ronda)
+          .gte("mesa", a.mesa_desde).lte("mesa", a.mesa_hasta).in("tipo", ["resultado", "correccion"]).order("ocurrio", { ascending: true }).range(0, 999),
       ]);
       // Con Pareo, lo que este árbitro mandó y el principal todavía no tiene (sigue en la cola), y el registro al día:
       // un resultado mandado queda «enviado» cuando ya aparece en el torneo publicado.
       const mandados = esPareo && p.ronda > 0 ? await mandadosPareo(p as LecturaPareo, filas) : [];
+      // Quién puso el resultado que hay en cada mesa: la última línea de resultado de esa mesa, si dice lo mismo que hay ahora
+      // (`de`, su nombre; `tuyo`, si es de este enlace). Si no hay línea o dice otra cosa, lo puso el árbitro principal (en su
+      // Pareo o en Swiss-Manager): `principal`. Sin resultado, nada. Ver «Quién puso el resultado, en la tablet».
+      const anuladasIds = new Set(filas.filter((f) => f.tipo === "anulacion" && f.anula).map((f) => f.anula as string));
+      const ultimaDe = new Map<number, { arbitro: string; resultado: string | null; asignacion_id: string }>();
+      for (const x of (deResultados ?? []) as { id: string; mesa: number; arbitro: string; resultado: string | null; asignacion_id: string }[]) {
+        if (!anuladasIds.has(x.id)) ultimaDe.set(x.mesa, x);
+      }
+      const porDe = (mesa: number, valor: string) => {
+        if (valor === "0") return null;
+        const u = ultimaDe.get(mesa);
+        if (!u || u.resultado !== NOMBRE_RESULTADO[valor]) return { principal: true };
+        return u.asignacion_id === a.id ? { tuyo: true, de: String(u.arbitro || "").slice(0, 80) } : { de: String(u.arbitro || "otro árbitro").slice(0, 80) };
+      };
       return json({
         ...avisos,
         hermanas,
@@ -456,7 +474,7 @@ Deno.serve(async (req) => {
         planillas: plan ?? [],
         arbitro: a.arbitro, tnr: a.tnr, torneo: torneoInfo?.nombre ?? p.torneo, categoria: torneoInfo?.categoria ?? "", rama: torneoInfo?.rama ?? "",
         ronda: p.ronda, desde: a.mesa_desde, hasta: a.mesa_hasta, vence: a.vence,
-        mesas: p.mesas.filter((m) => enRango(m.mesa)).map(({ mesa, blancas, negras, valor }) => ({ mesa, blancas, negras, valor, fed_b: fedDe(feds, blancas), fed_n: fedDe(feds, negras) })),
+        mesas: p.mesas.filter((m) => enRango(m.mesa)).map(({ mesa, blancas, negras, valor }) => ({ mesa, blancas, negras, valor, fed_b: fedDe(feds, blancas), fed_n: fedDe(feds, negras), por: porDe(mesa, valor) })),
         marcas: marcasDe(filas),
         // Las últimas 60 (lo que se ve en «Lo anotado») MÁS todas las ilegales e irregularidades de la ronda: el reloj que se
         // apaga cuenta los 2 min de cada ilegal y las sanciones de tiempo, y una vieja que quedara fuera de las 60 faltaría

@@ -431,6 +431,7 @@
             ...jugadores,
             rapido() || A ? resultadoRapido(m, sel, pendiente, ocupada, msg, A) : el("div", { class: "cam-resultado" },
                 el("p", { class: "cam-resultado-actual" }, "En " + DONDE() + ": ", el("strong", { texto: M.textoResultado(m.valor) })),
+                lineaQuien(m),
                 lineaMandado(m),
                 el("div", { class: "cam-resultado-fila" }, sel, botonGuardar(m, pendiente, ocupada)),
                 // El «✓ Guardado» o el error ocupa siempre su renglón (reservado): al guardar no se mueve nada.
@@ -473,6 +474,7 @@
         const textoElegido = pendiente ? (M.RESULTADOS.find((x) => x.valor === elegido[m.mesa]) || { texto: elegido[m.mesa] }).texto : "";
         return el("div", { class: "cam-resultado cam-resultado-rapido", "data-confirmar": confirmar ? "si" : null },
             !fichaNueva || sinBoton ? el("p", { class: "cam-resultado-actual" }, "En " + DONDE() + ": ", el("strong", { texto: M.textoResultado(m.valor) })) : null,
+            lineaQuien(m),
             lineaMandado(m),
             el("div", { class: "cam-rapido-fila", role: "group", "aria-label": "Resultado de la mesa " + m.mesa + (confirmar ? ": elige y confirma con Guardar" : ": un toque y se guarda") }, ...botones),
             // Clásico: el «Guardar» queda siempre a la vista, debajo de los tres botones (apagado hasta que se elige algo distinto de lo guardado).
@@ -1607,9 +1609,63 @@
     }
 
     // Las mesas van en orden de número; «Solo las que faltan» esconde las que ya tienen resultado.
+    // Y la mesa COMPLETA (con resultado y la foto de las planillas) se oculta sola. En el Rápido y el Blitz no hay fotos de
+    // planillas: ahí ninguna se oculta sola (para eso está «Solo las que faltan»). Se oculta OCULTAR_COMPLETA_MS después
+    // de completarse en esta tablet, para ver el «Guardado» y poder corregir, y de una si ya lo estaba al abrir la ronda. No se oculta mientras algo de ella pide atención (un resultado
+    // elegido o guardándose, «Mandado» esperando al principal, un aviso del principal, Fair Play, el foco adentro). Debajo
+    // de la lista, «Mostrarlas» las trae de vuelta, e «Ir a la mesa» trae la que se pidió. Ver «La mesa completa se oculta sola».
+    const OCULTAR_COMPLETA_MS = 15000;
+    let completaDesde = {};          // mesa → cuándo se vio completa (0: ya lo estaba al abrir la ronda)
+    let mostrarAunque = new Set();   // mesas pedidas con «Ir a la mesa» (hasta la ronda siguiente)
+    let verCompletas = false;
+    let relojCompletas = null;
+    const completa = (m) => m.valor !== "0" && !rapido() && tienePlanilla(m.mesa);
+    function pideAtencion(m) {
+        const e = elegido[m.mesa];
+        const foco = document.activeElement && document.activeElement.closest && document.activeElement.closest("#mesa-" + m.mesa);
+        return (e != null && e !== "" && e !== m.valor) || ocupadas.has(m.mesa) || subiendo.has(m.mesa) || !!mandadoDe(m)
+            || pendientes.some((p) => p.mesa === m.mesa) || ((estado && estado.fair_play) || []).some((x) => x.mesa === m.mesa) || !!foco;
+    }
+    let ocultasCompletas = [];
     function mesasVisibles() {
         const faltan = $("solo-faltan").checked;
-        return estado.mesas.slice().sort((a, b) => a.mesa - b.mesa).filter((m) => !faltan || m.valor === "0" || elegido[m.mesa]);
+        const ahora = Date.now();
+        let proxima = Infinity;
+        ocultasCompletas = [];
+        const lista = estado.mesas.slice().sort((a, b) => a.mesa - b.mesa).filter((m) => {
+            if (faltan && !(m.valor === "0" || elegido[m.mesa])) return false;
+            if (!completa(m)) { delete completaDesde[m.mesa]; return true; }
+            if (!(m.mesa in completaDesde)) completaDesde[m.mesa] = ahora;
+            if (verCompletas || mostrarAunque.has(m.mesa) || pideAtencion(m)) return true;
+            const falta = completaDesde[m.mesa] + OCULTAR_COMPLETA_MS - ahora;
+            if (falta > 0) { proxima = Math.min(proxima, falta); return true; }
+            ocultasCompletas.push(m.mesa);
+            return false;
+        });
+        clearTimeout(relojCompletas);
+        if (proxima < Infinity) relojCompletas = setTimeout(repintarPorCompletas, proxima + 100);
+        return lista;
+    }
+    // Pasado el rato, se vuelve a pintar para ocultarla; si el árbitro está tocando algo de la lista, se espera un poco.
+    function repintarPorCompletas() {
+        const a = document.activeElement;
+        if (a && a !== document.body && $("lista").contains(a)) { relojCompletas = setTimeout(repintarPorCompletas, 3000); return; }
+        if (estado) pintar();
+    }
+    function pintarCompletas() {
+        const caja = $("completas-ocultas");
+        if (!caja) return;
+        const hay = ocultasCompletas.length > 0;
+        const todas = estado.mesas.filter(completa).map((m) => m.mesa).sort((a, b) => a - b);
+        caja.hidden = !(hay || (verCompletas && todas.length));
+        if (caja.hidden) return;
+        const que = "con resultado y foto de las planillas";
+        $("completas-texto").textContent = verCompletas
+            ? "Se ven también las mesas completas (" + que + "): " + C.listaMesas(todas) + "."
+            : (hay && ocultasCompletas.length === 1 ? "La mesa " + C.listaMesas(ocultasCompletas) + " está completa (" + que + ") y se ocultó." : "Las mesas " + C.listaMesas(ocultasCompletas) + " están completas (" + que + ") y se ocultaron.");
+        const b = $("completas-ver");
+        b.textContent = verCompletas ? "Ocultar las completas" : "Mostrarlas";
+        b.setAttribute("aria-expanded", verCompletas ? "true" : "false");
     }
 
     function pintarProgreso() {
@@ -1699,6 +1755,7 @@
         if (!estado) return;
         const visibles = mesasVisibles();
         $("lista").replaceChildren(...visibles.map(tarjeta));
+        pintarCompletas();
         $("sin-mesas").hidden = estado.mesas.length > 0;
         // Con Pareo Integral, antes de emparejar la ronda 1 (ronda 0): las mesas aparecen solas al emparejar.
         if (!$("sin-mesas").dataset.original) $("sin-mesas").dataset.original = $("sin-mesas").textContent;
@@ -2058,6 +2115,7 @@
         const m = estado && estado.mesas.find((x) => x.mesa === n);
         if (!m) { avisar("La mesa " + n + " no es de tus mesas (" + (estado ? estado.desde + " a " + estado.hasta : "") + ").", true); return; }
         if ($("solo-faltan").checked && m.valor !== "0") { $("solo-faltan").checked = false; pintar(); }
+        if (!$("mesa-" + n)) { mostrarAunque.add(n); pintar(); }   // estaba oculta por completa
         const t = $("mesa-" + n);
         if (t) { t.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); t.focus({ preventScroll: true }); }
     }
@@ -2108,6 +2166,15 @@
     const DONDE = () => (esPareo() ? "Pareo Integral" : "chess-results");
     const mandadoDe = (m) => (esPareo() && (estado.mandados || []).find((x) => x.mesa === m.mesa && x.valor !== m.valor)) || null;
     const lineaMandado = (m) => { const x = mandadoDe(m); return x ? el("p", { class: "cam-resultado-actual", "data-mandado": x.valor, role: "status", "data-mandado-de": x.de || null, texto: "⏳ Mandado (" + M.textoResultado(x.valor) + ")" + (x.de ? " por " + x.de : "") + ": espera al árbitro principal." }) : null; };
+    // Quién puso el resultado que hay en la mesa (`por`, de «leer»): un árbitro con su tablet, tú, o el árbitro principal en
+    // su Pareo o en Swiss-Manager. Sin resultado (o con una función que todavía no lo manda), nada. Ver «Quién puso el
+    // resultado, en la tablet».
+    function lineaQuien(m) {
+        const p = m.valor !== "0" && m.por;
+        if (!p) return null;
+        const texto = p.tuyo ? "Lo anotaste tú." : p.de ? "Lo anotó " + p.de + "." : esPareo() ? "Lo puso el árbitro principal en su Pareo Integral." : "Lo puso el árbitro principal (no se anotó desde una tablet).";
+        return el("p", { class: "cam-resultado-quien", "data-quien": p.tuyo ? "tuyo" : p.de ? "otro" : "principal", texto });
+    }
     function ponerMarca(d) {
         marcaEvento = d.marca || "";
         if (d.marca === "ajedrez-integral") document.documentElement.setAttribute("data-marca", "ajedrez-integral");
@@ -2136,6 +2203,7 @@
         if (primera || cambioRonda) cargarFairPlay();
         anuladas = new Set(d.anuladas || []);
         if (cambioRonda) { elegido = {}; mensajes = {}; revisadas = {}; }
+        if (primera || cambioRonda) { completaDesde = {}; mostrarAunque = new Set(); for (const m of d.mesas || []) if (completa(m)) completaDesde[m.mesa] = 0; }
         $("problema").hidden = true;
         $("cargando").hidden = true;
         $("app").hidden = false;
@@ -2279,6 +2347,7 @@
         }
         if (r && r.quedo != null) m.valor = r.quedo;
         if (r && r.ok) {
+            m.por = m.valor === "0" ? null : { tuyo: true, de: estado.arbitro || "" };
             delete elegido[m.mesa];
             mensajes[m.mesa] = { ok: true, texto: "✓ Guardado en " + DONDE() + " a las " + hora(d.leido_en) + (d.registro_error ? " Ojo: no quedó en el registro; avisa a la organización." : "") };
             const nombreDe = (v) => (M.RESULTADOS.find((x) => x.valor === v) || {}).bitacora || null;
@@ -2643,6 +2712,7 @@
         $("ir-mesa").addEventListener("change", irAMesa);
         $("ir-mesa").addEventListener("keydown", (e) => { if (e.key === "Enter") irAMesa(); });
         $("solo-faltan").addEventListener("change", pintar);
+        $("completas-ver").addEventListener("click", () => { verCompletas = !verCompletas; if (!verCompletas) mostrarAunque = new Set(); if (estado) pintar(); $("completas-ver").focus(); });
         $("anotado-mesa").addEventListener("change", () => { filtroAnotado.mesa = $("anotado-mesa").value; if (estado) pintarAnotado(); });
         $("anotado-quitar").addEventListener("click", () => { filtroAnotado = { grupo: "", mesa: "" }; if (estado) pintarAnotado(); });
         let vueltaLeer = 0;
