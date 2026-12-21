@@ -16,7 +16,7 @@
   "use strict";
   const C = window.SEMINARIO_CONTENIDO;
   if (!C) return;
-  const MEDIDAS = /* medidas: inicio */{"anotado":[1158,651],"aviso":[1158,189],"aviso-espera":[1158,317],"ayuda":[1110,102],"banos":[1200,675],"mesa-lista":[1200,900],"mesa-lista-2":[900,1200],"blitz-mesa":[563,605],"ensayo":[1158,318],"entrar":[864,491],"finalizar":[1158,840],"fp-aviso":[1158,261],"fp-mesa":[563,968],"fp-retener":[563,1055],"fp-retenido":[533,177],"ilegal":[672,672],"ilegal-primera":[672,276],"ilegal-segunda":[672,642],"inicio":[1230,881],"inicio-ronda":[1158,252],"irregularidad":[672,726],"llego":[563,914],"mesa":[563,914],"planilla-camara":[1770,1230],"planilla-iconos":[513,111],"planilla-lista":[513,111],"planilla-revision":[1770,1230],"relojes":[1158,446],"resultado":[563,947],"sala-ab":[1200,703],"sala-u14":[1200,675],"tableros":[1158,446],"terminar":[816,1077],"tiempos":[650,771],"tx-aviso":[1158,225],"tx-bandera":[1158,291],"tx-fin":[1158,252],"tx-ilegal":[1158,291],"tx-mesa":[563,1068],"tx-noregistrada":[1158,329],"tx-triple":[1158,252],"vista":[336,292]}/* medidas: fin */;
+  const MEDIDAS = /* medidas: inicio */{"anotado":[1158,651],"aviso":[1158,189],"aviso-espera":[1158,317],"ayuda":[1110,102],"banos":[1200,675],"blitz-mesa":[563,605],"ensayo":[1158,318],"entrar":[864,491],"finalizar":[1158,840],"fp-aviso":[1158,261],"fp-mesa":[563,968],"fp-presentacion-1":[1600,900],"fp-presentacion-2":[1600,900],"fp-presentacion-3":[1600,900],"fp-presentacion-4":[1600,900],"fp-presentacion-5":[1600,900],"fp-presentacion-6":[1600,900],"fp-presentacion-7":[1600,900],"fp-presentacion-8":[1600,900],"fp-retener":[563,1055],"fp-retenido":[533,177],"ilegal":[672,672],"ilegal-primera":[672,276],"ilegal-segunda":[672,642],"inicio":[1230,881],"inicio-ronda":[1158,252],"irregularidad":[672,726],"llego":[563,914],"mesa":[563,914],"mesa-lista":[1200,900],"mesa-lista-2":[900,1200],"planilla-camara":[1770,1230],"planilla-iconos":[513,111],"planilla-lista":[513,111],"planilla-revision":[1770,1230],"relojes":[1158,446],"resultado":[563,947],"sala-ab":[1200,703],"sala-u14":[1200,675],"tableros":[1158,446],"terminar":[816,1077],"tiempos":[650,771],"tx-aviso":[1158,225],"tx-bandera":[1158,291],"tx-fin":[1158,252],"tx-ilegal":[1158,291],"tx-mesa":[563,1068],"tx-noregistrada":[1158,329],"tx-triple":[1158,252],"vista":[336,292]}/* medidas: fin */;
   // Una captura: el nombre del archivo y lo que muestra (lo lee el lector de pantalla).
   const captura = (nombre, texto) => {
     const [ancho, alto] = MEDIDAS[nombre] || [1, 1];
@@ -266,29 +266,14 @@
         id: "cm-fair-play",
         titulo: "6. Fair Play: el reglamento anti-trampas",
         diapositivas: [
-          { titulo: "Reglamento anti-trampas para árbitros", icono: "🛡️",
-            parrafos: ["Este tema lo presenta el equipo de Fair Play (Juego Limpio).", "Vale para todo el equipo arbitral: lo que veas en tu sector se lo cuentas a ellos."] },
-          { titulo: "Nuestro objetivo",
-            lista: ["Prevención: que nadie pueda hacer trampa", "Eliminar la contaminación: que nada de afuera llegue a la sala", "Aplicar las sanciones cuando hace falta"] },
-          { titulo: "Los procedimientos de Fair Play",
-            lista: ["Chequeos antes de la ronda", "Elegir a los jugadores para los chequeos personales", "Control de delegados y personas externas", "Solicitud de contacto entre partidas", "Revisión de baños y sala de juego", "Chequeo personal al terminar la partida del jugador elegido"] },
-          { titulo: "Lo que NO entra a la sala", icono: "🚫",
-            lista: ["Aparatos electrónicos: celulares, relojes de cualquier tipo, audífonos", "Lapiceros personales: los da la organización", "Mochilas ni ningún otro accesorio", "Billeteras, tarjeteros u otros artículos personales", "Gorras, sombreros o prendas parecidas"] },
-          { titulo: "Lo que SÍ puede entrar", icono: "✅",
-            lista: ["Tablas portapapeles", "Llaves de la habitación", "Botellas", "Ropa y zapatos con partes metálicas (mejor no: atrasan el chequeo)"] },
-          { titulo: "Si ves algo sospechoso", icono: "🤫",
-            parrafos: ["Comunícalo al equipo de Fair Play, en voz baja.", "No hace falta preguntarle ni interrumpir al jugador: deja que Fair Play decida.", "Cuenta hechos: qué viste, en qué mesa, a qué hora."] },
-          { titulo: "Delegados y personas de afuera", icono: "🚧",
-            parrafos: ["Delegados, entrenadores y familias se quedan fuera de la zona de juego.", "Si alguien de afuera necesita hablar con un jugador entre partidas, se le pide al equipo de Fair Play.", "Si ves a alguien de afuera cerca de una mesa, avisa."] },
-          { titulo: "Caso: el baño con el acompañante", icono: "🚻",
-            parrafos: ["En el Centroamericano, un jugador tuvo una urgencia en media partida y entró al baño con su encargado legal, sin autorización de Fair Play.", "Lo correcto: nadie acompaña al jugador al baño sin que Fair Play lo autorice. Si hace falta, va alguien del equipo."] },
-          { titulo: "Caso: el jugador enfermo", icono: "🩺",
-            parrafos: ["En el Centroamericano, un jugador se enfermó y lo llevaron a atención médica. El árbitro volvió a su trabajo, llegó la mamá y ya no había nadie cuidando.", "Lo correcto: el jugador nunca queda solo. Antes de irte, avisa y espera a que alguien te releve."] },
-          { titulo: "Sanciones", icono: "⚖️", articulo: "Arts. 11.3.2, 11.3.3 y 12.9",
-            parrafos: ["Si es evidente que un jugador tiene encima un aparato no permitido en la sala, pierde la partida (11.3.2.2). Las bases pueden fijar una sanción menor.", "Un jugador puede ser revisado en privado, por una persona de su mismo género; si se niega, el árbitro aplica el art. 12.9 (11.3.3).", "La sanción la decide el árbitro principal con Fair Play: tú informas, no sancionas."] },
-          { titulo: "Fair Play en la Mesa del árbitro", icono: "📲",
-            imagen: captura("fp-retener", "Ficha con resultado guardado: la banda dorada dice a quién retener y tiene el botón «Ya retuve a Torres, Blanca»."),
-            parrafos: ["Cuando Fair Play elige una partida, te llega el aviso y la mesa se pone dorada.", "Al terminar, retienes al jugador y tocas «Ya retuve a…»: así Fair Play sabe que puede ir.", "Marca «Se levantó» cada vez que alguien sale: es un dato para Fair Play."] },
+          { titulo: "Reglamento anti-trampas para árbitros", imagen: captura("fp-presentacion-1", "Portada: «Reglamento anti-trampas para árbitros». Por: Kyara Muñoz Ramírez y Pablo Mora Arias. Dos caballos de ajedrez a los lados.") },
+          { titulo: "Aspectos generales", imagen: captura("fp-presentacion-2", "«Aspectos Generales», junto a la foto de un rey blanco entre peones.") },
+          { titulo: "Nuestro objetivo", imagen: captura("fp-presentacion-3", "«Nuestro objetivo»: 01 Prevención anti-trampa; 02 Eliminación de contaminación; 03 Aplicación de sanciones. Con fotos de un reloj de ajedrez y de piezas.") },
+          { titulo: "Procedimientos de FP", imagen: captura("fp-presentacion-4", "«Procedimientos de FP»: 1. Chequeos antes de la ronda. 2. Seleccionar jugadores para chequeos personales. 3. Control de delegados y personas externas. 4. Solicitud de contacto entre partidas. 5. Revisión de baños y sala de juego. 6. Chequeos personales una vez terminada la partida del jugador seleccionado.") },
+          { titulo: "Artículos personales de jugadores", imagen: captura("fp-presentacion-5", "«Artículos personales de jugadores». No se permite: dispositivos electrónicos (móviles, cualquier tipo de relojes, auriculares, etc.), bolígrafos personales, mochilas ni ningún otro accesorio, ningún otro artículo personal como billeteras o tarjeteros, ningún tipo de gorras, sombreros o prendas parecidas. Se permite: tablas portapapeles, llaves de habitación, botellas, ropa y zapatos con elementos metálicos (pero se sugiere no traerlos para evitar atrasos). En caso de encontrarse con algún artículo sospechoso, comunicarlo con el equipo de FP: no es necesario preguntarle o interrumpir directamente al jugador.") },
+          { titulo: "Casos pasados", imagen: captura("fp-presentacion-6", "«Casos pasados», Centroamericano y del Caribe: un jugador hizo sus necesidades en media partida y se permitió que entrara al baño con su encargado legal sin autorización de FP. Un jugador se enfermó y lo llevaron a atención médica; el árbitro se retiró para seguir con su trabajo. Después llegó la mamá a acompañarlo, pero ya no había nadie cuidando.") },
+          { titulo: "Sanciones", imagen: captura("fp-presentacion-7", "«Sanciones», con la foto de un árbitro junto a una mesa de juego.") },
+          { titulo: "Gracias por su atención", imagen: captura("fp-presentacion-8", "«Gracias por su atención», con cuatro fotos pequeñas de piezas y tableros.") },
         ],
         preguntas: [
           { texto: "Ves en el bolsillo de un jugador algo que parece un celular. La partida sigue. ¿Qué haces?", opciones: ["Le pides que lo saque", "Detienes el reloj", "Avisas a Fair Play sin interrumpirlo", "Le das la partida por perdida"], correcta: 2, explicacion: "No hace falta preguntarle ni interrumpirlo: Fair Play decide cómo revisarlo." },
