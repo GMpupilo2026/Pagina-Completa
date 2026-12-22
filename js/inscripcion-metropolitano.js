@@ -2537,6 +2537,8 @@
           : " El gafete ya está listo: revísalo aquí en digital y no tienes que imprimirlo. Quien solo juega el Blitz no lleva gafete.");
       // Fuera de plazo (la reapertura del 21/12/2026): la base la deja sin aceptar, y aquí se avisa.
       $("listo-tardia").hidden = !(plazo.fueraDePlazo && envio.personas.some((x) => (x.datos.torneos || []).some((t) => R.TORNEOS[t] && R.TORNEOS[t].clasico)));
+      // Quien quedó por aceptar todavía no anuncia que juega.
+      $("imagen-redes-boton").hidden = !$("listo-tardia").hidden;
       // El enlace para corregir: el secreto va detrás del #, que no viaja al servidor.
       if (data.enlace) {
         const url = new URL("metropolitano-mi-inscripcion.html", location.href);
@@ -2570,6 +2572,9 @@
     } catch (e) {
       window.Avisos.avisar("No se pudo armar el PDF de los gafetes: " + (e.message || e), { tipo: "error" });
     } finally { b.disabled = false; }
+  });
+  $("imagen-redes-boton").addEventListener("click", () => {
+    window.MetroImagenRedes.abrir(envio.personas.map((x) => ({ x: x.datos, foto: x.datos.rol === "acompanante" ? null : x.p.fotoImg })), idioma);
   });
   // La inscripción en PDF (para la federación o el club del delegado): sin el enlace secreto.
   $("bajar-inscripcion").addEventListener("click", async () => {

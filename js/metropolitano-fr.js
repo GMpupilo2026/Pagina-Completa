@@ -276,6 +276,17 @@ window.MetropolitanoFR = {
       textoPartidasPendiente: "La retransmission des échiquiers en direct, coup par coup, pour suivre les parties d’ici.",
       pendiente: "À venir", todavia: "Pas encore disponible", cerrar: "Fermer" },
   },
+  // La imagen de cada persona para sus redes (js/metropolitano-imagen-redes.js).
+  redes: {
+    titulo: "Image pour vos réseaux", cerrar: "Fermer", quien: "De qui est l’image ?", elegir: "📷 Choisir la photo", cambiar: "📷 Changer la photo", quitar: "Enlever la photo",
+    nota: "L’image est créée sur votre appareil : la photo choisie ici n’est envoyée nulle part. Elle ne montre ni votre code ni votre hébergement.",
+    menor: "Si la personne est mineure, ne la partagez qu’avec l’accord de sa famille.",
+    compartir: "📣 Partager", bajar: "⬇ Télécharger l’image", lista: "Image téléchargée. Vous pouvez la publier.", mala: "Impossible d’ouvrir cette photo : essayez un JPG ou un PNG.",
+    error: "Impossible de créer l’image. Vérifiez la connexion et réessayez.",
+    juego: "Je vais jouer !", voy: "J’y serai !", fechas: "Du 26 au 30 décembre", blitz: "30 décembre", lugar: "Estadio Nacional, Costa Rica", archivo: "Metropolitano 2026",
+    texto: (j) => (j ? "Je vais jouer le Metropolitano 2026 !" : "Je serai au Metropolitano 2026 !"), alt: "Image pour les réseaux de ",
+    rol: (x) => ({ entrenador: "Entraîneur", acompanante: "Accompagnant", delegado: "Chef de délégation", arbitro: "Arbitre" }[x.rol] || ""),
+  },
   // «Comparte el torneo» (js/metropolitano-compartir.js).
   compartir: {
     titulo: "Partagez le tournoi", ficha: "Invitez votre club, votre école ou votre famille : le message prêt pour WhatsApp, les images pour les réseaux et l’affiche avec QR.",

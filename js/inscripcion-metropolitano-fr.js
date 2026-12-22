@@ -601,6 +601,7 @@ window.InscripcionMetroFR = {
     "Árbitro": "Arbitre",
     "← Atrás": "← Retour",
     "✓ Completa": "✓ Complète",
+    "📣 Imagen para compartir en redes": "📣 Image à partager sur les réseaux",
     "⬇ Descargar una copia de los gafetes (PDF)": "⬇ Télécharger une copie des badges (PDF)",
     "Tu gafete ya está listo: nosotros lo preparamos para ti. No tienes que imprimirlo.": "Votre badge est prêt : nous l’avons préparé pour vous. Vous n’avez pas besoin de l’imprimer.",
     "Aquí puedes revisarlo en digital para confirmar que todo esté en orden: nombre, código, foto y delegación. Si quieres tenerlo en tu computadora o celular, descárgalo con el botón.": "Vous pouvez le vérifier ici, à l’écran, pour confirmer que tout est correct : nom, code, photo et délégation. Si vous voulez l’avoir sur votre ordinateur ou votre téléphone, téléchargez-le avec le bouton.",

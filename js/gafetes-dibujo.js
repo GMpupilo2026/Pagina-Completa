@@ -444,6 +444,19 @@
     return c;
   }
 
+  // La marca de Ajedrez Integral entera (con su nombre; el archivo es gris),
+  // pintada de un solo color. → <canvas>
+  async function marcaDe(color) {
+    const img = await cargarImagen("img/marca-agua-ajedrez-integral.png");
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const x = c.getContext("2d");
+    x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = "source-in";
+    x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+
   const ICONOS = {
     telefono: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><g fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="21" y="7" width="22" height="50" rx="5"/><path d="M28.5 13h7"/><path d="M13 24c-3.5 5-3.5 11 0 16M51 24c3.5 5 3.5 11 0 16M6.5 19c-6 9-6 17 0 26M57.5 19c6 9 6 17 0 26"/></g><circle cx="32" cy="50.5" r="2.4" fill="#111"/></svg>',
     camara: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><g fill="none" stroke="#111" stroke-width="4" stroke-linejoin="round"><path d="M7 23a5 5 0 0 1 5-5h8.5l4.5-6.5h14l4.5 6.5H52a5 5 0 0 1 5 5v25a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5z"/><circle cx="32" cy="35" r="10.5"/></g><circle cx="49.5" cy="26" r="2.6" fill="#111"/></svg>',
@@ -802,7 +815,7 @@
 
   window.GafetesDibujo = {
     PT, columnasDe, valor, llenar, nombrePropio, gafetes, colorDe, contraste, medidas, preparar, cara, pintar,
-    svgConTamano, cargarImagen, fondoJpeg,
+    svgConTamano, cargarImagen, marcaDe, fondoJpeg,
   };
 })();
 

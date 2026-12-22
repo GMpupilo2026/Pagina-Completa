@@ -68,6 +68,14 @@
     // el blitz que también quiere el clásico). Solo agrega; quitar o cambiar de clásico, con
     // la organización. La base valida y suma el precio (metropolitano_cambiar_torneos_enlace).
     if (x.rol === "jugador" && datos.puede_corregir) c.append(agregarTorneo(x));
+    // La imagen «¡Voy a jugar!» para sus redes: sin código ni hospedaje, y la foto que elija no se sube.
+    if (window.MetroImagenRedes.puede(x)) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "metro-boton"; b.dataset.redes = "";
+      b.textContent = "📣 Imagen para compartir en redes";
+      b.setAttribute("aria-label", "Imagen para compartir en redes, de " + x.nombre + " " + x.apellidos);
+      b.addEventListener("click", () => window.MetroImagenRedes.abrir([{ x, foto: null }], "es"));
+      c.append(b);
+    }
     // El certificado de participación (desde el 30 de diciembre): del jugador con su pago al día.
     if (x.rol === "jugador" && (x.torneos || []).length && (x.pago_estado === "verificado" || x.pago_estado === "no_aplica") && window.MetroCertificado && window.MetroCertificado.disponible()) {
       const b = document.createElement("button"); b.type = "button"; b.dataset.certificado = "";
