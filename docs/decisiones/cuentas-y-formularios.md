@@ -4196,6 +4196,16 @@ hecha a mano) sin que la persona se entere todavía.
   lista (22/12/2026): los torneos vienen en orden alfabético y a los 61 jugadores
   con `{BLITZ,U14}` les decía el blitz del 30 en vez del U14 del 27. Se vio en una
   vista previa, antes de que le llegara a nadie.
+  Hay dos botones para mandarlo a varios, los dos de uno en uno y con el mismo tope
+  de 80 por día (`mandarLote()` en `js/metropolitano-inscritos.js`): «a los
+  completos», que respeta los filtros de la lista, y **«a una lista de códigos»**
+  (22/12/2026: el dueño tenía que mandar 31 y dejar afuera otros que también
+  estaban completos). En el segundo se pegan los códigos, se muestra a quiénes les
+  llega y a cuáles no y por qué (ya lo recibió, le falta algo, anulado, no existe),
+  y se confirma una vez. **Si en lo pegado hay algo que no es un código, no se
+  manda nada**: en una frase como «no envíes 0284», ese número entraría en la
+  lista. Antes de clasificar se vuelven a leer las inscripciones, para no repetir
+  lo que ya salió desde otra pestaña.
 - Los demás correos se mandan con **«✉️ Enviar correo»** en la ficha de cada
   inscripción de la lista de inscritos (la acción `mandar` de
   `metropolitano-correo`, con la sesión de quien administra): se elige cuál
