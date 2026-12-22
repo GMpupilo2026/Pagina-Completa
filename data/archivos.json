@@ -19257,7 +19257,7 @@
   ]
  },
  "imagenes": {
-  "total": 1607,
+  "total": 1610,
   "grupos": [
    {
     "carpeta": "entreno/img/facil",
@@ -29063,6 +29063,18 @@
       "kb": 144
      },
      {
+      "ruta": "img/metropolitano-2026/conferencia-1.webp",
+      "titulo": "Conferencia 1",
+      "tipo": "otro",
+      "kb": 91
+     },
+     {
+      "ruta": "img/metropolitano-2026/conferencia-2.webp",
+      "titulo": "Conferencia 2",
+      "tipo": "otro",
+      "kb": 58
+     },
+     {
       "ruta": "img/metropolitano-2026/historia.jpg",
       "titulo": "Historia",
       "tipo": "otro",
@@ -29097,6 +29109,12 @@
       "titulo": "Publicacion",
       "tipo": "otro",
       "kb": 230
+     },
+     {
+      "ruta": "img/metropolitano-2026/unlimited-chess.png",
+      "titulo": "Unlimited chess",
+      "tipo": "otro",
+      "kb": 50
      }
     ]
    },
