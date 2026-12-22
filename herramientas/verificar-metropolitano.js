@@ -133,6 +133,11 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   cierto("correo «todo listo»: a quien mandó el envío, con cada código, su ronda y el enlace para ver la inscripción",
     !!listo && listo.para === "carlos@ejemplo.com" && /No falta nada: todo está listo/.test(listo.texto) && /MET-0014 · Ana Mora Solís/.test(listo.texto)
     && /Mi ronda y mi mesa: https:\/\/ajedrez-integral\.com\/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana(&t=[A-Z]+)?/.test(listo.texto) && listo.texto.includes("#t=" + "cd".repeat(32)), listo && listo.texto);
+  // La primera ronda es la que empieza antes, venga como venga la lista de torneos (22/12/2026: a los U14 con blitz les decía el blitz del 30).
+  const primeraDe = (torneos) => (C.correoListo([Object.assign({}, ana, { grupo: null, torneos, aceptada: true, pendientes: [], pago_estado: "verificado", correo: "ana@ejemplo.com" })], "cd".repeat(32)) || { texto: "" }).texto.match(/primera ronda: .*/);
+  cierto("correo «todo listo»: con U14 y blitz, la primera ronda es la del U14, no la del blitz",
+    [["BLITZ", "U14"], ["U14", "BLITZ"]].every((t) => /ronda 1, el domingo,? 27 de diciembre a las 9:00/.test((primeraDe(t) || [""])[0])) && /blitz, el miércoles,? 30 de diciembre a las 16:00/.test((primeraDe(["BLITZ"]) || [""])[0]),
+    [primeraDe(["BLITZ", "U14"]), primeraDe(["BLITZ"])]);
   // El gafete no se imprime ni se lleva en el celular: se entrega en la mesa de acreditación (pedido del dueño, 16/12/2026).
   const correosLlegada = [listo, ...cs, C.correoPago([Object.assign({}, del, { pago_estado: "verificado" }), ana], "verificado", null, "cd".repeat(32)), prev].filter(Boolean);
   cierto("correos: ninguno pide imprimir el gafete o llevarlo en el celular, y todos dicen llegar 30 minutos antes a la mesa de acreditación",
