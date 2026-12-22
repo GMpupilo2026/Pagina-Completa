@@ -261,8 +261,8 @@
     l.forEach((x) => {
       const li = document.createElement("li"); li.dataset.cambio = x.numero;
       const parrafo = (texto, clase) => { if (!texto) return; const p = document.createElement("p"); p.className = clase; p.textContent = texto; li.append(p); };
-      parrafo(x.nombre_fide || (x.apellidos + ", " + x.nombre), "font-semibold");
-      parrafo(x.nota_pareo, "");
+      parrafo(x.nombre_fide || (x.apellidos + ", " + x.nombre), "font-semibold text-brand-800 dark:text-white");
+      parrafo(x.nota_pareo, "text-brand-800 dark:text-white");
       parrafo([codigo(x), idFide(x) ? "ID FIDE " + idFide(x) : "", x.nota_pareo_en ? "anotado el " + fechaHora(x.nota_pareo_en) : ""].filter(Boolean).join(" · "), "text-sm text-brand-600 dark:text-brand-300");
       parrafo(dondeEnCr(x), "text-sm font-semibold text-brand-700 dark:text-brand-200");
       ul.append(li);
