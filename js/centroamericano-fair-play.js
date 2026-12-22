@@ -46,6 +46,7 @@
 
     let ctx = null, datos = null, primera = true, ultimaActualizacion = 0;
     const vistasAlertas = new Set();
+    const vistasLlamadas = new Set();   // las llamadas de los árbitros que ya vibraron
     let novedades = [];                 // lo que pasó desde que se abrió la pantalla (lo más nuevo arriba)
     let motor = null, motorArranque = null, analizando = false, ultimoMotor = 0, analizadasAqui = 0, multipvActual = 0;
     let nubePausa = 0, deLaNube = 0, posicionesAqui = 0;
@@ -148,6 +149,11 @@
             el("div", { class: "cam-fp-barra" },
                 el("p", { id: "fp-estado", class: "text-sm", role: "status" }),
                 el("button", { type: "button", id: "fp-actualizar", class: "cam-btn cam-btn-claro cam-btn-chico", onclick: () => actualizar(true) }, el("span", { "aria-hidden": "true", texto: "🔄" }), " Leer los emparejamientos ahora")),
+
+            // Los árbitros de mesa que tocaron el escudo de una mesa: se quedan aquí hasta que alguien dice «Voy».
+            el("section", { id: "fp-llamadas-caja", class: "cam-fp-novedades", "aria-labelledby": "fp-t-llamadas", hidden: true },
+                el("h3", { id: "fp-t-llamadas", class: "cam-subtitulo" }, el("span", { "aria-hidden": "true", texto: "🛡 " }), "Te llaman ", el("span", { id: "fp-llamadas-n", class: "cam-contador" })),
+                el("ul", { id: "fp-llamadas", class: "cam-fp-novedades-lista", "aria-live": "assertive" })),
 
             el("section", { id: "fp-novedades-caja", class: "cam-fp-novedades", "aria-labelledby": "fp-t-novedades", hidden: true },
                 el("div", { class: "cam-fp-barra" },
@@ -273,6 +279,10 @@
             d.sorteos = (d.sorteos || []).filter((f) => tnrs.has(f.tnr));
             d.alertas = (d.alertas || []).filter((a) => tnrs.has(a.tnr));
             d.leidos = d.leidos || {};
+            d.llamadas = (d.llamadas || []).filter((l) => tnrs.has(l.tnr));
+            const suenan = d.llamadas.filter((l) => !vistasLlamadas.has(l.id));
+            suenan.forEach((l) => vistasLlamadas.add(l.id));
+            if (suenan.length && navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]);
             d.acumulado = (d.acumulado || []).filter((x) => tnrs.has(x.tnr));
             const nuevas = d.alertas.filter((a) => a.estado === "nueva" && a.nivel !== "normal" && !vistasAlertas.has(clave(a)));
             nuevas.forEach((a) => vistasAlertas.add(clave(a)));
@@ -280,11 +290,12 @@
                 const hay = novedadesEntre(datos, d, nuevas);
                 if (hay.length) {
                     novedades = hay.concat(novedades).slice(0, 30);
-                    if (navigator.vibrate) navigator.vibrate(hay.some((n) => n.fuerte) ? [250, 120, 250, 120, 250] : [150, 90, 150]);   // sin sonido: en un torneo no hay ruido
+                    if (navigator.vibrate && !suenan.length) navigator.vibrate(hay.some((n) => n.fuerte) ? [250, 120, 250, 120, 250] : [150, 90, 150]);   // sin sonido: en un torneo no hay ruido
                 }
             }
             primera = false;
             datos = d;
+            pintarLlamadas();
             pintarNovedades();
             pintar();
             if (ctx.principal) await cargarEnlaces();
@@ -319,11 +330,37 @@
         return out;
     }
 
+    // Las llamadas abiertas de los árbitros de mesa. Solo se rearman si cambiaron: el foco no se pierde cada 20 s.
+    function pintarLlamadas() {
+        const l = datos.llamadas || [], lista = $("fp-llamadas"), firma = JSON.stringify(l.map((x) => x.id));
+        $("fp-llamadas-caja").hidden = l.length === 0;
+        $("fp-llamadas-n").textContent = String(l.length);
+        if (lista.dataset.firma === firma) return;
+        lista.dataset.firma = firma;
+        lista.replaceChildren(...l.map((x) => el("li", { "data-fuerte": "si", "data-id": x.id },
+            el("span", { class: "cam-fp-de", texto: hora(x.creado) + " · " }),
+            "Mesa " + x.mesa + " · " + nombreDe(x.tnr) + ", ronda " + x.ronda + ". Llama " + (x.arbitro || "su árbitro") + (x.texto ? ": «" + x.texto + "»" : ".") + " ",
+            el("button", { type: "button", class: "cam-btn cam-btn-chico", "data-accion": "voy", "aria-label": "Voy a la mesa " + x.mesa + " de " + nombreDe(x.tnr), onclick: (e) => atenderLlamada(x, e.currentTarget) }, "Voy"))));
+    }
+
+    async function atenderLlamada(x, boton) {
+        boton.disabled = true;
+        try {
+            await llamar("llamada_atendida", { id: x.id });
+            datos.llamadas = (datos.llamadas || []).filter((y) => y.id !== x.id);
+            pintarLlamadas(); pintarNovedades();
+        } catch (e) {
+            boton.disabled = false;
+            Avisos.avisar("No se pudo marcar que vas: " + (e.message || e));
+        }
+    }
+
     function pintarNovedades() {
+        const cuantas = novedades.length + ((datos && datos.llamadas) || []).length;
         $("fp-novedades-caja").hidden = novedades.length === 0;
         $("fp-novedades-n").textContent = String(novedades.length);
         $("fp-novedades").replaceChildren(...novedades.map((n) => el("li", { "data-fuerte": n.fuerte ? "si" : null }, el("span", { class: "cam-fp-de", texto: hora(n.hora) + " · " }), n.texto)));
-        document.title = (novedades.length ? "(" + novedades.length + ") " : "") + document.title.replace(/^\(\d+\) /, "");
+        document.title = (cuantas ? "(" + cuantas + ") " : "") + document.title.replace(/^\(\d+\) /, "");
     }
 
     function limpiarNovedades() {

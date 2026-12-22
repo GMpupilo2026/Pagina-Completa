@@ -51,7 +51,10 @@
 //                       profundidad (la mirada corta), para las trampas (ver «Las trampas de la mirada corta»).
 //   "actualizar" también lee, de a poco, el ID FIDE de cada jugador (la lista inicial de chess-results) y su Elo mes a
 //                       mes en FIDE, para la tendencia (ver «Cómo viene su Elo en FIDE»).
-// Ver «Las partidas para Fair Play, directo de LiveChess» en docs/decisiones/juegos-y-torneos.md.
+//   "llamar"      {arbitro_token, ronda, mesa, texto?} → un árbitro de mesa llama a Fair Play a una mesa de SU rango. La
+//                       ven los encargados y el principal; sin un encargado con la pantalla abierta, vibra el celular del principal.
+//   "llamada_atendida" {id} → «Voy»: el encargado (o el principal) atiende esa llamada.
+// Ver «Las partidas para Fair Play, directo de LiveChess» y «Llamar a Fair Play desde la mesa» en docs/decisiones/juegos-y-torneos.md.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Chess } from "npm:chess.js@0.10.3";
@@ -61,6 +64,7 @@ import { ajustar, atraccionDe, casosDePrueba, centroYFactor, claveDe, combinada,
   PROFUNDIDAD_HONDA, puntosBlancas, rachas, rendimiento, RESULTADO_LC, resultadoDe, sanDe, sDeElo, segundosDe, spearman, sSinElJugador, sumar, tablerosDe,
   tendencia, terminadaLc, validar, VERSION_ANALISIS, zCruda, zsCrudas } from "./analisis.ts";
 import { esTnrPareo, partidasDePareo } from "./fuente-pareo.ts";
+import { LLAMA_FAIR_PLAY, llamarAlPrincipal } from "./llamar-principal.ts";
 import { buscarTerminada, juegosDeRonda, lichessPrivada, partidaPrivada, type PartidaPgn, tableroPrivada, type Privada } from "./lichess-privada.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -72,6 +76,7 @@ const POR_VEZ = 3;                 // partidas por pedido: la pantalla las anali
 const RESERVA_MS = 3 * 60_000;     // una partida dada a una pantalla no se le da a otra en ese tiempo
 const MODELO_MS = 90_000, AJUSTE_MS = 15 * 60_000;   // el índice se recalcula a lo sumo cada 90 s; el ajuste, cada 15 min
 const LICHESS_TOKEN = Deno.env.get("LICHESS_TOKEN") || "";   // el del explorador de maestros (sin permisos)
+const PANTALLA_ABIERTA_MS = 2 * 60_000;   // un encargado «está» si su pantalla leyó hace menos de esto (lee cada 20 s)
 const INICIAL = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -";
 
 const cors = {
@@ -123,6 +128,46 @@ function partidaDe(g: any): { posiciones: string[]; plies: Ply[] } {
 }
 const posicionesDe = (g: unknown) => partidaDe(g).posiciones;
 
+// Un árbitro de mesa llama a Fair Play. Es un pedido de ayuda de siempre (centroamericano_avisos) marcado con
+// LLAMA_FAIR_PLAY: lo ven los encargados en su pantalla y también el árbitro principal en «Ayuda y avisos», y lo atiende
+// el primero que toca su botón. Sin un encargado con la pantalla abierta, además vibra el celular del principal.
+const CAMPOS_LLAMADA = "id, mesa, ronda, texto, creado, estado, atendido_en, asignacion_id";
+type Llamada = { id: string; mesa: number; ronda: number; texto: string; creado: string; estado: string; atendido_en: string | null; asignacion_id: string };
+// deno-lint-ignore no-explicit-any
+const llamadasDe = (servicio: any) => servicio.from("centroamericano_avisos").select(CAMPOS_LLAMADA)
+  .eq("de", "arbitro").eq("tipo", "ayuda").like("texto", LLAMA_FAIR_PLAY + "%");
+
+// deno-lint-ignore no-explicit-any
+async function llamarFairPlay(servicio: any, a: any, cuerpo: Record<string, unknown>) {
+  const mesa = Number(cuerpo.mesa), ronda = Number(cuerpo.ronda);
+  if (!Number.isInteger(mesa) || mesa < a.mesa_desde || mesa > a.mesa_hasta) return json({ error: "Esa mesa no es de tus mesas." }, 403);
+  if (!Number.isInteger(ronda) || ronda < 1 || ronda > 99) return json({ error: "Falta la ronda." }, 400);
+  const nota = String(cuerpo.texto ?? "").trim().slice(0, 300);
+  const { data: abiertas, error: sinLeer } = await llamadasDe(servicio).eq("asignacion_id", a.id).eq("estado", "abierto");
+  if (sinLeer) return json({ error: "No se pudo llamar a Fair Play. Intenta de nuevo." }, 500);
+  const ya = ((abiertas ?? []) as Llamada[]).find((l) => l.mesa === mesa && l.ronda === ronda);
+  if (ya) return json({ ok: true, ya: true, llamada: ya });
+  if ((abiertas ?? []).length >= 5) return json({ error: "Ya tienes 5 llamadas abiertas a Fair Play: ya las están atendiendo." }, 429);
+  const { data: nueva, error } = await servicio.from("centroamericano_avisos")
+    .insert({ de: "arbitro", asignacion_id: a.id, mesa, ronda, texto: LLAMA_FAIR_PLAY + (nota ? ": " + nota : "") }).select(CAMPOS_LLAMADA).single();
+  if (error || !nueva) { console.error("centroamericano-fair-play: llamar", a.tnr, error?.code); return json({ error: "No se pudo llamar a Fair Play. Intenta de nuevo." }, 500); }
+
+  const { data: torneo } = await servicio.from("centroamericano_torneos").select("nombre, evento, prueba").eq("tnr", a.tnr).maybeSingle();
+  const prueba = torneo?.prueba === true;
+  const { data: vivos } = await servicio.from("centroamericano_fp_enlaces").select("id").eq("revocada", false).eq("practica", prueba)
+    .gt("vence", new Date().toISOString()).gt("ultimo_uso", new Date(Date.now() - PANTALLA_ABIERTA_MS).toISOString()).limit(1);
+  const encargado = !!vivos?.length;
+  // Un torneo de prueba no despierta a nadie. Y en la pantalla bloqueada no va el motivo: lo de Fair Play es confidencial.
+  if (!encargado && !prueba) {
+    await llamarAlPrincipal(servicio, torneo?.evento, {
+      titulo: "🛡 Fair Play: te llaman a la mesa " + mesa,
+      cuerpo: String(a.arbitro || "Un árbitro").slice(0, 60) + (torneo?.nombre ? " · " + String(torneo.nombre).slice(0, 60) : ""),
+      etiqueta: "llamada-fair-play-" + nueva.id,
+    });
+  }
+  return json({ ok: true, llamada: nueva, encargado });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Solo POST." }, 405);
@@ -134,11 +179,12 @@ Deno.serve(async (req) => {
   // Con SU token (el de centroamericano_asignaciones), solo sus mesas elegidas para Fair Play en esa ronda, ya aprobadas:
   // la tablet les pone el borde dorado y dice a quién retener. Nada más del sorteo (ni las descartadas, ni los pesos, ni
   // las alertas). Va acá y no en centroamericano-mesa para no volver a desplegar esa función en medio del torneo.
-  if (cuerpo.action === "mesas_arbitro" || cuerpo.action === "retener") {
+  if (cuerpo.action === "mesas_arbitro" || cuerpo.action === "retener" || cuerpo.action === "llamar") {
     const t = String(cuerpo.arbitro_token ?? "").trim();
     if (!/^[0-9a-f]{64}$/.test(t)) return json({ error: "Enlace inválido." }, 404);
-    const { data: a } = await servicio.from("centroamericano_asignaciones").select("tnr, arbitro, mesa_desde, mesa_hasta, vence, revocada").eq("token", t).maybeSingle();
+    const { data: a } = await servicio.from("centroamericano_asignaciones").select("id, tnr, arbitro, mesa_desde, mesa_hasta, vence, revocada").eq("token", t).maybeSingle();
     if (!a || a.revocada || new Date(a.vence).getTime() <= Date.now()) return json({ error: "Enlace inválido." }, 404);
+    if (cuerpo.action === "llamar") return await llamarFairPlay(servicio, a, cuerpo);
     if (cuerpo.action === "retener") {
       // Solo una mesa de SU rango; que haya a quién retener lo decide la base.
       const mesa = Number(cuerpo.mesa);
@@ -151,7 +197,8 @@ Deno.serve(async (req) => {
       .select("mesa, estado, color_si_tablas, aplica_blancas, aplica_negras, no_aplica, revisar_color, revisar_fijo, resultado_mesa, retenido_en")
       .eq("tnr", a.tnr).eq("ronda", Number(cuerpo.ronda) || 0).gte("mesa", a.mesa_desde).lte("mesa", a.mesa_hasta)
       .in("estado", ["aprobada", "sin_efecto", "revisada"]);
-    return json({ ok: true, mesas: data ?? [] });
+    const { data: llamadas } = await llamadasDe(servicio).eq("asignacion_id", a.id).eq("ronda", Number(cuerpo.ronda) || 0).order("creado", { ascending: false }).limit(200);
+    return json({ ok: true, mesas: data ?? [], llamadas: llamadas ?? [] });
   }
 
   // ---------------------------------------------------------------- quién llama
@@ -194,7 +241,7 @@ Deno.serve(async (req) => {
     // torneo, o una mesa sorteada, tiene que ser de un torneo de prueba; lo que mira todos los torneos (el análisis de
     // las partidas, el modelo, las referencias, las planillas) no va.
     if (practica) {
-      const PERMITIDAS = ["leer", "candidatas", "sortear", "elegir", "aprobar", "borrar", "descartar", "revisar", "alerta", "acumulado", "pareo", "manual", "jugador", "actualizar"];
+      const PERMITIDAS = ["leer", "candidatas", "sortear", "elegir", "aprobar", "borrar", "descartar", "revisar", "alerta", "acumulado", "pareo", "manual", "jugador", "actualizar", "llamada_atendida"];
       if (!PERMITIDAS.includes(accion)) return json({ error: "En la práctica esto no está: aquí solo se ensaya con los torneos de prueba." }, 403);
       const { data: deprueba } = await servicio.from("centroamericano_torneos").select("tnr").eq("prueba", true);
       const dePrueba = new Set(((deprueba ?? []) as { tnr: string }[]).map((t) => t.tnr));
@@ -204,6 +251,11 @@ Deno.serve(async (req) => {
       if (["aprobar", "borrar", "descartar", "revisar"].includes(accion)) {
         const { data: f } = await servicio.from("centroamericano_fair_play").select("tnr").eq("id", String(cuerpo.id ?? "")).maybeSingle();
         tnrs.push(f ? String(f.tnr) : "-");
+      }
+      if (accion === "llamada_atendida") {
+        const { data: l } = await llamadasDe(servicio).eq("id", String(cuerpo.id ?? "")).maybeSingle();
+        const { data: de } = l ? await servicio.from("centroamericano_asignaciones").select("tnr").eq("id", l.asignacion_id).maybeSingle() : { data: null };
+        tnrs.push(de ? String(de.tnr) : "-");
       }
       if (["candidatas", "elegir", "alerta", "acumulado", "pareo", "manual", "jugador"].includes(accion) && cuerpo.tnr == null) tnrs.push("-");
       if (accion === "sortear" && !tnrs.length) tnrs.push("-");
@@ -221,6 +273,14 @@ Deno.serve(async (req) => {
         servicio.from("centroamericano_fp_indice").select("*").in("tnr", tnrs.length ? tnrs : ["-"]).order("roi", { ascending: false, nullsFirst: false }).range(0, 999),
         servicio.from("centroamericano_fp_modelo").select("*").eq("id", "actual").maybeSingle(),
       ]);
+      // Las llamadas abiertas de los árbitros de mesa, solo de los torneos que esta pantalla ve.
+      const { data: llaman } = await llamadasDe(servicio).eq("estado", "abierto").order("creado").range(0, 199);
+      const deQuien = [...new Set(((llaman ?? []) as Llamada[]).map((l) => l.asignacion_id))];
+      const { data: asigs } = deQuien.length ? await servicio.from("centroamericano_asignaciones").select("id, tnr, arbitro").in("id", deQuien) : { data: [] };
+      const llamadas = ((llaman ?? []) as Llamada[]).map((l) => {
+        const suya = ((asigs ?? []) as { id: string; tnr: string; arbitro: string }[]).find((x) => x.id === l.asignacion_id);
+        return { id: l.id, tnr: suya?.tnr ?? "", arbitro: suya?.arbitro ?? "", ronda: l.ronda, mesa: l.mesa, creado: l.creado, texto: l.texto.slice(LLAMA_FAIR_PLAY.length).replace(/^: /, "") };
+      }).filter((l) => tnrs.includes(l.tnr));
       const avisos = (sorteos ?? []).map((s: { aviso_id: string | null }) => s.aviso_id).filter(Boolean);
       const { data: leidos } = avisos.length ? await servicio.from("centroamericano_avisos").select("id, leido_en").in("id", avisos) : { data: [] };
       const { data: ultima } = await servicio.from("centroamericano_fp_partidas").select("leida").order("leida", { ascending: false }).limit(1).maybeSingle();
@@ -229,10 +289,16 @@ Deno.serve(async (req) => {
       const cuenta = new Map<string, number>();
       for (const t of (deEvento ?? []) as { evento: string }[]) cuenta.set(t.evento, (cuenta.get(t.evento) ?? 0) + 1);
       const evento = practica ? "Práctica" : [...cuenta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-      return json({ ok: true, nombre: quien.replace(/ \(Fair Play(, práctica)?\)$/, ""), principal: !token, practica, evento, rondas, sorteos: sorteos ?? [], alertas: alertas ?? [],
+      return json({ ok: true, nombre: quien.replace(/ \(Fair Play(, práctica)?\)$/, ""), principal: !token, practica, evento, rondas, sorteos: sorteos ?? [], alertas: alertas ?? [], llamadas,
         acumulado: (acumulado ?? []).filter((x) => tnrs.includes(x.tnr) && (x.nivel !== "normal" || x.seguir)),
         indice: indiceJ ?? [], modelo: modeloA ?? null,
         leidos: Object.fromEntries((leidos ?? []).map((x: { id: string; leido_en: string | null }) => [x.id, x.leido_en])), actualizado: ultima?.leida ?? null });
+    }
+    if (accion === "llamada_atendida") {
+      const { data: l, error } = await servicio.from("centroamericano_avisos").update({ estado: "atendido" })
+        .eq("id", String(cuerpo.id ?? "")).eq("de", "arbitro").eq("tipo", "ayuda").like("texto", LLAMA_FAIR_PLAY + "%").eq("estado", "abierto").select("id").maybeSingle();
+      if (error) throw new Error("No se pudo marcar. Intenta de nuevo.");
+      return json({ ok: true, ya: !l });
     }
     if (accion === "candidatas") return json({ ok: true, mesas: await rpc("centroamericano_fp_candidatas", { p_tnr: String(cuerpo.tnr), p_ronda: Number(cuerpo.ronda) }) });
     if (accion === "sortear") {

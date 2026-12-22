@@ -386,7 +386,7 @@ const SERVIDOR_FP = `
     if (b.token) { const e = S.enlaces.find((x) => x.token === b.token); if (!e) return err(404, "Este enlace no es válido. Pídele al árbitro principal que te mande el QR de nuevo."); if (e.revocada) return err(410, "El árbitro principal apagó este enlace."); quien = e.nombre + " (Fair Play)"; }
     else if (conSesion) quien = "Oscar Principal"; else return err(401, "Falta el enlace de Fair Play.");
     const rondas = S.rondas.filter((r) => !b.token || !r.prueba);
-    if (b.action === "leer") return ok({ nombre: quien.replace(" (Fair Play)", ""), principal: !b.token, evento: "Centroamericano 2026", rondas, sorteos: JSON.parse(JSON.stringify(S.sorteos.filter((f) => rondas.some((r) => r.tnr === f.tnr)))), alertas: JSON.parse(JSON.stringify(S.alertas.filter((a) => a.estado === "seguir" || a.nivel !== "normal"))), acumulado: JSON.parse(JSON.stringify(S.acumulado)), indice: S.indice, modelo: S.modelo, leidos: Object.fromEntries(S.avisos.map((a) => [a.id, a.leido_en])), actualizado: "2026-11-03T16:00:00Z" });
+    if (b.action === "leer") return ok({ nombre: quien.replace(" (Fair Play)", ""), llamadas: JSON.parse(JSON.stringify((S.llaman || []).filter((l) => rondas.some((r) => r.tnr === l.tnr)))), principal: !b.token, evento: "Centroamericano 2026", rondas, sorteos: JSON.parse(JSON.stringify(S.sorteos.filter((f) => rondas.some((r) => r.tnr === f.tnr)))), alertas: JSON.parse(JSON.stringify(S.alertas.filter((a) => a.estado === "seguir" || a.nivel !== "normal"))), acumulado: JSON.parse(JSON.stringify(S.acumulado)), indice: S.indice, modelo: S.modelo, leidos: Object.fromEntries(S.avisos.map((a) => [a.id, a.leido_en])), actualizado: "2026-11-03T16:00:00Z" });
     if (b.action === "candidatas") return ok({ mesas: (S.mesas[b.tnr] || []).map((m) => Object.assign({}, m, { excluida: m.excluida || (S.sorteos.some((f) => f.tnr === b.tnr && f.ronda === b.ronda && f.mesa === m.mesa) ? "Ya salió en esta ronda" : null) })) });
     if (b.action === "sortear") {
       const salen = [];
@@ -399,6 +399,7 @@ const SERVIDOR_FP = `
       }
       return ok({ sorteos: salen });
     }
+    if (b.action === "llamada_atendida") { S.llaman = S.llaman.filter((x) => x.id !== b.id); return ok({}); }
     const f = S.sorteos.find((x) => x.id === b.id);
     if (b.action === "aprobar") {
       if (!f || f.estado !== "sorteada") return err(400, "Ese sorteo ya se decidió");
@@ -674,6 +675,17 @@ function pruebasDeLaPractica() {
             ["✋ Ana Árbitra (árbitro de mesa) ya retuvo a Cinco, Eva (Sub-12 Absoluto, ronda 3, mesa 2).", true]);
         await p.click("#fp-novedades-listo");
         igual("«Ya las vi» las quita, y el título vuelve a ser el de antes", await p.evaluate(() => [document.getElementById("fp-novedades-caja").checkVisibility(), document.title.startsWith("(")]), [false, false]);
+        // «Te llaman»: un árbitro tocó el escudo de su mesa. La de un torneo que esta pantalla no ve, no sale.
+        await p.evaluate(() => { window.__vibra = []; window.__fp.llaman = [{ id: "ll-1", tnr: "100", ronda: 3, mesa: 7, arbitro: "Ana Árbitra", creado: new Date().toISOString(), texto: "<b>Mira</b> mucho el baño" }, { id: "ll-2", tnr: "777", ronda: 3, mesa: 8, arbitro: "Otro", creado: new Date().toISOString(), texto: "" }]; window.CentroamericanoFairPlay.cargar(); });
+        await p.waitForFunction(() => document.getElementById("fp-llamadas-caja").checkVisibility());
+        igual("una llamada: la mesa, la categoría, quién llama y lo que vio (escapado); vibra una vez y el título la cuenta", await p.evaluate(() => [[...document.querySelectorAll("#fp-llamadas li")].map((li) => li.textContent.replace(/^.*? · /, "")), document.querySelectorAll("#fp-llamadas b").length, window.__vibra.length, document.title.startsWith("(1) ")]),
+            [["Mesa 7 · Sub-12 Absoluto, ronda 3. Llama Ana Árbitra: «<b>Mira</b> mucho el baño» Voy"], 0, 1, true]);
+        igual("«Te llaman» da 4,5 o más", await p.evaluate(CONTRASTE, "#fp-llamadas-caja li, #fp-llamadas-caja button, #fp-t-llamadas"), []);
+        await p.evaluate(() => { document.querySelector('#fp-llamadas [data-accion="voy"]').focus(); return window.CentroamericanoFairPlay.cargar(); });
+        igual("la misma llamada en la lectura siguiente no vuelve a vibrar ni le quita el foco a «Voy»", await p.evaluate(() => [window.__vibra.length, document.activeElement.dataset.accion]), [1, "voy"]);
+        await p.click('#fp-llamadas [data-accion="voy"]');
+        await p.waitForFunction(() => !document.getElementById("fp-llamadas-caja").checkVisibility());
+        igual("«Voy» la cierra con su id, y el título vuelve a ser el de antes", await p.evaluate(() => [window.__fp.llamadas.filter((l) => l.action === "llamada_atendida").map((l) => l.id), document.title.startsWith("(")]), [["ll-1"], false]);
         await p.click(fila(1) + ' [data-accion="descartar"]');
         await p.waitForSelector("dialog[open] input, dialog[open] textarea");
         await p.click("dialog[open] [data-avisos-aceptar]");
@@ -916,6 +928,43 @@ function pruebasDeLaPractica() {
         igual("«Ya retuve» llega a la función con SU token, la ronda y la mesa, y la banda dice que ya avisó", await t.p.evaluate((s) => [window.__retener.map((b) => [b.arbitro_token.length, typeof b.ronda, b.mesa]), /✓ Avisaste a Fair Play que retuviste a .* \(.*\)\. Que no se vaya/.test(document.querySelector(s + " .cam-fp-retenido").textContent), !document.querySelector(s + ' [data-accion="retener"]')], mesa2),
             [[[64, "number", 2]], true, true]);
         igual("la banda dorada (y su botón) da 4,5 o más", await t.p.evaluate(CONTRASTE, ".cam-fp-banda p, .cam-fp-banda button"), []);
+        // El escudo de cada mesa: llamar a Fair Play.
+        await t.p.evaluate(() => { window.__llamarFp = []; window.__llamanFp = []; const antes = window.sb.functions.invoke;
+            window.sb.functions.invoke = (f, o) => {
+                if (f !== "centroamericano-fair-play") return antes(f, o);
+                if (o.body.action === "llamar") {
+                    window.__llamarFp.push(o.body);
+                    if (window.__fallaFp) return Promise.resolve({ data: null, error: { context: { json: () => Promise.resolve({ error: "Esa mesa no es de tus mesas." }) } } });
+                    const l = { id: "ll-9", mesa: o.body.mesa, ronda: o.body.ronda, creado: new Date().toISOString(), estado: "abierto", atendido_en: null };
+                    window.__llamanFp = [l]; return Promise.resolve({ data: { ok: true, llamada: Object.assign({}, l), encargado: false }, error: null });
+                }
+                return Promise.resolve({ data: { ok: true, mesas: JSON.parse(JSON.stringify(window.__mesasFp)), llamadas: JSON.parse(JSON.stringify(window.__llamanFp)) }, error: null });
+            }; });
+        const escudo = (n) => '.cam-mesa[data-mesa="' + n + '"] [data-accion="llamar-fair-play"]';
+        await t.p.setViewportSize({ width: 390, height: 800 });
+        igual("cada mesa tiene su escudo, de 44 px o más, con su nombre accesible, y en el celular la cabecera no se sale", await t.p.evaluate((s) => { const b = document.querySelector(s), r = b.getBoundingClientRect(), c = b.closest(".cam-mesa-cabeza").getBoundingClientRect(); return [document.querySelectorAll(".cam-mesa").length === document.querySelectorAll('[data-accion="llamar-fair-play"]').length, r.width >= 44 && r.height >= 44, b.getAttribute("aria-label"), r.right <= c.right && r.left >= c.left, document.documentElement.scrollWidth]; }, escudo(3)),
+            [true, true, "Llamar a Fair Play a la mesa 3", true, 390]);
+        await t.p.click(escudo(3));
+        await t.p.waitForSelector("dialog[open]");
+        await t.p.keyboard.press("Escape");
+        await t.p.waitForSelector("dialog[open]", { state: "detached" });
+        igual("un toque por accidente no llama: pregunta, y al cancelar no se manda nada", await t.p.evaluate(() => window.__llamarFp.length), 0);
+        await t.p.evaluate(() => { window.__fallaFp = true; });
+        await t.p.click(escudo(3)); await t.p.waitForSelector("dialog[open]"); await t.p.click("dialog[open] [data-avisos-aceptar]");
+        await t.p.waitForFunction(() => document.body.textContent.includes("Esa mesa no es de tus mesas."));
+        igual("si la función lo rechaza, lo dice y la mesa no queda como llamada", await t.p.$eval(escudo(3), (b) => b.disabled), false);
+        await t.p.evaluate(() => { window.__fallaFp = false; });
+        await t.p.click(escudo(3));
+        await t.p.waitForSelector("dialog[open] input");
+        await t.p.fill("dialog[open] input", " Va mucho al baño ");
+        await t.p.click("dialog[open] [data-avisos-aceptar]");
+        await t.p.waitForFunction((s) => document.querySelector(s).disabled, escudo(3));
+        igual("manda SU token, la ronda, la mesa y la nota; solo esa mesa queda marcada y lo dice escrito, y el salvavidas sigue libre", await t.p.evaluate(([a, b]) => { const x = window.__llamarFp[1]; return [x.arbitro_token.length, typeof x.ronda, x.mesa, x.texto, document.querySelector(a).dataset.pedida, document.querySelector(b).disabled, /🛡 Llamaste a Fair Play a las .*encargado y al árbitro principal/.test(document.querySelector('.cam-mesa[data-mesa="3"] .cam-fp-llamada').textContent), document.querySelector('.cam-mesa[data-mesa="3"] [data-accion="ayuda"]').disabled]; }, [escudo(3), escudo(2)]),
+            [64, "number", 3, "Va mucho al baño", "si", false, true, false]);
+        igual("lo escrito en la mesa da 4,5 o más", await t.p.evaluate(CONTRASTE, ".cam-fp-llamada"), []);
+        await t.p.evaluate(() => { Object.assign(window.__llamanFp[0], { estado: "atendido", atendido_en: new Date().toISOString() }); });
+        await t.p.waitForFunction(() => /✓ Fair Play: atendieron tu llamada/.test(document.querySelector('.cam-mesa[data-mesa="3"] .cam-fp-llamada').textContent), null, { timeout: 45000 });
+        igual("cuando tocan «Voy», la mesa lo dice y el escudo se puede volver a usar", await t.p.$eval(escudo(3), (b) => b.disabled), false);
         igual("y sin errores en la tablet", t.errores, []);
         await t.ctx.close();
     } finally {

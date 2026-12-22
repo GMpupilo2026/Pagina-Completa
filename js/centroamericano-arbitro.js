@@ -49,6 +49,7 @@
     let nombrado = true;
     let pendientes = []; // mensajes de la organización sin leer
     let vistosMensajes = new Set(); // los que ya sonaron
+    let llamadasFp = []; // sus llamadas a Fair Play en la ronda (lo más nuevo primero), de centroamericano-fair-play
     let ayuda = null; // el último pedido de ayuda (abierto o recién atendido)
     let abiertas = []; // mesas (o null = general) con un pedido abierto
     let bloqueo = null;
@@ -394,6 +395,8 @@
         const ocupada = ocupadas.has(m.mesa);
         const msg = mensajes[m.mesa];
         const pedida = abiertas.includes(m.mesa);
+        const ultimaFp = llamadasFp.find((l) => l.mesa === m.mesa);
+        const llamaFp = !!ultimaFp && ultimaFp.estado === "abierto";
         // Un aviso del principal sin leer para ESTA mesa: la tarjeta va en rojo, con una franja que lo dice (el color nunca va solo).
         const avisada = pendientes.some((p) => p.mesa === m.mesa);
         const sel = el("select", {
@@ -415,6 +418,8 @@
         return el("article", { id: "mesa-" + m.mesa, class: "cam-mesa", "data-ficha": A ? "a" : null, "data-modo": rapido() === "blitz" ? "blitz" : null, "data-mesa": String(m.mesa), "data-estado": est, "data-fair-play": fp ? fp.estado : null, "data-fp-alcance": alcance, "data-aviso": avisada ? "si" : null, tabindex: "-1", "aria-label": "Mesa " + m.mesa + (avisada ? ", con un aviso del árbitro principal" : "") + (fp ? ", elegida para Fair Play" + (alcance === "blancas" || alcance === "negras" ? " (" + alcance + ")" : "") : "") },
             el("div", { class: "cam-mesa-cabeza" }, el("span", { class: "cam-mesa-numero", texto: "Mesa " + m.mesa }),
                 el("div", { class: "cam-mesa-cabeza-acciones" },
+                    el("button", { type: "button", class: "cam-btn cam-ayuda-mesa", "data-accion": "llamar-fair-play", "data-pedida": llamaFp ? "si" : null, disabled: llamaFp, "aria-label": llamaFp ? "Ya llamaste a Fair Play a la mesa " + m.mesa : "Llamar a Fair Play a la mesa " + m.mesa, title: llamaFp ? "Ya llamaste a Fair Play" : "Llamar a Fair Play", onclick: () => llamarFairPlay(m.mesa) },
+                        icono("escudo"), el("span", { class: "sr-only", texto: llamaFp ? "Fair Play llamado" : "Fair Play en esta mesa" })),
                     el("button", { type: "button", class: "cam-btn cam-ayuda-mesa", "data-accion": "ayuda", "data-pedida": pedida ? "si" : null, disabled: pedida, "aria-label": pedida ? "Ya pediste al principal en la mesa " + m.mesa : "Pedir al árbitro principal en la mesa " + m.mesa + ": irá directo a esa mesa", onclick: () => pedirAyuda(m.mesa) },
                         icono("salvavidas"), el("span", { class: "sr-only", texto: pedida ? "Principal pedido" : "Principal en esta mesa" })),
                     el("span", { class: "cam-estado", texto: textoEstado(m, est) }))),
@@ -425,6 +430,7 @@
                 fpTexto ? el("div", { class: "cam-fp-banda", "data-tipo": fpTexto.tipo },
                     el("p", { role: fpTexto.tipo === "esperando" ? null : "status", texto: fpTexto.texto }),
                     bandaRetener(m, fp)) : null,
+                ultimaFp ? el("p", { class: "cam-fp-banda cam-fp-llamada", "data-estado": ultimaFp.estado, role: "status", texto: textoLlamadaFp(ultimaFp) }) : null,
                 bandas(m),
                 bandaTransmision(m),
                 marcasJuntas),
@@ -505,6 +511,8 @@
       anular: [["path", { d: "M9 14L4 9l5-5" }], ["path", { d: "M4 9h10.5a5.5 5.5 0 0 1 0 11H11" }]],
       // Hablar: un globo de diálogo con tres rayitas (la conversación con el jugador).
       hablar: [["path", { d: "M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" }], ["path", { d: "M7.5 9.5h9M7.5 13h5.5" }]],
+      // Fair Play: el escudo de su pestaña, con un visto adentro.
+      escudo: [["path", { d: "M12 3l7.5 3v5.5c0 4.6-3.1 8-7.5 9.5-4.4-1.5-7.5-4.9-7.5-9.5V6z" }], ["path", { d: "M8.8 12l2.3 2.3 4.2-4.4" }]],
       salvavidas: [["circle", { cx: "12", cy: "12", r: "9" }], ["circle", { cx: "12", cy: "12", r: "3.5" }], ["path", { d: "M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9" }]],
     };
     function icono(nombre) {
@@ -1037,7 +1045,7 @@
     // Pasar al otro enlace del mismo árbitro: se cambia el «#» y se vuelve a leer todo.
     function cambiarTorneo(nuevo) {
         try { history.replaceState(null, "", "#" + nuevo); } catch (e) { location.hash = nuevo; }
-        estado = null; elegido = {}; mensajes = {}; revisadas = {}; ayuda = null; abiertas = []; anuladas = new Set();
+        estado = null; elegido = {}; mensajes = {}; revisadas = {}; ayuda = null; llamadasFp = []; abiertas = []; anuladas = new Set();
         $("app").hidden = true;
         $("cargando").hidden = false;
         leer(false);
@@ -1575,7 +1583,7 @@
         const e = elegido[m.mesa];
         const foco = document.activeElement && document.activeElement.closest && document.activeElement.closest("#mesa-" + m.mesa);
         return (e != null && e !== "" && e !== m.valor) || ocupadas.has(m.mesa) || subiendo.has(m.mesa) || !!mandadoDe(m)
-            || pendientes.some((p) => p.mesa === m.mesa) || ((estado && estado.fair_play) || []).some((x) => x.mesa === m.mesa) || !!foco;
+            || pendientes.some((p) => p.mesa === m.mesa) || ((estado && estado.fair_play) || []).some((x) => x.mesa === m.mesa) || llamadasFp.some((l) => l.mesa === m.mesa && l.estado === "abierto") || !!foco;
     }
     let ocultasCompletas = [];
     function mesasVisibles() {
@@ -2098,13 +2106,41 @@
         }
     }
 
+    // «Fair Play en esta mesa»: el escudo de la cabecera de cada mesa. Le sale al encargado y al principal; si ningún encargado
+    // tiene su pantalla abierta, además vibra el celular del principal. Ver «Llamar a Fair Play desde la mesa».
+    function textoLlamadaFp(l) {
+        if (l.estado !== "abierto") return "✓ Fair Play: atendieron tu llamada (" + hora(l.atendido_en || l.creado) + ").";
+        return "🛡 Llamaste a Fair Play a las " + hora(l.creado) + ": el aviso les sale al encargado y al árbitro principal." + " No se lo comentes a los jugadores.";
+    }
+
+    async function llamarFairPlay(mesa) {
+        const ronda = estado.ronda, deQuien = token();
+        const nota = await Avisos.pedir("El encargado de Fair Play irá a la mesa " + mesa + ". Hazlo con discreción: no se lo digas a los jugadores ni acuses a nadie. Si quieres, dile qué viste.", { titulo: "Llamar a Fair Play a la mesa " + mesa, etiqueta: "Qué viste (opcional)", aceptar: "Llamar a Fair Play" });
+        if (nota === null) return;
+        if (!estado || estado.ronda !== ronda || token() !== deQuien) { avisar("Cambió la ronda o el torneo: vuelve a tocar el escudo de la mesa.", true); return; }
+        try {
+            const { data, error } = await sb.functions.invoke("centroamericano-fair-play", { body: { action: "llamar", arbitro_token: deQuien, ronda, mesa, texto: String(nota).trim().slice(0, 300) } });
+            let motivo = data && data.error;
+            if (error && error.context && typeof error.context.json === "function") { try { motivo = (await error.context.json()).error; } catch (e) { /* sin cuerpo */ } }
+            if (error || !data || !data.ok) throw new Error(motivo || "No se pudo llamar a Fair Play. Revisa la conexión y vuelve a tocar el escudo.");
+            if (!estado || estado.ronda !== ronda || token() !== deQuien) return;
+            llamadasFp = [data.llamada].concat(llamadasFp.filter((l) => l.id !== data.llamada.id));
+            pintar();
+            avisar(data.ya ? "Ya habías llamado a Fair Play a la mesa " + mesa + "." : data.encargado === false ? "Aviso enviado al árbitro principal: ningún encargado de Fair Play tiene su pantalla abierta." : "Aviso enviado: Fair Play ya sabe que lo necesitas en la mesa " + mesa + ".");
+        } catch (e) { avisar(e.message, true); }
+    }
+
     async function cargarFairPlay() {
         if (!estado) return;
         try {
             const { data } = await sb.functions.invoke("centroamericano-fair-play", { body: { action: "mesas_arbitro", arbitro_token: token(), ronda: estado.ronda } });
             if (!data || !data.ok) return;
-            if (JSON.stringify(data.mesas) === JSON.stringify(fairPlay)) return;
+            const llaman = data.llamadas || [];
+            if (JSON.stringify([data.mesas || [], llaman]) === JSON.stringify([fairPlay, llamadasFp])) return;
+            // «Ya van»: una llamada que estaba abierta y ya la atendieron.
+            if (llamadasFp.some((l) => l.estado === "abierto" && llaman.some((x) => x.id === l.id && x.estado === "atendido"))) vibrar();
             fairPlay = data.mesas || [];
+            llamadasFp = llaman;
             if (estado) { estado.fair_play = fairPlay; pintar(); }
         } catch (e) { /* sin red: se vuelve a intentar */ }
     }
@@ -2138,7 +2174,7 @@
     function mostrar(d) {
         ponerMarca(d);
         const cambioRonda = estado && estado.ronda !== d.ronda;
-        if (cambioRonda) fairPlay = [];
+        if (cambioRonda) { fairPlay = []; llamadasFp = []; }
         d.fair_play = fairPlay;
         if (cambioRonda) corrigiendoInicio = false;
         const primera = !estado;
