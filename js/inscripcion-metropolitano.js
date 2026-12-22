@@ -1284,6 +1284,13 @@
       totales();
     }
     yo.recalcular = recalcular;
+    /* Quien vuelve a llenar el formulario ya inscrito: con su ID FIDE (o su documento) y su
+       fecha de nacimiento se lo reconoce y se le ofrece sumar solo el Blitz, antes de pagar
+       (js/metropolitano-sumar-blitz.js; pedido del dueño, 22/12/2026). */
+    yo.reconocer = () => {
+      if (esGrupo() || soloParqueo() || yo.rol() !== "jugador") return;
+      window.MetropolitanoSumarBlitz.reconocer(!sinFide() && yo.elegido ? String(yo.elegido.fideId) : v("documento").trim(), v("nacimiento"));
+    };
 
     function pintarTitulo() {
       const n = [v("nombre"), v("apellidos")].filter(Boolean).join(" ");
@@ -2228,6 +2235,11 @@
   function borrarBorrador() { try { localStorage.removeItem(CLAVE_BORRADOR); } catch (e) { /* nada que borrar */ } }
   form.addEventListener("input", guardarLuego);
   form.addEventListener("change", guardarLuego);
+  if (window.MetropolitanoSumarBlitz) {
+    window.MetropolitanoSumarBlitz.cuandoListo(borrarBorrador);
+    // El clic también: el jugador de FIDE se elige con un botón.
+    ["change", "click"].forEach((tipo) => form.addEventListener(tipo, () => setTimeout(() => { if (personas[0]) personas[0].reconocer(); }, 0)));
+  }
   window.addEventListener("pagehide", guardarBorrador);
   function leerBorrador() {
     try {
@@ -2552,6 +2564,7 @@
     } catch (e) {
       msg.className = "text-sm " + ROJO;
       msg.textContent = e.message || String(e);
+      if (/ya hay una inscripción/i.test(msg.textContent)) msg.textContent += " Si quiere jugar también el Blitz, agrégalo arriba de esta página, en «¿Ya estás inscrito? Agrega el Blitz aquí».";
     } finally {
       enviando = false; $("enviar").disabled = false;
     }

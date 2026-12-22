@@ -84,6 +84,50 @@
             <p class="text-brand-600 dark:text-brand-300">Los torneos clásicos se recibieron hasta el 20 de diciembre y el blitz hasta el 26. Para cualquier consulta: <a class="underline font-semibold" href="mailto:metropolitano@fcacostarica.com">metropolitano@fcacostarica.com</a>.</p>
         </div>
 
+        <!-- Quien ya está inscrito y quiere sumar el Blitz (js/metropolitano-sumar-blitz.js; pedido del dueño, 22/12/2026). -->
+        <section id="sumar-blitz" hidden aria-labelledby="sb-titulo" class="mb-6 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 sm:p-6">
+            <details id="sb-detalle">
+                <summary class="cursor-pointer font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span id="sb-titulo">¿Ya estás inscrito? Agrega el Blitz aquí</span></summary>
+                <form id="sb-buscar" class="mt-4 space-y-4" novalidate>
+                    <p class="text-sm">Si ya estás inscrito en otro torneo del Metropolitano, conservas tu código y pagas solo el Blitz. Se recibe hasta el 26 de diciembre.</p>
+                    <div class="grid sm:grid-cols-2 gap-4">
+                        <div><label for="sb-id" class="block text-sm font-semibold mb-1">ID FIDE o número de documento</label><input id="sb-id" data-campo maxlength="40" autocomplete="off"></div>
+                        <div><label for="sb-nacimiento" class="block text-sm font-semibold mb-1">Fecha de nacimiento</label><input id="sb-nacimiento" data-campo type="date" min="1920-01-01" max="2026-12-31"></div>
+                    </div>
+                    <button type="submit" id="sb-buscar-boton" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-5 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Buscar mi inscripción</button>
+                    <p id="sb-buscar-msg" class="text-sm" role="status" aria-live="polite"></p>
+                </form>
+                <div id="sb-encontrada" hidden class="mt-4 space-y-4">
+                    <p id="sb-quien" class="font-semibold" tabindex="-1"></p>
+                    <p id="sb-ya" hidden class="text-sm">Ya juegas el Blitz: no tienes que inscribirte otra vez.</p>
+                    <form id="sb-agregar" class="space-y-4" novalidate>
+                        <p id="sb-costo" class="text-sm"></p>
+                        <p id="sb-sicop" hidden class="text-sm">Tu inscripción se paga por SICOP: no tienes que subir comprobante.</p>
+                        <div id="sb-pago" class="space-y-4">
+                            <fieldset><legend class="font-semibold mb-2">¿Cómo pagaste el Blitz?</legend><div id="sb-metodos" class="grid sm:grid-cols-2 gap-3"></div></fieldset>
+                            <div id="sb-datos-metodo" hidden class="rounded-xl border border-brand-200 dark:border-brand-700 p-4 text-sm" aria-live="polite"></div>
+                            <div class="grid sm:grid-cols-2 gap-4">
+                                <div><label for="sb-referencia" class="block text-sm font-semibold mb-1">Número de comprobante o referencia</label><input id="sb-referencia" data-campo maxlength="60"></div>
+                                <div><label for="sb-fecha" class="block text-sm font-semibold mb-1">Fecha del depósito o la transferencia</label><input id="sb-fecha" data-campo type="date"></div>
+                            </div>
+                            <div class="space-y-2">
+                                <label for="sb-comprobante" class="metro-boton inline-block cursor-pointer focus-within:ring-2 focus-within:ring-accent-400"><span>📎 Elegir el comprobante</span><input id="sb-comprobante" type="file" accept="image/*,.pdf" multiple class="sr-only"></label>
+                                <ul id="sb-archivos" class="space-y-1"></ul>
+                                <p id="sb-comprobante-estado" class="text-sm" role="status" aria-live="polite"></p>
+                            </div>
+                        </div>
+                        <button type="submit" id="sb-enviar" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-5 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Agregar el Blitz</button>
+                        <p id="sb-msg" class="text-sm" role="status" aria-live="polite"></p>
+                    </form>
+                    <button type="button" id="sb-volver" class="metro-boton">No es mi inscripción: volver al formulario</button>
+                </div>
+                <div id="sb-listo" hidden class="mt-4 space-y-2 rounded-xl bg-accent-50 dark:bg-brand-950 p-5">
+                    <p id="sb-listo-texto" class="font-bold" tabindex="-1"></p>
+                    <p id="sb-listo-pago" class="text-sm"></p>
+                </div>
+            </details>
+        </section>
+
         <!-- ========================= 1. El formulario ========================= -->
         <form id="formulario" class="metro-pasos bg-white dark:bg-brand-900 rounded-2xl shadow-md overflow-hidden" novalidate>
             <!-- La portada, como la de las bases: las hojas, el logo con el Estadio Nacional y la FCA. -->
@@ -389,6 +433,7 @@
     <script src="js/metropolitano-imagen-redes.js"></script>
     <script src="js/inscripcion-metropolitano-en.js"></script>
     <script src="js/inscripcion-metropolitano-fr.js"></script>
+    <script src="js/metropolitano-sumar-blitz.js"></script>
     <script src="js/inscripcion-metropolitano.js"></script>
 </body>
 </html>

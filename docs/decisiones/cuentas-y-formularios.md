@@ -3459,6 +3459,38 @@ apagado con su porqué, un solo clásico, el motivo obligatorio, lo que se
 manda a cada función, el aviso de cuánto cambió el monto (y el de SICOP, sin
 pedir comprobante) y que después del 20 los clásicos ya no se agregan.
 
+#### Agregar el Blitz desde el formulario (22/12/2026)
+
+Pedido del dueño: «si un jugador ya inscrito en el torneo desea participar en
+el Blitz, puede volver a llenar el formulario o agregar su inscripción por ese
+medio». Hasta entonces el formulario lo rechazaba («ya hay una inscripción…»)
+y solo servía el enlace de «Mi inscripción», que sigue igual. Migración
+`20261222204607_metropolitano_blitz_desde_formulario`; la pantalla es
+`js/metropolitano-sumar-blitz.js` (la caja `#sumar-blitz`, arriba del
+formulario).
+
+- **Dos entradas**: «¿Ya estás inscrito? Agrega el Blitz aquí», y volver a
+  llenar el formulario: en cuanto una persona sola da su ID FIDE (o documento)
+  y su fecha de nacimiento, se la reconoce y la caja **reemplaza al
+  formulario antes de que pague** lo que ya pagó. En un grupo no se reconoce
+  sola (gastaría el freno de los envíos): el rechazo dice dónde está la caja.
+- **Hacen falta los dos datos**: el ID FIDE es público. La respuesta trae el
+  código, los torneos y el monto, nunca el nombre.
+- **El precio no se escribe otra vez**: `metropolitano_blitz_ver()` hace el
+  cambio con `interno.metropolitano_torneos_cambio` y lo deshace.
+- **Conserva su código y sus datos**. Se suma solo el Blitz, el comprobante se
+  agrega a los del envío y el pago vuelve a «por revisar». La forma de pago del
+  envío no cambia: con qué se pagó el Blitz queda en la nota de tesorería.
+  Quien se inscribió con PayPal paga con PayPal (su precio lleva la comisión).
+  Sin costo o por SICOP no se pide comprobante.
+- Solo suma el Blitz, hasta el 26. Un clásico, en «Mi inscripción» o con la
+  organización.
+
+En la base se probó en un bloque que se deshizo, con una inscripción de cada
+forma de pago: otra fecha no encuentra a nadie, sin comprobante o con uno falso
+no cambia nada, y dos veces no se puede. `verificar-metropolitano-blitz.js`
+prueba la pantalla.
+
 #### Las delegaciones, juntas y con su resumen (16/12/2026)
 
 Pedido del dueño: «a todos los que se inscriben por delegación, hacerlos en
