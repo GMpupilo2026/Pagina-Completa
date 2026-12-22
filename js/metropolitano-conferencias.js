@@ -166,6 +166,33 @@
         mostrarListo(r, cuales);
     }
 
+    /* ---------- La ventana ----------
+       El formulario no se ve en la página: se abre encima con «Inscribirme» o
+       con la dirección …#inscribirme. «Atrás» del celular la cierra sin salir
+       de la página, y un clic afuera NO: se perdería de vista a medio llenar. */
+    const ventana = $("inscribirme");
+    function abrir(conferencia) {
+        const c = CONFERENCIAS.find((x) => x.id === conferencia);
+        if (c && abierta(c) && !$("formulario").hidden) { casilla(c).checked = true; pintarTotal(); }
+        if (!ventana.open) ventana.showModal();
+    }
+    document.addEventListener("click", (ev) => {
+        const a = ev.target.closest('a[href="#inscribirme"]');
+        if (!a) return;
+        ev.preventDefault();
+        if (!ventana.open) history.pushState({ conferencias: true }, "", "#inscribirme");
+        abrir(a.dataset.conferencia);
+    });
+    $("cerrar").addEventListener("click", () => ventana.close());
+    ventana.addEventListener("close", () => {
+        if (history.state && history.state.conferencias) history.back();
+        else if (location.hash === "#inscribirme") history.replaceState(null, "", location.pathname + location.search);
+    });
+    window.addEventListener("popstate", () => {
+        if (location.hash === "#inscribirme") abrir();
+        else if (ventana.open) ventana.close();
+    });
+
     // La conferencia que ya empezó no se puede marcar; con las dos, no hay formulario.
     function revisarCierre() {
         CONFERENCIAS.forEach((c) => {
@@ -173,6 +200,7 @@
             casilla(c).checked = false;
             casilla(c).disabled = true;
             $("cerrada-" + c.id).hidden = false;
+            $("abrir-" + c.id).hidden = true;
         });
         pintarTotal();
         if (CONFERENCIAS.some(abierta) || !$("listo").hidden) return;
@@ -194,6 +222,7 @@
     });
     revisarCierre();
     setInterval(revisarCierre, 30000);
+    if (location.hash === "#inscribirme") abrir();
 
     // Para el verificador.
     window.MetropolitanoConferencias = { SLUG, CAMPOS, FORMULARIO, PRECIO, CONFERENCIAS, calendario };

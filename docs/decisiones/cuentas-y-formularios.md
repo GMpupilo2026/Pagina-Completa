@@ -7072,6 +7072,11 @@ magistrales. `metropolitano-conferencias.html` (pública, con `noindex`) y
   también la cédula: no se publica, porque para pagar no hace falta.
 - **El comprobante es obligatorio** y va con `js/adjuntos.js` al bucket
   `formulario-adjuntos`, en la carpeta del `id` de la fila (`FORMULARIO`).
+- **El formulario no se ve en la página: se abre en una ventana encima**
+  (pedido del dueño, 22/12/2026), con «Inscribirme», con el botón de cada
+  conferencia (que la deja marcada) o con `#inscribirme`. «Atrás» del celular
+  la cierra sin salir de la página; un clic afuera no, para no perder de vista
+  un formulario a medio llenar. Lo escrito queda al volver a abrirla.
 - **Las patrocina Unlimited Chess Costa Rica** (pedido del dueño, 22/12/2026):
   su logo va en la portada de la página, que es siempre blanca, así el rojo se
   lee también en modo oscuro (`img/metropolitano-2026/unlimited-chess.png`,

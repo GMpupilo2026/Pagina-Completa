@@ -65,6 +65,20 @@ const texto = (p, s) => p.evaluate((x) => document.querySelector(x).textContent.
     ok(M.F === DEF.id && M.P.una === 7500 && M.P.dos === 10000, "la fila del comprobante, ₡7 500 cada una y ₡10 000 las dos", M);
 
     console.log("\nEl formulario");
+    ok(!(await visible(page, "#formulario")), "el formulario no se ve en la página");
+    await page.click('a[href="#inscribirme"] >> nth=0');
+    ok(await visible(page, "#formulario") && await page.evaluate(() => { const d = document.getElementById("inscribirme"), r = d.getBoundingClientRect(); return d.matches(":modal") && d.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 20)); }), "con «Inscribirme» se abre encima de todo");
+    await page.fill("#nombre", "Queda");
+    await page.goBack();
+    ok(!(await visible(page, "#formulario")) && /metropolitano-conferencias/.test(page.url()) && !page.url().includes("#"), "«Atrás» la cierra sin salir de la página", page.url());
+    await page.click("#abrir-2");
+    ok(await page.isChecked("#conferencia-2") && !(await page.isChecked("#conferencia-1")) && await page.inputValue("#nombre") === "Queda", "el botón de la 2 la deja marcada, y lo escrito no se pierde");
+    await page.click("#cerrar");
+    ok(!(await visible(page, "#formulario")), "«Cerrar» la cierra");
+    await page.waitForFunction(() => !location.hash);
+    await page.click('a[href="#inscribirme"] >> nth=0');
+    await page.uncheck("#conferencia-2");
+    await page.fill("#nombre", "");
     await page.click("#enviar");
     ok(await page.evaluate(() => window.__rpc.length) === 0, "vacío no se manda");
     const faltas = await page.evaluate(() => [...document.querySelectorAll("[data-error]")].filter((e) => e.textContent && e.checkVisibility()).map((e) => e.id));
@@ -119,13 +133,14 @@ const texto = (p, s) => p.evaluate((x) => document.querySelector(x).textContent.
 
     console.log("\nEl cierre");
     ({ ctx, page } = await abrir(nav, "2026-12-25T14:59:00-06:00"));
+    await page.click("#abrir-1");
     ok(await page.isEnabled("#conferencia-1"), "el 25 a las 2:59 p. m. la primera sigue abierta");
-    await page.check("#conferencia-1");
+    ok(await page.isChecked("#conferencia-1"), "y su botón la deja marcada");
     await page.clock.runFor(90000);
     ok(await page.isDisabled("#conferencia-1") && !(await page.isChecked("#conferencia-1")) && await visible(page, "#cerrada-1") && await page.isEnabled("#conferencia-2"), "a las 3:00 se cierra sola, y la segunda no");
     await ctx.close();
-    ({ ctx, page } = await abrir(nav, "2026-12-31T09:00:00-06:00"));
-    ok(!(await visible(page, "#formulario")) && await visible(page, "#cerrado"), "el 31 a las 9:00 a. m. ya no hay formulario");
+    ({ ctx, page } = await abrir(nav, "2026-12-31T09:00:00-06:00", "metropolitano-conferencias.html#inscribirme"));
+    ok(!(await visible(page, "#formulario")) && await visible(page, "#cerrado") && !(await visible(page, "#abrir-1")), "el 31 a las 9:00 a. m. ya no hay formulario");
     await ctx.close();
 
     console.log("\nLa ficha");
