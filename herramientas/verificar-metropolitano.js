@@ -3015,6 +3015,23 @@ const FILAS_FIDE = [
     await a.click("#filas button:has-text('Guardar')");
     await a.waitForFunction(() => /Verificado/.test(document.querySelector("#filas td:last-child span").textContent));
     igual("guardar el pago llama a metropolitano_revisar", revisado, { p_id: fila.id, p_pago_estado: "verificado", p_estado: "activa", p_nota: "" });
+    // La nota para el pareo: ponerla, que quede puesta y quitarla.
+    let notaPuesta = null;
+    await a.route("**/rest/v1/rpc/metropolitano_pareo_nota_poner", (r) => { notaPuesta = JSON.parse(r.request().postData());
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign({}, fila, { pago_estado: "verificado", nota_pareo: notaPuesta.p_nota || null })) }); });
+    const notaP = a.locator("#filas [data-nota-pareo]").first();
+    cierto("sin nota, el campo para el pareo sale cerrado y sin «Quitar»", !(await notaP.evaluate((d) => d.open)) && (await notaP.locator("button").count()) === 1);
+    await notaP.locator("summary").click();
+    await notaP.locator("button").click();
+    igual("vacía no se manda nada", notaPuesta, null);
+    await notaP.locator("textarea").fill("Sacar del <b>B</b>");
+    await notaP.locator("button:has-text('Poner la nota')").click();
+    await a.waitForFunction(() => /\(puesta\)/.test((document.querySelector("#filas [data-nota-pareo] summary") || {}).textContent || ""));
+    igual("poner la nota la manda a metropolitano_pareo_nota_poner", notaPuesta, { p_id: fila.id, p_nota: "Sacar del <b>B</b>" });
+    cierto("puesta, sale abierta, como texto", await notaP.evaluate((d) => d.open) && (await notaP.locator("textarea").inputValue()) === "Sacar del <b>B</b>" && (await notaP.locator("b").count()) === 0);
+    await notaP.locator("button:has-text('Quitar la nota')").click();
+    await a.waitForFunction(() => !/\(puesta\)/.test((document.querySelector("#filas [data-nota-pareo] summary") || {}).textContent || ""));
+    igual("quitarla manda la nota vacía", notaPuesta, { p_id: fila.id, p_nota: "" });
     // Aceptar con algo pendiente: sale en la lista y se dice qué falta.
     let aceptado = null;
     await a.route("**/rest/v1/rpc/metropolitano_aceptar", (r) => { aceptado = JSON.parse(r.request().postData());

@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261222183434
+# al-dia-con: 20261222194735
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2476,6 +2476,8 @@ columna  metropolitano_inscripciones.nacionalidad  text
 columna  metropolitano_inscripciones.nombre  text
 columna  metropolitano_inscripciones.nombre_fide  text
 columna  metropolitano_inscripciones.nota_organizacion  text
+columna  metropolitano_inscripciones.nota_pareo  text
+columna  metropolitano_inscripciones.nota_pareo_en  timestamp with time zone
 columna  metropolitano_inscripciones.numero  integer
 columna  metropolitano_inscripciones.origen  text
 columna  metropolitano_inscripciones.pago_aviso_en  timestamp with time zone
@@ -4530,6 +4532,7 @@ funcion  metropolitano_pareo_enlace_apagar()  definer  anon=false  auth=true
 funcion  metropolitano_pareo_enlace_estado()  definer  anon=false  auth=true
 funcion  metropolitano_pareo_lista()  definer  anon=false  auth=true
 funcion  metropolitano_pareo_lista_enlace(p_token text)  definer  anon=true  auth=true
+funcion  metropolitano_pareo_nota_poner(p_id uuid, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_configurar(p_precio_crc integer, p_cupos integer, p_activo boolean)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_entrada(p_placa text, p_dia date)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
