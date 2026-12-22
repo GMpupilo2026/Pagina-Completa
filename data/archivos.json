@@ -19257,7 +19257,7 @@
   ]
  },
  "imagenes": {
-  "total": 1613,
+  "total": 1614,
   "grupos": [
    {
     "carpeta": "entreno/img/facil",
@@ -29109,6 +29109,12 @@
       "titulo": "Publicacion",
       "tipo": "otro",
       "kb": 230
+     },
+     {
+      "ruta": "img/metropolitano-2026/unlimited-chess.png",
+      "titulo": "Unlimited chess",
+      "tipo": "otro",
+      "kb": 50
      }
     ]
    },

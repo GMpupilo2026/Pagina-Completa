@@ -1,6 +1,7 @@
 {
   "_nota": "Copia de los `campos` de la fila de public.formularios con slug metropolitano-2026-conferencias, tal cual se insertó el 22/12/2026. La página metropolitano-conferencias.html manda estas claves; verificar-metropolitano-conferencias.js comprueba que sean las mismas que CAMPOS de js/metropolitano-conferencias.js. Si se cambia la fila en la base, se cambia acá también.",
   "slug": "metropolitano-2026-conferencias",
+  "id": "3cf4cef6-d767-47bd-8c87-00946c14a19f",
   "cierra_el": "2026-12-31T09:00:00-06:00",
   "campos": [
     { "id": "nombre", "tipo": "texto", "etiqueta": "Nombre completo", "requerido": true },
@@ -10,6 +11,8 @@
     { "id": "personas", "tipo": "numero", "etiqueta": "Cuántas personas van", "requerido": true },
     { "id": "vinculo", "tipo": "opcion", "etiqueta": "Relación con el torneo", "requerido": true, "opciones": ["Juego el Metropolitano", "Entrenador o delegado", "Familiar o acompañante", "Árbitro u organización", "Público en general"] },
     { "id": "encargado", "tipo": "texto", "etiqueta": "Persona encargada (si es menor de edad)", "requerido": false },
-    { "id": "pregunta", "tipo": "parrafo", "etiqueta": "Pregunta para la conferencia", "requerido": false }
+    { "id": "pregunta", "tipo": "parrafo", "etiqueta": "Pregunta para la conferencia", "requerido": false },
+    { "id": "total_crc", "tipo": "numero", "etiqueta": "Total a pagar (colones)", "requerido": true },
+    { "id": "comprobante", "tipo": "archivo", "etiqueta": "Comprobante de pago", "requerido": true }
   ]
 }

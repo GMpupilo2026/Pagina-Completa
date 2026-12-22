@@ -30,7 +30,9 @@ function ok(cond, msg, detalle) {
 const DEF = JSON.parse(fs.readFileSync(path.join(__dirname, "metropolitano-conferencias-campos.json"), "utf8"));
 const def = (id) => DEF.campos.find((c) => c.id === id);
 const DOBLE = `window.__rpc = []; window.__contesta = { ok: true };
+window.__subidos = [];
 window.sb = {
+  storage: { from: (b) => ({ upload: (r) => { window.__subidos.push(b + ":" + r); return Promise.resolve({ error: window.__subida || null }); } }) },
   rpc: (n, a) => { window.__rpc.push({ n: n, a: a }); return Promise.resolve({ data: window.__contesta, error: null }); },
   auth: { getSession: () => Promise.resolve({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
 };`;
@@ -54,17 +56,19 @@ const texto = (p, s) => p.evaluate((x) => document.querySelector(x).textContent.
   try {
     console.log("\nLas claves");
     let { ctx, page, errores } = await abrir(nav, "2026-12-22T15:00:00-06:00");
-    const M = await page.evaluate(() => { const m = window.MetropolitanoConferencias; return { SLUG: m.SLUG, CAMPOS: m.CAMPOS, C: m.CONFERENCIAS }; });
+    const M = await page.evaluate(() => { const m = window.MetropolitanoConferencias; return { F: m.FORMULARIO, P: m.PRECIO, SLUG: m.SLUG, CAMPOS: m.CAMPOS, C: m.CONFERENCIAS }; });
     ok(M.SLUG === DEF.slug && JSON.stringify(M.CAMPOS) === JSON.stringify(DEF.campos.map((c) => c.id)), "el slug y los campos son los de la fila", M);
     ok(JSON.stringify(M.C.map((c) => c.nombre)) === JSON.stringify(def("conferencias").opciones), "las dos conferencias se llaman como en la fila");
     ok(M.C[0].inicio === "2026-12-25T15:00:00-06:00" && M.C[1].inicio === "2026-12-31T09:00:00-06:00" && M.C[1].inicio === DEF.cierra_el, "25 a las 3:00 p. m. y 31 a las 9:00 a. m.; la base cierra con la última");
     ok(JSON.stringify(await page.locator("#vinculo option").allTextContents()) === JSON.stringify(["Elige una opción", ...def("vinculo").opciones]), "las relaciones con el torneo son las de la fila");
 
+    ok(M.F === DEF.id && M.P.una === 7500 && M.P.dos === 10000, "la fila del comprobante, ₡7 500 cada una y ₡10 000 las dos", M);
+
     console.log("\nEl formulario");
     await page.click("#enviar");
     ok(await page.evaluate(() => window.__rpc.length) === 0, "vacío no se manda");
     const faltas = await page.evaluate(() => [...document.querySelectorAll("[data-error]")].filter((e) => e.textContent && e.checkVisibility()).map((e) => e.id));
-    ok(faltas.join() === "error-conferencias,error-nombre,error-correo,error-vinculo,error-acepta", "cada falta, junto a su campo", faltas);
+    ok(faltas.join() === "error-conferencias,error-nombre,error-correo,error-vinculo,error-comprobante,error-acepta", "cada falta, junto a su campo", faltas);
     ok(await page.evaluate(() => document.activeElement.id) === "conferencia-1", "el foco va a lo primero que falta");
     await page.check("#conferencia-1");
     await page.fill("#nombre", "Ana <b>Prueba</b>");
@@ -75,6 +79,19 @@ const texto = (p, s) => p.evaluate((x) => document.querySelector(x).textContent.
     await page.click("#enviar");
     ok(await page.evaluate(() => window.__rpc.length) === 0 && /1 al 10/.test(await texto(page, "#error-personas")), "once personas, no");
     await page.fill("#personas", "2");
+    const plano = async () => (await texto(page, "#total")).replace(/\u00a0/g, " ");
+    ok(/₡15 000 \(2 personas × ₡7 500\)/.test(await plano()), "dos personas a una: ₡15 000", await plano());
+    await page.check("#conferencia-2");
+    ok(/₡20 000 \(2 personas × ₡10 000, las dos/.test(await plano()), "dos personas a las dos: ₡20 000", await plano());
+    await page.uncheck("#conferencia-2");
+    await page.click("#enviar");
+    ok(await page.evaluate(() => window.__rpc.length + window.__subidos.length) === 0 && /comprobante/.test(await texto(page, "#error-comprobante")), "sin comprobante no se manda");
+    await page.setInputFiles("#comprobante", { name: "sinpe.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+    await page.evaluate(() => { window.__subida = { message: "sin red" }; });
+    await page.click("#enviar");
+    await page.waitForFunction(() => /No se pudo subir/.test(document.getElementById("msg").textContent));
+    ok(await page.evaluate(() => window.__rpc.length) === 0 && await page.isEnabled("#enviar"), "si el comprobante no sube, no se manda y se puede reintentar");
+    await page.evaluate(() => { window.__subida = null; window.__subidos = []; });
     await page.evaluate(() => { window.__contesta = { ok: false, error: "Este formulario ya no está recibiendo respuestas" }; });
     await page.click("#enviar");
     await page.waitForFunction(() => /ya no está/.test(document.getElementById("msg").textContent));
@@ -86,14 +103,17 @@ const texto = (p, s) => p.evaluate((x) => document.querySelector(x).textContent.
     ok(m.n === "responder_formulario" && m.a.p_slug === DEF.slug && !!m.a.p_version_privacidad, "manda al sistema de formularios, con la versión de privacidad");
     ok(JSON.stringify(Object.keys(m.a.p_respuestas)) === JSON.stringify(M.CAMPOS), "manda exactamente las claves de la fila", m.a.p_respuestas);
     ok(m.a.p_respuestas.personas === 2 && m.a.p_respuestas.conferencias.join() === M.C[0].nombre, "dos personas a la primera");
+    ok(m.a.p_respuestas.total_crc === 15000 && m.a.p_respuestas.comprobante.length === 1 && m.a.p_respuestas.comprobante[0].startsWith(DEF.id + "/") && (await page.evaluate(() => window.__subidos)).join() === "formulario-adjuntos:" + m.a.p_respuestas.comprobante[0], "con el total y el comprobante, subido una sola vez a la carpeta de la fila", m.a.p_respuestas);
+    ok(!(await page.locator("main").textContent()).includes("702630800"), "la cédula de quien cobra no se publica");
     ok(await page.evaluate(() => !document.querySelector("#listo-nombre b")) && /<b>/.test(await texto(page, "#listo-nombre")), "el nombre va como texto");
     ok(!(await visible(page, "#formulario")) && await visible(page, "#listo"), "queda la pantalla de «Listo»");
     const ics = await page.evaluate(() => window.MetropolitanoConferencias.calendario());
     ok(/DTSTART;TZID=America\/Costa_Rica:20261225T150000/.test(ics) && !/20261231T/.test(ics), "el calendario lleva solo la elegida, a las 3:00 p. m.");
     await page.click("#otra");
-    ok(await visible(page, "#formulario") && await page.inputValue("#nombre") === "" && !(await page.isChecked("#acepta")), "«Inscribir a otra persona» lo deja limpio");
+    ok(await visible(page, "#formulario") && await page.inputValue("#nombre") === "" && !(await page.isChecked("#acepta")) && await page.locator("#comprobante-lista li").count() === 0, "«Inscribir a otra persona» lo deja limpio");
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "en el celular, sin barra de lado");
     ok(await page.evaluate(() => [...document.querySelectorAll("main img")].every((i) => i.complete && i.naturalWidth > 0)), "los afiches cargan");
+    ok(await visible(page, "#patrocinador") && await page.getAttribute("#patrocinador", "alt") === "Unlimited Chess Costa Rica", "el logo del patrocinador, a la vista y con su nombre");
     ok(!errores.length, "sin errores de JavaScript", errores);
     await ctx.close();
 

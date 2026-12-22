@@ -160,6 +160,8 @@ const json = (r, body, status) => r.fulfill({ status: status || 200, contentType
     cierto("el mensaje para mandarle trae la dirección, el usuario y la contraseña", /metropolitano-porton\.html/.test(msj) && /Usuario: carlos\.mora/.test(msj) && /Contraseña: torre-alfil-0001/.test(msj), msj);
     if (process.env.CAPTURAS) await a.screenshot({ path: process.env.CAPTURAS + "/usuario.png" });
     await a.click("#clave-cerrar");
+    // El navegador avisa «close» un instante DESPUÉS de cerrar: se espera a que la página lo atienda.
+    await a.waitForFunction(() => document.getElementById("clave-texto").value === "", null, { timeout: 5000 }).catch(() => {});
     igual("al cerrar, la contraseña no queda en la página", await a.inputValue("#clave-texto"), "");
     const tu = a.locator('[data-celular="10"]');
     await tu.waitFor();

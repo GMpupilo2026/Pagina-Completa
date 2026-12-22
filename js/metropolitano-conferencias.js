@@ -15,7 +15,11 @@
     "use strict";
 
     const SLUG = "metropolitano-2026-conferencias";
-    const CAMPOS = ["nombre", "correo", "telefono", "conferencias", "personas", "vinculo", "encargado", "pregunta"];
+    const CAMPOS = ["nombre", "correo", "telefono", "conferencias", "personas", "vinculo", "encargado", "pregunta", "total_crc", "comprobante"];
+    // El `id` de la fila: la carpeta del comprobante en el bucket formulario-adjuntos.
+    const FORMULARIO = "3cf4cef6-d767-47bd-8c87-00946c14a19f";
+    // Colones por persona: cada una, y las dos juntas en promoción.
+    const PRECIO = { una: 7500, dos: 10000 };
     const LUGAR = "Estadio Nacional de Costa Rica, La Sabana, San José";
     const MAX_PERSONAS = 10;
     /* `nombre` es lo que se guarda en la respuesta. La duración no está
@@ -33,6 +37,22 @@
     const casilla = (c) => $("conferencia-" + c.id);
     const elegidas = () => CONFERENCIAS.filter((c) => abierta(c) && casilla(c).checked);
     const valor = (id) => $(id).value.trim();
+    const personas = () => { const n = Number(valor("personas")); return Number.isInteger(n) && n >= 1 && n <= MAX_PERSONAS ? n : 0; };
+
+    /* ---------- El total a pagar ---------- */
+
+    const colones = (n) => "₡" + String(n).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
+    const porPersona = (n) => (n >= 2 ? PRECIO.dos : n * PRECIO.una);
+    const total = () => personas() * porPersona(elegidas().length);
+    function pintarTotal() {
+        const n = personas(), c = elegidas().length;
+        $("total").textContent = n && c
+            ? "Total a pagar: " + colones(total()) + " (" + (n === 1 ? "1 persona" : n + " personas") + " × " + colones(porPersona(c)) + (c === 2 ? ", las dos conferencias)" : ")")
+            : "Marca la conferencia y cuántas personas van para ver el total.";
+    }
+    const comprobante = window.Adjuntos.montarSelector($("comprobante"), $("comprobante-lista"), $("comprobante-estado"), {
+        alError: (t) => { $("error-comprobante").textContent = t; },
+    });
 
     /* ---------- Lo que falta, junto a su campo ---------- */
 
@@ -46,9 +66,9 @@
         if (!elegidas().length) f.push(["conferencias", "Marca al menos una conferencia."]);
         if (valor("nombre").length < 3) f.push(["nombre", "Escribe tu nombre completo."]);
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor("correo"))) f.push(["correo", "Escribe un correo válido, como nombre@ejemplo.com."]);
-        const n = Number(valor("personas"));
-        if (!Number.isInteger(n) || n < 1 || n > MAX_PERSONAS) f.push(["personas", "Escribe un número del 1 al " + MAX_PERSONAS + "."]);
+        if (!personas()) f.push(["personas", "Escribe un número del 1 al " + MAX_PERSONAS + "."]);
         if (!$("vinculo").value) f.push(["vinculo", "Elige una opción."]);
+        if (!comprobante.cantidad()) f.push(["comprobante", "Sube la foto o el PDF del comprobante de pago."]);
         if (!$("acepta").checked) f.push(["acepta", "Falta aceptar el uso de los datos."]);
         return f;
     }
@@ -73,6 +93,7 @@
             vinculo: $("vinculo").value,
             encargado: valor("encargado"),
             pregunta: valor("pregunta"),
+            total_crc: total(),
         };
     }
 
@@ -82,6 +103,7 @@
     function mostrarListo(r, cuales) {
         anotadas = cuales;
         $("listo-nombre").textContent = r.nombre + (r.personas > 1 ? " · " + r.personas + " personas" : "");
+        $("listo-total").textContent = "Total: " + colones(r.total_crc) + ". La organización revisa el comprobante.";
         $("listo-lista").replaceChildren(...cuales.map((c) => {
             const li = document.createElement("li");
             li.textContent = c.nombre + (c.titulo ? " — «" + c.titulo + "», " + c.quien : "");
@@ -119,6 +141,14 @@
         const r = respuestas(), cuales = elegidas();
         $("enviar").disabled = true;
         $("msg").textContent = "Enviando…";
+        try {
+            r.comprobante = await comprobante.subirTodo(window.sb.storage.from("formulario-adjuntos"), FORMULARIO, (t) => { $("msg").textContent = t; });
+        } catch (e) {
+            $("enviar").disabled = false;
+            $("msg").textContent = e.message;
+            return;
+        }
+        $("msg").textContent = "Enviando…";
         let data = null, err = null;
         try {
             ({ data, error: err } = await window.sb.rpc("responder_formulario", {
@@ -144,15 +174,18 @@
             casilla(c).disabled = true;
             $("cerrada-" + c.id).hidden = false;
         });
+        pintarTotal();
         if (CONFERENCIAS.some(abierta) || !$("listo").hidden) return;
         $("formulario").hidden = true;
         $("cerrado").hidden = false;
     }
 
     $("formulario").addEventListener("submit", enviar);
+    $("formulario").addEventListener("input", pintarTotal);
     $("calendario").addEventListener("click", () => window.CalendarioIcs.bajar(calendario(), "conferencias-metropolitano-2026.ics"));
     $("otra").addEventListener("click", () => {
         $("formulario").reset();
+        comprobante.limpiar();
         limpiarErrores();
         $("listo").hidden = true;
         $("formulario").hidden = false;
@@ -163,7 +196,7 @@
     setInterval(revisarCierre, 30000);
 
     // Para el verificador.
-    window.MetropolitanoConferencias = { SLUG, CAMPOS, CONFERENCIAS, calendario };
+    window.MetropolitanoConferencias = { SLUG, CAMPOS, FORMULARIO, PRECIO, CONFERENCIAS, calendario };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
