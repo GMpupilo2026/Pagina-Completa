@@ -2591,6 +2591,55 @@ const FILAS_FIDE = [
       await lt.click("#listo-lote");
       await lt.waitForFunction(() => /el tope de 80 por día/.test(document.body.textContent));
       cierto("con el tope del día lleno, no manda nada más y dice que sigue mañana", pedidos.length === 79 && /Hoy ya salieron 80 correos «Todo listo», el tope de 80 por día\. Quedan 3/.test(await lt.textContent("body")));
+
+      // A una lista de códigos pegada (22/12/2026): solo esos, sin mirar los filtros.
+      console.log("   «Todo listo» a una lista de códigos");
+      pedidos.length = 0;
+      filasLt.forEach((y) => { y.listo_en = y.numero === 4 ? new Date().toISOString() : null; });
+      filasLt.push(Object.assign({}, base, { id: id(200), numero: 200, estado: "anulada" }));
+      await lt.reload();
+      await lt.waitForSelector("#filas tr", { timeout: 15000 });
+      const abierto = lt.locator("dialog[open]");
+      const pegar = async (t) => {
+        await lt.click("#listo-codigos");
+        await abierto.locator("textarea").fill(t);
+        await lt.getByRole("button", { name: "Revisar la lista", exact: true }).click();
+      };
+      await pegar("MET-0010, 0011. No envíes 0012");
+      await lt.waitForFunction(() => /hay algo que no es un código: No, envíes/.test(document.body.textContent));
+      cierto("una frase entre los códigos detiene todo: no pregunta ni manda nada", pedidos.length === 0 && await abierto.count() === 0);
+      await filtrar("A"); // el filtro no deja afuera a los de la lista
+      // MET-0011 «salió desde otra pestaña» después de abrir la página.
+      filasLt.find((y) => y.numero === 11).listo_en = new Date().toISOString();
+      await pegar("MET-0002, met 1; MET–0010\n0011 y 12, 12, 3, 4, 200, 9999.");
+      await abierto.getByRole("button", { name: /^Mandar/ }).waitFor();
+      const lista = await abierto.textContent();
+      cierto("la lista dice a quiénes les llega (la delegación, una sola vez y completa) y a cuáles no, con el porqué",
+        /a 3 envíos\?/.test(lista) && /MET-0001 \(delegación Club Uno, 2 personas\); MET-0010 \(/.test(lista) && /MET-0012 \(/.test(lista)
+        && /MET-0011: ya lo recibió; MET-0003: le falta algo; MET-0004: ya lo recibió; MET-0200: está anulado; MET-9999: no existe\./.test(lista), lista);
+      await abierto.getByRole("button", { name: "Cancelar", exact: true }).click();
+      await lt.waitForFunction(() => !document.querySelector("dialog[open]"));
+      igual("al cancelar la lista no manda nada", pedidos.length, 0);
+      await pegar("2, 10, 12");
+      await lt.getByRole("button", { name: "Mandar 3 envíos", exact: true }).click();
+      await lt.waitForFunction(() => /Salieron 3 correos «Todo listo» de 3\./.test(document.body.textContent), null, { timeout: 60000 });
+      cierto("manda solo los de la lista, en su orden, a quien inscribió y con los gafetes",
+        JSON.stringify(pedidos.map((b) => b.id)) === JSON.stringify([id(1), id(10), id(12)]) && pedidos[0].gafetes.length === 2
+        && pedidos.every((b) => b.accion === "mandar" && b.tipo === "listo" && b.a === "envio"), pedidos.map((b) => b.id));
+      await lt.waitForFunction(() => !document.getElementById("listo-codigos").disabled && !document.getElementById("listo-lote").disabled && /a una lista de códigos/.test(document.getElementById("listo-codigos").textContent));
+      // El tope del día también vale acá: 78 ya salieron, caben 2 de 3.
+      filasLt.filter((y) => y.numero >= 20 && y.numero < 93 && y.id !== id(1)).slice(0, 73).forEach((y) => { y.listo_en = new Date().toISOString(); });
+      const hoyYa = new Set(filasLt.filter((y) => y.listo_en).map((y) => y.grupo || y.id)).size;
+      pedidos.length = 0;
+      const libres = filasLt.filter((y) => y.rol === "parqueo" && y.estado === "activa" && !y.listo_en).map((y) => y.numero);
+      if (80 - hoyYa < libres.length) {
+        await pegar(libres.join(" "));
+        await abierto.getByRole("button", { name: /^Mandar/ }).waitFor();
+        const conTope = await abierto.textContent();
+        cierto("con la lista también vale el tope de 80 por día, y dice cuáles quedan para mañana",
+          new RegExp("Mandar " + (80 - hoyYa) + " envío").test(conTope) && /quedan para mañana: MET-/.test(conTope), [hoyYa, libres, conTope]);
+        await abierto.getByRole("button", { name: "Cancelar", exact: true }).click();
+      } else cierto("la prueba del tope con la lista tiene con qué probarse", false, [hoyYa, libres]);
       await lt.close();
     }
 

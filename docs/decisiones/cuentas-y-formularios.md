@@ -4196,6 +4196,16 @@ hecha a mano) sin que la persona se entere todavía.
   lista (22/12/2026): los torneos vienen en orden alfabético y a los 61 jugadores
   con `{BLITZ,U14}` les decía el blitz del 30 en vez del U14 del 27. Se vio en una
   vista previa, antes de que le llegara a nadie.
+  Hay dos botones para mandarlo a varios, los dos de uno en uno y con el mismo tope
+  de 80 por día (`mandarLote()` en `js/metropolitano-inscritos.js`): «a los
+  completos», que respeta los filtros de la lista, y **«a una lista de códigos»**
+  (22/12/2026: el dueño tenía que mandar 31 y dejar afuera otros que también
+  estaban completos). En el segundo se pegan los códigos, se muestra a quiénes les
+  llega y a cuáles no y por qué (ya lo recibió, le falta algo, anulado, no existe),
+  y se confirma una vez. **Si en lo pegado hay algo que no es un código, no se
+  manda nada**: en una frase como «no envíes 0284», ese número entraría en la
+  lista. Antes de clasificar se vuelven a leer las inscripciones, para no repetir
+  lo que ya salió desde otra pestaña.
 - Los demás correos se mandan con **«✉️ Enviar correo»** en la ficha de cada
   inscripción de la lista de inscritos (la acción `mandar` de
   `metropolitano-correo`, con la sesión de quien administra): se elige cuál
@@ -7064,3 +7074,30 @@ Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
   esa cuenta, y el descanso se borra con su inscripción
   (`20261221211856_metropolitano_descanso_claves_al_borrar.sql`): la primera
   migración las dejó sin `on delete` y lo atajó `verificar-borrar-cuenta.js`.
+
+## Las conferencias del Metropolitano
+
+Pedido del dueño (22/12/2026), con los afiches: una página con su ficha en la
+del Metropolitano y un formulario para inscribirse a las conferencias
+magistrales. `metropolitano-conferencias.html` (pública, con `noindex`) y
+`js/metropolitano-conferencias.js`. Verificador:
+`node herramientas/verificar-todo.js metropolitano-conferencias`.
+
+- **Son dos, presenciales, en el Estadio Nacional**: la 1, el viernes 25 a las
+  3:00 p. m., «Leyendo las intenciones del rival», del Maestro FIDE David
+  Girón; la 2, el jueves 31 a las 9:00 a. m., todavía sin tema ni expositor
+  anunciados. Cuando se sepan: el afiche
+  (`img/metropolitano-2026/conferencia-2.webp`), los dos textos de la página y
+  `CONFERENCIAS` en el módulo.
+- **Lo que los afiches no dicen no se inventa**: ni el salón, ni el costo, ni
+  el cupo, ni cuánto duran (en el calendario se aparta una hora).
+- **Guarda en el sistema de formularios**, como la alimentación: el slug es
+  `metropolitano-2026-conferencias`, la fila se insertó a mano y las
+  respuestas se ven y se bajan en `formularios.html`. Las claves están en
+  `CAMPOS` y copiadas en `herramientas/metropolitano-conferencias-campos.json`.
+- **Una inscripción dice cuántas personas van** (de 1 a 10): para apartar los
+  campos hay que sumar esa columna, no contar respuestas.
+- **Cada conferencia se cierra en la página a la hora en que empieza**; la base
+  cierra el formulario entero con la segunda (`cierra_el`).
+- No manda correo de confirmación, y la pantalla final lo dice; ofrece el
+  archivo para el calendario.

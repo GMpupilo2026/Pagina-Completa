@@ -52,6 +52,7 @@
       ["metropolitano-en-vivo.html", "📺", "Transmisión en vivo"],
       ["metropolitano-avance.html", "📈", "Avance de la organización"],
       ["metropolitano-alimentacion.html", "🍽️", "Alimentación"],
+      ["metropolitano-conferencias.html", "🎤", "Conferencias"],
     ]],
   ];
 
