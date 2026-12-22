@@ -7034,8 +7034,20 @@ magistrales. `metropolitano-conferencias.html` (pública, con `noindex`) y
   anunciados. Cuando se sepan: el afiche
   (`img/metropolitano-2026/conferencia-2.webp`), los dos textos de la página y
   `CONFERENCIAS` en el módulo.
-- **Lo que los afiches no dicen no se inventa**: ni el salón, ni el costo, ni
-  el cupo, ni cuánto duran (en el calendario se aparta una hora).
+- **Lo que no han dicho no se inventa**: ni el salón, ni el cupo, ni cuánto
+  duran (en el calendario se aparta una hora).
+- **₡7 500 cada una, ₡10 000 las dos, por persona** (lo dio el dueño,
+  22/12/2026): `PRECIO` en el módulo y los dos textos de la página. El total lo
+  calcula la página y se guarda como llegó (`total_crc`).
+- **Se le paga a Unlimited Chess** (SINPE o IBAN, a nombre de Pamela Maria
+  Salas Torres), no a la FCA ni a la academia. La imagen que mandaron trae
+  también la cédula: no se publica, porque para pagar no hace falta.
+- **El comprobante es obligatorio** y va con `js/adjuntos.js` al bucket
+  `formulario-adjuntos`, en la carpeta del `id` de la fila (`FORMULARIO`).
+- **Las patrocina Unlimited Chess Costa Rica** (pedido del dueño, 22/12/2026):
+  su logo va en la portada de la página, que es siempre blanca, así el rojo se
+  lee también en modo oscuro (`img/metropolitano-2026/unlimited-chess.png`,
+  recortado del que mandaron, sin cambiarle nada más).
 - **Guarda en el sistema de formularios**, como la alimentación: el slug es
   `metropolitano-2026-conferencias`, la fila se insertó a mano y las
   respuestas se ven y se bajan en `formularios.html`. Las claves están en
