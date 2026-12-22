@@ -13,6 +13,24 @@
 window.InscripcionMetroFR = {
   titulo: "Inscription au Metropolitano 2026 — Ajedrez Integral",
   textos: {
+    "¿Ya estás inscrito? Agrega el Blitz aquí": "Déjà inscrit ? Ajoutez le Blitz ici",
+    "Si ya estás inscrito en otro torneo del Metropolitano, conservas tu código y pagas solo el Blitz. Se recibe hasta el 26 de diciembre.": "Si vous êtes déjà inscrit à un autre tournoi du Metropolitano, vous gardez votre code et ne payez que le Blitz. Ouvert jusqu’au 26 décembre.",
+    "ID FIDE o número de documento": "ID FIDE ou numéro de document",
+    "Buscar mi inscripción": "Chercher mon inscription",
+    "Ya juegas el Blitz: no tienes que inscribirte otra vez.": "Vous jouez déjà le Blitz : inutile de vous réinscrire.",
+    "Tu inscripción se paga por SICOP: no tienes que subir comprobante.": "Votre inscription est payée par SICOP : aucun justificatif à envoyer.",
+    "¿Cómo pagaste el Blitz?": "Comment avez-vous payé le Blitz ?",
+    "Agregar el Blitz": "Ajouter le Blitz",
+    "No es mi inscripción: volver al formulario": "Ce n’est pas mon inscription : retour au formulaire",
+    "Agregar el Blitz no tiene costo para ti.": "L’ajout du Blitz est gratuit pour vous.",
+    "Escribe tu ID FIDE o tu número de documento.": "Saisissez votre ID FIDE ou votre numéro de document.",
+    "Revisando…": "Vérification…",
+    "No encontramos una inscripción de jugador con esos datos. Prueba con el otro dato (ID FIDE o documento), o llena el formulario de abajo.": "Aucune inscription de joueur avec ces données. Essayez l’autre donnée (ID FIDE ou document), ou remplissez le formulaire ci-dessous.",
+    "No se pudo revisar. Revisa la conexión e intenta de nuevo.": "Vérification impossible. Vérifiez la connexion et réessayez.",
+    "Agregando el Blitz…": "Ajout du Blitz…",
+    "La organización coordina el pago por SICOP con el tesorero de la institución.": "L’organisation coordonne le paiement par SICOP avec le trésorier de l’institution.",
+    "La organización revisa el comprobante del Blitz. Tu código es el mismo de antes.": "L’organisation vérifiera le justificatif du Blitz. Votre code reste le même.",
+    "No tiene costo. Tu código es el mismo de antes.": "C’est gratuit. Votre code reste le même.",
     "La inscripción de los clásicos cerró ayer, 20 de diciembre. Hoy se reciben solo hasta las 4:00 p. m. (hora de Costa Rica), con el 30 % de recargo, y cada inscripción queda pendiente de aprobación de la organización. El blitz se recibe hasta el 26.": "L’inscription aux classiques a fermé hier, le 20 décembre. Aujourd’hui, elles sont acceptées seulement jusqu’à 16 h (heure du Costa Rica), avec la majoration de 30 %, et chaque inscription reste en attente d’approbation par l’organisation. Le blitz est accepté jusqu’au 26.",
     "La inscripción de los clásicos cerró ayer, 20 de diciembre: tu inscripción llegó fuera de plazo y queda pendiente de aprobación de la organización. Te avisaremos cuando la revisemos.": "L’inscription aux classiques a fermé hier, le 20 décembre : ton inscription est arrivée hors délai et reste en attente d’approbation par l’organisation. Nous te préviendrons dès que nous l’aurons examinée.",
     "SICOP (institución pública)": "SICOP (institution publique)",
@@ -651,6 +669,9 @@ window.InscripcionMetroFR = {
   const mezcla = (x) => x.replace(/ \(la inscripción, solo en (.+)\)$/, " (l’inscription, seulement dans $1)").replace(/sin costo en /g, "gratuit pour ").replace(/(\d+) % de descuento en /g, "$1 % de réduction sur ")
     .replace(/la inscripción|la alimentación|el parqueo/g, (w) => ALCANCE[w]).replace(/ y /g, " et ");
   window.InscripcionMetroFR.patrones = [
+    [/^Ya estás inscrito con el código (\S+), en (.+)\.$/, "Vous êtes déjà inscrit avec le code $1, en $2."],
+    [/^Agregar el Blitz cuesta (.+) \((.+)\)\. No pagas otra vez lo demás\.$/, "L’ajout du Blitz coûte $1 ($2). Vous ne repayez pas le reste."],
+    [/^¡Listo! El código (\S+) ahora juega (.+)\.$/, "C’est fait ! Le code $1 joue maintenant $2."],
     [new RegExp("^✓ Código (\\S+): " + MEZCLA + "\\.$"), (m) => "✓ Code " + m[1] + " : " + mezcla(m[2]) + "."],
     [new RegExp("^(MET-\\S+): " + MEZCLA + "$"), (m) => m[1] + " : " + mezcla(m[2])],
     [/^✓ Código (\S+): inscripción sin costo solo en (.+)\. Otro torneo que se agregue se paga\.$/, "✓ Code $1 : inscription gratuite seulement pour $2. Tout autre tournoi ajouté se paie."],

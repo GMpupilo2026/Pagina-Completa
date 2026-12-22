@@ -497,6 +497,8 @@ const FILAS_FIDE = [
       await p.route("**/rest/v1/rpc/metropolitano_sin_recargo_es", (r) => { anotado.sinRecargo.push(JSON.parse(r.request().postData())); r.fulfill({ contentType: "application/json", body: "false" }); });
       await p.route("**/storage/v1/object/**", (r) => { anotado.subidos.push(decodeURIComponent(new URL(r.request().url()).pathname)); r.fulfill({ contentType: "application/json", body: '{"Key":"x"}' }); });
       // Dónde se queda la gente (metropolitano_embudo_anotar): se anota aquí, nunca en la base real.
+      // ¿Ya está inscrito? (metropolitano_blitz_ver): aquí nadie; lo prueba verificar-metropolitano-blitz.js.
+      await p.route("**/rest/v1/rpc/metropolitano_blitz_ver", (r) => r.fulfill({ contentType: "application/json", body: '{"ok":true,"encontrado":false}' }));
       anotado.embudo = [];
       await p.route("**/rest/v1/rpc/metropolitano_embudo_anotar", (r) => { anotado.embudo.push(JSON.parse(r.request().postData())); r.fulfill({ status: 204, body: "" }); });
       await p.route("**/rest/v1/rpc/metropolitano_inscribir", (r) => {

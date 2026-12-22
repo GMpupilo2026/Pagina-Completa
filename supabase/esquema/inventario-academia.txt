@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261222202202
+# al-dia-con: 20261222204607
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -4265,6 +4265,7 @@ funcion  interno.metropolitano_albergue_camarotes(p_tipo text, p_camas text)  in
 funcion  interno.metropolitano_albergue_estadias()  definer  anon=false  auth=false
 funcion  interno.metropolitano_archivo_de_pago(p_nombre text)  definer  anon=false  auth=true
 funcion  interno.metropolitano_avisos_hay()  definer  anon=false  auth=false
+funcion  interno.metropolitano_blitz_de(p_id text, p_nacimiento date)  definer  anon=false  auth=false
 funcion  interno.metropolitano_clasico_de(p_torneos text[])  invoker  anon=false  auth=false
 funcion  interno.metropolitano_codigo_num(p_codigo text)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_come(p_comidas text[], p_desde date, p_hasta date, p_dias jsonb, p_comida text, p_dia date)  invoker  anon=false  auth=false
@@ -4458,6 +4459,8 @@ funcion  metropolitano_albergue_reservar(p_numero text, p_para text)  definer  a
 funcion  metropolitano_albergue_sexo_poner(p_inscripcion uuid, p_persona integer, p_sexo text)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_ver()  definer  anon=false  auth=true
 funcion  metropolitano_avisos_tomar()  definer  anon=false  auth=false
+funcion  metropolitano_blitz_agregar(p jsonb)  definer  anon=true  auth=true
+funcion  metropolitano_blitz_ver(p_id text, p_nacimiento date)  definer  anon=true  auth=true
 funcion  metropolitano_camara_senal(p_sesion text)  definer  anon=false  auth=true
 funcion  metropolitano_camaras_quien()  definer  anon=false  auth=true
 funcion  metropolitano_camaras_senales()  definer  anon=false  auth=true
