@@ -2767,9 +2767,15 @@ con el enlace sin cuenta: no ve la checklist ni las notas de la organización.
   cuenta, solo si hay notas: el nombre, la nota, el código, cuándo se anotó y
   en qué torneos de chess-results aparece todavía. Así se ve si el cambio ya
   se hizo. Solo dice que no aparece si se pudieron leer los cuatro torneos.
-- Por ahora la nota se escribe en la base (no hay campo en la ficha), y se
-  borra poniéndola en null cuando el cambio está hecho.
-- Lo prueba `verificar-metropolitano-pareo.js`.
+- **La nota se escribe en la lista de inscritos** («agregar un campo para
+  escribir yo las notas», el mismo día): en la columna de revisión de cada
+  inscrito, «Nota para el pareo», debajo de la nota de la organización y
+  aparte de ella. La guarda `metropolitano_pareo_nota_poner(p_id, p_nota)`
+  (migración `metropolitano_pareo_nota_poner`), solo administración; vacía, la
+  quita, y guardar la misma no le cambia la fecha. Sirve también con quien ya
+  no juega o tiene la inscripción anulada. No le avisa a nadie.
+- Lo prueban `verificar-metropolitano-pareo.js` (el cuadro) y
+  `verificar-metropolitano.js` (el campo).
 
 #### La acreditación
 

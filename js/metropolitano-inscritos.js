@@ -1620,8 +1620,43 @@
     if (x.tesoreria_revisado_en) caja.append(texto("✓ Tesorería: visto bueno" + (x.tesoreria_nota ? " · " + x.tesoreria_nota : ""), "block text-xs font-semibold text-green-800 dark:text-green-300"));
     else if (x.tesoreria_nota) caja.append(texto("Tesorería: " + x.tesoreria_nota, "block text-xs font-semibold text-amber-800 dark:text-amber-300"));
     if (x.aceptada && pendientesDe(x).length) caja.append(texto("Pendiente: " + textoPendientes(x), "block text-xs font-semibold text-amber-800 dark:text-amber-300"));
-    caja.append(sel, acep, nota, fila);
+    caja.append(sel, acep, nota, fila, notaPareo(x));
     return caja;
+  }
+
+  /* La nota para quien hace el pareo (pedido del dueño, 22/12/2026): sale en
+     «Cambios para el pareo» de metropolitano-pareo.html y de su enlace sin
+     cuenta. Va aparte de la nota de la organización, que esa gente no ve. */
+  function notaPareo(x) {
+    const quien = x.nombre + " " + x.apellidos;
+    const det = document.createElement("details"); det.dataset.notaPareo = ""; det.open = !!x.nota_pareo;
+    const sum = document.createElement("summary"); sum.className = "cursor-pointer text-xs font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+    sum.textContent = x.nota_pareo ? "Nota para el pareo (puesta)" : "Nota para el pareo";
+    const area = document.createElement("textarea"); area.rows = 3; area.maxLength = 300; area.value = x.nota_pareo || "";
+    area.className = "block w-full mt-1 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded px-2 py-1 text-xs";
+    area.placeholder = "Ej.: Sacar del B: ya no juega.";
+    area.setAttribute("aria-label", "Nota para el pareo sobre " + quien);
+    const ayuda = texto("La lee quien tenga el enlace de la lista para el pareo: sin pagos, teléfonos ni datos de salud.", "text-xs text-brand-500 dark:text-brand-300");
+    const fila = document.createElement("div"); fila.className = "flex gap-2 mt-1";
+    const boton = (rotulo, aria, hacer) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = rotulo; b.setAttribute("aria-label", aria);
+      b.className = "border border-brand-300 dark:border-brand-600 text-xs font-semibold px-3 py-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+      b.addEventListener("click", hacer); fila.append(b);
+    };
+    const poner = async (nota) => {
+      const { data, error } = await window.sb.rpc("metropolitano_pareo_nota_poner", { p_id: x.id, p_nota: nota });
+      if (error) { window.Avisos.avisar("No se pudo guardar la nota para el pareo: " + error.message, { tipo: "error" }); return; }
+      Object.assign(x, data);
+      window.Avisos.avisar(codigo(x) + ": " + (x.nota_pareo ? "la nota ya sale en «Cambios para el pareo». No se le avisa a nadie." : "se quitó la nota para el pareo."));
+      pintar();
+    };
+    boton(x.nota_pareo ? "Cambiar la nota" : "Poner la nota", (x.nota_pareo ? "Cambiar" : "Poner") + " la nota para el pareo de " + quien, () => {
+      if (!area.value.trim()) { window.Avisos.avisar(x.nota_pareo ? "La nota está vacía: para borrarla, usa «Quitar la nota»." : "Escribe primero la nota para el pareo."); area.focus(); return; }
+      poner(area.value);
+    });
+    if (x.nota_pareo) boton("Quitar la nota", "Quitar la nota para el pareo de " + quien, () => poner(""));
+    det.append(sum, area, ayuda, fila);
+    return det;
   }
 
   async function revisar(x, pago, est, nota, ac) {
