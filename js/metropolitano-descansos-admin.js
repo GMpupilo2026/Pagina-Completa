@@ -9,6 +9,10 @@
  * cancelados por la organización (metropolitano_descanso_anular): nada se
  * borra. Todo lo decide la base; esto solo pinta y llama.
  *
+ * «La ronda ya salió» (metropolitano_descanso_cerrar_ronda) cierra una ronda
+ * antes de su hora: nadie más la pide, confirma ni cancela. Las que la mesa del
+ * árbitro leyó de chess-results salen solas, y esas no se reabren aquí.
+ *
  * Ver «El descanso pedido» en docs/decisiones/cuentas-y-formularios.md.
  */
 (function () {
@@ -122,8 +126,42 @@
     $("desc-codigo").value = ""; $("desc-motivo").value = "";
     await cargar();
   });
+  /* ---------- las rondas que ya salieron ---------- */
+  async function cargarSalidas() {
+    const { data, error } = await window.sb.rpc("metropolitano_descanso_salidas");
+    if (error) { $("desc-cierre-msg").textContent = "No se pudo leer qué rondas ya salieron: " + error.message; return; }
+    const ul = $("desc-salidas");
+    ul.replaceChildren();
+    if (!(data || []).length) { ul.append(el("li", "text-brand-600 dark:text-brand-300", "Ninguna ronda cerrada antes de su hora.")); return; }
+    data.forEach((s) => {
+      const nombre = torneo(s.torneo) + " · ronda " + s.ronda;
+      const li = el("li", "", nombre + ": ya salió" + (s.a_mano ? " " : " (leída de chess-results)"));
+      if (s.a_mano) {
+        const b = el("button", BOTON, "Reabrir");
+        b.type = "button"; b.setAttribute("aria-label", "Reabrir " + nombre);
+        b.addEventListener("click", () => cerrar(s.torneo, s.ronda, false));
+        li.append(b);
+      }
+      ul.append(li);
+    });
+  }
+  async function cerrar(t, ronda, salio) {
+    const { data, error } = await window.sb.rpc("metropolitano_descanso_cerrar_ronda", { p_torneo: t, p_ronda: ronda, p_salio: salio });
+    if (error || !data || !data.ok) { $("desc-cierre-msg").textContent = "No se pudo cambiar: " + (error ? error.message : (data && data.error) || ""); return; }
+    await cargar();
+    const faltan = lista.filter((d) => vale(d) && !d.cargado_en && d.torneo === t && d.ronda === ronda).length;
+    $("desc-cierre-msg").textContent = "Listo: la ronda " + ronda + " del " + torneo(t) + (salio
+      ? " quedó cerrada. " + (faltan ? "Descansos confirmados por cargar en Swiss-Manager: " + faltan + "." : "No tiene descansos por cargar.")
+      : data.salio ? " sigue cerrada: chess-results ya la muestra." : " se puede pedir otra vez, hasta 1 hora antes.");
+    await cargarSalidas();
+  }
+  $("desc-cierre").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    cerrar($("desc-cierre-torneo").value, Number($("desc-cierre-ronda").value), true);
+  });
+
   $("desc-todos").addEventListener("change", pintar);
-  $("desc-actualizar").addEventListener("click", cargar);
+  $("desc-actualizar").addEventListener("click", () => { cargar(); cargarSalidas(); });
   $("desc-excel").addEventListener("click", () => {
     window.TablaExcel.bajar("Metropolitano 2026 - descansos pedidos.xlsx", [{ nombre: "Descansos", filas: [
       ["Torneo", "Ronda", "Código", "Jugador", "Nombre FIDE", "ID FIDE", "Delegación", "Estado", "Confirmado", "Cómo se pidió", "Motivo", "Cargado en Swiss-Manager"],
@@ -132,6 +170,7 @@
   });
 
   cargar();
+  cargarSalidas();
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

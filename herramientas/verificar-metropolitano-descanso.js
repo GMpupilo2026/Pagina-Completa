@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Verifica el descanso pedido del Metropolitano 2026 (bye de medio punto):
+/* Verifica el descanso pedido del Metropolitano 2026 (cero puntos):
  * metropolitano-descanso.html (js/metropolitano-descanso.js), la sección
  * «Descansos pedidos» de metropolitano-inscritos.html
  * (js/metropolitano-descansos-admin.js), el correo para confirmarlo
@@ -8,7 +8,8 @@
  * Sin navegador:
  *   - los plazos de js/metropolitano-reglas.js (corteDescanso) son los mismos
  *     de la base (interno.metropolitano_descanso_corte), ronda por ronda;
- *   - la base: máximo 2, rondas 1 a 7, la misma ronda confirmada una sola vez
+ *   - la base: rondas 1 a 9 y sin máximo, cerradas 1 hora antes o al salir
+ *     su emparejamiento (al pedir, confirmar y cancelar), la misma ronda confirmada una sola vez
  *     (índice único), el secreto en una tabla que nadie lee, qué funciones
  *     puede llamar quien no tiene cuenta y cuáles solo administración;
  *   - el correo: va al correo dado, lleva el enlace #c=, las rondas con su
@@ -16,12 +17,13 @@
  * Con navegador (y un doble de Supabase; nunca la base real), con el reloj el
  * 26/12/2026 a las 3:00 p. m. de Costa Rica:
  *   - el formulario: las rondas del torneo elegido, las ya cerradas apagadas,
- *     como mucho 2, lo que se manda, y el aviso sin decir si el código existe;
+ *     la que ya salió apagada aunque falte más de una hora, todas las que se
+ *     quieran, lo que se manda, y el aviso sin decir si el código existe;
  *   - el enlace del correo NO confirma al abrirse (los antivirus abren los
  *     enlaces): confirma con el botón; cancelar pregunta antes; un nombre con
  *     HTML se ve como texto;
  *   - la sección del árbitro: solo los confirmados (o todos), marcar cargado
- *     en Swiss-Manager, anotar uno en la mesa y anular con su pregunta.
+ *     en Swiss-Manager, «La ronda ya salió» y reabrirla, anotar uno en la mesa y anular con su pregunta.
  *
  * Ver «El descanso pedido» en docs/decisiones/cuentas-y-formularios.md.
  *
@@ -50,44 +52,45 @@ cierto("hay una migración que define interno.metropolitano_descanso_corte()", !
 {
   const sql = leerMig(migCorte);
   const cuerpo = (sql.split("create or replace function interno.metropolitano_descanso_corte")[1] || "").split("$$;")[0];
-  // La tabla de horarios de la base: (torneo, ronda, inicio, horas).
-  const filas = [...cuerpo.matchAll(/\('(A|B|U14)', (\d+), timestamptz '([^']+)', (\d+)\)/g)].map((m) => ({ t: m[1], r: Number(m[2]), inicio: Date.parse(m[3].replace(" ", "T").replace(/-06$/, "-06:00")), h: Number(m[4]) }));
-  const r1 = {};
-  const m1 = /when 'U14' then timestamptz '([^']+)' else timestamptz '([^']+)'/.exec(cuerpo);
-  if (m1) { r1.U14 = Date.parse(m1[1].replace(" ", "T").replace(/-06$/, "-06:00")); r1.A = r1.B = Date.parse(m1[2].replace(" ", "T").replace(/-06$/, "-06:00")); }
-  const deLaBase = (t, r) => {
-    if (r === 1) return r1[t];
-    const f = filas.find((x) => x.t === t && x.r === r - 1);
-    return f ? f.inicio + f.h * 3600000 : null;
-  };
+  // La tabla de horarios de la base: (torneo, ronda, inicio); el plazo es una hora menos.
+  const filas = [...cuerpo.matchAll(/\('(A|B|U14)', (\d+), timestamptz '([^']+)'\)/g)].map((m) => ({ t: m[1], r: Number(m[2]), inicio: Date.parse(m[3].replace(" ", "T").replace(/-06$/, "-06:00")) }));
+  cierto("la base cierra 1 hora antes del inicio", /select h\.inicio - interval '1 hour'/.test(cuerpo));
   const distintas = [];
-  ["A", "B", "U14"].forEach((t) => { for (let r = 1; r <= 7; r++) { const js = Date.parse(R.corteDescanso(t, r)); if (js !== deLaBase(t, r)) distintas.push([t, r, R.corteDescanso(t, r), deLaBase(t, r) && new Date(deLaBase(t, r)).toISOString()]); } });
-  cierto("los plazos de las 21 rondas (A, B y U14, de la 1 a la 7) son los mismos en js/metropolitano-reglas.js y en la base", filas.length === 18 && !!m1 && !distintas.length, distintas);
-  igual("la ronda 1 del A cierra a las 8:00 p. m. de la víspera (25/12, hora de Costa Rica)", R.corteDescanso("A", 1), "2026-12-26T02:00:00.000Z");
-  igual("la ronda 2 del B cierra cuando termina la 1 (10:00 + 4 h)", R.corteDescanso("B", 2), "2026-12-26T20:00:00.000Z");
-  igual("las rondas 8 y 9 y el Blitz no llevan descanso", [R.corteDescanso("A", 8), R.corteDescanso("U14", 9), R.corteDescanso("BLITZ", 1)], [null, null, null]);
-  igual("como mucho 2, hasta la ronda 7", [R.MAX_DESCANSOS, R.ULTIMA_RONDA_DESCANSO], [2, 7]);
+  ["A", "B", "U14"].forEach((t) => { for (let r = 1; r <= 9; r++) { const f = filas.find((x) => x.t === t && x.r === r); const js = Date.parse(R.corteDescanso(t, r)); if (!f || js !== f.inicio - 3600000) distintas.push([t, r, R.corteDescanso(t, r)]); } });
+  cierto("los plazos de las 27 rondas (A, B y U14, de la 1 a la 9) son los mismos en js/metropolitano-reglas.js y en la base", filas.length === 27 && !distintas.length, distintas);
+  igual("la ronda 1 del A cierra a las 8:00 a. m. del 26 (hora de Costa Rica)", R.corteDescanso("A", 1), "2026-12-26T14:00:00.000Z");
+  igual("la ronda 9 del U14 cierra a las 8:00 a. m. del 30", R.corteDescanso("U14", 9), "2026-12-30T14:00:00.000Z");
+  igual("el Blitz no lleva descanso, ni hay ronda 10", [R.corteDescanso("BLITZ", 1), R.corteDescanso("A", 10)], [null, null]);
 }
 {
   const sql = migraciones.filter((f) => /descanso/.test(f)).map(leerMig).join("\n");
   cierto("la base no deja confirmar la misma ronda dos veces (índice único de los confirmados sin cancelar)",
     /create unique index metropolitano_descansos_una_vez on public\.metropolitano_descansos \(inscripcion, ronda\)\s+where confirmado_en is not null and cancelado_en is null/.test(sql));
-  cierto("la base solo guarda rondas de la 1 a la 7", /ronda\s+int not null check \(ronda between 1 and 7\)/.test(sql));
-  cierto("la base no pasa de 2 al confirmar (y bloquea al jugador para que dos confirmaciones juntas no se cuelen)",
-    /v_ya \+ cardinality\(v_nuevas\) > 2/.test(sql) && /from public\.metropolitano_inscripciones where id = v_s\.inscripcion for update/.test(sql));
+  // El cuerpo VIGENTE de una función: el de la última migración que la define.
+  const vigente = (esquema, n) => { const f = definida(new RegExp("create or replace function " + esquema + "\\." + n + "\\(")); return (leerMig(f).split("create or replace function " + esquema + "." + n + "(")[1] || "").split("$$;")[0]; };
+  cierto("la base guarda rondas de la 1 a la 9", /metropolitano_descansos_ronda_check check \(ronda between 1 and 9\)/.test(sql));
+  const pub = (n) => vigente("public", n);
+  cierto("sin máximo: ni al pedir, ni al confirmar, ni en la mesa", ["pedir", "confirmar", "anotar"].every((n) => { const c = pub("metropolitano_descanso_" + n); return c && !/v_ya|> 2 then|como mucho 2/.test(c); }));
+  cierto("al confirmar se bloquea al jugador, para que dos confirmaciones juntas no choquen", /from public\.metropolitano_inscripciones where id = v_s\.inscripcion for update/.test(pub("metropolitano_descanso_confirmar")));
+  cierto("confirmar y cancelar piden la ronda abierta (plazo y emparejamiento)", ["confirmar", "cancelar"].every((n) => /and interno\.metropolitano_descanso_abierta\(d\.torneo, d\.ronda\)/.test(pub("metropolitano_descanso_" + n))));
+  cierto("pedir rechaza la que ya salió y la que cerró por hora", /if interno\.metropolitano_ronda_salio\(v_torneo, r\) then/.test(pub("metropolitano_descanso_pedir")) && /if interno\.metropolitano_descanso_corte\(v_torneo, r\) <= now\(\) then/.test(pub("metropolitano_descanso_pedir")));
+  cierto("abierta = falta más de una hora Y no ha salido", /metropolitano_descanso_corte\(p_torneo, p_ronda\) > now\(\), false\)\s+and not interno\.metropolitano_ronda_salio\(p_torneo, p_ronda\)/.test(vigente("interno", "metropolitano_descanso_abierta")));
+  const salio = vigente("interno", "metropolitano_ronda_salio");
+  cierto("ya salió: la que marcó administración o la que se leyó de chess-results (la última, solo si trae mesas)", /metropolitano_descanso_cierres/.test(salio) && /centroamericano_lecturas/.test(salio) && /l\.ronda > p_ronda/.test(salio) && /jsonb_array_length\(l\.mesas\) > 0/.test(salio));
+  cierto("los cierres tampoco se leen desde afuera", /revoke all on public\.metropolitano_descanso_cierres from anon, authenticated/.test(sql));
   cierto("las dos tablas no se leen desde afuera (sin permisos para anon ni authenticated)",
     /revoke all on public\.metropolitano_descanso_solicitudes from anon, authenticated/.test(sql) && /revoke all on public\.metropolitano_descansos from anon, authenticated/.test(sql));
   const sinCuenta = [...sql.matchAll(/grant execute on function public\.(metropolitano_descans\w+)\([^)]*\) to anon, authenticated/g)].map((m) => m[1]).sort();
-  igual("sin cuenta solo se pide, se ve, se confirma y se cancela", sinCuenta, ["metropolitano_descanso_cancelar", "metropolitano_descanso_confirmar", "metropolitano_descanso_pedir", "metropolitano_descanso_ver"]);
+  igual("sin cuenta solo se pide, se ve, se confirma, se cancela y se lee qué rondas salieron", sinCuenta, ["metropolitano_descanso_cancelar", "metropolitano_descanso_confirmar", "metropolitano_descanso_pedir", "metropolitano_descanso_salidas", "metropolitano_descanso_ver"]);
   cierto("lo que se manda por correo solo lo toma la clave de servicio", /grant execute on function public\.metropolitano_descansos_tomar\(\) to service_role/.test(sql)
     && /revoke execute on function public\.metropolitano_descansos_tomar\(\) from public, anon, authenticated/.test(sql));
-  ["metropolitano_descansos_lista", "metropolitano_descanso_cargar", "metropolitano_descanso_anular", "metropolitano_descanso_anotar"].forEach((f) => {
-    const c = (sql.split("create or replace function public." + f)[1] || "").split("$$;")[0];
+  ["metropolitano_descansos_lista", "metropolitano_descanso_cargar", "metropolitano_descanso_anular", "metropolitano_descanso_anotar", "metropolitano_descanso_cerrar_ronda"].forEach((f) => {
+    const c = pub(f);
     cierto(f + "() es solo de administración, con el coalesce del permiso", /if not coalesce\(\(select public\.soy_admin\(\)\), false\) then/.test(c));
   });
-  const lista = (sql.split("create or replace function public.metropolitano_descansos_lista")[1] || "").split("$$;")[0];
+  const lista = pub("metropolitano_descansos_lista");
   cierto("la lista del árbitro no trae el secreto del correo", !!lista && !/'token'/.test(lista));
-  const pedir = (sql.split("create or replace function public.metropolitano_descanso_pedir")[1] || "").split("$$;")[0];
+  const pedir = pub("metropolitano_descanso_pedir");
   cierto("pedir contesta lo mismo si el código no coincide (no dice quién está inscrito)", /if not found then\s+return jsonb_build_object\('ok', true\);/.test(pedir));
   cierto("pedir pasa por el freno de los envíos públicos, por código", /interno\.frenar_envio_publico\('descanso', 'metropolitano-descanso', 'met-' \|\| v_num\)/.test(pedir));
   cierto("el correo va al del jugador si es mayor de edad; si no, al de quien lo inscribió", /v_p\.nacimiento <= date '2008-12-26' and coalesce\(v_p\.correo/.test(pedir) && /interno\.metropolitano_principal\(v_p\.id\)/.test(pedir));
@@ -115,7 +118,8 @@ console.log("2. El correo para confirmar");
     cierto("a un menor le escribe a quien hizo su inscripción", /eres quien hizo su inscripción/.test(c.texto));
     cierto("dice qué hacer si no lo pidió, y que sin confirmar no pasa nada", /Si no lo pediste tú, no hagas nada/.test(c.texto));
     cierto("lo que escribió la gente va escapado en el HTML", !/<b>urgente<\/b>/.test(c.html) && !/<i>Solís<\/i>/.test(c.html) && /&lt;b&gt;urgente/.test(c.html));
-    cierto("vale medio punto, como mucho 2", /medio punto/.test(c.texto) && /como mucho 2/.test(c.texto));
+    cierto("dice que suma 0 puntos y que cierra 1 hora antes o al salir el emparejamiento", /suma 0 puntos/.test(c.texto) && /hasta 1 hora antes/.test(c.texto) && /emparejamiento de la ronda sale antes/.test(c.texto) && !/medio punto|como mucho/.test(c.texto + c.html));
+    cierto("con tres rondas las nombra bien", /las rondas 3, 5 y 9 del/.test(C.correoDescanso(Object.assign({}, d, { rondas: d.rondas.concat([{ ronda: 9, corte: "2026-12-30T14:00:00+00:00" }]) })).texto));
   }
   igual("sin un correo válido o sin el secreto, no se arma", [C.correoDescanso(Object.assign({}, d, { para: "nada" })), C.correoDescanso(Object.assign({}, d, { token: "x" }))], [null, null]);
   const idx = leer("metropolitano-correo", "index.ts");
@@ -137,29 +141,31 @@ async function formulario(ctx) {
   let respuesta = { ok: true };
   await p.route("**/rest/v1/**", (r) => json(r, []));
   await p.route("**/rest/v1/rpc/metropolitano_descanso_pedir", (r) => { pedidos.push(JSON.parse(r.request().postData())); json(r, respuesta); });
+  await p.route("**/rest/v1/rpc/metropolitano_descanso_salidas", (r) => json(r, [{ torneo: "A", ronda: 4, a_mano: true }]));
   await p.goto(BASE + "/metropolitano-descanso.html");
   cierto("sin enlace, se ve el formulario y no la confirmación", await p.isVisible("#pedir") && !(await p.isVisible("#confirmar")));
   cierto("sin torneo, no hay rondas", (await p.$$('input[name="ronda"]')).length === 0 && await p.isVisible("#rondas-vacio"));
   await p.check('input[name="torneo"][value="A"]');
   const rondas = () => p.$$eval('input[name="ronda"]', (l) => l.map((x) => ({ n: Number(x.value), off: x.disabled })));
   let rs = await rondas();
-  igual("el A muestra de la ronda 1 a la 7", rs.map((x) => x.n), [1, 2, 3, 4, 5, 6, 7]);
-  igual("a las 3:00 p. m. del 26, la 1 y la 2 ya cerraron (y se dice)", rs.filter((x) => x.off).map((x) => x.n), [1, 2]);
+  igual("el A muestra las 9 rondas", rs.map((x) => x.n), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  await p.waitForFunction(() => /ya salió/.test(document.getElementById("rondas").textContent), null, { timeout: 5000 }).catch(() => {});
+  rs = await rondas();
+  igual("a las 3:00 p. m. del 26, la 1 y la 2 (falta 1 hora justa) cerraron por hora, y la 4 porque ya salió", rs.filter((x) => x.off).map((x) => x.n), [1, 2, 4]);
+  cierto("la que ya salió dice por qué", /Ronda 4[^R]*el emparejamiento ya salió/.test(await p.textContent("#rondas")));
   cierto("la cerrada lo dice escrito", /Ya cerró el plazo/.test(await p.textContent("#rondas")));
   cierto("la hora ya trae su punto: ninguna frase termina en «p. m..»", !/\.\./.test(await p.textContent("#rondas")));
   await p.check('input[name="ronda"][value="3"]'); await p.check('input[name="ronda"][value="5"]');
   rs = await rondas();
-  igual("con dos marcadas, las demás se apagan (como mucho 2)", rs.filter((x) => !x.off).map((x) => x.n), [3, 5]);
-  await p.uncheck('input[name="ronda"][value="5"]');
-  igual("al quitar una, vuelven", (await rondas()).filter((x) => !x.off).map((x) => x.n), [3, 4, 5, 6, 7]);
-  await p.check('input[name="ronda"][value="5"]');
+  await p.check('input[name="ronda"][value="9"]');
+  igual("con tres marcadas, las demás siguen abiertas (sin máximo)", (await rondas()).filter((x) => !x.off).map((x) => x.n), [3, 5, 6, 7, 8, 9]);
   await p.fill("#codigo", "met 0042"); await p.fill("#nacimiento", "2013-05-04"); await p.fill("#motivo", "Viaje");
   await p.click("#pedir-boton");
   cierto("sin la casilla de los datos personales no se manda", pedidos.length === 0 && /casilla/.test(await p.textContent("#pedir-msg")));
   await p.check("#acepta");
   await p.click("#pedir-boton");
   await p.waitForSelector(".aviso-dialogo, dialog[open]", { timeout: 5000 }).catch(() => {});
-  igual("se manda lo escrito", pedidos[0], { p_codigo: "met 0042", p_nacimiento: "2013-05-04", p_torneo: "A", p_rondas: [3, 5], p_motivo: "Viaje", p_acepta: true });
+  igual("se manda lo escrito", pedidos[0], { p_codigo: "met 0042", p_nacimiento: "2013-05-04", p_torneo: "A", p_rondas: [3, 5, 9], p_motivo: "Viaje", p_acepta: true });
   const aviso = await p.evaluate(() => { const d = document.querySelector("dialog[open]"); return d ? d.textContent : ""; });
   cierto("el aviso no dice si el código existe, y dice que cuenta solo al confirmar", /Si los datos coinciden/.test(aviso) && /cuenta solo cuando se confirma/.test(aviso), aviso);
   await p.keyboard.press("Escape");
@@ -180,7 +186,7 @@ async function confirmacion(ctx) {
   await p.clock.install({ time: new Date(AHORA) });
   const llamadas = [];
   const m = { confirmado: false, cancelada: null };
-  const ver = () => ({ ok: true, codigo: "MET-0042", nombre: "Ana <img src=x onerror=alert(1)> Mora", torneo: "U14", motivo: "Viaje", pedido_en: "2026-12-26T20:00:00Z", vencida: false, maximo: 2,
+  const ver = () => ({ ok: true, codigo: "MET-0042", nombre: "Ana <img src=x onerror=alert(1)> Mora", torneo: "U14", motivo: "Viaje", pedido_en: "2026-12-26T20:00:00Z", vencida: false,
     confirmados: (m.confirmado ? [3, 5] : []).filter((n) => n !== m.cancelada).concat([1]).sort(),
     rondas: [3, 5].map((n) => ({ ronda: n, corte: "2026-12-27T" + (n === 3 ? "21" : "23") + ":00:00Z", abierta: true, confirmado_en: m.confirmado ? "2026-12-26T21:00:00Z" : null,
       cancelado_en: m.cancelada === n ? "2026-12-26T21:05:00Z" : null, cancelado_por: m.cancelada === n ? "persona" : null, ya_confirmada: false })) });
@@ -189,6 +195,7 @@ async function confirmacion(ctx) {
     const nombre = r.request().url().split("/rpc/")[1].split("?")[0];
     const q = JSON.parse(r.request().postData() || "{}");
     llamadas.push([nombre, q]);
+    if (nombre === "metropolitano_descanso_salidas") { llamadas.pop(); return json(r, []); }
     if (nombre === "metropolitano_descanso_ver") return json(r, q.p_token === TOK ? ver() : { ok: false, error: "Este enlace no sirve." });
     if (nombre === "metropolitano_descanso_confirmar") { m.confirmado = true; return json(r, { ok: true, rondas: [3, 5] }); }
     if (nombre === "metropolitano_descanso_cancelar") { m.cancelada = q.p_ronda; return json(r, { ok: true, canceladas: 1 }); }
@@ -206,7 +213,7 @@ async function confirmacion(ctx) {
   await p.waitForFunction(() => /Listo: descanso confirmado/.test(document.getElementById("confirmar-msg").textContent), null, { timeout: 5000 }).catch(() => {});
   cierto("confirma con el botón, y lo dice", llamadas.some((x) => x[0] === "metropolitano_descanso_confirmar") && /Listo: descanso confirmado en las rondas 3 y 5/.test(await p.textContent("#confirmar-msg")));
   await p.waitForFunction(() => document.getElementById("confirmar-boton").classList.contains("hidden"), null, { timeout: 5000 }).catch(() => {});
-  cierto("confirmado, el botón se va y cada ronda dice su estado", !(await p.isVisible("#confirmar-boton")) && /Ronda 3: confirmada/.test(await p.textContent("#confirmar-rondas")));
+  cierto("confirmado, el botón se va y cada ronda dice su estado", !(await p.isVisible("#confirmar-boton")) && /Ronda 3: confirmada: no se te empareja y suma 0 puntos/.test(await p.textContent("#confirmar-rondas")));
   const cancelar = p.locator("#confirmar-rondas button", { hasText: "ronda 5" });
   await cancelar.click();
   const dialogo = p.locator("dialog[open]");
@@ -241,9 +248,11 @@ async function arbitro(ctx) {
   await p.clock.install({ time: new Date(AHORA) });
   await p.route(BASE + "/__prueba-descansos.html", (r) => r.fulfill({ contentType: "text/html", body:
     `<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="css/tailwind.css"></head><body><main>${seccion}</main>
-     <script>window.llamadas=[];window.m={lista:[]};const R=(d)=>Promise.resolve({data:d,error:null});
+     <script>window.llamadas=[];window.m={lista:[],salidas:[{torneo:"U14",ronda:1,a_mano:false}]};const R=(d)=>Promise.resolve({data:d,error:null});
      window.sb={rpc(n,q){window.llamadas.push([n,q||{}]);
        if(n==="metropolitano_descansos_lista")return R(window.m.lista);
+       if(n==="metropolitano_descanso_salidas")return R(window.m.salidas);
+       if(n==="metropolitano_descanso_cerrar_ronda"){window.m.salidas=window.m.salidas.filter(x=>!(x.torneo===q.p_torneo&&x.ronda===q.p_ronda));if(q.p_salio)window.m.salidas.push({torneo:q.p_torneo,ronda:q.p_ronda,a_mano:true});return R({ok:true,salio:q.p_salio});}
        if(n==="metropolitano_descanso_cargar"){const d=window.m.lista.find(x=>x.id===q.p_id);d.cargado_en=q.p_cargado?"2026-12-26T21:00:00Z":null;d.cargado_por=q.p_cargado?"Oscar":null;return R({ok:true});}
        if(n==="metropolitano_descanso_anular"){const d=window.m.lista.find(x=>x.id===q.p_id);d.cancelado_en="2026-12-26T21:00:00Z";d.cancelado_por="organizacion";d.cancelado_quien="Oscar";return R({ok:true});}
        if(n==="metropolitano_descanso_anotar"){window.m.lista.push({id:"d9",ronda:q.p_ronda,torneo:"B",codigo:"MET-0077",nombre:"Leo Mata",origen:"mesa",anotado_por:"Oscar",confirmado_en:"2026-12-26T21:00:00Z"});return R({ok:true,torneo:"B",nombre:"Leo Mata"});}
@@ -262,6 +271,14 @@ async function arbitro(ctx) {
   cierto("solo se ven los confirmados", f.length === 1 && /MET-0042/.test(f[0]) && /Confirmado/.test(f[0]), f);
   cierto("un nombre con HTML se ve como texto", /Ana <b>Mora<\/b>/.test(f[0]) && !(await p.$("#desc-filas b")));
   cierto("la cuenta dice cuántos faltan por cargar", /1 confirmados · 1 por cargar en Swiss-Manager/.test(await p.textContent("#desc-cuenta")));
+  cierto("la leída de chess-results sale cerrada, sin «Reabrir»", /U14 · ronda 1: ya salió \(leída de chess-results\)/.test(await p.textContent("#desc-salidas")) && await p.locator("#desc-salidas button").count() === 0);
+  await p.selectOption("#desc-cierre-torneo", "A"); await p.selectOption("#desc-cierre-ronda", "3"); await p.click("#desc-cerrar");
+  await p.waitForFunction(() => /A · ronda 3/.test(document.getElementById("desc-salidas").textContent), null, { timeout: 5000 }).catch(() => {});
+  igual("«La ronda ya salió» manda el torneo y la ronda", await p.evaluate(() => (window.llamadas.find((x) => x[0] === "metropolitano_descanso_cerrar_ronda") || [])[1]), { p_torneo: "A", p_ronda: 3, p_salio: true });
+  cierto("y avisa cuántos descansos faltan por cargar en esa ronda", /quedó cerrada\. Descansos confirmados por cargar en Swiss-Manager: 1\./.test(await p.textContent("#desc-cierre-msg")), await p.textContent("#desc-cierre-msg"));
+  await p.locator("#desc-salidas button", { hasText: "Reabrir" }).click();
+  await p.waitForFunction(() => !/A · ronda 3/.test(document.getElementById("desc-salidas").textContent), null, { timeout: 5000 }).catch(() => {});
+  cierto("«Reabrir» la vuelve a abrir", /se puede pedir otra vez/.test(await p.textContent("#desc-cierre-msg")) && !/A · ronda 3/.test(await p.textContent("#desc-salidas")));
   await p.check("#desc-todos");
   f = await filas();
   cierto("con «ver también», salen el sin confirmar y el cancelado, con su estado escrito", f.length === 3 && f.some((x) => /MET-0043.*Sin confirmar/.test(x)) && f.some((x) => /MET-0044.*Cancelado por la persona/.test(x)), f);

@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261222194735
+# al-dia-con: 20261222202202
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -219,6 +219,7 @@ tabla  metropolitano_albergue_especial  rls=true
 tabla  metropolitano_albergue_sexo  rls=true
 tabla  metropolitano_camaras_senal  rls=true
 tabla  metropolitano_codigos  rls=true
+tabla  metropolitano_descanso_cierres  rls=true
 tabla  metropolitano_descanso_solicitudes  rls=true
 tabla  metropolitano_descansos  rls=true
 tabla  metropolitano_dispositivos  rls=true
@@ -2281,6 +2282,10 @@ columna  metropolitano_codigos.porcentajes  jsonb
 columna  metropolitano_codigos.torneos  text[]
 columna  metropolitano_codigos.usado_en  timestamp with time zone
 columna  metropolitano_codigos.usado_por  uuid
+columna  metropolitano_descanso_cierres.cerrada_en  timestamp with time zone
+columna  metropolitano_descanso_cierres.cerrada_por  uuid
+columna  metropolitano_descanso_cierres.ronda  integer
+columna  metropolitano_descanso_cierres.torneo  text
 columna  metropolitano_descanso_solicitudes.anotado_por  uuid
 columna  metropolitano_descanso_solicitudes.correo_en  timestamp with time zone
 columna  metropolitano_descanso_solicitudes.correo_error  text
@@ -4254,6 +4259,7 @@ funcion  interno.metropolitano_comprobantes_extra(p jsonb)  definer  anon=false 
 funcion  interno.metropolitano_coordina()  definer  anon=false  auth=true
 funcion  interno.metropolitano_correo_avisa()  definer  anon=false  auth=false
 funcion  interno.metropolitano_correo_tocar()  definer  anon=false  auth=false
+funcion  interno.metropolitano_descanso_abierta(p_torneo text, p_ronda integer)  definer  anon=false  auth=false
 funcion  interno.metropolitano_descanso_corte(p_torneo text, p_ronda integer)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_descanso_tocar()  definer  anon=false  auth=false
 funcion  interno.metropolitano_dia(d date)  invoker  anon=false  auth=false
@@ -4283,6 +4289,7 @@ funcion  interno.metropolitano_persona(x jsonb, hoy date, v_metodo text, p_corre
 funcion  interno.metropolitano_porcentajes_ok(p jsonb, a text[], pct integer)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_principal(p_id uuid)  definer  anon=false  auth=false
 funcion  interno.metropolitano_puede(p_funcion text)  definer  anon=false  auth=true
+funcion  interno.metropolitano_ronda_salio(p_torneo text, p_ronda integer)  definer  anon=false  auth=false
 funcion  interno.metropolitano_soy_tesoreria()  definer  anon=false  auth=true
 funcion  interno.metropolitano_tal_vez(p jsonb)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_tc()  definer  anon=false  auth=false
@@ -4455,8 +4462,10 @@ funcion  metropolitano_descanso_anotar(p_codigo text, p_ronda integer, p_motivo 
 funcion  metropolitano_descanso_anular(p_id uuid)  definer  anon=false  auth=true
 funcion  metropolitano_descanso_cancelar(p_token text, p_ronda integer)  definer  anon=true  auth=true
 funcion  metropolitano_descanso_cargar(p_id uuid, p_cargado boolean)  definer  anon=false  auth=true
+funcion  metropolitano_descanso_cerrar_ronda(p_torneo text, p_ronda integer, p_salio boolean)  definer  anon=false  auth=true
 funcion  metropolitano_descanso_confirmar(p_token text)  definer  anon=true  auth=true
 funcion  metropolitano_descanso_pedir(p_codigo text, p_nacimiento date, p_torneo text, p_rondas integer[], p_motivo text, p_acepta boolean)  definer  anon=true  auth=true
+funcion  metropolitano_descanso_salidas()  definer  anon=true  auth=true
 funcion  metropolitano_descanso_ver(p_token text)  definer  anon=true  auth=true
 funcion  metropolitano_descansos_lista()  definer  anon=false  auth=true
 funcion  metropolitano_descansos_tomar()  definer  anon=false  auth=false
@@ -6242,6 +6251,7 @@ indice  metropolitano_albergue_sexo  metropolitano_albergue_sexo_pkey
 indice  metropolitano_camaras_senal  metropolitano_camaras_senal_pkey
 indice  metropolitano_codigos  metropolitano_codigos_pkey
 indice  metropolitano_codigos  metropolitano_codigos_usado_por_key
+indice  metropolitano_descanso_cierres  metropolitano_descanso_cierres_pkey
 indice  metropolitano_descanso_solicitudes  metropolitano_descanso_solicitudes_inscripcion
 indice  metropolitano_descanso_solicitudes  metropolitano_descanso_solicitudes_pkey
 indice  metropolitano_descanso_solicitudes  metropolitano_descanso_solicitudes_token_key

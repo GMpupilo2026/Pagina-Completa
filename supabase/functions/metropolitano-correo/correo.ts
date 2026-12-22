@@ -556,12 +556,12 @@ export function correoDescanso(d: Descanso): Correo | null {
   const nombre = (String(d.nombre || "") + " " + String(d.apellidos || "")).trim();
   const torneo = TORNEOS[d.torneo] || d.torneo;
   const rondas = d.rondas.map((r) => r.ronda);
-  const cuales = rondas.length === 1 ? "la ronda " + rondas[0] : "las rondas " + rondas.join(" y ");
+  const cuales = rondas.length === 1 ? "la ronda " + rondas[0] : "las rondas " + rondas.slice(0, -1).join(", ") + " y " + rondas[rondas.length - 1];
   const enlace = enlaceDescanso(d.token);
   const intro = "Alguien pidió un descanso para " + nombre + " (" + d.codigo + "): que no se le empareje en " + cuales + " del " + torneo + ". "
     + (d.menor ? "Te escribimos a ti porque eres quien hizo su inscripción." : "Te escribimos al correo que diste al inscribirte.");
   const pasos = "Si lo pediste tú" + (d.menor ? " (o quien juega, con tu permiso)" : "") + ", abre el enlace y aprieta «Confirmar el descanso». Sin esa confirmación, el descanso no cuenta y se le empareja como siempre.";
-  const reglas = "Cada descanso pedido vale medio punto. Se piden como mucho 2 en el torneo, de la ronda 1 a la 7. Con el mismo enlace lo puedes cancelar hasta el cierre de cada ronda:";
+  const reglas = "El descanso suma 0 puntos: solo evita el emparejamiento. Se confirma (y con el mismo enlace se cancela) hasta 1 hora antes de la ronda. Si el emparejamiento de la ronda sale antes, ya no se puede:";
   const cortes = d.rondas.map((r) => "Ronda " + r.ronda + ": hasta el " + corteTexto(r.corte));
   const vence = "Si no lo confirmas en 24 horas, la solicitud vence.";
   const noFui = "Si no lo pediste tú, no hagas nada: sin tu confirmación no pasa nada. Si te preocupa, responde este correo.";
