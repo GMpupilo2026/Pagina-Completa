@@ -322,6 +322,16 @@
     const y = abajo ? c.y + c.h - h : c.y + (c.h - h) / 2;
     ctx.drawImage(img, x, y, w, h);
   }
+  /* Los tres logos del frente (con `marcaFrente`, el Metropolitano): uno en
+     cada borde y el del torneo donde queda el MISMO blanco a sus dos lados.
+     No es el centro del gafete: los de los lados no miden igual de ancho. */
+  function tresLogos(ctx, logos, M) {
+    const c = M.logoIzq, x1 = M.logoDer.x + M.logoDer.w;
+    const t = logos.map((im) => { const k = Math.min(c.w / im.width, c.h / im.height); return { im, w: im.width * k, h: im.height * k }; });
+    const hueco = (x1 - c.x - t[0].w - t[1].w - t[2].w) / 2;
+    let x = c.x;
+    for (const l of t) { ctx.drawImage(l.im, x, c.y + (c.h - l.h) / 2, l.w, l.h); x += l.w + hueco; }
+  }
   // Cubre la página entera, recortando lo que sobre.
   function cubrir(ctx, img, W, H) {
     const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
@@ -467,6 +477,9 @@
     // distintos (en la PZ, el de la ADAPZ ocupaba el 73 % del alto de su
     // archivo y el del CCDR el 65 %).
     if (diseno.logosSinMargen) for (const id of ["logoIzq", "logoDer"]) if (imagenes[id]) imagenes[id] = sinMargen(imagenes[id]);
+    // Los tres del frente van sin su margen, para que el blanco entre uno y
+    // otro sea el que se ve; los del dorso quedan como vienen.
+    const tres = [imagenes.marcaFrente, imagenes.logoIzq, imagenes.logoDer];
     const iconos = [];
     for (const ic of diseno.iconos) {
       const propia = ic.imagen && imagenes[ic.imagen];
@@ -477,6 +490,7 @@
       titulo: await fuente("titulo"),
       texto: await fuente("texto"),
       imagenes,
+      tresLogos: tres.every(Boolean) ? tres.map(sinMargen) : null,
       iconos,
       // Una dirección con columnas ({QR}) es de cada persona: va en `g.qr`.
       qr: diseno.dorso.qr && !esPlantilla(diseno.dorso.qr) ? matrizQr(diseno.dorso.qr) : null,
@@ -548,8 +562,11 @@
         ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, M.W, M.H);
         if (img.fondoFrente) cubrir(ctx, img.fondoFrente, M.W, M.H);
         if (M.franjaArriba) { ctx.fillStyle = color; ctx.fillRect(0, 0, M.W, M.franjaArriba); }
-        if (img.logoIzq) contener(ctx, img.logoIzq, M.logoIzq, "izq");
-        if (img.logoDer) contener(ctx, img.logoDer, M.logoDer, "der");
+        if (recursos.tresLogos) tresLogos(ctx, recursos.tresLogos, M);
+        else {
+          if (img.logoIzq) contener(ctx, img.logoIzq, M.logoIzq, "izq");
+          if (img.logoDer) contener(ctx, img.logoDer, M.logoDer, "der");
+        }
         // La foto de la persona (la inscripción del Metropolitano la trae en
         // `g.foto`), en un marco tamaño pasaporte que ocupa el lugar de la
         // ilustración. Sin foto, todo queda como siempre.

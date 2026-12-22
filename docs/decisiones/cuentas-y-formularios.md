@@ -4435,6 +4435,18 @@ Pedido del dueño el 6/12/2026, después de la primera prueba de impresión: «q
   - Con los 12 renglones del A, del B o del U14, el alto de cada renglón lo limita lo que queda antes del QR.
   - Con los 3 renglones del Blitz, cada renglón llega al tope.
 
+#### La marca de Ajedrez Integral, en el frente
+
+Pedido del dueño el 22/12/2026: la gente comparte el gafete en sus redes, pero solo el frente, y ahí no salía Ajedrez Integral (estaba solo en el dorso, dentro del QR). Ahora el frente lleva tres logos: **Ajedrez Integral a la izquierda, el Metropolitano al centro y la FCA a la derecha**.
+
+- Es la imagen `marcaFrente` del diseño (`js/metropolitano-gafete.js`), que `js/gafetes-dibujo.js` dibuja con los otros dos en `tresLogos()`. Un diseño sin `marcaFrente` (los de `gafetes.html`) sale igual que antes, y el dorso no cambia.
+- **El blanco a los dos lados del logo del Metropolitano es el mismo** (pedido del dueño): se mide de tinta a tinta, sin el margen que trae cada archivo. Por eso ese logo no está en el centro exacto del gafete: el de Ajedrez Integral es más ancho que el de la FCA.
+- Es la marca de agua de siempre, pintada del color del título: el gris del archivo se vería apagado en papel.
+- Se descartaron la marca grande de fondo (ensuciaba la foto y no se nota en papel) y la de la esquina de la foto (tapaba parte de la cara en un gafete que identifica).
+- Los gafetes que ya se habían descargado, mandado o impreso no cambian.
+
+Lo revisa `verificar-metropolitano.js`, midiendo la tinta de arriba y los dos huecos entre logos.
+
 #### Todos los gafetes llevan QR propio; el del acompañante abre la ronda de su jugador
 
 Pedido del dueño el 5/12/2026. Antes, solo el jugador (y quien tenía parqueo) llevaba un QR con su nombre. Los demás llevaban el QR general del torneo, y la guarda de dispositivos no podía reconocerlos al escanear. Ahora el QR funciona así (`qrDe()` en `js/metropolitano-gafete.js`):
