@@ -7,6 +7,13 @@
 //
 // Acciones (POST, JSON):
 //   "crear"    { nombre, funcion, numero? }  → { ok, fila }        (administración)
+//   "crear"    { nombre, funcion, con_usuario: true }
+//              → { ok, fila, usuario, clave }  (administración): una PERSONA que
+//              entra desde su propio celular con usuario y contraseña, en vez
+//              del código QR. La contraseña se devuelve UNA sola vez.
+//   "clave"    { id }  → { ok, usuario, clave }  (administración): contraseña
+//              nueva para uno de esos usuarios; la sesión que tenía abierta se
+//              cierra.
 //   "borrar"   { id }                        → { ok }              (administración)
 //   "vincular" { codigo }                    → { ok, token_hash, numero, funcion }
 //              (sin sesión: la llama el celular con el código del QR)
@@ -32,11 +39,12 @@
 // verify_jwt en false (por «vincular»); «crear» y «borrar» exigen sesión.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { DOMINIO_ALUMNO } from "./usuario-alumno.ts";
+import { contrasenaProvisional, DOMINIO_ALUMNO, usuarioLibre } from "./usuario-alumno.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const SITE_URL = "https://ajedrez-integral.com";
+const COLUMNAS = "id, numero, nombre, usuario, funcion, persona_id, activo, bloqueado, vinculo_vence, vinculado_en, ultimo_uso, aparato, creado_por, creado_en";
 const FUNCIONES = ["guarda", "acreditacion", "porton", "camara"];
 
 const corsHeaders = {
@@ -102,7 +110,9 @@ Deno.serve(async (req) => {
   if (accion === "crear") {
     const nombre = String(body.nombre ?? "").trim().replace(/\s+/g, " ");
     const funcion = String(body.funcion ?? "");
-    if (nombre.length < 2 || nombre.length > 60) return json({ error: "Escribe el nombre del celular (de 2 a 60 letras)." }, 400);
+    const conUsuario = body.con_usuario === true;
+    if (conUsuario && nombre.split(" ").length < 2) return json({ error: "Escribe el nombre y el apellido de la persona." }, 400);
+    if (nombre.length < 2 || nombre.length > 60) return json({ error: conUsuario ? "Escribe el nombre de la persona (de 2 a 60 letras)." : "Escribe el nombre del celular (de 2 a 60 letras)." }, 400);
     if (!FUNCIONES.includes(funcion)) return json({ error: "Elige qué hace el celular." }, 400);
 
     const { data: hay, error: errHay } = await adminClient.from("metropolitano_dispositivos").select("numero");
@@ -119,11 +129,23 @@ Deno.serve(async (req) => {
     }
 
     const nn = String(numero).padStart(2, "0");
-    const correo = `met-celular-${nn}-${aleatorio(3)}@${DOMINIO_ALUMNO}`;
-    const nombreCuenta = `Celular ${nn} · ${nombre}`;
-    // Nadie conoce la contraseña: el celular entra con el código del QR.
+    let correo = `met-celular-${nn}-${aleatorio(3)}@${DOMINIO_ALUMNO}`;
+    // De un celular nadie conoce la contraseña: entra con el código del QR. La
+    // de una persona se le dicta a administración, una sola vez.
+    let clave = aleatorio(24);
+    if (conUsuario) {
+      const libre = await usuarioLibre(nombre, async (c: string) => {
+        const { data, error } = await adminClient.from("profiles").select("id").ilike("email", c).limit(1);
+        return !!error || (data ?? []).length > 0;
+      });
+      if (!libre) return json({ error: "No se pudo armar un usuario con ese nombre: escríbelo con letras." }, 400);
+      correo = libre;
+      clave = contrasenaProvisional();
+    }
+    const usuario = conUsuario ? correo.split("@")[0] : null;
+    const nombreCuenta = conUsuario ? nombre : `Celular ${nn} · ${nombre}`;
     const { data: creada, error: errCrear } = await adminClient.auth.admin.createUser({
-      email: correo, password: aleatorio(24), email_confirm: true,
+      email: correo, password: clave, email_confirm: true,
       user_metadata: { full_name: nombreCuenta, celular_metropolitano: true },
     });
     if (errCrear || !creada?.user) return json({ error: "No se pudo crear la cuenta del celular: " + (errCrear?.message ?? "") }, 500);
@@ -135,11 +157,26 @@ Deno.serve(async (req) => {
     const { error: errPerfil } = await adminClient.from("profiles").update({ role: "arbitro", full_name: nombreCuenta }).eq("id", id);
     if (errPerfil) return await deshacer("No se pudo preparar la cuenta: " + errPerfil.message);
     const { data: fila, error: errFila } = await adminClient.from("metropolitano_dispositivos")
-      .insert({ numero, nombre, funcion, persona_id: id, creado_por: yo })
-      .select("id, numero, nombre, funcion, persona_id, activo, bloqueado, vinculo_vence, vinculado_en, ultimo_uso, aparato, creado_por, creado_en")
+      .insert({ numero, nombre, usuario, funcion, persona_id: id, creado_por: yo })
+      .select(COLUMNAS)
       .single();
     if (errFila || !fila) return await deshacer("No se pudo anotar el celular: " + (errFila?.message ?? ""));
-    return json({ ok: true, fila });
+    return json(conUsuario ? { ok: true, fila, usuario, clave } : { ok: true, fila });
+  }
+
+  if (accion === "clave") {
+    const id = String(body.id ?? "");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Ese usuario no se entiende." }, 400);
+    const { data: fila, error: errFila } = await adminClient.from("metropolitano_dispositivos").select("persona_id, usuario").eq("id", id).maybeSingle();
+    if (errFila) return json({ error: errFila.message }, 500);
+    if (!fila || !fila.usuario) return json({ error: "Ese usuario ya no existe, o es un celular que se vincula con el código QR." }, 404);
+    const clave = contrasenaProvisional();
+    const { error: errClave } = await adminClient.auth.admin.updateUserById(fila.persona_id, { password: clave });
+    if (errClave) return json({ error: "No se pudo cambiar la contraseña: " + errClave.message }, 500);
+    // La sesión que tenía abierta se cierra: quien tenía la contraseña vieja queda afuera.
+    const { error: errSesiones } = await comoQuienLlama.rpc("metropolitano_dispositivo_desvincular", { p_id: id });
+    if (errSesiones) return json({ error: "La contraseña cambió, pero no se cerraron sus sesiones: " + errSesiones.message }, 500);
+    return json({ ok: true, usuario: fila.usuario, clave });
   }
 
   if (accion === "borrar") {

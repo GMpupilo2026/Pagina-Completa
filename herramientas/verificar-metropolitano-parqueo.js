@@ -58,6 +58,42 @@ const FILAS = [
     igual("sin errores sin permiso", nErr, []);
     await n.close();
 
+    /* ----- Los carros por cobrar (js/metropolitano-por-cobrar.js) ----- */
+    console.log("   Por cobrar");
+    const c = await ctx.newPage();
+    const cErr = []; c.on("pageerror", (e) => cErr.push(e.message));
+    let puede = true;
+    const deben = [
+      { id: "m1", dia: HOY, placa: "ZZZ999", nombre: "Ana <b>Mora</b>", telefono: "88887777", monto_crc: 1500, entro: HOY + "T15:05:00Z", cobrado_en: null, codigo: null, por: "Carlos Mora" },
+      { id: "m2", dia: "2026-12-26", placa: "YYY111", nombre: "Leo Mata", telefono: "+50588881111", monto_crc: 1500, entro: "2026-12-26T15:05:00Z", cobrado_en: null, codigo: "MET-0044", por: null },
+    ];
+    const cobros = [];
+    await c.route("**/rest/v1/**", (r) => json(r, []));
+    await c.route("**/rest/v1/rpc/metropolitano_parqueo_por_cobrar", (r) => json(r, { puede_cobrar: puede, filas: deben }));
+    await c.route("**/rest/v1/rpc/metropolitano_parqueo_manual_cobrado", (r) => { const q = JSON.parse(r.request().postData()); cobros.push(q); deben.find((x) => x.id === q.p_id).cobrado_en = q.p_cobrado ? HOY + "T16:00:00Z" : null; return json(r, { ok: true }); });
+    await c.goto(BASE + "/metropolitano-parqueo.html");
+    await c.locator("#por-cobrar li").first().waitFor({ timeout: 10000 });
+    const tc = await c.textContent("#por-cobrar");
+    cierto("dice quién debe, cuánto, a qué hora entró y quién lo anotó", /Por cobrar: 2 \(₡3 000\)/.test(tc) && /88887777/.test(tc) && /9:05/.test(tc) && /lo anotó Carlos Mora/.test(tc) && /MET-0044/.test(tc), tc);
+    cierto("el nombre va como texto", (await c.locator("#por-cobrar li b").count()) === 0);
+    const wa = await c.locator("#por-cobrar li a").evaluateAll((l) => l.map((a) => decodeURIComponent(a.href)));
+    cierto("el WhatsApp va al número con el código del país y el mensaje escrito", /wa\.me\/50688887777\?text=.*ZZZ999.*₡1 500.*SINPE/.test(wa[0]) && /wa\.me\/50588881111\?/.test(wa[1]), wa);
+    if (process.env.CAPTURAS) await c.locator("#por-cobrar").screenshot({ path: process.env.CAPTURAS + "/por-cobrar.png" });
+    await c.click('#por-cobrar [data-placa="ZZZ999"] button:has-text("Ya pagó")');
+    await c.waitForFunction(() => /Por cobrar: 1 .*Pagados: 1/.test(document.getElementById("por-cobrar").textContent));
+    igual("«Ya pagó» lo manda a la base", cobros, [{ p_id: "m1", p_cobrado: true }]);
+    puede = false;
+    await c.reload();
+    await c.locator("#por-cobrar li").first().waitFor({ timeout: 10000 });
+    cierto("el equipo ve la lista pero no marca los pagos", (await c.locator("#por-cobrar li button").count()) === 0);
+    await c.route("**/rest/v1/rpc/metropolitano_parqueo_por_cobrar", (r) => r.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "42501", message: "No." }) }));
+    await c.reload();
+    await c.locator("#app").waitFor({ state: "visible", timeout: 10000 });
+    await c.waitForTimeout(300);
+    cierto("al usuario del portón no le sale", !(await c.locator("#por-cobrar").evaluate((e) => e.checkVisibility())));
+    igual("sin errores", cErr, []);
+    await c.close();
+
     /* ----- 2. El portón ----- */
     console.log("   El portón");
     // Las entradas en memoria, como la clave (inscripción, día) de la base.

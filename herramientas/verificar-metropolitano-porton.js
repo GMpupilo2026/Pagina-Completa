@@ -17,6 +17,12 @@
  *     contestando y dice de qué hora es la lista;
  *   - un «no» vuelve a leer la lista: si el pago se acaba de verificar, pasa a sí;
  *   - un día sin parqueo lo avisa y no deja anotar;
+ *   - de forma horizontal ocupa toda la pantalla, sin bajar ni barra de lado, sin
+ *     el encabezado ni el pie; el teclado propio escribe la placa, el nombre y
+ *     el celular, y sus teclas se pueden tocar (se miden);
+ *   - «Dejar pasar y cobrarle después»: pide nombre, celular y su permiso, lo
+ *     manda a la base y la placa queda en verde; un día sin parqueo, practica;
+ *   - se instala como su propia app, horizontal;
  *   - contraste AA de las dos respuestas, texto de la gente como texto, y en el
  *     celular la respuesta se ve sin bajar ni barra de lado.
  *
@@ -71,10 +77,18 @@ async function abrir(ctx, m, ahora) {
     const misma = e.placa === q.p_placa;
     json(r, { id: x.id, dia: HOY, ok: misma, estado: nueva ? "entra" : misma ? "misma_placa" : "ya_ingreso", entro: e.entro, entro_placa: e.placa, error: misma ? null : "Ya ingresó ese cupo hoy, con la placa " + e.placa + "." });
   });
+  await p.route("**/rest/v1/rpc/metropolitano_parqueo_manual_porton", (r) => (m.caida ? r.abort() : json(r, m.manuales)));
+  await p.route("**/rest/v1/rpc/metropolitano_parqueo_manual_anotar", (r) => {
+    if (m.caida) return r.abort();
+    const q = JSON.parse(r.request().postData()); m.aMano.push(q);
+    const fila = { id: "m" + m.aMano.length, dia: HOY, placa: q.p_placa, nombre: q.p_nombre, entro: HOY + "T15:05:00Z", cobrado: false };
+    m.manuales.push(fila);
+    json(r, { ok: true, estado: "anotado", fila });
+  });
   await p.goto(BASE + "/metropolitano-porton.html");
   return p;
 }
-const mundo = () => ({ filas: filasNuevas(), entradas: [], pedidas: [], lecturas: 0, caida: false, sinPermiso: false });
+const mundo = () => ({ filas: filasNuevas(), entradas: [], pedidas: [], manuales: [], aMano: [], lecturas: 0, caida: false, sinPermiso: false });
 const tipo = (p) => p.getAttribute("#respuesta", "data-tipo");
 const texto = (p) => p.textContent("#respuesta");
 const esperar = (p, t, re) => p.waitForFunction(([a, b]) => { const c = document.getElementById("respuesta"); return c.dataset.tipo === a && new RegExp(b).test(c.textContent); }, [t, re], { timeout: 8000 });
@@ -178,6 +192,74 @@ const contraste = (p) => p.evaluate(() => {
     await captura(p, "oscuro");
     cierto("en oscuro, la respuesta también tiene contraste AA", (await contraste(p)) >= 4.5);
     await p.close();
+
+    console.log("   Horizontal, en todo el celular");
+    for (const [w, h] of [[740, 320], [844, 390]]) {
+      m = mundo();
+      m.manuales = [{ id: "v1", dia: "2026-12-26", placa: "OLD001", nombre: "Pia Sol", entro: "2026-12-26T15:00:00Z", cobrado: false }];
+      p = await abrir(ctx, m, AHORA);
+      await p.setViewportSize({ width: w, height: h });
+      await p.locator("#placa").waitFor({ state: "visible", timeout: 25000 });
+      const medida = () => p.evaluate(() => {
+        const a = document.getElementById("app").getBoundingClientRect();
+        const fuera = [...document.querySelectorAll("#app button, #app input")].filter((x) => x.checkVisibility()).map((x) => [x, x.getBoundingClientRect()]).filter(([, q]) => q.left < 0 || q.top < 0 || q.right > innerWidth + .5 || q.bottom > innerHeight + .5).map(([x]) => x.id || x.textContent);
+        const teclas = [...document.querySelectorAll(".porton-tecla")].map((x) => x.getBoundingClientRect());
+        return { llena: Math.round(a.width) === innerWidth && Math.round(a.height) === innerHeight, fuera, alto: Math.min(...teclas.map((q) => q.height)), ancho: Math.min(...teclas.map((q) => q.width)),
+          sobra: ["#header", "#migas", "footer"].filter((x) => document.querySelector(x).checkVisibility()), barra: document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight };
+      });
+      let md = await medida();
+      cierto(w + "×" + h + ": llena la pantalla, sin encabezado ni pie, y todo a la vista", md.llena && !md.sobra.length && !md.fuera.length && !md.barra, md);
+      cierto("las teclas se pueden tocar (24 px o más)", md.alto >= 24 && md.ancho >= 24, md);
+      for (const t of "ZZZ99") await p.click('[data-tecla="' + t + '"]');
+      await p.click('[data-tecla="<"]'); await p.click('[data-tecla="9"]'); await p.click('[data-tecla="9"]');
+      igual("el teclado propio escribe y borra", await p.inputValue("#placa"), "ZZZ999");
+      cierto("y el del celular no se abre", (await p.getAttribute("#placa", "inputmode")) === "none" && await p.evaluate(() => document.activeElement.id === "placa"));
+      await esperar(p, "no", "no está en la lista");
+      await captura(p, "horizontal-no-" + w);
+      cierto("la respuesta queda a la derecha de la placa", await p.evaluate(() => document.getElementById("respuesta").getBoundingClientRect().left > document.getElementById("placa").getBoundingClientRect().right));
+
+      await p.click("#dejar");
+      md = await medida();
+      cierto("al dejar pasar, todo sigue a la vista", !md.fuera.length && !md.barra, md);
+      for (const t of ["A", "N", "A", "_", "M", "O", "R", "A"]) await p.click('[data-tecla="' + t + '"]');
+      await p.click("#m-guardar");
+      igual("sin el celular no se guarda", [m.aMano.length, await p.evaluate(() => document.activeElement.id)], [0, "m-telefono"]);
+      for (const t of "88887777") await p.click('[data-tecla="' + t + '"]');
+      await captura(p, "horizontal-manual-" + w);
+      await p.click("#m-guardar"); await p.waitForTimeout(150);
+      igual("ni sin su permiso", m.aMano.length, 0);
+      await p.check("#m-acepta"); await p.click("#m-guardar");
+      await p.waitForFunction(() => /ZZZ999 puede pasar/.test(document.getElementById("anotado").textContent), null, { timeout: 8000 });
+      igual("se manda a la base la placa, el nombre y el celular", m.aMano, [{ p_placa: "ZZZ999", p_nombre: "Ana Mora", p_telefono: "88887777" }]);
+      cierto("y queda lista la siguiente", await p.evaluate(() => document.getElementById("placa").value === "" && document.activeElement.id === "placa"));
+      await prueba(p, "esa placa ya sale en verde", "ZZZ999", "si", "Ya se dejó pasar hoy.*cobrarle después.*Ana Mora");
+      await captura(p, "horizontal-si-" + w);
+      await prueba(p, "una que quedó debiendo otro día, lo dice", "OLD001", "no", "Debe el parqueo de:.*26");
+      await prueba(p, "a quien está inscrito se le pone el nombre solo", "QRS555", "no", "Eva Ríos");
+      await p.click("#dejar");
+      igual("el nombre ya viene y el cursor está en el celular", [await p.inputValue("#m-nombre"), await p.evaluate(() => document.activeElement.id)], ["EVA RÍOS", "m-telefono"]);
+      m.caida = true;
+      await p.fill("#m-telefono", "8888 1111"); await p.check("#m-acepta"); await p.click("#m-guardar");
+      await p.waitForFunction(() => /No se pudo guardar QRS555/.test(document.getElementById("m-error").textContent), null, { timeout: 8000 });
+      igual("sin internet lo dice y no borra lo escrito", await p.inputValue("#m-telefono"), "8888 1111");
+      await p.click("#m-cancelar");
+      cierto("cancelar vuelve a la placa", await p.locator("#placa").isVisible() && !(await p.locator("#manual").isVisible()));
+      igual("sin errores", p.errores, []);
+      await p.close();
+    }
+    m = mundo();
+    p = await abrir(ctx, m, "2026-12-20T15:00:00Z");
+    await p.setViewportSize({ width: 740, height: 320 });
+    await p.locator("#placa").waitFor({ state: "visible", timeout: 25000 });
+    await p.fill("#placa", "ZZZ999"); await p.click("#dejar");
+    await p.fill("#m-nombre", "Ana"); await p.fill("#m-telefono", "88887777"); await p.check("#m-acepta"); await captura(p, "horizontal-practica"); await p.click("#m-guardar");
+    await p.waitForFunction(() => /Práctica: ZZZ999.*No se guardó nada/.test(document.getElementById("anotado").textContent), null, { timeout: 8000 });
+    igual("un día sin parqueo se practica y no se manda nada", m.aMano, []);
+    await p.click("#mas"); await captura(p, "horizontal-mas");
+    cierto("«Más» abre el menú con cómo instalarla", /Instalarla como app/.test(await p.textContent("#mas-dialogo[open]")));
+    await p.close();
+    const man = JSON.parse(require("fs").readFileSync(path.join(__dirname, "../manifest-metropolitano-porton.json"), "utf8"));
+    cierto("se instala como su propia app: horizontal y a toda la pantalla", man.orientation === "landscape" && man.display_override[0] === "fullscreen" && man.start_url === "/metropolitano-porton.html", man);
 
     console.log("   El celular del portón");
     m = mundo();

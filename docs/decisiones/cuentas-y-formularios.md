@@ -5295,6 +5295,61 @@ pregunta. Sin migración: usa las mismas funciones de la lista.
 
 Verificador: `verificar-metropolitano-porton.js`.
 
+#### El portón, con usuarios y de forma horizontal
+
+Pedido del dueño (22/12/2026), con una foto del portón en su celular: «crear
+usuarios que la puedan usar oficialmente», «que la persona la vea en todo el
+celular de forma horizontal aprovechando toda la pantalla», «que se pueda
+descargar como app» y «si alguien llega y no tiene acceso, poder agregar la
+placa y el nombre manual y el celular para ponerse en contacto y cobrarle
+luego, así todo va más rápido y no se atrasa el ingreso».
+
+- **Un usuario es una fila de `metropolitano_dispositivos` con `usuario`**, no
+  una lista nueva: ya existía la cuenta con una sola tarea, con su permiso, su
+  apagado en el acto y su bitácora. Lo único distinto es cómo se entra: con
+  usuario y contraseña desde el celular de la persona, no con el QR (que dura
+  15 minutos y obliga a tenerla al lado). Se crean en
+  `metropolitano-dispositivos.html` y la contraseña se muestra **una vez**, en
+  un mensaje listo para WhatsApp. No es la provisional de la bienvenida: no se
+  le pide cambiarla, porque en el portón eso estorba. «Contraseña nueva» cierra
+  también sus sesiones.
+- **El teclado es de la página** (`inputmode="none"` en los campos): de forma
+  horizontal el del celular tapa la pantalla entera y no se ve la respuesta. Un
+  teclado de verdad también escribe.
+- **La pantalla se gira de dos maneras**: instalada
+  (`manifest-metropolitano-porton.json`: `orientation: landscape` y
+  `display_override: fullscreen`) se abre ya horizontal; en el navegador, el
+  botón «Pantalla completa» la pone y la gira, porque una página solo puede
+  girar la pantalla estando completa. **El iPhone no deja ninguna de las dos**:
+  se instala, pero la gira la persona. En vertical también funciona, con la
+  respuesta en medio. Como app en pantalla completa ya no contesta que sí a
+  `display-mode: standalone`: `MetroDispositivo.comoApp()` mira los dos.
+- **«Dejar pasar y cobrarle después»** sale con cualquier «no». El nombre de
+  quien está inscrito ya viene escrito. Lleva la casilla del consentimiento,
+  como todo formulario con datos personales. Va a
+  `metropolitano_parqueo_manual`, con el precio por día de ese momento
+  (`metropolitano_parqueo.precio_crc_dia`): una placa, una vez por día (índice
+  único). La base no la acepta si esa placa sí tiene el espacio libre hoy, ni
+  un día sin parqueo; la pantalla deja practicar ese día y no guarda nada.
+- **El portón no ve los celulares de la gente**: su función
+  (`metropolitano_parqueo_manual_porton`) da la placa, el nombre, el día y si
+  pagó. La lista con el celular (`metropolitano_parqueo_por_cobrar`) es de
+  administración, el equipo organizador y tesorería, y sale en el acceso
+  vehicular y en la tesorería (`js/metropolitano-por-cobrar.js`, una copia).
+  «Ya pagó» y «Quitar», solo administración y tesorería.
+- **Estos cobros no entran al balance ni a lo recaudado en parqueo** de los
+  inscritos, que salen de las inscripciones, ni ocupan un espacio de los cupos.
+
+La migración es `metropolitano_porton_usuarios_y_manual`
+(`20261222183434`). Se probó en la base, en una transacción que se deshizo e
+impersonando: el usuario del portón anota y no ve los celulares, no quita ni
+marca pagos y no lee la tabla; con la sesión cerrada, un alumno o sin cuenta,
+42501; la misma placa dos veces el mismo día queda una vez.
+
+Verificadores: `verificar-metropolitano-porton.js` (la pantalla en 740×320 y
+844×390), `verificar-metropolitano-parqueo.js` (por cobrar) y
+`verificar-metropolitano-dispositivos.js` (los usuarios).
+
 #### El albergue, habitación por habitación
 
 Pedido del dueño (2/12/2026), desde los inscritos: «agrega una página

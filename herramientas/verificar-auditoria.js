@@ -105,6 +105,8 @@ const VIGILADAS = [
   // Los ID FIDE que se inscriben sin el recargo de la tardía (17/12/2026).
   "metropolitano_sin_recargo",
   "metropolitano_parqueo",
+  // Los carros sin parqueo que el portón dejó pasar: cuánto deben y quién los marcó cobrados.
+  "metropolitano_parqueo_manual",
   "metropolitano_hospedaje",
   "metropolitano_menu",
   "metropolitano_menu_cocinas",

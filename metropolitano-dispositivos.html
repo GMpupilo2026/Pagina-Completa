@@ -32,7 +32,7 @@
 
     <div id="app" class="hidden pt-8 pb-16">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h1 class="font-serif text-3xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">📱</span> Celulares de la organización</h1>
+            <h1 class="font-serif text-3xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">📱</span> Celulares y usuarios de la organización</h1>
             <p class="text-brand-600 dark:text-brand-300 mb-1">Cada celular tiene su propia cuenta y <strong>una sola tarea</strong>: la guarda de dispositivos, la acreditación, el portón del parqueo o una cámara. Con esa cuenta no puede ver ni anotar nada más, lo decide la base.</p>
             <p class="text-xs text-brand-500 dark:text-brand-300 mb-4">Que no se salga a otras apps lo hace Android: cada celular se instala como app y se fija (los pasos están al final). La lista se pone al día sola cada 10 segundos.</p>
 
@@ -45,6 +45,15 @@
                     <button type="submit" id="agregar-boton" class="bg-green-700 hover:bg-green-800 text-white font-bold px-4 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Agregar celular</button>
                 </form>
                 <p id="numero-ayuda" class="text-xs text-brand-500 dark:text-brand-300 mt-2">El número es el de la etiqueta pegada atrás del celular. Si lo dejas vacío, se usa el primero libre.</p>
+            </section>
+
+            <section id="usuarios" aria-labelledby="persona-titulo" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4">
+                <h2 id="persona-titulo" class="font-serif text-xl font-bold mb-1">Crear un usuario del portón</h2>
+                <p class="text-sm mb-3">Para una persona que cuida el portón desde <strong>su propio celular</strong>. Entra con un usuario y una contraseña, y solo puede usar el portón del parqueo.</p>
+                <form id="agregar-persona" class="flex flex-wrap gap-3 items-end" novalidate>
+                    <div class="flex-1 min-w-[14rem]"><label for="persona" class="block text-sm font-semibold mb-1">Nombre y apellido</label><input id="persona" type="text" maxlength="60" autocomplete="off" placeholder="Carlos Mora" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                    <button type="submit" id="persona-boton" class="bg-green-700 hover:bg-green-800 text-white font-bold px-4 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Crear usuario</button>
+                </form>
             </section>
 
             <p id="estado" class="text-sm font-semibold text-brand-700 dark:text-brand-200 mb-2" role="status" aria-live="polite"></p>
@@ -64,6 +73,19 @@
             </details>
         </div>
     </div>
+
+    <dialog id="clave-dialogo" aria-labelledby="clave-titulo" class="rounded-2xl p-0 w-[min(28rem,calc(100vw-2rem))] bg-white text-brand-800 dark:bg-brand-900 dark:text-brand-100 backdrop:bg-black/60">
+        <div class="p-5 space-y-3">
+            <h2 id="clave-titulo" class="font-serif text-xl font-bold"></h2>
+            <p class="text-sm">Mándale esto a la persona. <strong>La contraseña no se vuelve a mostrar</strong>: si se pierde, dale una nueva.</p>
+            <textarea id="clave-texto" readonly rows="8" aria-label="Lo que se le manda a la persona" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></textarea>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" id="clave-copiar" class="bg-green-700 hover:bg-green-800 text-white font-bold px-4 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Copiar</button>
+                <a id="clave-whatsapp" target="_blank" rel="noopener" class="metro-boton">Mandar por WhatsApp</a>
+                <button type="button" id="clave-cerrar" class="metro-boton">Cerrar</button>
+            </div>
+        </div>
+    </dialog>
 
     <dialog id="qr-dialogo" aria-labelledby="qr-titulo" class="rounded-2xl p-0 w-[min(28rem,calc(100vw-2rem))] bg-white text-brand-800 dark:bg-brand-900 dark:text-brand-100 backdrop:bg-black/60">
         <div class="p-5 space-y-3 text-center">

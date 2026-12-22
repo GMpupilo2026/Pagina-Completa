@@ -243,6 +243,7 @@ tabla  metropolitano_org_enlaces  rls=true
 tabla  metropolitano_pareo_enlaces  rls=true
 tabla  metropolitano_parqueo  rls=true
 tabla  metropolitano_parqueo_entradas  rls=true
+tabla  metropolitano_parqueo_manual  rls=true
 tabla  metropolitano_plantillas  rls=true
 tabla  metropolitano_proveedores  rls=true
 tabla  metropolitano_redes  rls=true
@@ -2321,6 +2322,7 @@ columna  metropolitano_dispositivos.nombre  text
 columna  metropolitano_dispositivos.numero  integer
 columna  metropolitano_dispositivos.persona_id  uuid
 columna  metropolitano_dispositivos.ultimo_uso  timestamp with time zone
+columna  metropolitano_dispositivos.usuario  text
 columna  metropolitano_dispositivos.vinculado_en  timestamp with time zone
 columna  metropolitano_dispositivos.vinculo_hash  text
 columna  metropolitano_dispositivos.vinculo_vence  timestamp with time zone
@@ -2598,6 +2600,17 @@ columna  metropolitano_parqueo_entradas.entro  timestamp with time zone
 columna  metropolitano_parqueo_entradas.inscripcion  uuid
 columna  metropolitano_parqueo_entradas.placa  text
 columna  metropolitano_parqueo_entradas.por  uuid
+columna  metropolitano_parqueo_manual.cobrado_en  timestamp with time zone
+columna  metropolitano_parqueo_manual.cobrado_por  uuid
+columna  metropolitano_parqueo_manual.dia  date
+columna  metropolitano_parqueo_manual.entro  timestamp with time zone
+columna  metropolitano_parqueo_manual.id  uuid
+columna  metropolitano_parqueo_manual.inscripcion  uuid
+columna  metropolitano_parqueo_manual.monto_crc  integer
+columna  metropolitano_parqueo_manual.nombre  text
+columna  metropolitano_parqueo_manual.placa  text
+columna  metropolitano_parqueo_manual.por  uuid
+columna  metropolitano_parqueo_manual.telefono  text
 columna  metropolitano_plantillas.contenido  jsonb
 columna  metropolitano_plantillas.creada_en  timestamp with time zone
 columna  metropolitano_plantillas.creada_por  uuid
@@ -4533,6 +4546,11 @@ funcion  metropolitano_parqueo_configurar(p_precio_crc integer, p_cupos integer,
 funcion  metropolitano_parqueo_entrada(p_placa text, p_dia date)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_lista()  definer  anon=false  auth=true
+funcion  metropolitano_parqueo_manual_anotar(p_placa text, p_nombre text, p_telefono text)  definer  anon=false  auth=true
+funcion  metropolitano_parqueo_manual_cobrado(p_id uuid, p_cobrado boolean)  definer  anon=false  auth=true
+funcion  metropolitano_parqueo_manual_porton()  definer  anon=false  auth=true
+funcion  metropolitano_parqueo_manual_quitar(p_id uuid)  definer  anon=false  auth=true
+funcion  metropolitano_parqueo_por_cobrar()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_ver()  definer  anon=true  auth=true
 funcion  metropolitano_pedir_enlace(p_codigo text, p_correo text)  definer  anon=true  auth=true
 funcion  metropolitano_pendientes_tomar()  definer  anon=false  auth=false
@@ -5687,6 +5705,7 @@ trigger  metropolitano_movimientos  auditar
 trigger  metropolitano_org_enlaces  auditar
 trigger  metropolitano_pareo_enlaces  auditar
 trigger  metropolitano_parqueo  auditar
+trigger  metropolitano_parqueo_manual  auditar
 trigger  metropolitano_proveedores  auditar
 trigger  metropolitano_sin_recargo  auditar
 trigger  metropolitano_tesoreria  auditar
@@ -6262,6 +6281,7 @@ indice  metropolitano_descansos  metropolitano_descansos_una_vez
 indice  metropolitano_dispositivos  metropolitano_dispositivos_numero_key
 indice  metropolitano_dispositivos  metropolitano_dispositivos_persona_id_key
 indice  metropolitano_dispositivos  metropolitano_dispositivos_pkey
+indice  metropolitano_dispositivos  metropolitano_dispositivos_usuario_key
 indice  metropolitano_dispositivos  metropolitano_dispositivos_vinculo_hash_key
 indice  metropolitano_embudo  metropolitano_embudo_creado
 indice  metropolitano_embudo  metropolitano_embudo_pkey
@@ -6307,6 +6327,9 @@ indice  metropolitano_pareo_enlaces  metropolitano_pareo_enlaces_pkey
 indice  metropolitano_pareo_enlaces  metropolitano_pareo_enlaces_token_key
 indice  metropolitano_parqueo  metropolitano_parqueo_pkey
 indice  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_pkey
+indice  metropolitano_parqueo_manual  metropolitano_parqueo_manual_inscripcion
+indice  metropolitano_parqueo_manual  metropolitano_parqueo_manual_pkey
+indice  metropolitano_parqueo_manual  metropolitano_parqueo_manual_una_por_dia
 indice  metropolitano_plantillas  metropolitano_plantillas_pkey
 indice  metropolitano_proveedores  metropolitano_proveedores_pkey
 indice  metropolitano_redes  metropolitano_redes_pkey

@@ -144,6 +144,33 @@ const json = (r, body, status) => r.fulfill({ status: status || 200, contentType
     await a.click("#agregar-boton");
     await a.waitForFunction(() => /Listo: Celular 09 · Guarda 2/.test(document.getElementById("estado").textContent));
     igual("«Agregar» llama a la Edge Function con lo escrito", pedidos.funcion[0], { accion: "crear", nombre: "Guarda 2", funcion: "porton", numero: 9 });
+
+    // Una persona, con usuario y contraseña, para el portón desde su celular.
+    await a.route("**/functions/v1/metropolitano-dispositivos", (r) => {
+      const q = JSON.parse(r.request().postData()); pedidos.funcion.push(q);
+      if (q.accion === "clave") return json(r, { ok: true, usuario: "carlos.mora", clave: "dama-reloj-0002" });
+      filas.push({ id: "c10", numero: 10, nombre: q.nombre, usuario: "carlos.mora", funcion: q.funcion, persona_id: "p10", activo: true, vinculo_vence: null, vinculado_en: null, ultimo_uso: null, aparato: null, creado_en: new Date().toISOString() });
+      return json(r, { ok: true, usuario: "carlos.mora", clave: "torre-alfil-0001", fila: filas[filas.length - 1] });
+    });
+    await a.fill("#persona", "Carlos Mora");
+    await a.click("#persona-boton");
+    await a.locator("#clave-dialogo[open]").waitFor({ timeout: 5000 });
+    igual("«Crear usuario» pide una cuenta del portón con usuario", pedidos.funcion[1], { accion: "crear", nombre: "Carlos Mora", funcion: "porton", con_usuario: true });
+    const msj = await a.inputValue("#clave-texto");
+    cierto("el mensaje para mandarle trae la dirección, el usuario y la contraseña", /metropolitano-porton\.html/.test(msj) && /Usuario: carlos\.mora/.test(msj) && /Contraseña: torre-alfil-0001/.test(msj), msj);
+    if (process.env.CAPTURAS) await a.screenshot({ path: process.env.CAPTURAS + "/usuario.png" });
+    await a.click("#clave-cerrar");
+    // El navegador avisa «close» un instante DESPUÉS de cerrar: se espera a que la página lo atienda.
+    await a.waitForFunction(() => document.getElementById("clave-texto").value === "", null, { timeout: 5000 }).catch(() => {});
+    igual("al cerrar, la contraseña no queda en la página", await a.inputValue("#clave-texto"), "");
+    const tu = a.locator('[data-celular="10"]');
+    await tu.waitFor();
+    cierto("su tarjeta dice su usuario, sin código QR ni otras tareas", /Usuario: carlos\.mora/.test(await tu.textContent()) && (await tu.locator("select").count()) === 0 && (await tu.locator("button:has-text('Vincular')").count()) === 0, await tu.textContent());
+    if (process.env.CAPTURAS) await a.screenshot({ path: process.env.CAPTURAS + "/usuarios.png", fullPage: true });
+    await tu.locator("button:has-text('Contraseña nueva')").click();
+    await a.click("dialog[open] button:has-text('Dar una contraseña nueva')");
+    await a.locator("#clave-dialogo[open]").waitFor({ timeout: 5000 });
+    cierto("la contraseña nueva también se muestra una vez", /dama-reloj-0002/.test(await a.inputValue("#clave-texto")));
     igual("sin errores en administración", aErr, []);
     await a.close();
 
