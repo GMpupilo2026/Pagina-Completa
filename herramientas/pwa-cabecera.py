@@ -108,6 +108,14 @@ PROPIAS = {
         "icono": "/img/metropolitano-celular/apple-touch-icon.png",
         "titulo": "Celular Metro",
     },
+    # El portón del parqueo del Metropolitano, en el celular de quien lo cuida:
+    # en pantalla completa y de forma horizontal (ver «El portón, con usuarios y
+    # de forma horizontal» en docs/decisiones/cuentas-y-formularios.md).
+    "metropolitano-porton.html": {
+        "manifest": "/manifest-metropolitano-porton.json",
+        "icono": "/img/metropolitano-porton/apple-touch-icon.png",
+        "titulo": "Portón Metro",
+    },
 }
 
 

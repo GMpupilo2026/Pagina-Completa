@@ -9,6 +9,9 @@
  * puede, lo decide la base: cada botón llama a una función que pregunta
  * soy_admin().
  *
+ * También crea los USUARIOS del portón: una persona que entra desde su propio
+ * celular con usuario y contraseña (la misma tabla, con «usuario»).
+ *
  * La tarjeta de cada celular dice, con palabras, si está en línea, si está
  * abierto como app (la que se fija con Android, el paso que impide salir a
  * otras apps), si la pantalla se queda encendida y la batería, con lo que el
@@ -20,13 +23,13 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const D = window.MetroDispositivo;
-  const COLUMNAS = "id, numero, nombre, funcion, persona_id, activo, vinculo_vence, vinculado_en, ultimo_uso, aparato, creado_en";
+  const COLUMNAS = "id, numero, nombre, usuario, funcion, persona_id, activo, vinculo_vence, vinculado_en, ultimo_uso, aparato, creado_en";
   const EN_LINEA_MS = 60 * 1000;
   let filas = [];
   let relojQr = null;
 
   const dos = (n) => String(n).padStart(2, "0");
-  const titulo = (x) => "Celular " + dos(x.numero) + " · " + x.nombre;
+  const titulo = (x) => x.usuario ? x.nombre : "Celular " + dos(x.numero) + " · " + x.nombre;
 
   async function funcion(body) {
     const { data, error } = await window.sb.functions.invoke("metropolitano-dispositivos", { body });
@@ -80,7 +83,9 @@
   function lineasDelAparato(x) {
     const out = [];
     const enLinea = x.ultimo_uso && Date.now() - new Date(x.ultimo_uso).getTime() < EN_LINEA_MS;
-    if (!x.vinculado_en) out.push(linea("Sin vincular: todavía no se ha abierto en ningún celular.", "text-brand-600 dark:text-brand-300"));
+    if (x.usuario) out.push(!x.ultimo_uso ? linea("Todavía no ha entrado.", "text-brand-600 dark:text-brand-300")
+      : linea((enLinea ? "🟢 En línea (se vio " : "⚪ Sin conexión (se vio por última vez ") + hace(x.ultimo_uso) + ").", enLinea ? "font-semibold text-green-800 dark:text-green-300" : "text-brand-600 dark:text-brand-300"));
+    else if (!x.vinculado_en) out.push(linea("Sin vincular: todavía no se ha abierto en ningún celular.", "text-brand-600 dark:text-brand-300"));
     else if (!x.ultimo_uso) out.push(linea("Vinculado el " + window.HoraCR.fechaHora(x.vinculado_en) + ", pero todavía no se ha visto en línea.", "text-brand-600 dark:text-brand-300"));
     else out.push(linea((enLinea ? "🟢 En línea (se vio " : "⚪ Sin conexión (se vio por última vez ") + hace(x.ultimo_uso) + ").", enLinea ? "font-semibold text-green-800 dark:text-green-300" : "text-brand-600 dark:text-brand-300"));
     const a = x.aparato || null;
@@ -105,6 +110,7 @@
     h.className = "font-bold text-lg text-brand-800 dark:text-white";
     h.textContent = titulo(x);
     li.append(h);
+    if (x.usuario) li.append(linea("👤 Usuario: " + x.usuario, "font-semibold"));
 
     const filaFn = document.createElement("div");
     filaFn.className = "flex flex-wrap items-center gap-2";
@@ -124,7 +130,7 @@
       } catch (e) { sel.value = x.funcion; window.Avisos.avisar(e.message, { tipo: "error" }); }
     });
     filaFn.append(lab, sel);
-    li.append(filaFn);
+    if (!x.usuario) li.append(filaFn);   // una persona, solo el portón
 
     li.append(linea(x.activo ? "Encendido: puede usar " + D.NOMBRES[x.funcion].toLowerCase() + "." : "📴 Apagado: no puede leer ni anotar nada.", x.activo ? "" : "font-semibold text-red-800 dark:text-red-300"));
     li.append(...lineasDelAparato(x));
@@ -132,9 +138,15 @@
     const acciones = document.createElement("div");
     acciones.className = "flex flex-wrap gap-2 pt-1";
     acciones.append(
-      boton(x.vinculado_en ? "Vincular otro aparato" : "Vincular", "bg-brand-800 hover:bg-brand-700 text-white", () => vincular(x), (x.vinculado_en ? "Vincular otro aparato en lugar de " : "Vincular ") + titulo(x)),
+      x.usuario ? boton("Contraseña nueva", "bg-brand-800 hover:bg-brand-700 text-white", async () => {
+        if (!(await window.Avisos.confirmar("La contraseña de ahora deja de servir y, si " + x.nombre + " tiene el portón abierto, se le cierra.", { titulo: "¿Darle una contraseña nueva?", aceptar: "Dar una contraseña nueva" }))) return;
+        const r = await funcion({ accion: "clave", id: x.id });
+        mostrarClave(x.nombre, r);
+        await cargar();
+      }, "Dar una contraseña nueva a " + titulo(x))
+      : boton(x.vinculado_en ? "Vincular otro aparato" : "Vincular", "bg-brand-800 hover:bg-brand-700 text-white", () => vincular(x), (x.vinculado_en ? "Vincular otro aparato en lugar de " : "Vincular ") + titulo(x)),
       boton(x.activo ? "Apagar" : "Encender", null, async () => {
-        if (x.activo && !(await window.Avisos.confirmar("Al apagar " + titulo(x) + ", deja de poder leer y anotar en el acto. Lo puedes volver a encender cuando quieras.", { aceptar: "Apagar el celular", peligro: true }))) return;
+        if (x.activo && !(await window.Avisos.confirmar("Al apagar " + titulo(x) + ", deja de poder leer y anotar en el acto. Lo puedes volver a encender cuando quieras.", { aceptar: x.usuario ? "Apagar el usuario" : "Apagar el celular", peligro: true }))) return;
         await rpc("metropolitano_dispositivo_cambiar", { p_id: x.id, p_nombre: x.nombre, p_funcion: x.funcion, p_activo: !x.activo });
         $("estado").textContent = titulo(x) + (x.activo ? " quedó apagado." : " quedó encendido.");
         await cargar();
@@ -154,7 +166,7 @@
       }, "Desvincular " + titulo(x)));
     }
     acciones.append(boton("Borrar", "border border-red-700 text-red-800 dark:text-red-300 dark:border-red-400", async () => {
-      if (!(await window.Avisos.confirmar("Se borra " + titulo(x) + " y su cuenta. Lo que anotó se queda, pero ya no dirá qué celular lo anotó. Si solo quieres que no se use, mejor apágalo.", { aceptar: "Borrar el celular", peligro: true }))) return;
+      if (!(await window.Avisos.confirmar("Se borra " + titulo(x) + " y su cuenta. Lo que anotó se queda, pero ya no dirá quién lo anotó. Si solo quieres que no se use, mejor apágalo.", { aceptar: x.usuario ? "Borrar el usuario" : "Borrar el celular", peligro: true }))) return;
       await funcion({ accion: "borrar", id: x.id });
       $("estado").textContent = titulo(x) + " se borró.";
       await cargar();
@@ -220,6 +232,42 @@
     $("agregar-boton").disabled = false;
   });
 
+  /* ---------- una persona, con usuario y contraseña ---------- */
+  // La contraseña llega una sola vez: se muestra ya escrita para mandarla.
+  function mostrarClave(nombre, r) {
+    const texto = "Hola, " + nombre + ". Este es tu usuario para el portón del parqueo del Metropolitano 2026:\n\n"
+      + "1. En tu celular, abre " + location.origin + "/metropolitano-porton.html\n"
+      + "2. Usuario: " + r.usuario + "\n    Contraseña: " + r.clave + "\n"
+      + "3. Toca «Instalar» para tenerla como app («Más» dice cómo, si no te sale).";
+    $("clave-titulo").textContent = "Usuario de " + nombre;
+    $("clave-texto").value = texto;
+    $("clave-whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(texto);
+    $("clave-dialogo").showModal();
+    $("clave-copiar").focus();
+  }
+  $("clave-copiar").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("clave-texto").value); $("clave-copiar").textContent = "✓ Copiado"; }
+    catch (e) { $("clave-texto").focus(); $("clave-texto").select(); }
+  });
+  $("clave-cerrar").addEventListener("click", () => $("clave-dialogo").close());
+  $("clave-dialogo").addEventListener("close", () => { $("clave-texto").value = ""; $("clave-whatsapp").removeAttribute("href"); $("clave-copiar").textContent = "Copiar"; });
+  $("agregar-persona").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const nombre = $("persona").value.trim().replace(/\s+/g, " ");
+    if (nombre.split(" ").length < 2) { window.Avisos.avisar("Escribe el nombre y el apellido de la persona.", { tipo: "error" }); $("persona").focus(); return; }
+    $("persona-boton").disabled = true;
+    try {
+      const r = await funcion({ accion: "crear", nombre, funcion: "porton", con_usuario: true });
+      // Sin la contraseña no hay nada que mandarle: se dice, no se muestra un diálogo a medias.
+      if (!r || !r.clave) throw new Error("El usuario se creó sin contraseña: tócale «Contraseña nueva».");
+      $("persona").value = "";
+      $("estado").textContent = "Listo: el usuario de " + nombre + " es " + r.usuario + ".";
+      mostrarClave(nombre, r);
+      await cargar();
+    } catch (e) { window.Avisos.avisar(e.message || "No se pudo crear el usuario.", { tipo: "error" }); await cargar(); }
+    $("persona-boton").disabled = false;
+  });
+
   async function iniciar() {
     const { data } = await window.sb.auth.getSession();
     if (!data.session) { window.location.href = "login.html"; return; }
@@ -227,7 +275,7 @@
     $("loading").classList.add("hidden");
     if (!perfil || !perfil.is_admin || !(await cargar())) { $("denegado").classList.remove("hidden"); return; }
     $("app").classList.remove("hidden");
-    setInterval(() => { if (!document.hidden && !$("qr-dialogo").open) cargar(); }, 10000);
+    setInterval(() => { if (!document.hidden && !$("qr-dialogo").open && !$("clave-dialogo").open) cargar(); }, 10000);
   }
   iniciar();
 })();

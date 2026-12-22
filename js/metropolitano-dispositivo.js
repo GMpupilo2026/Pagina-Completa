@@ -19,6 +19,8 @@
  * Que no se salga a otras apps no lo puede hacer una página: lo hace Android,
  * con la app fijada («Fijar apps», con PIN para soltarla). Ver los pasos en
  * metropolitano-dispositivos.html.
+ * Una cuenta con «usuario» es la de una persona (el portón, desde su propio
+ * celular): igual, pero dice su nombre y vuelve a entrar con su contraseña.
  * Le cuenta a la base cómo está el aparato (si está abierto como app, si la
  * pantalla se queda encendida, la batería), para que administración lo vea.
  *
@@ -54,10 +56,18 @@ window.MetroDispositivo = (function () {
 
   if (navigator.getBattery) navigator.getBattery().then((b) => { bateria = b; }).catch(() => {});
 
+  // Abierta como app: sin barra de direcciones. El portón se instala en pantalla
+  // completa (display_override); la pantalla completa que pide una página en
+  // el navegador (document.fullscreenElement) no cuenta.
+  function comoApp() {
+    if (!window.matchMedia) return false;
+    return !!window.matchMedia("(display-mode: standalone)").matches || (!document.fullscreenElement && !!window.matchMedia("(display-mode: fullscreen)").matches) || window.navigator.standalone === true;
+  }
+
   // Cómo está el aparato: lo que una página puede saber de verdad.
   function aparato() {
     const a = {
-      app: !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches),
+      app: comoApp(),
       despierto: !!(despierto && !despierto.released),
     };
     if (bateria) {
@@ -109,7 +119,7 @@ window.MetroDispositivo = (function () {
     f.textContent = "";
     const quien = document.createElement("span");
     quien.className = "font-semibold";
-    quien.textContent = "📱 Celular " + String(e.numero).padStart(2, "0") + " · " + (NOMBRES[e.funcion] || e.funcion);
+    quien.textContent = e.usuario ? "👤 " + e.nombre + " · " + (NOMBRES[e.funcion] || e.funcion) : "📱 Celular " + String(e.numero).padStart(2, "0") + " · " + (NOMBRES[e.funcion] || e.funcion);
     f.append(quien);
   }
 
@@ -136,10 +146,13 @@ window.MetroDispositivo = (function () {
     const h = document.createElement("h2");
     h.id = "metro-celular-apagado-titulo";
     h.className = "font-serif text-2xl font-bold";
-    h.textContent = e.sesion ? "📴 Este celular está apagado" : "🔗 Este celular ya no está vinculado";
+    h.textContent = e.usuario
+      ? (e.sesion ? "📴 Tu usuario está apagado" : "🔑 Tu sesión se cerró")
+      : e.sesion ? "📴 Este celular está apagado" : "🔗 Este celular ya no está vinculado";
     const p = document.createElement("p");
     p.textContent = e.sesion
       ? "La organización lo apagó: por ahora no puede leer ni anotar nada. Cuando lo encienda, vuelve solo."
+      : e.usuario ? "La organización cerró esta sesión o te dio una contraseña nueva. Vuelve a entrar con tu usuario."
       : "La organización lo desvinculó o vinculó otro aparato en su lugar. Para volver a usarlo, pide un código nuevo y vincúlalo otra vez.";
     caja.append(h, p);
     if (!e.sesion) {
@@ -147,6 +160,16 @@ window.MetroDispositivo = (function () {
       a.href = "metropolitano-dispositivo.html";
       a.className = "inline-block bg-accent-500 text-brand-900 font-bold px-5 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white";
       a.textContent = "Vincular este celular";
+      if (e.usuario) {
+        // Se cierra aquí antes de ir: con la sesión vieja guardada, el ingreso la mandaría de vuelta.
+        a.href = "login.html?next=" + PAGINAS[e.funcion];
+        a.textContent = "Entrar otra vez";
+        a.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          try { await window.sb.auth.signOut({ scope: "local" }); } catch (err) { /* ya no estaba */ }
+          location.href = a.href;
+        });
+      }
       caja.append(a);
     }
     t.append(caja);
@@ -194,7 +217,7 @@ window.MetroDispositivo = (function () {
     else vigilar();
   }
 
-  return { PAGINAS, NOMBRES, consultar, vigilar, aparato, pantalla, despertar, ultimo: () => ultimo, _aplicar: aplicar };
+  return { PAGINAS, NOMBRES, comoApp, consultar, vigilar, aparato, pantalla, despertar, ultimo: () => ultimo, _aplicar: aplicar };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
