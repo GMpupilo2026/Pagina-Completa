@@ -1,0 +1,15 @@
+{
+  "_nota": "Copia de los `campos` de la fila de public.formularios con slug metropolitano-2026-conferencias, tal cual se insertó el 22/12/2026. La página metropolitano-conferencias.html manda estas claves; verificar-metropolitano-conferencias.js comprueba que sean las mismas que CAMPOS de js/metropolitano-conferencias.js. Si se cambia la fila en la base, se cambia acá también.",
+  "slug": "metropolitano-2026-conferencias",
+  "cierra_el": "2026-12-31T09:00:00-06:00",
+  "campos": [
+    { "id": "nombre", "tipo": "texto", "etiqueta": "Nombre completo", "requerido": true },
+    { "id": "correo", "tipo": "correo", "etiqueta": "Correo", "requerido": true },
+    { "id": "telefono", "tipo": "telefono", "etiqueta": "Teléfono o WhatsApp", "requerido": false },
+    { "id": "conferencias", "tipo": "varias", "etiqueta": "Conferencias", "requerido": true, "opciones": ["Conferencia 1 · 25 de diciembre, 3:00 p. m.", "Conferencia 2 · 31 de diciembre, 9:00 a. m."] },
+    { "id": "personas", "tipo": "numero", "etiqueta": "Cuántas personas van", "requerido": true },
+    { "id": "vinculo", "tipo": "opcion", "etiqueta": "Relación con el torneo", "requerido": true, "opciones": ["Juego el Metropolitano", "Entrenador o delegado", "Familiar o acompañante", "Árbitro u organización", "Público en general"] },
+    { "id": "encargado", "tipo": "texto", "etiqueta": "Persona encargada (si es menor de edad)", "requerido": false },
+    { "id": "pregunta", "tipo": "parrafo", "etiqueta": "Pregunta para la conferencia", "requerido": false }
+  ]
+}
