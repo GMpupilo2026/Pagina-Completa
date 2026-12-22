@@ -663,6 +663,22 @@ const FILAS_FIDE = [
     // La franja del gafete, del color del Metropolitano A (se mide el píxel, no la clase).
     const pixel = (sel, fx, fy) => p.evaluate(([s, x, y]) => { const c = document.querySelectorAll("#resumen-personas canvas")[s]; const d = c.getContext("2d").getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data; return [d[0], d[1], d[2]]; }, [sel, fx, fy]);
     igual("la franja del gafete es del color del A", await pixel(0, 0.03, 0.87), [0x04, 0x35, 0x76]);
+    // Arriba, tres logos en el frente (Ajedrez Integral, Metropolitano al centro, FCA); el dorso no lleva el del centro.
+    // Se buscan las columnas con tinta: los huecos anchos (más del 5 %) separan un logo de otro.
+    const logos = (n) => p.evaluate((k) => { const c = document.querySelectorAll("#resumen-personas canvas")[k];
+      const y = Math.round(c.height * 0.025), h = Math.round(c.height * 0.085), d = c.getContext("2d").getImageData(0, y, c.width, h).data;
+      const t = []; let ini = -1, fin = -1;
+      for (let x = 0; x < c.width; x++) {
+        let hay = false; for (let f = 0; f < h && !hay; f++) { const i = (f * c.width + x) * 4; hay = d[i] + d[i + 1] + d[i + 2] < 600; }
+        if (!hay) continue;
+        if (ini < 0) ini = x; else if (x - fin > c.width * 0.05) { t.push([ini / c.width, fin / c.width]); ini = x; }
+        fin = x;
+      }
+      if (ini >= 0) t.push([ini / c.width, fin / c.width]); return t; }, n);
+    const lf = await logos(0);
+    cierto("el frente lleva tres logos (Ajedrez Integral, el Metropolitano y la FCA) con el mismo blanco entre uno y otro",
+      lf.length === 3 && Math.abs((lf[1][0] - lf[0][1]) - (lf[2][0] - lf[1][1])) < 0.015, lf);
+    igual("el dorso sigue con dos logos", (await logos(1)).length, 2);
     // La foto va en su marco: el píxel del centro del marco no es blanco.
     const centro = await pixel(0, 0.775, 0.62);
     cierto("la foto va en el gafete, en su marco", Math.abs(centro[0] - 200) < 12 && Math.abs(centro[1] - 120) < 12 && Math.abs(centro[2] - 40) < 12, centro);
