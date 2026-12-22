@@ -2749,6 +2749,34 @@ chess-results para que sea más fácil la actualización».
   de la función) y `verificar-metropolitano-chess-results.js` (el lector con
   una lista copiada de la real y los candados de la función).
 
+#### Los cambios para el pareo
+
+Pedido del dueño (22/12/2026), al dejar a un jugador del B solo como delegado:
+«poner la nota para que el de pareo lo vea y pueda hacer el cambio». Quien
+dejaba de jugar salía de la lista sin decir nada, y quien hace el pareo entra
+con el enlace sin cuenta: no ve la checklist ni las notas de la organización.
+
+- **`metropolitano_inscripciones.nota_pareo`** (hasta 300 letras) y
+  `nota_pareo_en`, migración `20261222194312_metropolitano_pareo_nota`. La lee
+  cualquiera con el enlace: **ahí no va nada de pagos, contactos ni salud**;
+  eso va en `nota_organizacion`, que es solo de administración.
+- `interno.metropolitano_pareo_filas()` trae además a quien lleva nota aunque
+  ya no juegue, con `juega: false` y **los torneos vacíos**, así no entra en
+  ninguna tabla ni en ningún Excel.
+- El cuadro «Cambios para el pareo» sale arriba de los torneos, con y sin
+  cuenta, solo si hay notas: el nombre, la nota, el código, cuándo se anotó y
+  en qué torneos de chess-results aparece todavía. Así se ve si el cambio ya
+  se hizo. Solo dice que no aparece si se pudieron leer los cuatro torneos.
+- **La nota se escribe en la lista de inscritos** («agregar un campo para
+  escribir yo las notas», el mismo día): en la columna de revisión de cada
+  inscrito, «Nota para el pareo», debajo de la nota de la organización y
+  aparte de ella. La guarda `metropolitano_pareo_nota_poner(p_id, p_nota)`
+  (migración `metropolitano_pareo_nota_poner`), solo administración; vacía, la
+  quita, y guardar la misma no le cambia la fecha. Sirve también con quien ya
+  no juega o tiene la inscripción anulada. No le avisa a nadie.
+- Lo prueban `verificar-metropolitano-pareo.js` (el cuadro) y
+  `verificar-metropolitano.js` (el campo).
+
 #### La acreditación
 
 - `metropolitano-acreditacion.html` (solo administración, en el celular de la

@@ -31,7 +31,10 @@
  *     con el enlace sin cuenta, el pedido lleva el token;
  *   - la lista aparte «En chess-results pero no en nuestro sistema», de todos
  *     los torneos: primero los que no están inscritos, después los inscritos
- *     en otro torneo (con cuál), como texto, y su Excel.
+ *     en otro torneo (con cuál), como texto, y su Excel;
+ *   - «Cambios para el pareo»: la nota de quien ya no juega, como texto, con
+ *     dónde aparece todavía en chess-results; no entra en ningún Excel; sin
+ *     notas no hay cuadro; con el enlace sin cuenta también sale.
  *
  * Ver «La lista para el pareo» y «El enlace sin cuenta de la lista para el
  * pareo» en docs/decisiones/cuentas-y-formularios.md.
@@ -170,6 +173,7 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     await p.click('[data-bajar-faltan="B"]');
     const bf = await p.evaluate(() => window.__bajados[0]);
     igual("y su Excel trae solo a Luis, con el nombre que lo dice", [bf.nombre, bf.hojas[0].filas.slice(1).map((f) => f[1])], ["Metropolitano 2026 - Metropolitano B - faltan en chess-results para Swiss-Manager.xlsx", ["Rojas <b>Vega</b>, Luis"]]);
+    cierto("sin notas no hay cuadro de cambios", (await p.locator("#cambios").count()) === 0);
     const sobran = p.locator('[data-sobran="B"]');
     await sobran.locator("summary").click();
     cierto("quién está en chess-results y no en la lista, como texto", /n\.º 2 · Quesada, <i>Pepe<\/i>/.test(await sobran.textContent()) && (await sobran.locator("i").count()) === 0, await sobran.textContent());
@@ -196,6 +200,29 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     cierto("«Volver a revisar chess-results» la pide otra vez", pedidosCr.length === antes + 1);
     igual("sin errores en la página", pErr, []);
     await p.close();
+
+    /* ----- 2a. Cambios para el pareo ----- */
+    console.log("   Cambios para el pareo");
+    const CON_NOTA = FILAS.concat([fila({ numero: 5, nombre: "Pepe", apellidos: "Quesada <i>", nombre_fide: "Quesada, <i>Pepe</i>", torneos: [], juega: false,
+      nota_pareo: "Sacar del <b>B</b>: queda solo como delegado.", nota_pareo_en: "2026-12-23T02:30:00Z" })]);
+    const w = await ctx.newPage();
+    const wErr = []; w.on("pageerror", (x) => wErr.push(x.message));
+    await w.route("**/rest/v1/**", (r) => json(r, []));
+    await w.route("**/rest/v1/rpc/metropolitano_pareo_lista", (r) => json(r, CON_NOTA));
+    await w.route("**/functions/v1/licencia-fca", (r) => json(r, { ok: true, fecha: null, licencias: {} }));
+    await w.goto(BASE + "/metropolitano-pareo.html");
+    await w.waitForFunction(() => /aparece en/.test((document.getElementById("cambios") || {}).textContent || ""), null, { timeout: 15000 });
+    igual("la nota, con su código, la hora de Costa Rica y dónde sigue en chess-results",
+      await w.locator('[data-cambio="5"] p').evaluateAll((ps) => ps.map((x) => x.textContent.replace(/\s/g, " ").replace(/anotado el .*22 de diciembre.*8:30.*/, "anotado OK"))),
+      ["Quesada, <i>Pepe</i>", "Sacar del <b>B</b>: queda solo como delegado.", "MET-0005 · anotado OK", "En chess-results aparece en: Metropolitano B (n.º 2)."]);
+    cierto("va como texto y antes de los torneos", (await w.locator("#cambios b, #cambios i").count()) === 0
+      && await w.evaluate(() => !!(document.getElementById("cambios").compareDocumentPosition(document.getElementById("torneos")) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    cierto("en la lista aparte dice que ya no juega, no que está inscrito", /Ya no juega \(MET-0005\)/.test(await w.textContent("#cr-sobran")) && /^1 no está/.test(await w.textContent("#cr-sobran-cuenta")), await w.textContent("#cr-sobran"));
+    await w.evaluate(() => { window.__bajados = []; window.TablaExcel.bajar = (nombre, hojas) => window.__bajados.push({ nombre, hojas }); });
+    for (const t of ["A", "B", "U14", "BLITZ"]) await w.click(`[data-bajar="${t}"]`);
+    cierto("quien ya no juega no entra en ningún Excel", !/Quesada/.test(JSON.stringify(await w.evaluate(() => window.__bajados))));
+    igual("sin errores con cambios", wErr, []);
+    await w.close();
 
     /* ----- 2b. La función de chess-results no contesta ----- */
     const f = await ctx.newPage();
@@ -244,7 +271,7 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     await e.route("**/rest/v1/rpc/metropolitano_pareo_lista_enlace", (r) => {
       const cuerpo = JSON.parse(r.request().postData() || "{}");
       pedidoEnlace = { token: cuerpo.p_token, auth: r.request().headers()["authorization"] || "" };
-      json(r, cuerpo.p_token === TOKEN ? { ok: true, lista: FILAS } : { ok: false, error: "enlace" });
+      json(r, cuerpo.p_token === TOKEN ? { ok: true, lista: FILAS.concat([fila({ numero: 5, nombre: "Pepe", apellidos: "Quesada", torneos: [], juega: false, nota_pareo: "Sacar del B." })]) } : { ok: false, error: "enlace" });
     });
     await e.route("**/functions/v1/licencia-fca", (r) => json(r, { ok: true, fecha: null, licencias: {} }));
     await e.goto(BASE + "/metropolitano-pareo-enlace.html#t=" + TOKEN);
@@ -253,6 +280,7 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     cierto("la lista sale de metropolitano_pareo_lista_enlace con el token, y no de la de cuenta", pedidoEnlace && pedidoEnlace.token === TOKEN && !pidioLista, pedidoEnlace);
     cierto("el pedido va con la clave pública, sin sesión", pedidoEnlace && /^Bearer eyJ/.test(pedidoEnlace.auth) && JSON.parse(Buffer.from(pedidoEnlace.auth.split(".")[1], "base64").toString()).role === "anon");
     cierto("con el enlace, los mismos cuatro torneos", (await e.locator("[data-bajar]").count()) === 4);
+    cierto("con el enlace, también los cambios para el pareo", /Sacar del B\./.test(await e.textContent("#cambios")));
     cierto("con el enlace, sin la caja de manejarlo", (await e.locator("#enlace-caja").count()) === 0);
     await e.evaluate(() => { window.__bajados = []; window.TablaExcel.bajar = (nombre, hojas) => window.__bajados.push({ nombre, hojas }); });
     await e.click('[data-bajar="A"]');

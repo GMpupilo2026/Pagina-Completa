@@ -44,6 +44,12 @@
  * aparecen entre los inscritos, y aparte los que sí están pero inscritos en
  * otro torneo.
  *
+ * Arriba de los torneos, «Cambios para el pareo» (pedido del dueño,
+ * 22/12/2026): las notas de la organización (nota_pareo) sobre inscritos que
+ * hay que sacar o mover en Swiss-Manager, con dónde aparece cada uno todavía
+ * en chess-results. Quien ya no juega viene en la lista solo por su nota, con
+ * los torneos vacíos: no entra en ninguna tabla ni en ningún Excel.
+ *
  * Ver «La lista para el pareo», «El enlace sin cuenta de la lista para el
  * pareo» y «La lista para el pareo, contra chess-results» en
  * docs/decisiones/cuentas-y-formularios.md.
@@ -151,11 +157,13 @@
     });
     if (!leidos) return null;
     const orden = Object.keys(R.TORNEOS);
-    return filasCr.sort((a, b) => (a.x ? 1 : 0) - (b.x ? 1 : 0) || orden.indexOf(a.t) - orden.indexOf(b.t) || a.j.no - b.j.no);
+    return filasCr.sort((a, b) => (inscrito(a) ? 1 : 0) - (inscrito(b) ? 1 : 0) || orden.indexOf(a.t) - orden.indexOf(b.t) || a.j.no - b.j.no);
   }
 
-  const enSistema = (f) => f.x
-    ? "Inscrito en " + (f.x.torneos || []).map((u) => (R.TORNEOS[u] ? R.TORNEOS[u].nombre : u)).join(" y ") + " (" + codigo(f.x) + ")"
+  // Quien ya no juega viene en la lista solo por su nota, sin torneos.
+  const inscrito = (f) => !!(f.x && (f.x.torneos || []).length);
+  const enSistema = (f) => f.x && !inscrito(f) ? "Ya no juega (" + codigo(f.x) + "): ver «Cambios para el pareo»"
+    : f.x ? "Inscrito en " + (f.x.torneos || []).map((u) => (R.TORNEOS[u] ? R.TORNEOS[u].nombre : u)).join(" y ") + " (" + codigo(f.x) + ")"
     : "No está";
 
   function bajarNoInscritos() {
@@ -181,7 +189,7 @@
     const izq = document.createElement("div"); izq.className = "flex-1 min-w-[16rem]";
     const h = document.createElement("h2"); h.id = "cr-sobran-titulo"; h.className = "font-serif text-2xl font-bold text-brand-800 dark:text-white";
     h.textContent = "En chess-results pero no en nuestro sistema";
-    const fuera = l.filter((f) => !f.x).length, otro = l.length - fuera;
+    const fuera = l.filter((f) => !inscrito(f)).length, otro = l.length - fuera;
     const p = document.createElement("p"); p.id = "cr-sobran-cuenta"; p.className = "text-sm text-brand-600 dark:text-brand-300";
     p.textContent = !l.length ? "Todos los que están en chess-results están en la lista de su torneo."
       : (fuera === 1 ? "1 no está" : fuera + " no están") + " entre los inscritos (con la inscripción activa y el pago no rechazado)" +
@@ -213,10 +221,53 @@
       celda(tr, f.j.fed || "", "whitespace-nowrap");
       celda(tr, f.j.elo ? String(f.j.elo) : "", "whitespace-nowrap");
       celda(tr, f.j.titulo || "", "whitespace-nowrap");
-      celda(tr, enSistema(f), f.x ? "" : "font-semibold whitespace-nowrap");
+      celda(tr, enSistema(f), f.x ? (inscrito(f) ? "" : "font-semibold") : "font-semibold whitespace-nowrap");
       tbody.append(tr);
     });
     tabla.append(tbody); envoltura.append(tabla); sec.append(envoltura);
+  }
+
+  /* ----- Cambios para el pareo ----- */
+  // Dónde aparece alguien en chess-results ahora mismo; "" mientras no se sepa.
+  function dondeEnCr(x) {
+    if (cr.estado !== "ok") return "";
+    const id = idFide(x), nombres = nombresDe(x).map((p) => p.join(" "));
+    let sinLeer = 0;
+    const en = [];
+    Object.keys(R.TORNEOS).forEach((t) => {
+      const lect = cr.torneos[String(R.TORNEOS[t].chessResults)];
+      if (!lect || !lect.ok) { sinLeer++; return; }
+      const j = lect.jugadores.find((y) => id && y.fideId === id) || lect.jugadores.find((y) => nombres.includes(palabras(y.nombre).join(" ")));
+      if (j) en.push(R.TORNEOS[t].nombre + " (n.º " + j.no + ")");
+    });
+    if (en.length) return "En chess-results aparece en: " + en.join(", ") + ".";
+    return sinLeer ? "" : "En chess-results no aparece en ningún torneo.";
+  }
+
+  function pintarCambios() {
+    const l = filas.filter((x) => x.nota_pareo)
+      .sort((a, b) => String(b.nota_pareo_en || "").localeCompare(String(a.nota_pareo_en || "")) || a.numero - b.numero);
+    let sec = $("cambios");
+    if (!l.length) { if (sec) sec.remove(); return; }
+    if (!sec) {
+      sec = document.createElement("section"); sec.id = "cambios"; sec.setAttribute("aria-labelledby", "cambios-titulo");
+      sec.className = "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 border-2 border-accent-500";
+      $("cr-caja").before(sec);
+    }
+    sec.textContent = "";
+    const h = document.createElement("h2"); h.id = "cambios-titulo"; h.className = "font-serif text-2xl font-bold text-brand-800 dark:text-white";
+    h.textContent = "Cambios para el pareo (" + l.length + ")";
+    const ul = document.createElement("ul"); ul.className = "mt-2 space-y-3";
+    l.forEach((x) => {
+      const li = document.createElement("li"); li.dataset.cambio = x.numero;
+      const parrafo = (texto, clase) => { if (!texto) return; const p = document.createElement("p"); p.className = clase; p.textContent = texto; li.append(p); };
+      parrafo(x.nombre_fide || (x.apellidos + ", " + x.nombre), "font-semibold text-brand-800 dark:text-white");
+      parrafo(x.nota_pareo, "text-brand-800 dark:text-white");
+      parrafo([codigo(x), idFide(x) ? "ID FIDE " + idFide(x) : "", x.nota_pareo_en ? "anotado el " + fechaHora(x.nota_pareo_en) : ""].filter(Boolean).join(" · "), "text-sm text-brand-600 dark:text-brand-300");
+      parrafo(dondeEnCr(x), "text-sm font-semibold text-brand-700 dark:text-brand-200");
+      ul.append(li);
+    });
+    sec.append(h, ul);
   }
 
   function pintarCr() {
@@ -326,7 +377,7 @@
 
   function pintar() {
     $("fca").textContent = fcaEstado;
-    cajaCr(); pintarCr();
+    cajaCr(); pintarCr(); pintarCambios();
     const caja = $("torneos"); caja.textContent = "";
     pintarNoInscritos();
     Object.keys(R.TORNEOS).forEach((t) => {
