@@ -384,9 +384,11 @@
         let titulo = "";
         if (f.tipo === "termino") titulo = "✅ " + quien + " terminó sus mesas de la ronda " + f.ronda;
         else if (f.tipo === "finalizo") titulo = "📋 " + quien + " finalizó la ronda " + f.ronda;
+        else if (C.llamaFairPlay(f)) titulo = (atendido ? "✓ " : "🛡 ") + quien + " llama a Fair Play EN LA MESA " + f.mesa;
         else if (f.mesa) titulo = (atendido ? "✓ " : "🆘 ") + quien + " pide al principal EN LA MESA " + f.mesa;
         else titulo = (atendido ? "✓ " : "🆘 ") + quien + " necesita ayuda (para él o ella, no es de una mesa)";
         const hora = atendido && f.atendido_en ? "atendido a las " + window.HoraCR.hora(new Date(f.atendido_en)) : null;
+        const textoPedido = f.tipo !== "ayuda" ? "" : C.llamaFairPlay(f) ? f.texto.slice(C.LLAMA_FAIR_PLAY.length).replace(/^: /, "") : f.texto;
         const sugerencias = [];
         if (f.tipo === "termino" && !atendido) {
             const yo = filas.find((x) => x.id === f.asignacion_id);
@@ -407,7 +409,8 @@
                 atendido ? null : el("div", { class: "cam-acciones cam-acciones-sin-margen" },
                     el("button", { type: "button", class: "cam-btn cam-btn-chico", "data-accion": "atender", onclick: () => atender(f) }, "Atendido"),
                     a && f.tipo === "ayuda" ? el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "escribir", onclick: () => escribirA(a.id) }, "Escribirle") : null)),
-            f.texto && f.tipo === "ayuda" ? el("p", { class: "mt-2 font-bold", texto: "«" + f.texto + "»" }) : null,
+            textoPedido ? el("p", { class: "mt-2 font-bold", texto: "«" + textoPedido + "»" }) : null,
+            C.llamaFairPlay(f) && !atendido ? el("p", { class: "cam-herramientas-nota", texto: "También le sale al encargado de Fair Play. «Atendido» la cierra para los dos." }) : null,
             f.tipo === "finalizo" && f.texto ? el("p", { class: "mt-2 text-sm", texto: f.texto }) : null,
             ...sugerencias);
     }

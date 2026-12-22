@@ -23943,3 +23943,25 @@ cuenta con la licencia no ve ninguno, `anon` nada; una segunda llamada abierta d
 `authenticated`, ejecutar `ca_llamadas_destinos` y anotar a otra persona, rechazados; «Voy» deja `atendido_por` de la base.
 Lo comprueba `verificar-llamar-principal.js` (sin navegador: la migración, el envío, las dos funciones, `sw.js` y las
 páginas). Rotos a propósito la urgencia alta y el `requireInteraction`, saltó.
+
+### Llamar a Fair Play desde la mesa
+
+Lo pidió el dueño el 21/12/2026: un botón en la mesa del árbitro para llamar a Fair Play. Es el **escudo** en la cabecera
+de cada mesa de la tablet, junto al salvavidas («Principal en esta mesa»).
+
+- **Pregunta antes de llamar**, con una nota opcional («Qué viste»): el escudo queda a 8 px del salvavidas y un toque por
+  accidente movería al encargado. El texto pide discreción: no decírselo a los jugadores ni acusar a nadie.
+- **Quién la ve**: los encargados en su pantalla (sección «Te llaman», arriba de todo, que vibra y se queda hasta que
+  alguien toca «Voy») y el árbitro principal en «Ayuda y avisos». La cierra el primero que la atiende, y la tablet lo dice
+  en su mesa. La pantalla del encargado lee cada 20 s: eso puede tardar en salirle.
+- **Sin ningún encargado con la pantalla abierta** (`ultimo_uso` de hace más de 2 minutos), vibra además el celular del
+  principal con la maquinaria de «Llamar al principal». Los encargados entran sin cuenta y no tienen push. La
+  notificación no lleva la nota: se lee en una pantalla bloqueada y lo de Fair Play es confidencial.
+- **No tiene tabla propia**: es un pedido de ayuda (`centroamericano_avisos`) cuyo texto empieza con la marca
+  `LLAMA_FAIR_PLAY` (en `_compartido/llamar-principal.ts` y en `js/centroamericano-mesas.js`; el verificador compara las
+  dos). Por eso `centroamericano-mesa` las aparta: si no, llamar a Fair Play apagaría el salvavidas de esa mesa. Tampoco
+  salen en la bitácora del árbitro, que se va con él.
+- La función es `centroamericano-fair-play`: `llamar` (con el token del árbitro, solo su rango, una abierta por mesa y
+  ronda, cinco como mucho) y `llamada_atendida`. Un torneo de prueba no manda push, y el QR de práctica solo ve las suyas.
+
+Lo comprueban `verificar-llamar-principal.js` y `verificar-centroamericano-fair-play.js` (la tablet y el encargado).

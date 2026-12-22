@@ -15,6 +15,10 @@ import { mandar, type LlavesVapid, type Suscripcion } from "./webpush.ts";
 const CONTACTO = "mailto:info@ajedrezintegral.com";
 const MAX_APARATOS = 20;
 
+// Con esto empieza el texto de un pedido de ayuda que es para Fair Play (el escudo de la tablet del árbitro). La misma
+// copia, para las páginas, en js/centroamericano-mesas.js (LLAMA_FAIR_PLAY): la compara verificar-llamar-principal.js.
+export const LLAMA_FAIR_PLAY = "🛡 Llama a Fair Play";
+
 // deno-lint-ignore no-explicit-any
 type Cliente = any;
 

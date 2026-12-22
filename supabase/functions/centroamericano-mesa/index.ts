@@ -113,7 +113,7 @@ import { A_PAREO, ARTICULO_PAREO, DE_PAREO, filaCola, leerPareo, type LecturaPar
 import { limpiarEnvio } from "./pareo-adjuntos.ts";
 import { tocar } from "./toque-vivo.ts";
 import { leerBateria, urgente } from "./bateria.ts";
-import { llamarAlPrincipal } from "./llamar-principal.ts";
+import { LLAMA_FAIR_PLAY, llamarAlPrincipal } from "./llamar-principal.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -253,7 +253,7 @@ Deno.serve(async (req) => {
   const avisosDe = async () => {
     const { data } = await servicio.from("centroamericano_avisos").select("id, creado, de, mesa, texto, estado, atendido_en, leido_en, tipo, control_tiempos, asignacion_id").in("asignacion_id", idsDe).eq("tipo", "ayuda").order("creado", { ascending: true }).range(0, 199);
     const filas = (data ?? []) as { id: string; creado: string; de: string; mesa: number | null; texto: string; estado: string; atendido_en: string | null; leido_en: string | null; control_tiempos: boolean; asignacion_id: string }[];
-    const pedidos = filas.filter((f) => f.de === "arbitro" && f.asignacion_id === a.id);
+    const pedidos = filas.filter((f) => f.de === "arbitro" && f.asignacion_id === a.id && !f.texto.startsWith(LLAMA_FAIR_PLAY));   // lo de Fair Play lo dice su función
     const reciente = [...pedidos].reverse().find((f) => f.estado === "abierto" || (f.atendido_en && Date.now() - new Date(f.atendido_en).getTime() < 15 * 60_000)) ?? null;
     return {
       nombrado: a.nombrado, arbitro: a.arbitro,
@@ -1182,7 +1182,8 @@ Deno.serve(async (req) => {
       return json({
         ok: true, arbitro: a.arbitro, concluyo: a.concluyo_en, generado: new Date().toISOString(),
         asignaciones: asigs ?? [], torneos: torneos ?? [], inicios: inicios ?? [], registro, tiempos, presencia, planillas, finales, listas, salidas,
-        avisos: avisos.filter((x) => x.tipo === "ayuda" || x.tipo === "termino" || x.tipo === "finalizo" || x.leido_en),
+        // Las llamadas a Fair Play no van a la bitácora, que sale del evento con el árbitro: son confidenciales.
+        avisos: avisos.filter((x) => !String(x.texto ?? "").startsWith(LLAMA_FAIR_PLAY)).filter((x) => x.tipo === "ayuda" || x.tipo === "termino" || x.tipo === "finalizo" || x.leido_en),
       });
     }
 
@@ -1226,7 +1227,7 @@ Deno.serve(async (req) => {
       const texto = String(cuerpo.texto ?? "").trim().slice(0, 500);
       if (mesa != null && !enRango(mesa)) return json({ error: "La mesa " + mesa + " no es de tu rango (" + a.mesa_desde + " a " + a.mesa_hasta + ")." }, 403);
       // Un pedido por mesa a la vez: si ya hay uno abierto para esa mesa, no se repite (ni se llena de avisos la cuenta principal).
-      const { data: abiertos } = await servicio.from("centroamericano_avisos").select("id, mesa, creado").eq("asignacion_id", a.id).eq("de", "arbitro").eq("tipo", "ayuda").eq("estado", "abierto");
+      const { data: abiertos } = await servicio.from("centroamericano_avisos").select("id, mesa, creado").eq("asignacion_id", a.id).eq("de", "arbitro").eq("tipo", "ayuda").eq("estado", "abierto").not("texto", "like", LLAMA_FAIR_PLAY + "%");
       const igual = (abiertos ?? []).find((f) => (f.mesa ?? null) === mesa);
       if (igual) return json({ ok: true, ya: true, id: igual.id, creado: igual.creado });
       if ((abiertos ?? []).length >= 5) return json({ error: "Ya tienes 5 pedidos abiertos: la organización los está atendiendo." }, 429);

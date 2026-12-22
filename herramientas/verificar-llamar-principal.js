@@ -102,6 +102,23 @@ ok(/return "bandera"/.test(reloj) && /return "senal"/.test(reloj) && /return "pi
   "al reloj van la bandera, la señal, la pieza, el resultado que no cuadra y la ronda terminada; la batería de los relojes y la salud, no (sí la computadora por apagarse, bateria-pc-baja)");
 ok(/REPETIR_MS/.test(reloj) && /JUNTAR_MS/.test(reloj), "lo que llega junto va en una sola, y un cable flojo no lo hace vibrar a cada rato");
 
+console.log("Llamar a Fair Play desde la mesa");
+const fpf = leer("supabase/functions/centroamericano-fair-play/index.ts");
+const llamarFp = (fpf.match(/async function llamarFairPlay[\s\S]*?\n\}\n/) || [""])[0];
+const marca = (s) => (s.match(/LLAMA_FAIR_PLAY = "([^"]+)"/) || [])[1];
+ok(!!marca(envio) && marca(envio) === marca(leer("js/centroamericano-mesas.js")), "la marca de una llamada a Fair Play es la misma en la función y en las páginas");
+const CM = require(path.join(raiz, "js", "centroamericano-mesas.js"));
+const pedido = (texto) => ({ de: "arbitro", tipo: "ayuda", mesa: 3, texto });
+ok(CM.llamaFairPlay(pedido(marca(envio) + ": algo")) && !CM.llamaFairPlay(pedido("Ven, por favor")) && !CM.llamaFairPlay(null), "la organización distingue una llamada a Fair Play de un pedido al principal");
+ok(/C\.llamaFairPlay\(f\)\) titulo = .*llama a Fair Play EN LA MESA/.test(leer("js/centroamericano-mesas-pagina.js")), "y al principal le dice que llaman a Fair Play, no a él");
+ok(/mesa < a\.mesa_desde \|\| mesa > a\.mesa_hasta/.test(llamarFp), "un árbitro solo llama a una mesa de su rango");
+ok(llamarFp.indexOf("if (ya)") > 0 && llamarFp.indexOf("if (ya)") < llamarFp.indexOf(".insert("), "una llamada repetida no se guarda dos veces");
+ok(/if \(!encargado && !prueba\)/.test(llamarFp) && llamarFp.indexOf("llamarAlPrincipal(") > llamarFp.indexOf(".insert("), "sin un encargado con la pantalla abierta va al celular del principal, después de guardarla, y no por un torneo de prueba");
+ok(!/nota|texto/.test((llamarFp.match(/llamarAlPrincipal\([\s\S]*?\}\);/) || ["nota"])[0]), "la notificación no lleva lo que vio el árbitro (confidencial)");
+ok(/"llamada_atendida"\]/.test(fpf) && /if \(accion === "llamada_atendida"\) \{\s+const \{ data: l \}/.test(fpf), "un QR de práctica solo atiende las de los torneos de prueba");
+ok(/f\.asignacion_id === a\.id && !f\.texto\.startsWith\(LLAMA_FAIR_PLAY\)/.test(mesa) && ayuda.includes('.not("texto", "like", LLAMA_FAIR_PLAY + "%")'), "llamar a Fair Play no apaga el salvavidas de esa mesa");
+ok(/avisos\.filter\(\(x\) => !String\(x\.texto \?\? ""\)\.startsWith\(LLAMA_FAIR_PLAY\)\)/.test(mesa), "las llamadas a Fair Play no salen en la bitácora del árbitro");
+
 console.log("El service worker");
 const sw = leer("sw.js");
 ok(/vibrate: Array\.isArray\(aviso\.vibrar\)/.test(sw) && /x <= 2000/.test(sw) && /\.slice\(0, 9\)/.test(sw), "vibra con el patrón del aviso, sin aceptar uno enorme");

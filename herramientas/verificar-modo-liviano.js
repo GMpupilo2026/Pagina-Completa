@@ -198,7 +198,7 @@ const estadoLiviano = (p) => p.evaluate(() => [document.documentElement.getAttri
     igual("con «igual», la pantalla queda como estaba (las mismas tarjetas, la hora al día)", [await r.p.$$eval("#lista .cam-mesa", (xs) => xs.length), /Actualizado a las/.test(await r.p.textContent("#actualizado"))], [MESAS.length, true]);
     await r.p.evaluate(() => { window.__avisos.abiertas = [2]; });
     await actualizar();
-    igual("con un pedido de ayuda nuevo en la mesa 2: sí se vuelve a armar, y lo muestra", [await sigue(), await r.p.evaluate(() => document.querySelectorAll("#lista .cam-mesa")[1].querySelector(".cam-ayuda-mesa").disabled)], [false, true]);
+    igual("con un pedido de ayuda nuevo en la mesa 2: sí se vuelve a armar, y lo muestra", [await sigue(), await r.p.evaluate(() => document.querySelectorAll("#lista .cam-mesa")[1].querySelector('[data-accion="ayuda"]').disabled)], [false, true]);
     igual("con un cambio, la firma ya no coincide y llega todo (no otro «igual»)", await r.p.evaluate(() => window.__iguales), 1);
     igual("sin errores en la página", r.errores, []);
     await r.ctx.close();
