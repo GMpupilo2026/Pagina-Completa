@@ -7079,18 +7079,25 @@ plazo, la fila queda sin aceptar con la nota, y la de solo blitz no se toca.
 
 Pedido del dueño (21/12/2026): un formulario para pedir que a un jugador no se
 le empareje en una ronda del Metropolitano 2026, que garantice que lo pide la
-persona misma. Con las reglas comunes de FIDE, porque las bases no dicen nada:
-**vale medio punto, solo en el A, el B y el U14, de la ronda 1 a la 7 (nunca en
-la 8 ni la 9), como mucho 2 por jugador, y se pide hasta que termina la ronda
-anterior** (la ronda 1, hasta las 8:00 p. m. de la víspera).
+persona misma. Las reglas son las que fijó el dueño el 22/12/2026: **suma 0
+puntos, en cualquier ronda del A, el B y el U14, las veces que se quiera, hasta
+1 hora antes de la ronda y nunca si su emparejamiento ya salió**.
+
+El primer día salió con medio punto, como mucho 2 y solo de la ronda 1 a la 7,
+como «reglas comunes de FIDE»: no lo eran. Las bases del torneo no dicen nada
+del descanso pedido, y sin nada en las bases vale cero (C.04.2, art. 3.3, citado
+en la revista de arbitraje n.º 13). Una regla que las bases no traen se pregunta,
+no se supone.
 
 Piezas: `metropolitano-descanso.html` con `js/metropolitano-descanso.js`;
 la sección «🛌 Descansos pedidos» de `metropolitano-inscritos.html` con
 `js/metropolitano-descansos-admin.js`; los plazos en `js/metropolitano-reglas.js`
-(`corteDescanso`, `MAX_DESCANSOS`, `ULTIMA_RONDA_DESCANSO`); el correo
+(`corteDescanso`); el correo
 `correoDescanso()` de `metropolitano-correo/correo.ts`; y las migraciones
-`20261221203548_metropolitano_descanso_pedido.sql` y
-`20261221203656_metropolitano_descanso_codigo_con_espacio.sql`.
+`20261221203548_metropolitano_descanso_pedido.sql`,
+`20261221203656_metropolitano_descanso_codigo_con_espacio.sql` y
+`20261222202202_metropolitano_descanso_cero_y_sin_maximo.sql` (las reglas de
+ahora).
 Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
 
 - **El formulario solo empieza la solicitud: cuenta cuando se confirma desde
@@ -7111,10 +7118,19 @@ Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
   botón. Los antivirus y las vistas previas del correo abren los enlaces solos.
   El enlace vence a las 24 h (después hay que pedirlo otra vez) y sirve
   también para cancelar, ronda por ronda, mientras no cierre su plazo.
-- **El máximo y «una sola vez» los garantiza la base**: un índice único de los
-  confirmados sin cancelar por `(inscripcion, ronda)`, y al confirmar se
-  bloquea la inscripción (`for update`) y se confirma todo o nada si pasaría de
-  2. Lo que ya estaba confirmado en otra solicitud se deja como está.
+- **Que una ronda «ya salió» se sabe por dos vías**
+  (`interno.metropolitano_ronda_salio()`): administración la marca en Inscritos
+  con «La ronda ya salió» (`metropolitano_descanso_cierres`), o la mesa del
+  árbitro ya la leyó de chess-results (`centroamericano_lecturas`). La segunda es
+  un respaldo: solo se lee cuando alguien abre la mesa, así que lo seguro es el
+  botón. La lectura guarda la última ronda y sus mesas SIN resultado: con la
+  lista vacía no cuenta como salida (puede ser que todavía no haya pareo, y si
+  es porque terminó, la hora ya la cerró). Cerrada, no se pide, ni se confirma,
+  ni se cancela; se mira al confirmar también, no solo al pedir.
+- **«Una sola vez» lo garantiza la base**: un índice único de los confirmados
+  sin cancelar por `(inscripcion, ronda)`, y al confirmar se bloquea la
+  inscripción (`for update`). Lo que ya estaba confirmado en otra solicitud se
+  deja como está.
 - **El correo sale aunque los correos del Metropolitano estén frenados a
   mano** (ver «Los correos de confirmación»): lo pide la persona misma,
   y sin él no hay forma de confirmar. `interno.metropolitano_descanso_tocar()`
@@ -7122,9 +7138,9 @@ Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
   mira el interruptor. El secreto nunca sale de la base salvo en ese correo:
   las tablas no tienen permisos para nadie y la lista del árbitro no lo trae.
 - **La base no carga nada en Swiss-Manager.** El árbitro ve los confirmados en
-  Inscritos, los carga a mano como bye de medio punto y marca «Cargado en
+  Inscritos, los carga a mano como bye de 0 puntos y marca «Cargado en
   Swiss-Manager». Ahí mismo anota los que se piden en la mesa (con la
-  identificación a la vista: van confirmados, con el máximo de 2 y sin mirar el
+  identificación a la vista: van confirmados y sin mirar el
   plazo) y anula los que haga falta.
 - Los plazos están dos veces —en la base (`interno.metropolitano_descanso_corte`)
   y en `js/metropolitano-reglas.js`, para apagar las rondas cerradas en la

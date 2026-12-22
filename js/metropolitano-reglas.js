@@ -486,27 +486,20 @@
     return campo === "parqueo_usd" ? Math.round(c / 50) * 50 : Math.round(c);
   };
 
-  /* El descanso pedido (bye de medio punto; pedido del dueño, 21/12/2026): solo en los clásicos,
-     de la ronda 1 a la ULTIMA_RONDA_DESCANSO, como mucho MAX_DESCANSOS por jugador, y hasta que
-     termina la ronda anterior (su inicio más DURACION_HORAS); la ronda 1, hasta las 8:00 p. m. de
-     la víspera. La regla que decide es la de la base (interno.metropolitano_descanso_corte):
-     verificar-metropolitano-descanso.js compara las dos. Ver «El descanso pedido». */
-  const MAX_DESCANSOS = 2;
-  const ULTIMA_RONDA_DESCANSO = 7;
+  /* El descanso pedido (reglas del dueño, 22/12/2026): vale cero puntos, solo en los clásicos, en
+     cualquier ronda y sin máximo, hasta 1 hora antes de que empiece (y nunca si su emparejamiento
+     ya salió: eso lo sabe la base, metropolitano_descanso_salidas). La regla que decide es la de la
+     base (interno.metropolitano_descanso_corte): verificar-metropolitano-descanso.js compara las
+     dos. Ver «El descanso pedido». */
   function corteDescanso(torneo, ronda) {
-    const rs = rondas(torneo);
-    if (!TORNEOS[torneo] || !TORNEOS[torneo].clasico || ronda < 1 || ronda > ULTIMA_RONDA_DESCANSO || !rs[ronda - 1]) return null;
-    if (ronda === 1) {
-      const d = new Date(new Date(rs[0].inicio).getTime() - 86400000).toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
-      return new Date(d + "T20:00:00-06:00").toISOString();
-    }
-    return rs[ronda - 2].fin;
+    const r = TORNEOS[torneo] && TORNEOS[torneo].clasico ? rondas(torneo)[ronda - 1] : null;
+    return r ? new Date(new Date(r.inicio).getTime() - 3600000).toISOString() : null;
   }
 
   const api = {
     TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, llevaGafete, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ, REAPERTURA, REAPERTURA_HASTA,
     RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, porcentajesCodigo, soloInscripcion, nombresTorneos, recargoTardia,
-    edad, elegibles, abierto, MAX_DESCANSOS, ULTIMA_RONDA_DESCANSO, corteDescanso, precio, dinero, colones, ambos, tipoCambioDe, crcDe, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
+    edad, elegibles, abierto, corteDescanso, precio, dinero, colones, ambos, tipoCambioDe, crcDe, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
   };
   // El tipo de cambio cambia al leerlo de la base: se lee siempre el de ahora.
   Object.defineProperty(api, "TIPO_CAMBIO", { get: () => TIPO_CAMBIO, enumerable: true });

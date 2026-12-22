@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="img/favicon.svg">
     <title>Pedir un descanso en el Metropolitano 2026 — Ajedrez Integral</title>
-    <meta name="description" content="Pedir un descanso (bye de medio punto) en una ronda del XLVII Torneo Internacional Metropolitano 2026, con confirmación por correo.">
+    <meta name="description" content="Pedir un descanso (que no se te empareje) en una ronda del XLVII Torneo Internacional Metropolitano 2026, con confirmación por correo.">
     <meta name="robots" content="noindex">
     <!-- Tailwind compilado: lo genera herramientas/css-construir.js.
          Antes venía del CDN, que baja ~400 KB de JavaScript y compila el CSS
@@ -84,11 +84,11 @@
                      pide a otro. Ver «El descanso pedido» en docs/decisiones/cuentas-y-formularios.md. -->
                 <form id="pedir" class="space-y-5" novalidate>
                     <div class="rounded-xl bg-brand-50 dark:bg-brand-950 p-4 text-sm space-y-2">
-                        <p><strong>¿No vas a poder jugar una ronda?</strong> Pide un descanso: esa ronda no se te empareja y te cuenta <strong>medio punto</strong>.</p>
+                        <p><strong>¿No vas a poder jugar una ronda?</strong> Pide un descanso: esa ronda no se te empareja y suma <strong>0 puntos</strong>.</p>
                         <ul class="list-disc pl-5 space-y-1">
-                            <li>Solo en el A, el B y el U14, <strong>de la ronda 1 a la 7</strong>: en las rondas 8 y 9 no se da.</li>
-                            <li>Como mucho <strong>2 descansos</strong> en todo el torneo.</li>
-                            <li>Se pide <strong>hasta que termina la ronda anterior</strong> (la ronda 1, hasta las 8:00 p. m. de la víspera).</li>
+                            <li>En el A, el B y el U14, en <strong>cualquier ronda</strong> y las veces que lo necesites.</li>
+                            <li>Se pide y se confirma <strong>hasta 1 hora antes de la ronda</strong>. Si el emparejamiento de la ronda ya salió, ya no se puede, aunque falte más de una hora.</li>
+                            <li>Para optar por los premios, las bases piden haber jugado al menos 6 partidas.</li>
                             <li><strong>Para que cuente, se confirma por correo</strong>: te llega un enlace al correo que diste al inscribirte (si el jugador es menor de edad, al de quien hizo su inscripción). Sin esa confirmación, se le empareja como siempre.</li>
                         </ul>
                     </div>
@@ -105,7 +105,7 @@
                         </div>
                     </fieldset>
                     <fieldset class="space-y-2">
-                        <legend class="text-sm font-semibold">Ronda que no vas a jugar (una o dos)</legend>
+                        <legend class="text-sm font-semibold">Ronda que no vas a jugar (una o varias)</legend>
                         <p id="rondas-vacio" class="text-sm text-brand-600 dark:text-brand-300">Elige primero el torneo para ver sus rondas.</p>
                         <div id="rondas" class="grid sm:grid-cols-2 gap-2 text-sm"></div>
                     </fieldset>
@@ -131,7 +131,7 @@
                         <button type="button" id="cancelar-boton" class="metro-boton">Cancelar la solicitud</button>
                         <span id="confirmar-msg" class="text-sm" role="status" aria-live="polite"></span>
                     </div>
-                    <p class="text-sm text-brand-600 dark:text-brand-300">Si no pediste este descanso, no aprietes nada: sin la confirmación no pasa nada. Cada descanso vale medio punto; con este mismo enlace se puede cancelar hasta el cierre de cada ronda. Después, habla con el árbitro en la sala.</p>
+                    <p class="text-sm text-brand-600 dark:text-brand-300">Si no pediste este descanso, no aprietes nada: sin la confirmación no pasa nada. El descanso suma 0 puntos. Con este mismo enlace se puede cancelar hasta 1 hora antes de la ronda, si su emparejamiento no ha salido. Después, habla con el árbitro en la sala.</p>
                 </section>
             </div>
             <img src="img/metropolitano-2026/hojas-abajo.jpg" alt="" width="1400" height="364" class="block w-full h-14 sm:h-20 object-cover object-bottom">

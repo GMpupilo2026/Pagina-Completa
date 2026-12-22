@@ -1,5 +1,5 @@
-/* El código de metropolitano-descanso.html: pedir un descanso (bye de medio
- * punto) en una ronda del Metropolitano 2026, y confirmarlo desde el correo.
+/* El código de metropolitano-descanso.html: pedir un descanso (bye de cero
+ * puntos) en una ronda del Metropolitano 2026, y confirmarlo desde el correo.
  *
  * Sin #c=: el formulario. Manda el código MET-…, la fecha de nacimiento, el
  * torneo y las rondas a public.metropolitano_descanso_pedir(), que contesta
@@ -13,8 +13,9 @@
  * (metropolitano_descanso_cancelar). Se confirma con el botón, nunca al
  * abrir: los antivirus del correo abren los enlaces solos.
  *
- * Las reglas (rondas, máximo, plazos) las decide la base; aquí solo se
- * muestran, con las de js/metropolitano-reglas.js. Ver «El descanso pedido»
+ * Las reglas (hasta 1 hora antes, y nunca si el emparejamiento ya salió) las
+ * decide la base; aquí solo se muestran, con js/metropolitano-reglas.js y las
+ * rondas que ya salieron (metropolitano_descanso_salidas). Ver «El descanso pedido»
  * en docs/decisiones/cuentas-y-formularios.md.
  */
 (function () {
@@ -28,6 +29,8 @@
   const cuando = (iso) => window.HoraCR.fechaHora(iso, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
   // La hora ya termina en punto («8:00 p. m.»): la frase no lleva otro.
   const conPunto = (t) => (/\.$/.test(t) ? t : t + ".");
+  const enLista = (l) => (l.length > 1 ? l.slice(0, -1).join(", ") + " y " + l[l.length - 1] : String(l[0]));
+  const lasRondas = (l) => (l.length === 1 ? "la ronda " : "las rondas ") + enLista(l);
   const el = (tag, clase, texto) => { const e = document.createElement(tag); if (clase) e.className = clase; if (texto != null) e.textContent = texto; return e; };
 
   /* ---------- pedir ---------- */
@@ -35,40 +38,35 @@
     const r = document.querySelector('input[name="torneo"]:checked');
     return r ? r.value : "";
   }
+  // Las que ya salieron, según la base. Si no se pudo leer, igual las rechaza la base al pedirlas.
+  let salidas = [];
+  const salio = (t, n) => salidas.some((s) => s.torneo === t && s.ronda === n);
   function pintarRondas() {
     const t = torneoElegido();
+    const marcadas = [...document.querySelectorAll('input[name="ronda"]:checked')].map((x) => t + x.value);
     const caja = $("rondas");
     caja.replaceChildren();
     $("rondas-vacio").classList.toggle("hidden", !!t);
     if (!t) return;
-    R.rondas(t).slice(0, R.ULTIMA_RONDA_DESCANSO).forEach((r) => {
+    R.rondas(t).forEach((r) => {
       const corte = R.corteDescanso(t, r.numero);
-      const abierta = Date.parse(corte) > ahora();
+      const yaSalio = salio(t, r.numero);
+      const abierta = !yaSalio && Date.parse(corte) > ahora();
       const l = el("label", "flex items-start gap-2 rounded-lg border border-brand-200 dark:border-brand-700 p-2" + (abierta ? "" : " opacity-70"));
       const c = el("input", "mt-1 h-4 w-4 shrink-0");
-      c.type = "checkbox"; c.name = "ronda"; c.value = String(r.numero); c.disabled = !abierta;
+      c.type = "checkbox"; c.name = "ronda"; c.value = String(r.numero); c.disabled = !abierta; c.checked = abierta && marcadas.includes(t + r.numero);
       const txt = el("span");
       txt.append(el("span", "font-semibold", "Ronda " + r.numero + " · " + cuando(r.inicio)));
-      txt.append(el("span", "block text-xs", abierta ? conPunto("Se pide hasta el " + cuando(corte)) : "Ya cerró el plazo (" + cuando(corte) + ")."));
+      txt.append(el("span", "block text-xs", abierta ? conPunto("Se pide hasta el " + cuando(corte)) : yaSalio ? "Ya no se puede: el emparejamiento ya salió." : "Ya cerró el plazo (" + cuando(corte) + ")."));
       l.append(c, txt);
       caja.append(l);
     });
-    const finales = el("p", "sm:col-span-2 text-xs text-brand-600 dark:text-brand-300", "Las rondas 8 y 9 no llevan descanso.");
-    caja.append(finales);
-    limitar();
   }
-  // Como mucho 2: con dos marcadas, las demás se apagan (y se dice por qué).
-  function limitar() {
-    const todas = [...document.querySelectorAll('input[name="ronda"]')];
-    const marcadas = todas.filter((x) => x.checked).length;
-    todas.forEach((x) => {
-      const t = torneoElegido();
-      const abierta = Date.parse(R.corteDescanso(t, Number(x.value))) > ahora();
-      x.disabled = !abierta || (!x.checked && marcadas >= R.MAX_DESCANSOS);
-    });
+  async function leerSalidas() {
+    const { data } = await window.sb.rpc("metropolitano_descanso_salidas");
+    if (Array.isArray(data)) { salidas = data; pintarRondas(); }
   }
   document.querySelectorAll('input[name="torneo"]').forEach((x) => x.addEventListener("change", pintarRondas));
-  $("rondas").addEventListener("change", limitar);
 
   $("pedir").addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -77,7 +75,7 @@
     if (!$("codigo").value.trim()) { msg.textContent = "Escribe el código del jugador (MET-…)."; $("codigo").focus(); return; }
     if (!$("nacimiento").value) { msg.textContent = "Escribe la fecha de nacimiento del jugador."; $("nacimiento").focus(); return; }
     if (!torneoElegido()) { msg.textContent = "Elige el torneo."; document.querySelector('input[name="torneo"]').focus(); return; }
-    if (!rondas.length) { msg.textContent = "Elige la ronda (o las dos rondas)."; return; }
+    if (!rondas.length) { msg.textContent = "Elige la ronda (o las rondas)."; return; }
     if (!$("acepta").checked) { msg.textContent = "Marca la casilla de los datos personales."; $("acepta").focus(); return; }
     $("pedir-boton").disabled = true; msg.textContent = "Mandando…";
     const { data, error } = await window.sb.rpc("metropolitano_descanso_pedir", {
@@ -86,7 +84,7 @@
     });
     $("pedir-boton").disabled = false;
     if (error || !data) { msg.textContent = "No se pudo mandar la solicitud. Revisa la conexión e intenta de nuevo."; return; }
-    if (!data.ok) { msg.textContent = data.error; return; }
+    if (!data.ok) { msg.textContent = data.error; leerSalidas(); return; }
     $("pedir").reset();
     pintarRondas();
     msg.textContent = "";
@@ -96,8 +94,9 @@
   /* ---------- confirmar desde el correo ---------- */
   function estadoRonda(r) {
     if (r.cancelado_en) return r.cancelado_por === "organizacion" ? "anulada por la organización" : "cancelada";
-    if (r.confirmado_en) return "confirmada: no se te empareja y cuenta medio punto";
+    if (r.confirmado_en) return "confirmada: no se te empareja y suma 0 puntos";
     if (r.ya_confirmada) return "ya estaba confirmada en otra solicitud";
+    if (r.salio) return "ya no se puede: el emparejamiento salió antes de confirmarla";
     if (!r.abierta) return "fuera de plazo: no se confirmó a tiempo";
     return "sin confirmar todavía";
   }
@@ -135,7 +134,7 @@
     });
     const otros = (data.confirmados || []).filter((n) => !(data.rondas || []).some((r) => r.ronda === n && r.confirmado_en));
     $("confirmar-otros").classList.toggle("hidden", !otros.length);
-    $("confirmar-otros").textContent = otros.length ? "Además tiene confirmado el descanso de " + (otros.length === 1 ? "la ronda " + otros[0] : "las rondas " + otros.join(" y ")) + " (como mucho " + data.maximo + " en el torneo)." : "";
+    $("confirmar-otros").textContent = otros.length ? "Además tiene confirmado el descanso de " + lasRondas(otros) + "." : "";
     $("confirmar-boton").classList.toggle("hidden", !porConfirmar);
     $("cancelar-boton").classList.toggle("hidden", !(porConfirmar && cancelables));
     if (data.vencida && !(data.rondas || []).some((r) => r.confirmado_en)) {
@@ -149,7 +148,7 @@
     $("confirmar-boton").disabled = false;
     if (error || !data) { $("confirmar-msg").textContent = "No se pudo confirmar. Revisa la conexión e intenta de nuevo."; return; }
     $("confirmar-msg").textContent = data.ok
-      ? "Listo: descanso confirmado en " + (data.rondas.length === 1 ? "la ronda " + data.rondas[0] : "las rondas " + data.rondas.join(" y ")) + ". El árbitro ya lo ve."
+      ? "Listo: descanso confirmado en " + lasRondas(data.rondas) + ". El árbitro ya lo ve."
       : data.error;
     await cargar();
   }
@@ -172,6 +171,7 @@
   } else {
     pintarRondas();
   }
+  leerSalidas();
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
