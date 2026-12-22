@@ -3,8 +3,8 @@
  * (js/metropolitano-paginas.js):
  *   - cada página de la lista carga el script, y ninguna se queda fuera;
  *   - en cada una, con un doble de Supabase que no da permiso (la barra se ve
- *     igual), sale la barra con las veinte (las trece internas, el portón —que no lleva la barra: ahí solo se escribe la placa—, el atajo a las redes de internet y las cinco públicas, por grupos), la de hoy marcada con aria-current y
- *     sin enlace, y las otras diecinueve como enlace;
+ *     igual), sale la barra con las veintiuna (las trece internas, el portón —que no lleva la barra: ahí solo se escribe la placa—, el atajo a las redes de internet y las seis públicas, por grupos), la de hoy marcada con aria-current y
+ *     sin enlace, y las otras veinte como enlace;
  *   - se ve de verdad (getComputedStyle / checkVisibility), arriba de la página;
  *   - en el celular no deja barra de desplazamiento de lado.
  *
@@ -39,7 +39,7 @@ const GRUPOS = [...modulo.matchAll(/^ {4}\["([^"]+)", \[$/gm)].map((m) => m[1]);
 console.log("\n=== La lista ===");
 cierto("la barra lista las trece páginas internas", PAGINAS.length === 13, PAGINAS);
 cierto("el atajo a las redes de internet va a una página interna", ATAJOS.join() === "metropolitano-organizacion.html#internet" && PAGINAS.includes(ATAJOS[0].split("#")[0]), ATAJOS);
-cierto("y al final las cinco públicas, que existen y no llevan la barra", JSON.stringify(PUBLICAS) === JSON.stringify(["metropolitano-2026.html", "inscripcion-metropolitano.html", "metropolitano-en-vivo.html", "metropolitano-avance.html", "metropolitano-alimentacion.html"]) && TODAS.slice(-5).join() === PUBLICAS.join() && PUBLICAS.every((f) => fs.existsSync(path.join(RAIZ, f))), PUBLICAS);
+cierto("y al final las seis públicas, que existen y no llevan la barra", JSON.stringify(PUBLICAS) === JSON.stringify(["metropolitano-2026.html", "inscripcion-metropolitano.html", "metropolitano-en-vivo.html", "metropolitano-avance.html", "metropolitano-alimentacion.html", "metropolitano-conferencias.html"]) && TODAS.slice(-6).join() === PUBLICAS.join() && PUBLICAS.every((f) => fs.existsSync(path.join(RAIZ, f))), PUBLICAS);
 cierto("el portón está en la lista y no lleva la barra", SIN_BARRA.every((f) => TODAS.includes(f) && fs.existsSync(path.join(RAIZ, f)) && !carga(f)));
 cierto("por grupos, en orden", JSON.stringify(GRUPOS) === JSON.stringify(["Inscripciones", "El día del torneo", "Organización", "Páginas públicas"]), GRUPOS);
 const cargan = fs.readdirSync(RAIZ).filter((f) => f.endsWith(".html") && fs.readFileSync(path.join(RAIZ, f), "utf8").includes("js/metropolitano-paginas.js"));
@@ -70,10 +70,10 @@ cierto("y ninguna página que la carga falta en la lista", cargan.every((f) => P
         };
       });
       const otras = TODAS.filter((q) => q !== pagina);
-      cierto(pagina + ": la barra arriba, a la vista, con las veinte por grupos; la de hoy marcada y sin enlace, las otras diecinueve enlazadas",
-        x.primero && x.visible && x.n === 20 && x.actual.length === 1 && x.actual[0][0] === "SPAN" && !x.actual[0][2]
+      cierto(pagina + ": la barra arriba, a la vista, con las veintiuna por grupos; la de hoy marcada y sin enlace, las otras veinte enlazadas",
+        x.primero && x.visible && x.n === 21 && x.actual.length === 1 && x.actual[0][0] === "SPAN" && !x.actual[0][2]
           && JSON.stringify(x.enlaces) === JSON.stringify(otras) && x.fondoActual === "rgb(29, 19, 77)"
-          && JSON.stringify(x.grupos) === JSON.stringify([["Inscripciones", 4], ["El día del torneo", 6], ["Organización", 5], ["Páginas públicas", 5]]), x);
+          && JSON.stringify(x.grupos) === JSON.stringify([["Inscripciones", 4], ["El día del torneo", 6], ["Organización", 5], ["Páginas públicas", 6]]), x);
       await p.close();
     }
     const m = await nav.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: "block" });
