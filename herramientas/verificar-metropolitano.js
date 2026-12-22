@@ -711,6 +711,12 @@ const FILAS_FIDE = [
     // El gafete lo prepara la organización: el aviso dice que no hace falta imprimirlo, y que descargarlo es opcional.
     cierto("el gafete avisa que está listo, que no hay que imprimirlo y que la copia es opcional", /Tu gafete ya está listo: nosotros lo preparamos para ti\. No tienes que imprimirlo\./.test(await p.textContent("#listo"))
       && /Descargar una copia de los gafetes/.test(await p.textContent("#bajar-gafete")) && !/Lleven el gafete|impreso o en el celular/.test(await p.textContent("#listo")), await p.textContent("#listo"));
+    // La imagen para redes, con la foto del formulario ya puesta (lo demás, en verificar-metropolitano-imagen-redes.js).
+    await p.click("#imagen-redes-boton");
+    await p.waitForFunction(() => { const b = document.getElementById("redes-bajar"); return b && !b.disabled; }, null, { timeout: 15000 });
+    cierto("al terminar ofrece la imagen para redes, con la foto que ya se eligió", await p.isVisible("#redes-quitar") && /Voy a jugar/.test(await p.getAttribute("#redes-lienzo", "aria-label")));
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#imagen-redes", { state: "detached", timeout: 5000 });
     const [descarga] = await Promise.all([p.waitForEvent("download"), p.click("#bajar-gafete")]);
     const pdf = fs.readFileSync(await descarga.path());
     cierto("el gafete se descarga en PDF de 5,5 × 9 cm vertical, con dos páginas y sin fuentes",

@@ -152,16 +152,6 @@ window.MetropolitanoGafete = (function () {
     return new Promise((ok, mal) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => mal(fr.error); fr.readAsDataURL(blob); });
   }
 
-  // La marca de Ajedrez Integral (img/marca-agua-ajedrez-integral.png, gris)
-  // de un solo color: el del título del gafete.
-  async function marcaDe(color) {
-    const img = new Image(); img.src = "img/marca-agua-ajedrez-integral.png"; await img.decode();
-    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
-    const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0);
-    ctx.globalCompositeOperation = "source-in"; ctx.fillStyle = color; ctx.fillRect(0, 0, c.width, c.height);
-    return c.toDataURL("image/png");
-  }
-
   function horarioDe(torneos) {
     const filas = [];
     const clasico = torneos.find((t) => t !== "BLITZ");
@@ -209,7 +199,7 @@ window.MetropolitanoGafete = (function () {
       }
       // La gente comparte solo el frente en sus redes: ahí va también la marca
       // de Ajedrez Integral, con el logo del torneo al centro (22/12/2026).
-      try { diseno.imagenes.marcaFrente = { nombre: "marca-ajedrez-integral.png", datos: await marcaDe(diseno.titulo.color) }; } catch (e) { /* sin la marca */ }
+      try { diseno.imagenes.marcaFrente = { nombre: "marca-ajedrez-integral.png", datos: (await D().marcaDe(diseno.titulo.color)).toDataURL("image/png") }; } catch (e) { /* sin la marca */ }
     }
     return Object.assign({}, diseno, { dorso: Object.assign({}, diseno.dorso, { horario: horarioDe(torneos) }) });
   }

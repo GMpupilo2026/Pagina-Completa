@@ -3491,6 +3491,19 @@ noche llena no deja pasar, que el árbitro entra con su enlace, que corregir
 rechaza un correo malo y un comprobante que no existe, y que pedir el enlace
 solo marca el envío cuando el correo coincide.
 
+#### La imagen para compartir en redes
+
+Pedido del dueño el 22/12/2026: la gente publicaba el frente del gafete. «📣 Imagen para compartir en redes» arma una imagen de 1080 × 1350 con la foto, el nombre, el torneo o el rol, las fechas y la marca de Ajedrez Integral en grande (`js/metropolitano-imagen-redes.js`).
+
+- **Está en dos partes**: en «Mi inscripción» (el enlace del correo, un botón por persona), porque casi todos ya estaban inscritos, y al terminar una inscripción. Quien queda por aceptar (fuera de plazo) no la ve, ni quien solo compra parqueo. El que solo juega el Blitz sí, aunque no lleve gafete.
+- **No lleva lo que no se publica**: ni el código, ni el albergue, ni el parqueo, ni el QR.
+- **La foto no se sube a ningún lado.** «Mi inscripción» no recibe la foto del gafete a propósito (el enlace secreto no da fotos ni documentos), así que ahí se elige una; al terminar de inscribirse ya sale puesta la del formulario. Sin foto, la marca ocupa su lugar.
+- **La marca va al lado de la foto y a su altura**, no abajo: así no se va si alguien recorta la imagen.
+- **La imagen se arma antes del toque**: el celular solo abre su menú de compartir si se llama en el mismo toque. Donde no se pueden compartir archivos, queda solo «Descargar».
+- Está en español, inglés y francés (el francés, en `js/metropolitano-fr.js`). «Mi inscripción» es solo en español.
+
+Lo revisa `verificar-metropolitano-imagen-redes.js`.
+
 #### Comparte el torneo
 
 Pedido del dueño el 29/11/2026, para que más personas se inscriban: al 29/11
