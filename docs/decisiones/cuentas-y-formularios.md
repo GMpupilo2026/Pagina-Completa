@@ -4179,6 +4179,10 @@ hecha a mano) sin que la persona se entere todavía.
   completa, con cada código, los torneos, la primera ronda y «Mi ronda y mi mesa»,
   y el enlace para ver la inscripción. Lo marca `listo_en` (la lista lo muestra
   en la ficha). Es la opción «Todo listo» de «✉️ Enviar correo».
+  La primera ronda que dice es **la que empieza antes**, no la primera de la
+  lista (22/12/2026): los torneos vienen en orden alfabético y a los 61 jugadores
+  con `{BLITZ,U14}` les decía el blitz del 30 en vez del U14 del 27. Se vio en una
+  vista previa, antes de que le llegara a nadie.
 - Los demás correos se mandan con **«✉️ Enviar correo»** en la ficha de cada
   inscripción de la lista de inscritos (la acción `mandar` de
   `metropolitano-correo`, con la sesión de quien administra): se elige cuál

@@ -487,7 +487,10 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0, i
   const quien = p.delegacion ? "de la delegación " + p.delegacion : codigoDe(p);
   const bloques = filas.map((x) => {
     const torneos = (x.torneos || []).filter((t) => TORNEOS[t]).map((t) => TORNEOS[t]);
-    const r = (x.torneos || []).map((t) => PRIMERA_RONDA[t]).find((v) => !!v);
+    // La que empieza antes, no la primera de la lista: los torneos vienen en orden alfabético y
+    // con {BLITZ,U14} decía el blitz del 30 a quien juega el U14 desde el 27 (22/12/2026).
+    const r = (x.torneos || []).map((t) => PRIMERA_RONDA[t]).filter((v) => !!v)
+      .sort((p, q) => (p.fecha + p.hora.padStart(5, "0")).localeCompare(q.fecha + q.hora.padStart(5, "0")))[0];
     const ronda = enlaceRonda(x);
     // La placa con la que entra al parqueo (pedido del dueño, 18/12/2026), con sus días.
     const parqueo = x.parqueo && x.placa ? "Parqueo: entras con la placa " + x.placa + (x.placa2 ? " o la " + x.placa2 + " (un solo espacio: entra un vehículo a la vez)" : "")
