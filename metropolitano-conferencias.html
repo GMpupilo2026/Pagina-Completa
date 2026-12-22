@@ -90,7 +90,7 @@
                     <p class="mt-2 font-semibold">₡7&nbsp;500 cada una · Las dos en promoción por ₡10&nbsp;000</p>
                     <p class="mt-4 text-xs font-semibold uppercase tracking-wide">Patrocina</p>
                     <img id="patrocinador" src="img/metropolitano-2026/unlimited-chess.png" alt="Unlimited Chess Costa Rica" width="720" height="143" class="mx-auto mt-2 h-12 sm:h-14 w-auto">
-                    <p class="mt-4"><a href="#inscribirme" class="inline-block bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-5 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Inscribirme</a></p>
+                    <p class="mt-4"><a href="#inscribirme" aria-haspopup="dialog" class="inline-block bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-5 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Inscribirme</a></p>
                 </div>
             </header>
             <div class="px-6 sm:px-8 pt-6 pb-8 space-y-8">
@@ -104,17 +104,30 @@
                         <p class="italic">«Anticipar sus planes, descubrir sus intenciones»</p>
                         <p><strong>Maestro FIDE David Girón</strong><br>Excampeón nacional de Guatemala</p>
                         <p class="text-sm"><span aria-hidden="true">🗓️ </span>Viernes 25 de diciembre, 3:00 p. m.<br><span aria-hidden="true">📍 </span>Estadio Nacional de Costa Rica, presencial</p>
+                        <p><a id="abrir-1" href="#inscribirme" data-conferencia="1" aria-haspopup="dialog" class="metro-boton inline-block">Inscribirme en la Conferencia 1</a></p>
                     </article>
                     <article class="metro-caja space-y-3" aria-labelledby="c2-titulo">
                         <img src="img/metropolitano-2026/conferencia-2.webp" alt="Afiche de la Conferencia 2, con una torre roja." width="1080" height="1350" class="w-full h-auto rounded-lg">
                         <h2 id="c2-titulo" class="metro-titulo">Conferencia 2</h2>
                         <p>El tema y quién la da se anuncian pronto.</p>
                         <p class="text-sm"><span aria-hidden="true">🗓️ </span>Jueves 31 de diciembre, 9:00 a. m.<br><span aria-hidden="true">📍 </span>Estadio Nacional de Costa Rica, presencial</p>
+                        <p><a id="abrir-2" href="#inscribirme" data-conferencia="2" aria-haspopup="dialog" class="metro-boton inline-block">Inscribirme en la Conferencia 2</a></p>
                     </article>
                 </div>
 
-                <section id="inscribirme" class="scroll-mt-28" aria-labelledby="inscribirme-titulo">
-                    <h2 id="inscribirme-titulo" class="metro-titulo mb-4">Inscríbete</h2>
+                <div class="text-center">
+                    <a href="#inscribirme" aria-haspopup="dialog" class="inline-block bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-5 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Inscribirme</a>
+                    <p class="mt-4 text-sm">¿Dudas o ya no puedes ir? Escribe a <a href="mailto:metropolitano@fcacostarica.com" class="underline font-semibold">metropolitano@fcacostarica.com</a>.</p>
+                </div>
+            </div>
+            <img src="img/metropolitano-2026/hojas-abajo.jpg" alt="" width="1400" height="364" class="block w-full h-14 sm:h-20 object-cover object-bottom">
+        </div>
+
+        <!-- El formulario, en una ventana encima de la página: se abre con «Inscribirme»
+             (o con la dirección …#inscribirme) y lo escrito no se pierde al cerrarla. -->
+        <dialog id="inscribirme" class="metro-ventana" aria-labelledby="inscribirme-titulo">
+            <div class="metro-ventana-cabeza"><h2 id="inscribirme-titulo"><span aria-hidden="true">🎤 </span>Inscribirme en las conferencias</h2><button type="button" id="cerrar" class="metro-boton">Cerrar</button></div>
+            <div class="metro-ventana-cuerpo">
                     <form id="formulario" class="space-y-5" novalidate>
                         <fieldset class="space-y-3">
                             <legend class="text-sm font-semibold mb-2">¿A cuál vas a ir? Puedes marcar las dos.</legend>
@@ -150,7 +163,7 @@
                         </div>
                     </form>
 
-                    <div id="listo" class="metro-caja space-y-3" tabindex="-1" aria-labelledby="listo-titulo" hidden>
+                    <div id="listo" class="metro-caja space-y-3 scroll-mt-28" tabindex="-1" aria-labelledby="listo-titulo" hidden>
                         <h3 id="listo-titulo" class="text-lg"><span aria-hidden="true">✅ </span>¡Listo, recibimos tu inscripción!</h3>
                         <p id="listo-nombre" class="font-semibold"></p>
                         <ul id="listo-lista" class="list-disc pl-5 space-y-1"></ul>
@@ -163,11 +176,8 @@
                     </div>
 
                     <p id="cerrado" class="metro-caja font-semibold" hidden>Las inscripciones a las conferencias ya cerraron.</p>
-                    <p class="mt-5 text-sm">¿Dudas o ya no puedes ir? Escribe a <a href="mailto:metropolitano@fcacostarica.com" class="underline font-semibold">metropolitano@fcacostarica.com</a>.</p>
-                </section>
             </div>
-            <img src="img/metropolitano-2026/hojas-abajo.jpg" alt="" width="1400" height="364" class="block w-full h-14 sm:h-20 object-cover object-bottom">
-        </div>
+        </dialog>
     </main>
 
 <footer class="bg-brand-900 text-brand-300 pt-16 pb-8">
