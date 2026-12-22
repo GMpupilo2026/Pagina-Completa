@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261221211856
+# al-dia-con: 20261222194312
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2474,6 +2474,8 @@ columna  metropolitano_inscripciones.nacionalidad  text
 columna  metropolitano_inscripciones.nombre  text
 columna  metropolitano_inscripciones.nombre_fide  text
 columna  metropolitano_inscripciones.nota_organizacion  text
+columna  metropolitano_inscripciones.nota_pareo  text
+columna  metropolitano_inscripciones.nota_pareo_en  timestamp with time zone
 columna  metropolitano_inscripciones.numero  integer
 columna  metropolitano_inscripciones.origen  text
 columna  metropolitano_inscripciones.pago_aviso_en  timestamp with time zone

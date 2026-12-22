@@ -2749,6 +2749,28 @@ chess-results para que sea más fácil la actualización».
   de la función) y `verificar-metropolitano-chess-results.js` (el lector con
   una lista copiada de la real y los candados de la función).
 
+#### Los cambios para el pareo
+
+Pedido del dueño (22/12/2026), al dejar a un jugador del B solo como delegado:
+«poner la nota para que el de pareo lo vea y pueda hacer el cambio». Quien
+dejaba de jugar salía de la lista sin decir nada, y quien hace el pareo entra
+con el enlace sin cuenta: no ve la checklist ni las notas de la organización.
+
+- **`metropolitano_inscripciones.nota_pareo`** (hasta 300 letras) y
+  `nota_pareo_en`, migración `20261222194312_metropolitano_pareo_nota`. La lee
+  cualquiera con el enlace: **ahí no va nada de pagos, contactos ni salud**;
+  eso va en `nota_organizacion`, que es solo de administración.
+- `interno.metropolitano_pareo_filas()` trae además a quien lleva nota aunque
+  ya no juegue, con `juega: false` y **los torneos vacíos**, así no entra en
+  ninguna tabla ni en ningún Excel.
+- El cuadro «Cambios para el pareo» sale arriba de los torneos, con y sin
+  cuenta, solo si hay notas: el nombre, la nota, el código, cuándo se anotó y
+  en qué torneos de chess-results aparece todavía. Así se ve si el cambio ya
+  se hizo. Solo dice que no aparece si se pudieron leer los cuatro torneos.
+- Por ahora la nota se escribe en la base (no hay campo en la ficha), y se
+  borra poniéndola en null cuando el cambio está hecho.
+- Lo prueba `verificar-metropolitano-pareo.js`.
+
 #### La acreditación
 
 - `metropolitano-acreditacion.html` (solo administración, en el celular de la
