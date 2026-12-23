@@ -19257,7 +19257,7 @@
   ]
  },
  "imagenes": {
-  "total": 1614,
+  "total": 1615,
   "grupos": [
    {
     "carpeta": "entreno/img/facil",
@@ -29063,16 +29063,22 @@
       "kb": 144
      },
      {
-      "ruta": "img/metropolitano-2026/conferencia-1.webp",
-      "titulo": "Conferencia 1",
+      "ruta": "img/metropolitano-2026/conferencia-david-giron.webp",
+      "titulo": "Conferencia david giron",
       "tipo": "otro",
-      "kb": 91
+      "kb": 84
      },
      {
-      "ruta": "img/metropolitano-2026/conferencia-2.webp",
-      "titulo": "Conferencia 2",
+      "ruta": "img/metropolitano-2026/conferencia-jorge-giron.webp",
+      "titulo": "Conferencia jorge giron",
       "tipo": "otro",
-      "kb": 58
+      "kb": 85
+     },
+     {
+      "ruta": "img/metropolitano-2026/conferencia-tania-hernandez.webp",
+      "titulo": "Conferencia tania hernandez",
+      "tipo": "otro",
+      "kb": 76
      },
      {
       "ruta": "img/metropolitano-2026/historia.jpg",

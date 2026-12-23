@@ -7159,17 +7159,23 @@ magistrales. `metropolitano-conferencias.html` (pública, con `noindex`) y
 `js/metropolitano-conferencias.js`. Verificador:
 `node herramientas/verificar-todo.js metropolitano-conferencias`.
 
-- **Son dos, presenciales, en el Estadio Nacional**: la 1, el viernes 25 a las
-  3:00 p. m., «Leyendo las intenciones del rival», del Maestro FIDE David
-  Girón; la 2, el jueves 31 a las 9:00 a. m., todavía sin tema ni expositor
-  anunciados. Cuando se sepan: el afiche
-  (`img/metropolitano-2026/conferencia-2.webp`), los dos textos de la página y
-  `CONFERENCIAS` en el módulo.
+- **Son tres, presenciales** (afiches nuevos, 22/12/2026; antes eran dos, y la
+  2 era la del 31 a las 9:00): la 1, el viernes 25 a las 3:00 p. m., «Leyendo
+  las intenciones del rival», del Maestro FIDE David Girón; la 2, el domingo 27
+  a las 3:30 p. m., «Cómo acompañar a tu hijo ajedrecista», para padres de
+  familia, de la WIM Tania Hernández; la 3, el jueves 31 a las 10:00 a. m.,
+  «Puntos críticos de la partida», del Maestro Internacional Jorge Girón
+  Rendón. El afiche de la 2 no dice el lugar: se dejó el Estadio Nacional, como
+  la portada. Si cambia algo: el afiche, los textos de la página, la ficha en
+  los tres idiomas, `CONFERENCIAS` y la fila (`campos` y `cierra_el`).
 - **Lo que no han dicho no se inventa**: ni el salón, ni el cupo, ni cuánto
   duran (en el calendario se aparta una hora).
-- **₡7 500 cada una, ₡10 000 las dos, por persona** (lo dio el dueño,
-  22/12/2026): `PRECIO` en el módulo y los dos textos de la página. El total lo
-  calcula la página y se guarda como llegó (`total_crc`).
+- **Por persona: ₡7 500 la 1 y la 3, ₡5 000 la 2, y ₡10 000 la 1 y la 3
+  juntas** (los precios los dio el dueño, 22/12/2026). La promoción la dio
+  cuando solo existían las del 25 y el 31, así que quedó para esas dos y la de
+  Tania se suma aparte: las tres, ₡15 000. Es una lectura nuestra; si dice otra
+  cosa, `PROMOCION` en el módulo y los textos de la página. El total lo calcula
+  la página y se guarda como llegó (`total_crc`).
 - **Se le paga a Unlimited Chess** (SINPE o IBAN, a nombre de Pamela Maria
   Salas Torres), no a la FCA ni a la academia. La imagen que mandaron trae
   también la cédula: no se publica, porque para pagar no hace falta.

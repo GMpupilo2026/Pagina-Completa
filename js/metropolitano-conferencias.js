@@ -1,5 +1,5 @@
 /* Las conferencias magistrales del Metropolitano 2026
-   (metropolitano-conferencias.html): dos charlas presenciales en el Estadio
+   (metropolitano-conferencias.html): tres charlas presenciales en el Estadio
    Nacional, con su formulario para inscribirse.
 
    Guarda en el sistema de formularios, como js/metropolitano-pedido-comida.js:
@@ -7,7 +7,7 @@
    mandan tienen que ser los `id` de los `campos` de esa fila de
    `public.formularios` (copia en herramientas/metropolitano-conferencias-campos.json).
 
-   Cada conferencia se cierra sola a la hora en que empieza; con las dos
+   Cada conferencia se cierra sola a la hora en que empieza; con todas
    cerradas, el formulario no se enseña (la base cierra en el mismo minuto que
    la última, `cierra_el` de la fila). Ver «Las conferencias del Metropolitano»
    en docs/decisiones/cuentas-y-formularios.md. */
@@ -18,15 +18,17 @@
     const CAMPOS = ["nombre", "correo", "telefono", "conferencias", "personas", "vinculo", "encargado", "pregunta", "total_crc", "comprobante"];
     // El `id` de la fila: la carpeta del comprobante en el bucket formulario-adjuntos.
     const FORMULARIO = "3cf4cef6-d767-47bd-8c87-00946c14a19f";
-    // Colones por persona: cada una, y las dos juntas en promoción.
-    const PRECIO = { una: 7500, dos: 10000 };
+    /* Colones por persona: cada conferencia trae su `precio`, y las de
+       `cuales` juntas salen en promoción. La 2 se suma aparte. */
+    const PROMOCION = { cuales: ["1", "3"], precio: 10000 };
     const LUGAR = "Estadio Nacional de Costa Rica, La Sabana, San José";
     const MAX_PERSONAS = 10;
     /* `nombre` es lo que se guarda en la respuesta. La duración no está
        anunciada: en el calendario se aparta una hora. */
     const CONFERENCIAS = [
-        { id: "1", inicio: "2026-12-25T15:00:00-06:00", titulo: "Leyendo las intenciones del rival", quien: "Maestro FIDE David Girón", nombre: "Conferencia 1 · 25 de diciembre, 3:00 p. m." },
-        { id: "2", inicio: "2026-12-31T09:00:00-06:00", titulo: "", quien: "", nombre: "Conferencia 2 · 31 de diciembre, 9:00 a. m." },
+        { id: "1", precio: 7500, inicio: "2026-12-25T15:00:00-06:00", titulo: "Leyendo las intenciones del rival", quien: "Maestro FIDE David Girón", nombre: "Conferencia 1 · 25 de diciembre, 3:00 p. m." },
+        { id: "2", precio: 5000, inicio: "2026-12-27T15:30:00-06:00", titulo: "Cómo acompañar a tu hijo ajedrecista", quien: "WIM Tania Hernández", nombre: "Conferencia 2 · 27 de diciembre, 3:30 p. m." },
+        { id: "3", precio: 7500, inicio: "2026-12-31T10:00:00-06:00", titulo: "Puntos críticos de la partida", quien: "Maestro Internacional Jorge Girón Rendón", nombre: "Conferencia 3 · 31 de diciembre, 10:00 a. m." },
     ];
 
     const $ = (id) => document.getElementById(id);
@@ -42,12 +44,16 @@
     /* ---------- El total a pagar ---------- */
 
     const colones = (n) => "₡" + String(n).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
-    const porPersona = (n) => (n >= 2 ? PRECIO.dos : n * PRECIO.una);
-    const total = () => personas() * porPersona(elegidas().length);
+    const enPromocion = (cs) => PROMOCION.cuales.every((id) => cs.some((c) => c.id === id));
+    function porPersona(cs) {
+        const promo = enPromocion(cs);
+        return cs.reduce((s, c) => s + (promo && PROMOCION.cuales.includes(c.id) ? 0 : c.precio), promo ? PROMOCION.precio : 0);
+    }
+    const total = () => personas() * porPersona(elegidas());
     function pintarTotal() {
-        const n = personas(), c = elegidas().length;
-        $("total").textContent = n && c
-            ? "Total a pagar: " + colones(total()) + " (" + (n === 1 ? "1 persona" : n + " personas") + " × " + colones(porPersona(c)) + (c === 2 ? ", las dos conferencias)" : ")")
+        const n = personas(), c = elegidas();
+        $("total").textContent = n && c.length
+            ? "Total a pagar: " + colones(total()) + " (" + (n === 1 ? "1 persona" : n + " personas") + " × " + colones(porPersona(c)) + (enPromocion(c) ? ", con la 1 y la 3 en promoción)" : ")")
             : "Marca la conferencia y cuántas personas van para ver el total.";
     }
     const comprobante = window.Adjuntos.montarSelector($("comprobante"), $("comprobante-lista"), $("comprobante-estado"), {
@@ -193,7 +199,7 @@
         else if (ventana.open) ventana.close();
     });
 
-    // La conferencia que ya empezó no se puede marcar; con las dos, no hay formulario.
+    // La conferencia que ya empezó no se puede marcar; con todas cerradas, no hay formulario.
     function revisarCierre() {
         CONFERENCIAS.forEach((c) => {
             if (abierta(c)) return;
@@ -225,7 +231,7 @@
     if (location.hash === "#inscribirme") abrir();
 
     // Para el verificador.
-    window.MetropolitanoConferencias = { SLUG, CAMPOS, FORMULARIO, PRECIO, CONFERENCIAS, calendario };
+    window.MetropolitanoConferencias = { SLUG, CAMPOS, FORMULARIO, PROMOCION, CONFERENCIAS, calendario };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

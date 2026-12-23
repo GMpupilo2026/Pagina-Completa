@@ -39,7 +39,7 @@ window.MetropolitanoEN = {
     "Si mi consulado pide una carta de invitación, ¿dónde la pido?": "If my consulate asks for an invitation letter, where do I request it?",
     "Escribe a la organización en metropolitano@fcacostarica.com y pídela ahí.": "Write to the organizers at metropolitano@fcacostarica.com and request it there.",
     "Conferencias magistrales": "Masterclass lectures",
-    "Dos charlas presenciales en el Estadio Nacional: el 25 de diciembre a las 3:00 p. m., con el Maestro FIDE David Girón, y el 31 a las 9:00 a. m.": "Two in-person talks at the National Stadium: December 25 at 3:00 PM, with FIDE Master David Girón, and December 31 at 9:00 AM. Registration page in Spanish.",
+    "Tres charlas presenciales en el Estadio Nacional: el 25 de diciembre a las 3:00 p. m., el 27 a las 3:30 p. m. (para padres de familia) y el 31 a las 10:00 a. m.": "Three in-person talks at the National Stadium: December 25 at 3:00 PM, December 27 at 3:30 PM (for parents) and December 31 at 10:00 AM. Registration page in Spanish.",
     "Inscribirme a las conferencias →": "Sign up for the lectures →",
     "Pedir un descanso": "Request a bye",
     "¿No vas a poder jugar una ronda? Pide un descanso (0 puntos) en la ronda que necesites, hasta 1 hora antes, con confirmación por correo.": "Can’t play a round? Request a bye (0 points) for the round you need, up to 1 hour before it starts, confirmed by email.",

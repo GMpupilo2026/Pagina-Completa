@@ -41,7 +41,7 @@ window.MetropolitanoFR = {
     "Si mi consulado pide una carta de invitación, ¿dónde la pido?": "Si mon consulat demande une lettre d'invitation, où la demander ?",
     "Escribe a la organización en metropolitano@fcacostarica.com y pídela ahí.": "Écrivez à l'organisation à metropolitano@fcacostarica.com et demandez-la là-bas.",
     "Conferencias magistrales": "Conférences magistrales",
-    "Dos charlas presenciales en el Estadio Nacional: el 25 de diciembre a las 3:00 p. m., con el Maestro FIDE David Girón, y el 31 a las 9:00 a. m.": "Deux conférences en présentiel au Stade national : le 25 décembre à 15 h, avec le Maître FIDE David Girón, et le 31 à 9 h. Page d’inscription en espagnol.",
+    "Tres charlas presenciales en el Estadio Nacional: el 25 de diciembre a las 3:00 p. m., el 27 a las 3:30 p. m. (para padres de familia) y el 31 a las 10:00 a. m.": "Trois conférences en présentiel au Stade national : le 25 décembre à 15 h, le 27 à 15 h 30 (pour les parents) et le 31 à 10 h. Page d’inscription en espagnol.",
     "Inscribirme a las conferencias →": "S’inscrire aux conférences →",
     "Pedir un descanso": "Demander un bye",
     "¿No vas a poder jugar una ronda? Pide un descanso (0 puntos) en la ronda que necesites, hasta 1 hora antes, con confirmación por correo.": "Vous ne pouvez pas jouer une ronde ? Demandez un bye (0 point) pour la ronde voulue, jusqu’à 1 heure avant, confirmé par courriel.",

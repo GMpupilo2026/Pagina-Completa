@@ -10,7 +10,7 @@
    · si la base rechaza, no dice «Listo»;
    · el archivo del calendario lleva solo las conferencias elegidas, a su hora
      de Costa Rica;
-   · cada conferencia se cierra a la hora en que empieza, y con las dos no hay
+   · cada conferencia se cierra a la hora en que empieza, y con todas no hay
      formulario;
    · la ficha está en metropolitano-2026.html, a la vista.
    Ver «Las conferencias del Metropolitano» en
@@ -56,13 +56,13 @@ const texto = (p, s) => p.evaluate((x) => document.querySelector(x).textContent.
   try {
     console.log("\nLas claves");
     let { ctx, page, errores } = await abrir(nav, "2026-12-22T15:00:00-06:00");
-    const M = await page.evaluate(() => { const m = window.MetropolitanoConferencias; return { F: m.FORMULARIO, P: m.PRECIO, SLUG: m.SLUG, CAMPOS: m.CAMPOS, C: m.CONFERENCIAS }; });
+    const M = await page.evaluate(() => { const m = window.MetropolitanoConferencias; return { F: m.FORMULARIO, P: m.PROMOCION, SLUG: m.SLUG, CAMPOS: m.CAMPOS, C: m.CONFERENCIAS }; });
     ok(M.SLUG === DEF.slug && JSON.stringify(M.CAMPOS) === JSON.stringify(DEF.campos.map((c) => c.id)), "el slug y los campos son los de la fila", M);
-    ok(JSON.stringify(M.C.map((c) => c.nombre)) === JSON.stringify(def("conferencias").opciones), "las dos conferencias se llaman como en la fila");
-    ok(M.C[0].inicio === "2026-12-25T15:00:00-06:00" && M.C[1].inicio === "2026-12-31T09:00:00-06:00" && M.C[1].inicio === DEF.cierra_el, "25 a las 3:00 p. m. y 31 a las 9:00 a. m.; la base cierra con la última");
+    ok(JSON.stringify(M.C.map((c) => c.nombre)) === JSON.stringify(def("conferencias").opciones), "las tres conferencias se llaman como en la fila");
+    ok(M.C[0].inicio === "2026-12-25T15:00:00-06:00" && M.C[1].inicio === "2026-12-27T15:30:00-06:00" && M.C[2].inicio === "2026-12-31T10:00:00-06:00" && M.C[2].inicio === DEF.cierra_el, "25 a las 3:00 p. m., 27 a las 3:30 p. m. y 31 a las 10:00 a. m.; la base cierra con la última");
     ok(JSON.stringify(await page.locator("#vinculo option").allTextContents()) === JSON.stringify(["Elige una opción", ...def("vinculo").opciones]), "las relaciones con el torneo son las de la fila");
 
-    ok(M.F === DEF.id && M.P.una === 7500 && M.P.dos === 10000, "la fila del comprobante, ₡7 500 cada una y ₡10 000 las dos", M);
+    ok(M.F === DEF.id && M.C.map((c) => c.precio).join() === "7500,5000,7500" && M.P.precio === 10000 && M.P.cuales.join() === "1,3", "la fila del comprobante, ₡7 500, ₡5 000 y ₡7 500, y la 1 con la 3 a ₡10 000", M);
 
     console.log("\nEl formulario");
     ok(!(await visible(page, "#formulario")), "el formulario no se ve en la página");
@@ -96,7 +96,16 @@ const texto = (p, s) => p.evaluate((x) => document.querySelector(x).textContent.
     const plano = async () => (await texto(page, "#total")).replace(/\u00a0/g, " ");
     ok(/₡15 000 \(2 personas × ₡7 500\)/.test(await plano()), "dos personas a una: ₡15 000", await plano());
     await page.check("#conferencia-2");
-    ok(/₡20 000 \(2 personas × ₡10 000, las dos/.test(await plano()), "dos personas a las dos: ₡20 000", await plano());
+    ok(/₡25 000 \(2 personas × ₡12 500\)/.test(await plano()), "dos a la 1 y la 2, sin promoción: ₡25 000", await plano());
+    await page.check("#conferencia-3");
+    ok(/₡30 000 \(2 personas × ₡15 000, con la 1 y la 3/.test(await plano()), "dos a las tres: ₡30 000", await plano());
+    await page.uncheck("#conferencia-2");
+    ok(/₡20 000 \(2 personas × ₡10 000, con la 1 y la 3/.test(await plano()), "dos a la 1 y la 3: ₡20 000", await plano());
+    await page.uncheck("#conferencia-1");
+    await page.uncheck("#conferencia-3");
+    await page.check("#conferencia-2");
+    ok(/₡10 000 \(2 personas × ₡5 000\)/.test(await plano()), "dos a la 2 sola: ₡10 000", await plano());
+    await page.check("#conferencia-1");
     await page.uncheck("#conferencia-2");
     await page.click("#enviar");
     ok(await page.evaluate(() => window.__rpc.length + window.__subidos.length) === 0 && /comprobante/.test(await texto(page, "#error-comprobante")), "sin comprobante no se manda");
@@ -122,7 +131,7 @@ const texto = (p, s) => p.evaluate((x) => document.querySelector(x).textContent.
     ok(await page.evaluate(() => !document.querySelector("#listo-nombre b")) && /<b>/.test(await texto(page, "#listo-nombre")), "el nombre va como texto");
     ok(!(await visible(page, "#formulario")) && await visible(page, "#listo"), "queda la pantalla de «Listo»");
     const ics = await page.evaluate(() => window.MetropolitanoConferencias.calendario());
-    ok(/DTSTART;TZID=America\/Costa_Rica:20261225T150000/.test(ics) && !/20261231T/.test(ics), "el calendario lleva solo la elegida, a las 3:00 p. m.");
+    ok(/DTSTART;TZID=America\/Costa_Rica:20261225T150000/.test(ics) && !/202612(27|31)T/.test(ics), "el calendario lleva solo la elegida, a las 3:00 p. m.");
     await page.click("#otra");
     ok(await visible(page, "#formulario") && await page.inputValue("#nombre") === "" && !(await page.isChecked("#acepta")) && await page.locator("#comprobante-lista li").count() === 0, "«Inscribir a otra persona» lo deja limpio");
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "en el celular, sin barra de lado");
@@ -139,8 +148,11 @@ const texto = (p, s) => p.evaluate((x) => document.querySelector(x).textContent.
     await page.clock.runFor(90000);
     ok(await page.isDisabled("#conferencia-1") && !(await page.isChecked("#conferencia-1")) && await visible(page, "#cerrada-1") && await page.isEnabled("#conferencia-2"), "a las 3:00 se cierra sola, y la segunda no");
     await ctx.close();
-    ({ ctx, page } = await abrir(nav, "2026-12-31T09:00:00-06:00", "metropolitano-conferencias.html#inscribirme"));
-    ok(!(await visible(page, "#formulario")) && await visible(page, "#cerrado") && !(await visible(page, "#abrir-1")), "el 31 a las 9:00 a. m. ya no hay formulario");
+    ({ ctx, page } = await abrir(nav, "2026-12-27T15:30:00-06:00", "metropolitano-conferencias.html#inscribirme"));
+    ok(await page.isDisabled("#conferencia-2") && await page.isEnabled("#conferencia-3") && await visible(page, "#formulario"), "el 27 a las 3:30 p. m. solo queda la del 31");
+    await ctx.close();
+    ({ ctx, page } = await abrir(nav, "2026-12-31T10:00:00-06:00", "metropolitano-conferencias.html#inscribirme"));
+    ok(!(await visible(page, "#formulario")) && await visible(page, "#cerrado") && !(await visible(page, "#abrir-1")), "el 31 a las 10:00 a. m. ya no hay formulario");
     await ctx.close();
 
     console.log("\nLa ficha");
