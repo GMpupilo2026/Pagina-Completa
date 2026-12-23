@@ -55,7 +55,7 @@
           { titulo: "Horario: U14 y Blitz", parrafos: ["El U14 empieza el 27 y tiene días de tres rondas:"],
             lista: ["27 de diciembre: 9:00, 13:00 y 16:00", "28 de diciembre: 9:00 y 13:00", "29 de diciembre: 9:00, 13:00 y 16:00", "30 de diciembre: ronda 9, a las 9:00", "Blitz: 30 de diciembre, a las 16:00"] },
           { titulo: "Premios: lo que te van a preguntar", icono: "🏆",
-            parrafos: ["No se acumulan: a quien gana dos se le da el más alto.", "Un premio de categoría pide al menos 4 inscritos en ella, con 6 partidas jugadas o más.", "Si te preguntan una cifra o hay un reclamo, envíalo al árbitro principal."] },
+            parrafos: ["No se acumulan: a quien gana dos se le da el más alto.", "Los de atleta sordo y de atleta ciego o de baja visión (en el B) piden al menos 4 inscritos en esa categoría, con 6 partidas jugadas o más. Los demás premios no tienen ese mínimo.", "Si te preguntan una cifra o hay un reclamo, envíalo al árbitro principal."] },
           { titulo: "Apelaciones", icono: "📝",
             parrafos: ["Por escrito al árbitro, hasta 1 hora después de terminar la partida, con un depósito de 100 dólares.", "Por eso la hora en que terminó cada partida tiene que quedar anotada.", "No discutas el fallo en la mesa: explica el camino y avisa al principal."] },
         ],

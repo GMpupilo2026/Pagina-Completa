@@ -141,10 +141,11 @@
   };
 
   /* Los premios, como los dicen las bases (en dólares). No se acumulan: a
-     quien gana dos se le da el más alto. Para dar el de una categoría tiene
-     que haber al menos 4 inscritos en ella, que hayan jugado al menos 6
-     partidas. Los de atleta sordo y ciego piden la validación previa de su
-     asociación. */
+     quien gana dos se le da el más alto. Los de atleta sordo y ciego piden la
+     validación previa de su asociación y al menos 4 inscritos en esa
+     categoría que hayan jugado al menos 6 partidas; ese mínimo es solo de
+     esos dos (aclarado por el dueño, 22/12/2026: en las bases está dentro del
+     recuadro de los asteriscos). Los demás premios no tienen mínimo. */
   const PREMIOS = {
     A: [["1.er lugar", 700], ["2.º lugar", 600], ["3.er lugar", 400], ["Mejor femenina", 250], ["Mejor senior +50", 250]],
     B: [["1.er lugar", 400], ["2.º lugar", 250], ["3.er lugar", 150], ["Mejor femenina", 200], ["Mejor senior +50", 200],

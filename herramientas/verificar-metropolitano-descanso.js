@@ -40,6 +40,25 @@ let fallas = 0;
 const cierto = (n, c, extra) => { if (c) console.log("  ✓ " + n); else { fallas++; console.log("  ✗ " + n + (extra !== undefined ? "\n      " + JSON.stringify(extra).slice(0, 600) : "")); } };
 const igual = (n, a, b) => cierto(n, JSON.stringify(a) === JSON.stringify(b), { obtenido: a, esperado: b });
 
+/* El mínimo de 4 inscritos y 6 partidas es SOLO de los premios de atleta sordo
+   y de atleta ciego (aclarado por el dueño, 22/12/2026): donde se diga, la
+   misma frase nombra a los dos. Y el formulario de descanso no lo dice. */
+console.log("0. El mínimo de partidas, solo para los dos premios que lo llevan");
+{
+  const leer = (f) => fs.readFileSync(path.join(RAIZ, f), "utf8");
+  const casos = [
+    ["metropolitano-2026.html", /[^.<>]*6 partidas/g, /sordo.*ciego/, 2],
+    ["js/arbitro-seminario/metropolitano.js", /[^."]*6 partidas/g, /sordo.*ciego/, 1],
+    ["js/metropolitano-en.js", /[^."]*(?:6 partidas|6 games)/g, /sordo.*ciego|deaf.*blind/, 4],
+    ["js/metropolitano-fr.js", /[^."]*(?:6 partidas|6 parties)/g, /sordo.*ciego|sourd.*aveugle/, 4],
+  ];
+  casos.forEach(([f, re, quienes, n]) => {
+    const frases = leer(f).match(re) || [];
+    cierto(f + ": cada vez que dice el mínimo, es el de atleta sordo y atleta ciego (" + n + ")", frases.length === n && frases.every((x) => quienes.test(x)), frases);
+  });
+  cierto("el formulario de descanso no pone un mínimo de partidas para los premios", !/6 partidas/.test(leer("metropolitano-descanso.html")));
+}
+
 /* ===================== 1. Las reglas: la página y la base, iguales ===================== */
 console.log("1. Los plazos y las reglas, en la página y en la base");
 const R = require(path.join(RAIZ, "js", "metropolitano-reglas.js"));
