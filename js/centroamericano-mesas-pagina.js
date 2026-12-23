@@ -1191,7 +1191,6 @@
     }
 
     function pintarAsignaciones() {
-        $("sin-asignaciones").hidden = asignaciones.length > 0;
         const ahora = new Date();
         const firma = JSON.stringify([torneos.map((t) => [t.nombre, t.ritmo]), asignaciones.map((a) => [a.id, a.arbitro, a.nombrado, a.persona, a.mesa_desde, a.mesa_hasta, a.revocada, a.vence, a.concluyo_en, a.concentracion, a.todas_las_mesas, C.enLinea(a, ahora), C.enLinea(a, ahora) ? null : a.ultimo_uso, C.enLinea(a, ahora) && C.bateriaTablet(a, ahora) ? C.bateriaTablet(a, ahora).texto : null])]);
         if (firma === firmaAsignaciones) return;
@@ -1218,6 +1217,8 @@
             }
         }
         $("asignaciones").replaceChildren(...filas);
+        // La fila de cada modo ya dice «sin enlaces» o «no hay torneos»: el párrafo de abajo solo sale si no hay ninguna fila.
+        $("sin-asignaciones").hidden = filas.length > 0;
         marcarPedidos();
         marcarSalidas();
     }
