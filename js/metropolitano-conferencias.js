@@ -35,7 +35,9 @@
     const CAMPO = "w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2.5 text-sm text-brand-800 dark:text-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
     document.querySelectorAll("[data-campo]").forEach((x) => { x.className = CAMPO; });
 
-    const abierta = (c) => Date.now() < new Date(c.inicio).getTime();
+    // Administración inscribe también a una que ya empezó (js/admin-siempre.js).
+    let admin = false;
+    const abierta = (c) => admin || Date.now() < new Date(c.inicio).getTime();
     const casilla = (c) => $("conferencia-" + c.id);
     const elegidas = () => CONFERENCIAS.filter((c) => abierta(c) && casilla(c).checked);
     const valor = (id) => $(id).value.trim();
@@ -228,6 +230,16 @@
     });
     revisarCierre();
     setInterval(revisarCierre, 30000);
+    window.AdminSiempre.soy().then((si) => {
+        if (!si) return;
+        admin = true;
+        CONFERENCIAS.forEach((c) => {
+            casilla(c).disabled = false;
+            $("cerrada-" + c.id).hidden = true;
+            $("abrir-" + c.id).hidden = false;
+        });
+        if (!$("cerrado").hidden) { $("cerrado").hidden = true; $("formulario").hidden = false; }
+    });
     if (location.hash === "#inscribirme") abrir();
 
     // Para el verificador.

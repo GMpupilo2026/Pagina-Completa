@@ -432,15 +432,23 @@
     $("imprimir").addEventListener("click", () => window.print());
     agregarPersona(false);
 
-    // Pasada la fecha límite, el formulario no se enseña.
+    // Pasada la fecha límite, el formulario no se enseña; a administración sí
+    // (js/admin-siempre.js), y la base también se lo recibe.
+    let admin = false;
     function revisarCierre() {
-        if (Date.now() < new Date(CIERRE).getTime() || $("formulario").hidden) return;
+        if (admin || Date.now() < new Date(CIERRE).getTime() || $("formulario").hidden) return;
         $("formulario").hidden = true;
         $("aviso-limite").hidden = true;
         $("cerrado").hidden = false;
     }
     revisarCierre();
     setInterval(revisarCierre, 60000);
+    window.AdminSiempre.soy().then((si) => {
+        if (!si) return;
+        admin = true;
+        if (!$("cerrado").hidden) { $("cerrado").hidden = true; $("formulario").hidden = false; }
+        if (Date.now() >= new Date(CIERRE).getTime()) $("aviso-admin").hidden = false;
+    });
 
     // Para el verificador.
     window.MetropolitanoPedidoComida = { SLUG, CAMPOS, CIERRE, MAX_PERSONAS, PRECIO, DIAS, MENU, armar, respuestas, mostrarListo };

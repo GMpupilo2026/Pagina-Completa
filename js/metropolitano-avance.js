@@ -11,7 +11,10 @@
  * solo control que cambie algo: solo filtra lo que pinta. Se vuelve a leer
  * cada minuto.
  *
- * Los pedidos van SIN sesión, con fetch y la clave pública (como la página de
+ * Sin enlace, solo entra administración (js/admin-siempre.js): el botón de la
+ * barra del Metropolitano llega aquí sin él. Lo decide la base.
+ *
+ * Con enlace, los pedidos van SIN sesión, con fetch y la clave pública (como la página de
  * la familia): quien lo abre en un navegador donde tiene sesión de la Academia
  * no manda su identidad, y la base no le pide la verificación en dos pasos.
  *
@@ -46,7 +49,8 @@
     return e;
   }
 
-  async function cargar() {
+  async function pedir() {
+    if (!token) return window.AdminSiempre.avance();
     const clave = window.SUPABASE_ANON_KEY;
     const r = await fetch(window.SUPABASE_URL + "/rest/v1/rpc/metropolitano_org_avance", {
       method: "POST",
@@ -54,7 +58,10 @@
       body: JSON.stringify({ p_token: token }),
     });
     if (!r.ok) throw new Error("La base respondió " + r.status);
-    const d = await r.json();
+    return r.json();
+  }
+  async function cargar() {
+    const d = await pedir();
     if (!d || !d.ok) return null;
     tareas = d.tareas || [];
     recientes = d.recientes || [];
@@ -210,11 +217,11 @@
 
   async function iniciar() {
     let d = null;
-    if (token) { try { d = await cargar(); } catch (e) { d = null; } }
+    if (token || await window.AdminSiempre.soy()) { try { d = await cargar(); } catch (e) { d = null; } }
     if (!d) { denegar(); return; }
     $("loading").classList.add("hidden");
     $("app").classList.remove("hidden");
-    $("para-quien").textContent = "Enlace para: " + d.para + ".";
+    $("para-quien").textContent = token ? "Enlace para: " + d.para + "." : "Lo ves porque administras la plataforma. Para compartirlo, crea un enlace en «Organización».";
     alDia(d);
     document.querySelectorAll(".filtro").forEach((b) => b.addEventListener("click", () => ponerFiltro(b.dataset.filtro)));
     let tq;

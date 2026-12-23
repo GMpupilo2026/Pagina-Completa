@@ -4842,6 +4842,41 @@ para mirar» de `metropolitano-organizacion.html`
   administra) no crea enlaces ni ve los que hay. Lo repite
   `verificar-metropolitano-avance.js`.
 
+#### Administración entra siempre
+
+Pedido del dueño (23/12/2026), sobre la barra del Metropolitano: «que admin
+tenga acceso a todo siempre». Las páginas internas ya le abrían (la base
+pregunta `soy_admin()`, directo o dentro de `metropolitano_en_equipo()` y
+compañía). Las que no, eran públicas: «Avance de la organización» pide un
+enlace secreto y el botón de la barra llega sin él, y la alimentación y las
+conferencias se cierran por fecha.
+
+- **Lo decide la base** (`20261223211437_administracion_entra_siempre.sql`):
+  `responder_formulario()` y `formulario_acepta_adjuntos()` le reciben a quien
+  administra un formulario ya cerrado (vale para todos los formularios), y
+  `metropolitano_org_avance(null)` le contesta sin enlace. Para los demás, nada
+  cambia.
+- **Las páginas** preguntan con `js/admin-siempre.js`, que sin sesión contesta
+  que no sin pedir nada. La alimentación avisa que ya cerró para el público.
+- Con un enlace en la dirección, el avance sigue pidiéndose sin la sesión.
+- **La inscripción al torneo también, y sin el 30 %** (el dueño lo confirmó ese
+  mismo día: «Sí, sin recargo»; `metropolitano_administracion_inscribe_siempre`).
+  A administración se le abren los clásicos (cerraron el 20) y, desde el 27, el
+  formulario entero, con sus archivos y códigos. Elo y edad se siguen pidiendo.
+  - Un día de reapertura con recargo (el del A, el 23) no se lo cobra a
+    administración: la base lo excluye con `soy_admin()` y la página con
+    `esAdmin` en `yo.sinRecargo`. `abrirAdmin()` también quita `soloClasicos`.
+  - El clásico que inscribe administración entra **aceptado**, con «la inscribió
+    administración… sin recargo» en la nota: si no, el correo le diría al
+    jugador que está pendiente de aprobación.
+  - Con los clásicos cerrados el formulario marca el blitz solo; al abrírselos a
+    administración se suelta (`blitzSolo`), para no cobrar uno que nadie eligió.
+  - Lo revisa `verificar-metropolitano-inscribe-admin.js`.
+
+Impersonando en una transacción que se deshace: administración entra a los
+tres; un profesor y alguien sin cuenta, a ninguno. Lo revisan
+`verificar-metropolitano-avance.js`, `-alimentacion.js` y `-conferencias.js`.
+
 #### Las redes de internet del Estadio
 
 Pedido del dueño (18/12/2026): tener a mano las tres redes del ICODER. Van en
@@ -7140,6 +7175,22 @@ del 21, la hora y el recargo en la migración, y el aviso del correo (no sale si
 ya se aceptó, si se inscribió el 20 en hora de Costa Rica o si es solo blitz).
 La migración se probó en una transacción deshecha: el clásico del 21 pasa el
 plazo, la fila queda sin aceptar con la nota, y la de solo blitz no se toca.
+
+#### La reapertura del A el 23 de diciembre
+
+Pedido del dueño (23/12/2026): «abrir el formulario para inscripción del metro
+A por hoy». Solo el **A**, hasta la medianoche de Costa Rica; el B y el U14
+siguen cerrados. Con las reglas del 21: 30 % de recargo y pendiente de
+aprobación, con los mismos avisos.
+
+- La base decide: `interno.metropolitano_persona()` (migración
+  `20261223214317_metropolitano_reapertura_a_23_dic`). Lo que inscribe administración sigue sin
+  recargo, también ese día.
+- En `js/metropolitano-reglas.js`, `REAPERTURA_A` y `REAPERTURA_A_HASTA`;
+  `abierto(hoy, ahora)` da `soloClasicos: ["A"]` (null los demás días) y el
+  formulario pregunta por cada clásico con `recibe(t)`, no con `plazo.clasicos`.
+- Agregar el A desde «Mi inscripción» (quien ya está en el blitz) sigue cerrado,
+  como el 21.
 
 ## El descanso pedido
 

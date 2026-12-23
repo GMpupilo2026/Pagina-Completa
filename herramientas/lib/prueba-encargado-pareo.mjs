@@ -2,6 +2,7 @@
 // encargado de pareo (supabase/functions/centroamericano-encargado-pareo/analisis.ts).
 import { analizar, anotarTiempo, avisosDe, buscarNombre, leerBorrador, revisarBorrador, claveNombre, leerRonda, resultadoDe } from "../../supabase/functions/centroamericano-encargado-pareo/analisis.ts";
 
+import { arbitroDe, FALTAS, mensajes, porArbitro, tabletDe } from "../../supabase/functions/centroamericano-encargado-pareo/bitacora.ts";
 import { sinRival } from "../../supabase/functions/_compartido/inscritos-fed.ts";
 
 let fallos = 0;
@@ -130,6 +131,24 @@ igual("faltan dos: todavía no avisa", cl(analizar({ ...completo, rondas: [{ ...
 igual("un descanso confirmado después del último resultado es de última hora", cl(analizar({ ...completo, descansos: [des({ confirmado_en: "2026-12-26T18:00:00.123+00:00" })] }), T0), ["pendiente|2", "descanso|d1"]);
 igual("uno de antes no", cl(analizar({ ...completo, descansos: [des({ confirmado_en: "2026-12-26T10:00:00+00:00" })] }), T0), ["pendiente|2"]);
 igual("después de la última ronda no dice que hay que emparejar", cl(analizar({ ...completo, total: 1 })), []);
+
+console.log("La bitácora de los árbitros:");
+const AH = Date.parse("2026-12-26T18:00:00Z"), tb = (id, arbitro, a, b, m = {}) => ({ id, arbitro, mesa_desde: a, mesa_hasta: b, vence: "2027-01-05T00:00:00Z", revocada: false, ...m });
+const TB = [tb("t1", "Ana Árbitra", 1, 10), tb("t2", "Beto Juez", 11, 20), tb("t3", "Caro", 21, 30, { revocada: true })];
+const en = (m = {}) => ({ id: "e1", ronda: 2, mesa: 3, arbitro: "Ana Árbitra", asignacion_id: "t1", faltas: ["planilla"], nota: "", por: "Eva", creada: "", avisada_en: null, aviso_id: null, resuelta_en: null, resuelta_por: null, ...m });
+igual("sin resultado anotado, la mesa es de quien la tiene hoy", arbitroDe([], TB, 2, 12, AH), "Beto Juez");
+igual("manda quien anotó el resultado ESA ronda, aunque hoy la tenga otro", arbitroDe([{ ronda: 2, mesa: 12, arbitro: "Ana Árbitra", ocurrio: "1" }], TB, 2, 12, AH), "Ana Árbitra");
+igual("un enlace apagado o vencido no cuenta", [arbitroDe([], TB, 2, 25, AH), arbitroDe([], [tb("t9", "Z", 1, 5, { vence: "2026-12-01T00:00:00Z" })], 2, 3, AH)], [null, null]);
+igual("si la tienen dos árbitros no se adivina", arbitroDe([], [...TB, tb("t4", "Dani", 1, 5)], 2, 3, AH), null);
+igual("el aviso va a su tablet; si esa ya no sirve, a la otra con su nombre", [tabletDe(TB, "Ana Árbitra", "t1", AH)?.id, tabletDe([tb("t0", "ana arbitra", 1, 5), tb("t1", "Ana Árbitra", 1, 5, { revocada: true })], "Ana Árbitra", "t1", AH)?.id, tabletDe(TB, "Caro", "t3", AH)], ["t1", "t0", null]);
+igual("el texto dice ronda, mesa, qué falta y la nota", mensajes([en({ id: "e2", mesa: 5, faltas: ["firma-blancas", "otro"], nota: "Se borró la hora" }), en()]).map((m) => m.texto), ["De pareo: ronda 2, mesa 3: falta la planilla; ronda 2, mesa 5: falta la firma de las blancas, Se borró la hora. Tráelo o corrígelo en la mesa de pareo."]);
+igual("una nota privada o algo entregado nunca se manda", mensajes([en({ faltas: [], nota: "Llegó tarde" }), en({ resuelta_en: "x" })]), []);
+const muchas = mensajes(Array.from({ length: 30 }, (_, i) => en({ id: "e" + i, mesa: i + 1, nota: "x".repeat(i % 5 ? 0 : 300), faltas: ["planilla", "firma-negras"] })));
+igual("muchas mesas se parten en avisos de 500 letras sin perder ninguna", [muchas.length > 1, muchas.every((m) => m.texto.length <= 500), muchas.flatMap((m) => m.ids).length], [true, true, 30]);
+igual("lo más largo que se puede anotar cabe en un aviso", mensajes([en({ ronda: 99, mesa: 9999, faltas: Object.keys(FALTAS), nota: "x".repeat(300) })])[0].texto.endsWith("mesa de pareo."), true);
+const PA = porArbitro([en(), en({ id: "e2", faltas: [], nota: "Llegó tarde" }), en({ id: "e3", arbitro: "Zoe", asignacion_id: null })], TB, [{ arbitro: "ana arbitra" }], AH);
+igual("salen todos los árbitros, cada uno una vez, con lo que debe", PA.map((a) => [a.nombre, a.pendientes, a.tablet, a.entradas.length]), [["Ana Árbitra", 1, true, 2], ["Beto Juez", 0, true, 0], ["Zoe", 1, false, 1]]);
+igual("el mensaje para copiar no lleva la nota privada", PA[0].texto.includes("tarde"), false);
 
 if (fallos) { console.log("\n✗ " + fallos + " fallo(s)"); process.exit(1); }
 console.log("\n✓ analisis.ts: todo en orden");
