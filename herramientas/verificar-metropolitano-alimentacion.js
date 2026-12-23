@@ -44,7 +44,9 @@ window.sb = {
 };`;
 
 // `ahora`: la hora que cree el navegador (para probar la fecha límite).
-async function abrir(navegador, ahora) {
+const ADMIN = (si) => `window.sb.auth.getSession = () => Promise.resolve({ data: { session: { user: { id: "x" } } } });
+{ const rpc = window.sb.rpc; window.sb.rpc = (n, a) => n === "soy_admin" ? Promise.resolve({ data: ${si}, error: null }) : rpc(n, a); }`;
+async function abrir(navegador, ahora, admin) {
   const ctx = await navegador.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block" });
   const page = await ctx.newPage();
   const errores = [];
@@ -53,7 +55,7 @@ async function abrir(navegador, ahora) {
   await page.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
   await page.route("**/fonts.gstatic.com/**", (r) => r.abort());
   await page.route("**/js/vendor/supabase.js", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
-  await page.route("**/js/supabase-client.js", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: DOBLE }));
+  await page.route("**/js/supabase-client.js", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: DOBLE + (admin == null ? "" : "\n" + ADMIN(admin)) }));
   await page.goto(BASE + "/metropolitano-alimentacion.html", { waitUntil: "networkidle" });
   return { ctx, page, errores };
 }
@@ -200,6 +202,16 @@ const mandados = (page) => page.evaluate(() => window.__rpc.length);
     await ctx.close();
     ({ ctx, page } = await abrir(navegador, "2026-12-21T00:01:00-06:00"));
     ok(!(await visible(page, "#formulario")) && await visible(page, "#cerrado") && !(await visible(page, "#aviso-limite")), "el 21 ya no hay formulario: «Los pedidos ya cerraron»");
+    await ctx.close();
+    ({ ctx, page } = await abrir(navegador, "2026-12-23T10:00:00-06:00", false));
+    await page.waitForTimeout(200);
+    ok(!(await visible(page, "#formulario")) && !(await visible(page, "#aviso-admin")), "con sesión pero sin administrar, cerrado igual");
+    await ctx.close();
+    ({ ctx, page } = await abrir(navegador, "2026-12-23T10:00:00-06:00", true));
+    await page.waitForFunction(() => document.getElementById("formulario").checkVisibility()).catch(() => {});
+    await page.clock.runFor(61000);
+    ok(await visible(page, "#formulario") && !(await visible(page, "#cerrado")) && await visible(page, "#aviso-admin"), "administración sí puede pedir, con el aviso de que ya cerró");
+    if (process.env.FOTOS) await page.screenshot({ path: require("path").join(process.env.FOTOS, "alimentacion-admin.png") });
     await ctx.close();
   } finally {
     await navegador.close();

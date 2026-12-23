@@ -66,7 +66,7 @@ function elCodigo() {
   const js = fs.readFileSync(path.join(RAIZ, "js/metropolitano-avance.js"), "utf8");
   const html = fs.readFileSync(path.join(RAIZ, "metropolitano-avance.html"), "utf8");
   const sin = js.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  ok(!/window\.sb\b|\bsb\.rpc\(/.test(sin) && /Authorization: "Bearer " \+ clave/.test(js), "los pedidos van con fetch y la clave pública, nunca con el cliente que lleva la sesión");
+  ok(!/window\.sb\b|\bsb\.rpc\(/.test(sin) && /if \(!token\) return window\.AdminSiempre\.avance\(\);/.test(sin) && /Authorization: "Bearer " \+ clave/.test(js), "con enlace, los pedidos van con fetch y la clave pública, nunca con el cliente que lleva la sesión");
   const rpcs = [...sin.matchAll(/rest\/v1\/rpc\/(\w+)/g)].map((m) => m[1]);
   ok(rpcs.join() === "metropolitano_org_avance", "y la única función que llama es la de mirar", rpcs.join());
   ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(sin), "nada se escribe con innerHTML");
@@ -108,7 +108,8 @@ async function abrir(browser, o) {
     const fn = req.url().split("/rest/v1/")[1].split("?")[0];
     const cuerpo = JSON.parse(req.postData() || "{}");
     pedidos.push({ fn, cuerpo, auth: req.headers().authorization || "", apikey: req.headers().apikey || "" });
-    const resp = fn === "rpc/metropolitano_org_avance" && cuerpo.p_token === TOKEN && !estado.apagado ? DATOS() : { ok: false };
+    const resp = fn === "rpc/soy_admin" ? !!o.admin
+      : fn === "rpc/metropolitano_org_avance" && (cuerpo.p_token === TOKEN || (o.admin && cuerpo.p_token === null && /TOKEN-DE-ALGUIEN/.test(req.headers().authorization || ""))) && !estado.apagado ? { ...DATOS(), ...(cuerpo.p_token ? {} : { para: null }) } : { ok: false };
     await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(resp) });
   });
   if (o.conSesion) {
@@ -126,7 +127,16 @@ const vis = (page, sel) => page.$eval(sel, (n) => n.checkVisibility()).catch(() 
 async function laPagina(browser) {
   console.log("\n=== La página ===");
   let x = await abrir(browser, { hash: "" });
+  await x.page.waitForFunction(() => document.getElementById("denegado").checkVisibility()).catch(() => {});
   ok(await vis(x.page, "#denegado") && !(await vis(x.page, "#app")) && !x.pedidos.length, "sin enlace no pide nada y dice que el enlace no sirve");
+  await x.ctx.close();
+  x = await abrir(browser, { hash: "", conSesion: true });
+  await x.page.waitForFunction(() => document.getElementById("denegado").checkVisibility()).catch(() => {});
+  ok(await vis(x.page, "#denegado") && !x.pedidos.some((p) => /org_avance/.test(p.fn)), "con sesión pero sin administrar, sin enlace tampoco entra");
+  await x.ctx.close();
+  x = await abrir(browser, { hash: "", conSesion: true, admin: true });
+  await x.page.waitForFunction(() => document.getElementById("app").checkVisibility()).catch(() => {});
+  ok(await vis(x.page, "#app") && !(await vis(x.page, "#denegado")) && /porque administras/.test(await x.page.textContent("#para-quien")), "administración entra sin enlace");
   await x.ctx.close();
   x = await abrir(browser, { apagado: true });
   ok(await vis(x.page, "#denegado") && !(await vis(x.page, "#app")), "con un enlace apagado no muestra nada");

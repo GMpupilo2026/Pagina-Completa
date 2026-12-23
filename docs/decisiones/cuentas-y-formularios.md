@@ -4792,6 +4792,30 @@ para mirar» de `metropolitano-organizacion.html`
   administra) no crea enlaces ni ve los que hay. Lo repite
   `verificar-metropolitano-avance.js`.
 
+#### Administración entra siempre
+
+Pedido del dueño (23/12/2026), sobre la barra del Metropolitano: «que admin
+tenga acceso a todo siempre». Las páginas internas ya le abrían (la base
+pregunta `soy_admin()`, directo o dentro de `metropolitano_en_equipo()` y
+compañía). Las que no, eran públicas: «Avance de la organización» pide un
+enlace secreto y el botón de la barra llega sin él, y la alimentación y las
+conferencias se cierran por fecha.
+
+- **Lo decide la base** (`20261223211437_administracion_entra_siempre.sql`):
+  `responder_formulario()` y `formulario_acepta_adjuntos()` le reciben a quien
+  administra un formulario ya cerrado (vale para todos los formularios), y
+  `metropolitano_org_avance(null)` le contesta sin enlace. Para los demás, nada
+  cambia.
+- **Las páginas** preguntan con `js/admin-siempre.js`, que sin sesión contesta
+  que no sin pedir nada. La alimentación avisa que ya cerró para el público.
+- Con un enlace en la dirección, el avance sigue pidiéndose sin la sesión.
+- La inscripción al torneo (`inscripcion-metropolitano.html`) **no** cambió:
+  sus plazos deciden el recargo y el cobro.
+
+Impersonando en una transacción que se deshace: administración entra a los
+tres; un profesor y alguien sin cuenta, a ninguno. Lo revisan
+`verificar-metropolitano-avance.js`, `-alimentacion.js` y `-conferencias.js`.
+
 #### Las redes de internet del Estadio
 
 Pedido del dueño (18/12/2026): tener a mano las tres redes del ICODER. Van en

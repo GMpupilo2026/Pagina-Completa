@@ -37,14 +37,16 @@ window.sb = {
   auth: { getSession: () => Promise.resolve({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
 };`;
 
-async function abrir(nav, ahora, pagina = "metropolitano-conferencias.html", ancho = 390) {
+const ADMIN = (si) => `window.sb.auth.getSession = () => Promise.resolve({ data: { session: { user: { id: "x" } } } });
+{ const rpc = window.sb.rpc; window.sb.rpc = (n, a) => n === "soy_admin" ? Promise.resolve({ data: ${si}, error: null }) : rpc(n, a); }`;
+async function abrir(nav, ahora, pagina = "metropolitano-conferencias.html", ancho = 390, admin = null) {
   const ctx = await nav.newContext({ viewport: { width: ancho, height: 850 }, serviceWorkers: "block" });
   const page = await ctx.newPage();
   const errores = [];
   page.on("pageerror", (e) => errores.push(String(e)));
   await page.clock.install({ time: new Date(ahora) });
   await page.route("**/js/vendor/supabase.js", (r) => r.fulfill({ contentType: "application/javascript", body: "" }));
-  await page.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: DOBLE }));
+  await page.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: DOBLE + (admin == null ? "" : "\n" + ADMIN(admin)) }));
   await page.goto(BASE + "/" + pagina);
   return { ctx, page, errores };
 }
@@ -153,6 +155,15 @@ const texto = (p, s) => p.evaluate((x) => document.querySelector(x).textContent.
     await ctx.close();
     ({ ctx, page } = await abrir(nav, "2026-12-31T10:00:00-06:00", "metropolitano-conferencias.html#inscribirme"));
     ok(!(await visible(page, "#formulario")) && await visible(page, "#cerrado") && !(await visible(page, "#abrir-1")), "el 31 a las 10:00 a. m. ya no hay formulario");
+    await ctx.close();
+    ({ ctx, page } = await abrir(nav, "2026-12-31T10:00:00-06:00", "metropolitano-conferencias.html#inscribirme", 390, false));
+    await page.waitForTimeout(200);
+    ok(!(await visible(page, "#formulario")), "con sesión pero sin administrar, cerrado igual");
+    await ctx.close();
+    ({ ctx, page } = await abrir(nav, "2026-12-31T10:00:00-06:00", "metropolitano-conferencias.html#inscribirme", 390, true));
+    await page.waitForFunction(() => document.getElementById("formulario").checkVisibility()).catch(() => {});
+    await page.clock.runFor(31000);
+    ok(await visible(page, "#formulario") && !(await visible(page, "#cerrado")) && await page.isEnabled("#conferencia-1"), "administración sí puede inscribir, también a una que ya empezó");
     await ctx.close();
 
     console.log("\nLa ficha");
