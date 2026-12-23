@@ -16,7 +16,7 @@
  *     plazo en hora de Costa Rica, y dice qué hacer si no lo pidió.
  * Con navegador (y un doble de Supabase; nunca la base real), con el reloj el
  * 26/12/2026 a las 3:00 p. m. de Costa Rica:
- *   - el formulario: las rondas del torneo elegido, las ya cerradas apagadas,
+ *   - el formulario: el nombre al escribir el código o el ID FIDE, las rondas del torneo elegido, las ya cerradas apagadas,
  *     la que ya salió apagada aunque falte más de una hora, todas las que se
  *     quieran, lo que se manda, y el aviso sin decir si el código existe;
  *   - el enlace del correo NO confirma al abrirse (los antivirus abren los
@@ -99,7 +99,7 @@ cierto("hay una migración que define interno.metropolitano_descanso_corte()", !
   cierto("los cierres tampoco se leen desde afuera", /revoke all on public\.metropolitano_descanso_cierres from anon, authenticated/.test(sql));
   cierto("las dos tablas no se leen desde afuera (sin permisos para anon ni authenticated)",
     /revoke all on public\.metropolitano_descanso_solicitudes from anon, authenticated/.test(sql) && /revoke all on public\.metropolitano_descansos from anon, authenticated/.test(sql));
-  const sinCuenta = [...sql.matchAll(/grant execute on function public\.(metropolitano_descans\w+)\([^)]*\) to anon, authenticated/g)].map((m) => m[1]).sort();
+  const sinCuenta = [...new Set([...sql.matchAll(/grant execute on function public\.(metropolitano_descans\w+)\([^)]*\) to anon, authenticated/g)].map((m) => m[1]))].sort();
   igual("sin cuenta solo se pide, se ve, se confirma, se cancela, se lee qué rondas salieron y de quién es un código", sinCuenta, ["metropolitano_descanso_cancelar", "metropolitano_descanso_confirmar", "metropolitano_descanso_pedir", "metropolitano_descanso_quien", "metropolitano_descanso_salidas", "metropolitano_descanso_ver"]);
   cierto("lo que se manda por correo solo lo toma la clave de servicio", /grant execute on function public\.metropolitano_descansos_tomar\(\) to service_role/.test(sql)
     && /revoke execute on function public\.metropolitano_descansos_tomar\(\) from public, anon, authenticated/.test(sql));
@@ -115,7 +115,11 @@ cierto("hay una migración que define interno.metropolitano_descanso_corte()", !
   cierto("y con su propio freno, para que no se prueben los códigos uno por uno", /frenar_envio_publico\('descanso_nombre'/.test(quien) && quien.indexOf("frenar_envio_publico") < quien.indexOf("from public.metropolitano_inscripciones"));
   const pedir = pub("metropolitano_descanso_pedir");
   cierto("pedir contesta lo mismo si el código no coincide (no dice quién está inscrito)", /if not found then\s+return jsonb_build_object\('ok', true\);/.test(pedir));
-  cierto("pedir pasa por el freno de los envíos públicos, por código", /interno\.frenar_envio_publico\('descanso', 'metropolitano-descanso', 'met-' \|\| v_num\)/.test(pedir));
+  cierto("pedir pasa por el freno de los envíos públicos, por código", /interno\.frenar_envio_publico\('descanso', 'metropolitano-descanso',\s+case when v_num = 0 then 'fide-' \|\| regexp_replace\(p_codigo, '\[\^0-9\]', '', 'g'\) else 'met-' \|\| v_num end\)/.test(pedir));
+  const numero = vigente("interno", "metropolitano_descanso_numero");
+  cierto("sirve el ID FIDE: cinco cifras o más sin MET, de una inscripción activa; si no está, 0 (no «mal escrito»)", /FIDE\[-:\\s\]\*\)\?\[0-9\]\{5,10\}\$'/.test(numero) && /p\.fide_id = regexp_replace\(p_texto, '\[\^0-9\]', '', 'g'\) and p\.estado = 'activa'\), 0\)/.test(numero), numero);
+  cierto("y las dos funciones de la página lo usan", [quien, pedir].every((c) => /v_num int := interno\.metropolitano_descanso_numero\(p_codigo\)/.test(c)));
+  cierto("nadie llama a esa función desde afuera", /revoke execute on function interno\.metropolitano_descanso_numero\(text\) from public/.test(sql));
   cierto("el correo va al del jugador si es mayor de edad; si no, al de quien lo inscribió", /v_p\.nacimiento <= date '2008-12-26' and coalesce\(v_p\.correo/.test(pedir) && /interno\.metropolitano_principal\(v_p\.id\)/.test(pedir));
   cierto("el código se acepta con guion, con espacio o sin MET", /'\^\(MET\[-\\s\]\*\)\?\[0-9\]\{1,6\}\$'/.test(sql));
 }
@@ -168,7 +172,7 @@ async function formulario(ctx) {
   await p.route("**/rest/v1/rpc/metropolitano_descanso_quien", (r) => {
     const c = JSON.parse(r.request().postData()).p_codigo; preguntas.push(c);
     const n = Number(c.replace(/\D/g, ""));
-    json(r, !/^(MET[-\s]*)?\d{1,6}$/.test(c) ? { ok: false, motivo: "forma" } : n === 42 ? { ok: true, nombre: "Ana <b>x</b> M. S.", solo_blitz: false } : n === 50 ? { ok: true, nombre: "Luis P.", solo_blitz: true } : n === 77 ? { ok: false, motivo: "freno" } : { ok: false, motivo: "no_hay" });
+    json(r, !/^((MET[-\s]*)?\d{1,6}|(FIDE )?\d{5,10})$/.test(c) ? { ok: false, motivo: "forma" } : n === 42 || n === 6400000 ? { ok: true, nombre: "Ana <b>x</b> M. S.", solo_blitz: false } : n === 50 ? { ok: true, nombre: "Luis P.", solo_blitz: true } : n === 77 ? { ok: false, motivo: "freno" } : { ok: false, motivo: "no_hay" });
   });
   await p.route("**/rest/v1/rpc/metropolitano_descanso_salidas", (r) => json(r, [{ torneo: "A", ronda: 4, a_mano: true }]));
   await p.goto(BASE + "/metropolitano-descanso.html");
@@ -190,6 +194,11 @@ async function formulario(ctx) {
   await quien("MET-9999", /No hay ningún jugador inscrito con ese código/);
   await quien("50", /Luis P\. está solo en el Blitz/, true);
   await quien("hola", /se escribe así: MET-0012/, true);
+  preguntas.length = 0;
+  await quien("6400000", /Es el ID FIDE de Ana <b>x<\/b> M\. S\. Si no es, revísalo\./);
+  igual("el ID FIDE se pregunta una sola vez, entero", preguntas, ["6400000"]);
+  await quien("fide 6400000", /Es el ID FIDE de Ana/);
+  await quien("9999999", /No hay ningún jugador inscrito con ese ID FIDE.*MET-0012/);
   await quien("MET-0077", /^$/);
   cierto("el nombre se lee con el cuadro (aria-describedby) y se anuncia", await p.evaluate(() => document.getElementById("codigo").getAttribute("aria-describedby").split(" ").includes("codigo-quien") && document.getElementById("codigo-quien").getAttribute("aria-live") === "polite"));
   await p.check('input[name="torneo"][value="A"]');
