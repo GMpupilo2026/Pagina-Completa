@@ -7114,7 +7114,8 @@ la sección «🛌 Descansos pedidos» de `metropolitano-inscritos.html` con
 `20261221203548_metropolitano_descanso_pedido.sql`,
 `20261221203656_metropolitano_descanso_codigo_con_espacio.sql` y
 `20261222202202_metropolitano_descanso_cero_y_sin_maximo.sql` (las reglas de
-ahora) y `20261223032826_metropolitano_descanso_quien.sql` (de quién es un código).
+ahora) y `20261223032826_metropolitano_descanso_quien.sql` (de quién es un código) y
+`20261223152622_metropolitano_descanso_con_id_fide.sql` (el ID FIDE).
 Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
 
 - **El formulario solo empieza la solicitud: cuenta cuando se confirma desde
@@ -7139,6 +7140,14 @@ Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
   está solo en el Blitz se entera ahí. Tiene su propio freno
   (`descanso_nombre`: 60 por IP por hora, 600 en total). Es una ayuda: si no se
   puede leer, no dice nada y la solicitud se manda igual.
+- **En el mismo cuadro sirve el ID FIDE** (decisión del dueño, 23/12/2026).
+  Pidió la cédula, pero de los 331 jugadores del A, el B y el U14 solo 46 dieron
+  un documento: desde el 6/12 no se le pide a quien elige su ID FIDE. El ID FIDE
+  lo tienen 324; los otros 7 entran con el código. Con la cédula sola, a la
+  mayoría le saldría «no hay ningún jugador» escribiéndola bien, así que quedó
+  «solo el ID FIDE». Lo resuelve `interno.metropolitano_descanso_numero()`:
+  cinco cifras o más sin «MET» son un ID FIDE. El tope de cinco solicitudes al
+  día se cuenta por jugador, se escriba uno u otro.
 - **Abrir el enlace no confirma nada**: muestra la solicitud y confirma con el
   botón. Los antivirus y las vistas previas del correo abren los enlaces solos.
   El enlace vence a las 24 h (después hay que pedirlo otra vez) y sirve

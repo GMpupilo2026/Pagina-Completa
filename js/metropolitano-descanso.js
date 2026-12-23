@@ -1,7 +1,7 @@
 /* El código de metropolitano-descanso.html: pedir un descanso (bye de cero
  * puntos) en una ronda del Metropolitano 2026, y confirmarlo desde el correo.
  *
- * Sin #c=: el formulario. Manda el código MET-…, la fecha de nacimiento, el
+ * Sin #c=: el formulario. Manda el código MET-… (o el ID FIDE), la fecha de nacimiento, el
  * torneo y las rondas a public.metropolitano_descanso_pedir(), que contesta
  * lo mismo coincidan o no el código, la fecha y el torneo.
  * Al escribir el código sale de quién es (metropolitano_descanso_quien): el
@@ -84,19 +84,24 @@
     const { data, error } = await window.sb.rpc("metropolitano_descanso_quien", { p_codigo: codigo });
     if (preguntado !== codigo) return; // Ya escribió otro.
     if (error || !data) { preguntado = ""; return; }
+    // Cinco cifras o más sin «MET» son un ID FIDE, como en la base.
+    const fide = /^((ID[-\s]*)?FIDE[-:\s]*)?\d{5,10}$/.test(codigo);
     if (data.ok) {
       decirQuien(data.solo_blitz
         ? "⚠️ " + data.nombre + " está solo en el Blitz, que no lleva descanso."
-        : "✅ Es el código de " + conPunto(data.nombre) + " Si no es, revísalo.");
-    } else if (data.motivo === "no_hay") decirQuien("⚠️ No hay ningún jugador inscrito con ese código. Revísalo.");
-    else if (data.motivo === "forma") decirQuien("⚠️ El código se escribe así: MET-0012.");
+        : "✅ Es el " + (fide ? "ID FIDE" : "código") + " de " + conPunto(data.nombre) + " Si no es, revísalo.");
+    } else if (data.motivo === "no_hay") decirQuien(fide
+      ? "⚠️ No hay ningún jugador inscrito con ese ID FIDE. Revísalo, o escribe el código (MET-0012)."
+      : "⚠️ No hay ningún jugador inscrito con ese código. Revísalo.");
+    else if (data.motivo === "forma") decirQuien("⚠️ El código se escribe así: MET-0012. También sirve el ID FIDE, solo los números.");
     else preguntado = "";
   }
-  // Con los cuatro números ya está completo; más corto, se pregunta al salir del cuadro.
+  // Con los cuatro números del código, o los del ID FIDE (seis o más), ya está
+  // completo; más corto, se pregunta al salir del cuadro.
   $("codigo").addEventListener("input", () => {
     clearTimeout(espera);
     if ($("codigo").value.trim().toUpperCase() !== preguntado) { preguntado = ""; decirQuien(""); }
-    if (/^(MET[-\s]*)?\d{4}$/i.test($("codigo").value.trim())) espera = setTimeout(verQuien, 400);
+    if (/^((MET[-\s]*)?\d{4}|((ID[-\s]*)?FIDE[-:\s]*)?\d{6,10})$/i.test($("codigo").value.trim())) espera = setTimeout(verQuien, 400);
   });
   $("codigo").addEventListener("change", verQuien);
 
@@ -104,7 +109,7 @@
     ev.preventDefault();
     const rondas = [...document.querySelectorAll('input[name="ronda"]:checked')].map((x) => Number(x.value));
     const msg = $("pedir-msg");
-    if (!$("codigo").value.trim()) { msg.textContent = "Escribe el código del jugador (MET-…)."; $("codigo").focus(); return; }
+    if (!$("codigo").value.trim()) { msg.textContent = "Escribe el código del jugador (MET-…) o su ID FIDE."; $("codigo").focus(); return; }
     if (!$("nacimiento").value) { msg.textContent = "Escribe la fecha de nacimiento del jugador."; $("nacimiento").focus(); return; }
     if (!torneoElegido()) { msg.textContent = "Elige el torneo."; document.querySelector('input[name="torneo"]').focus(); return; }
     if (!rondas.length) { msg.textContent = "Elige la ronda (o las rondas)."; return; }
