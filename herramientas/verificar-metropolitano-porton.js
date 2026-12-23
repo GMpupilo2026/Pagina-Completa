@@ -191,6 +191,17 @@ const contraste = (p) => p.evaluate(() => {
     await p.clock.runFor(1000); await p.waitForTimeout(500);   // el cambio de color es gradual
     await captura(p, "oscuro");
     cierto("en oscuro, la respuesta también tiene contraste AA", (await contraste(p)) >= 4.5);
+    // Se usa al sol: la pantalla va en claro aunque la plataforma esté en oscuro, y todo se lee.
+    const claro = await p.evaluate(() => {
+      const l = (s) => { const [r, g, b] = s.match(/[\d.]+/g).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const fondo = (e) => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (!/, 0\)$/.test(c)) return c; } return "rgb(255, 255, 255)"; };
+      const malos = [...document.querySelectorAll("#app button, #app label, #app p, #app span, #app a, #placa, #m-nombre, #m-telefono")].filter((e) => {
+        const a = l(getComputedStyle(e).color), b = l(fondo(e));
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5;
+      }).map((e) => e.id || e.className || e.textContent);
+      return { fondo: l(getComputedStyle(document.getElementById("app")).backgroundColor) > 0.7, malos };
+    });
+    cierto("en oscuro sigue clara, y cada texto, tecla y botón tiene contraste AA", claro.fondo && !claro.malos.length, claro);
     await p.close();
 
     console.log("   Horizontal, en todo el celular");
