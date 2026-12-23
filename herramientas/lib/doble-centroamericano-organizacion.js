@@ -24,6 +24,7 @@ function dobleOrganizacion(licencia) {
     // Un torneo de PRUEBA: no debe salir mezclado con los reales (solo con «Modo ensayo»).
     { tnr: "1532448", nombre: "PRUEBA grupo A", categoria: "Sub-8", rama: "Absoluto", orden: 901, sid_en_boveda: true, clave_puesta: "2026-11-01T10:00:00Z", acceso_tnr: "1532448", prueba: true }];
   // Ana abrió su enlace hace medio minuto; «Árbitro 1» (por definir) todavía no, pero ya terminó sus 15 mesas.
+  const TABLAS_EP = [];   // los QR del encargado de pareo
   const ASIG = [
     { id: "asig-ana", codigo: "K7M29QXA", token: "a".repeat(64), tnr: "1529733", arbitro: "Ana Árbitra", nombrado: true, mesa_desde: 1, mesa_hasta: 15, vence: VENCE, revocada: false, creada: "2026-11-02T10:00:00Z", ultimo_uso: hace(30), bateria: 15, cargando: false, bateria_en: hace(30) },
     { id: "asig-arb1", codigo: "N3P5R7TW", token: "b".repeat(64), tnr: "1529733", arbitro: "Árbitro 1", nombrado: false, mesa_desde: 16, mesa_hasta: 30, vence: VENCE, revocada: false, creada: "2026-11-02T10:01:00Z", ultimo_uso: null },
@@ -104,7 +105,7 @@ function dobleOrganizacion(licencia) {
   window.__publicados = [];
   const TABLAS = { pareo_publicados: window.__publicados,
     // «Llamar al principal» (js/centroamericano-apoyo-org.js): quién recibe, los QR del personal de apoyo y sus llamadas.
-    centroamericano_llamadas_destino: [], centroamericano_apoyo_enlaces: [], centroamericano_apoyo_llamadas: [], centroamericano_eventos: EVENTOS, centroamericano_torneos: TORNEOS, centroamericano_asignaciones: ASIG, centroamericano_registro: REGISTRO, centroamericano_avisos: AVISOS, centroamericano_progreso: PROGRESO, centroamericano_finales: FINALES, centroamericano_listas: LISTAS, centroamericano_planillas: PLANILLAS, centroamericano_copias: COPIAS, centroamericano_presencia: PRESENCIA, centroamericano_tiempos: TIEMPOS, centroamericano_inicios_torneo: INICIOS, centroamericano_fair_play: [], centroamericano_salidas: SALIDAS, centroamericano_fp_enlaces: [], centroamericano_tx_enlaces: [],
+    centroamericano_llamadas_destino: [], centroamericano_apoyo_enlaces: [], centroamericano_ep_enlaces: TABLAS_EP, centroamericano_apoyo_llamadas: [], centroamericano_eventos: EVENTOS, centroamericano_torneos: TORNEOS, centroamericano_asignaciones: ASIG, centroamericano_registro: REGISTRO, centroamericano_avisos: AVISOS, centroamericano_progreso: PROGRESO, centroamericano_finales: FINALES, centroamericano_listas: LISTAS, centroamericano_planillas: PLANILLAS, centroamericano_copias: COPIAS, centroamericano_presencia: PRESENCIA, centroamericano_tiempos: TIEMPOS, centroamericano_inicios_torneo: INICIOS, centroamericano_fair_play: [], centroamericano_salidas: SALIDAS, centroamericano_fp_enlaces: [], centroamericano_tx_enlaces: [],
     // La sala pública del torneo, con su plano (vacío hasta que se guarda uno: «Plano de la sala»).
     salas_torneo: [{ clave: "centroamericano-2026", plano: null, enlaces: [
       { url: "https://ajedrez-integral.com/centroamericano-2026.html", texto: "Toda la información del torneo" },
@@ -228,7 +229,7 @@ function dobleOrganizacion(licencia) {
               const base = tabla === "centroamericano_avisos"
                 ? { id: "av-" + (++n + 20), creado: ahora, estado: "abierto", mesa: null, leido_en: null, atendido_en: null, tipo: "ayuda", ronda: null }
                 : { id: "a" + (++n), codigo: "T" + String(2222 + n).padStart(7, "5"), token: String(1000 + n).repeat(16), revocada: false, nombrado: true, creada: ahora, ultimo_uso: null };
-              (tabla === "centroamericano_avisos" ? AVISOS : ASIG).push(Object.assign(base, v)); creadas.push(base); }
+              (tabla === "centroamericano_avisos" ? AVISOS : tabla === "centroamericano_ep_enlaces" ? TABLAS_EP : ASIG).push(Object.assign(base, v)); creadas.push(base); }
             window.__llamadas.push({ insert: tabla, valores }); r = { data: una ? Object.assign({}, creadas[0]) : null, error: null }; }
           else if (accion === "upsert" || accion === "delete") { window.__llamadas.push({ [accion]: tabla, valores, f }); r = { data: null, error: null }; }
           else if (accion === "update") { filtrar(tabla, f, fin, fgt).forEach((x) => Object.assign(x, valores)); window.__llamadas.push({ update: tabla, valores, f, en: fin }); r = { data: null, error: null }; }

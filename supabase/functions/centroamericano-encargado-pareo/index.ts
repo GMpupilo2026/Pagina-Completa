@@ -1,0 +1,234 @@
+// centroamericano-encargado-pareo: la herramienta del ENCARGADO DE PAREO de un evento de la Mesa del árbitro.
+//
+// Entra de dos maneras: SIN CUENTA, con el token de su QR (centroamericano_ep_enlaces, lo crea la organización), o quien
+// organiza, con su sesión, desde la pestaña «Pareo» de centroamericano-mesas.html (la base dice sus eventos con
+// centroamericano_mis_eventos, pedida con SU sesión: así también se le exige la verificación en dos pasos).
+// Ver «El encargado de pareo» en docs/decisiones/juegos-y-torneos.md.
+//
+// verify_jwt en FALSE: con el QR no viene JWT, así que la función decide sola. El token va en el cuerpo, nunca en la
+// dirección, y nunca se imprime. Todo se acota a los torneos del evento del enlace.
+//
+//   "torneos"   {}                                        → quién es, el evento y sus torneos
+//   "leer"      {tnr}                                     → todo lo de un torneo (analisis.ts)
+//   "decidir"   {tnr, ronda, jugador, decision, nota?}    → sacar | retirar | sigue | quitar, para la ronda que sigue
+//   "hecho"     {tnr, ronda, jugador, hecho}              → «ya está en Swiss-Manager» de una decisión
+//   "cargado"   {tnr, descanso, hecho}                    → lo mismo, de un descanso pedido
+//   "salio"     {tnr, ronda, salio}                       → «la ronda ya salió»: cierra (o reabre) los descansos de esa ronda
+//
+// NO TOCA Swiss-Manager NI chess-results: solo lee sus páginas públicas de emparejamientos (art=2) de los torneos del evento.
+// De un descanso no se manda el motivo (puede traer algo de salud) ni el correo.
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { esTnrPareo, partidasDePareo } from "./fuente-pareo.ts";
+import { sinRival } from "./inscritos-fed.ts";
+import { analizar, claveNombre, type Decision, type Descanso, leerRonda, type Ronda } from "./analisis.ts";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+const METROPOLITANO = "Metropolitano 2026";
+// La categoría de la Mesa → el torneo de los descansos (la misma cuenta de interno.metropolitano_ronda_salio).
+const TORNEO_DESCANSO: Record<string, string> = { A: "A", B: "B", "Sub-14": "U14" };
+const RONDAS_DESCANSO = 9;
+const MAX_RONDAS = 30;
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+class Fallo extends Error { constructor(public estado: number, mensaje: string) { super(mensaje); } }
+
+// deno-lint-ignore no-explicit-any
+type Servicio = any;
+type Torneo = { tnr: string; nombre: string; categoria: string; rama: string; fuente: string; pareo_id: string | null; evento: string };
+
+// Una consulta que falla no se toma por «no hay»: con datos a medias la página diría que todo está listo.
+// deno-lint-ignore no-explicit-any
+const bien = (r: { data: any; error: { code?: string } | null }) => {
+  if (r.error) { console.error("encargado-pareo: base", r.error.code); throw new Fallo(502, "No se pudo leer la base. Intenta de nuevo."); }
+  return r.data;
+};
+// PostgREST corta a 1000 filas sin avisar.
+// deno-lint-ignore no-explicit-any
+async function todas(pedir: (desde: number, hasta: number) => any): Promise<any[]> {
+  const out = [];
+  for (let i = 0; ; i += 1000) {
+    const filas = bien(await pedir(i, i + 999)) ?? [];
+    out.push(...filas);
+    if (filas.length < 1000) return out;
+  }
+}
+
+// ---------------------------------------------------------------- las rondas de chess-results
+// Una ronda anterior cambia poco: se guarda 3 minutos en la memoria de la función; la última, 20 segundos.
+const memoria = new Map<string, { al: number; r: Ronda | null }>();
+async function rondaPublica(tnr: string, ronda: number, fresca: boolean): Promise<Ronda | null> {
+  const k = tnr + "|" + ronda, m = memoria.get(k);
+  const completa = !!m?.r && m.r.partidas.every((p) => p.resultado);
+  if (m && !fresca && Date.now() - m.al < (completa ? 180_000 : 20_000)) return m.r;
+  let out: Ronda | null;
+  try {
+    const r = await fetch("https://s3.chess-results.com/tnr" + tnr + ".aspx?lan=2&art=2&rd=" + ronda + "&SNode=S0&zeilen=99999", {
+      headers: { "User-Agent": "AjedrezIntegral-MisPareos/1.0" }, signal: AbortSignal.timeout(12_000),
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const html = await r.text();
+    // Una página que no es la de los emparejamientos (un aviso, un corte) no es «no hay ronda».
+    if (!/Emparejamientos\/Resultados/.test(html)) throw new Error("otra página");
+    out = leerRonda(html, ronda, sinRival);
+    if (out && !out.partidas.length) out = null;
+  } catch (e) {
+    console.error("encargado-pareo: chess-results", tnr, ronda, e instanceof Error ? e.message : String(e));
+    throw new Fallo(502, "No se pudo leer la ronda " + ronda + " en chess-results. Intenta de nuevo en un momento. (Los torneos por equipos todavía no se leen aquí.)");
+  }
+  memoria.set(k, { al: Date.now(), r: out });
+  return out;
+}
+async function rondasDe(servicio: Servicio, t: Torneo, fresca: boolean): Promise<Ronda[]> {
+  if (esTnrPareo(t.tnr)) {
+    if (!t.pareo_id) throw new Fallo(409, "El torneo de Pareo Integral ya no está publicado.");
+    const pub = bien(await servicio.from("pareo_publicados").select("datos").eq("id", t.pareo_id).maybeSingle());
+    if (!pub) throw new Fallo(409, "El torneo de Pareo Integral ya no está publicado.");
+    const porRonda = new Map<number, Ronda>();
+    for (const p of partidasDePareo(pub.datos)) {
+      if (!porRonda.has(p.ronda)) porRonda.set(p.ronda, { ronda: p.ronda, partidas: [], libres: [] });
+      porRonda.get(p.ronda)!.partidas.push(p);
+    }
+    return [...porRonda.values()];
+  }
+  if (!/^\d{1,8}$/.test(t.tnr)) throw new Fallo(409, "Ese torneo no es de chess-results.");
+  // De a cuatro a la vez, hasta la primera que todavía no tiene emparejamiento.
+  const out: Ronda[] = [];
+  for (let i = 1; i <= MAX_RONDAS; i += 4) {
+    const tanda = await Promise.all([0, 1, 2, 3].map((x) => rondaPublica(t.tnr, i + x, fresca)));
+    for (const r of tanda) { if (!r) return out; out.push(r); }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- los descansos del Metropolitano
+async function descansosDe(servicio: Servicio, t: Torneo): Promise<Descanso[]> {
+  const torneo = t.evento === METROPOLITANO ? TORNEO_DESCANSO[t.categoria] : undefined;
+  if (!torneo) return [];
+  const filas = await todas((a, b) => servicio.from("metropolitano_descansos")
+    .select("id, ronda, cargado_en, metropolitano_inscripciones(numero, nombre, apellidos, nombre_fide)")
+    .eq("torneo", torneo).not("confirmado_en", "is", null).is("cancelado_en", null).order("id").range(a, b));
+  return filas.map((d) => {
+    const p = Array.isArray(d.metropolitano_inscripciones) ? d.metropolitano_inscripciones[0] : d.metropolitano_inscripciones;
+    const nombre = ((p?.nombre ?? "") + " " + (p?.apellidos ?? "")).trim();
+    return { id: d.id, ronda: d.ronda, codigo: "MET-" + String(p?.numero ?? "").padStart(4, "0"), nombre, nombres: [p?.nombre_fide, nombre].filter(Boolean), cargado_en: d.cargado_en };
+  });
+}
+// «Cambios para el pareo»: las notas que la organización escribe en la lista de inscritos (nunca de pagos ni de salud).
+async function notasDe(servicio: Servicio, evento: string) {
+  if (evento !== METROPOLITANO) return [];
+  const filas = bien(await servicio.from("metropolitano_inscripciones").select("numero, nombre, apellidos, nota_pareo, nota_pareo_en")
+    .not("nota_pareo", "is", null).order("nota_pareo_en", { ascending: false }).range(0, 499)) ?? [];
+  return filas.map((p: Record<string, unknown>) => ({ codigo: "MET-" + String(p.numero).padStart(4, "0"), nombre: (p.nombre + " " + (p.apellidos ?? "")).trim(), nota: p.nota_pareo, en: p.nota_pareo_en }));
+}
+
+async function leer(servicio: Servicio, t: Torneo, fresca: boolean) {
+  const torneoDescanso = t.evento === METROPOLITANO ? TORNEO_DESCANSO[t.categoria] : undefined;
+  const [rondas, registro, ausentes, descansos, decisiones, notas, cierres] = await Promise.all([
+    rondasDe(servicio, t, fresca),
+    todas((a, b) => servicio.from("centroamericano_registro").select("ronda, mesa, resultado, arbitro, ocurrio").eq("tnr", t.tnr).in("tipo", ["resultado", "correccion"]).order("id").range(a, b)),
+    todas((a, b) => servicio.from("centroamericano_presencia").select("ronda, jugador").eq("tnr", t.tnr).eq("presente", false).order("id").range(a, b)),
+    descansosDe(servicio, t),
+    todas((a, b) => servicio.from("centroamericano_ep_decisiones").select("ronda, clave, jugador, decision, nota, por, decidido_en, hecho_en, hecho_por").eq("tnr", t.tnr).order("id").range(a, b)),
+    notasDe(servicio, t.evento),
+    torneoDescanso ? servicio.from("metropolitano_descanso_cierres").select("ronda").eq("torneo", torneoDescanso).then(bien) : Promise.resolve([]),
+  ]);
+  const a = analizar({ rondas, total: torneoDescanso ? RONDAS_DESCANSO : null, registro, ausentes, descansos, decisiones: decisiones as Decision[] });
+  return { ...a, notas, conDescansos: !!torneoDescanso, cerradas: (cierres as { ronda: number }[]).map((c) => c.ronda), leido: new Date().toISOString() };
+}
+
+// ---------------------------------------------------------------- quién es
+async function quien(servicio: Servicio, req: Request, cuerpo: Record<string, unknown>): Promise<{ nombre: string; evento: string }> {
+  const token = String(cuerpo.token ?? "");
+  if (token) {
+    if (!/^[0-9a-f]{64}$/.test(token)) throw new Fallo(401, "Este enlace no es válido. Pídele a la organización tu QR.");
+    const e = bien(await servicio.from("centroamericano_ep_enlaces").select("id, evento, nombre, vence, revocada, ultimo_uso").eq("token", token).maybeSingle());
+    if (!e) throw new Fallo(404, "Este enlace no existe. Pídele a la organización tu QR.");
+    if (e.revocada) throw new Fallo(403, "La organización apagó este enlace. Si todavía te toca, pídele uno nuevo.");
+    if (new Date(e.vence).getTime() < Date.now()) throw new Fallo(403, "Este enlace ya venció. Pídele uno nuevo a la organización.");
+    if (!e.ultimo_uso || Date.now() - new Date(e.ultimo_uso).getTime() > 20_000) {
+      await servicio.from("centroamericano_ep_enlaces").update({ ultimo_uso: new Date().toISOString() }).eq("id", e.id);
+    }
+    return { nombre: e.nombre, evento: e.evento };
+  }
+  const autorizacion = req.headers.get("Authorization") ?? "";
+  const persona = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: autorizacion } }, auth: { persistSession: false } });
+  const { data, error } = await persona.rpc("centroamericano_mis_eventos");
+  const evento = String(cuerpo.evento ?? "");
+  if (error || !((data ?? []) as { evento: string }[]).some((x) => x.evento === evento)) throw new Fallo(403, "Esta herramienta es de quien organiza el evento o de quien tiene su QR.");
+  return { nombre: "Organización", evento };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
+  let cuerpo: Record<string, unknown>;
+  try { cuerpo = await req.json(); } catch { return json({ error: "Pedido no válido." }, 400); }
+  const servicio = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+
+  try {
+    const yo = await quien(servicio, req, cuerpo);
+    const torneos = bien(await servicio.from("centroamericano_torneos").select("tnr, nombre, categoria, rama, fuente, pareo_id, evento")
+      .eq("evento", yo.evento).eq("prueba", false).eq("archivado", false).order("orden").range(0, 199)) as Torneo[];
+    if (cuerpo.action === "torneos") {
+      return json({ nombre: yo.nombre, evento: yo.evento, torneos: torneos.map(({ tnr, nombre, categoria, rama, fuente }) => ({ tnr, nombre, categoria, rama, fuente })) });
+    }
+
+    // De aquí en adelante, siempre sobre un torneo de SU evento.
+    const t = torneos.find((x) => x.tnr === String(cuerpo.tnr ?? ""));
+    if (!t) throw new Fallo(403, "Ese torneo no es de este evento.");
+    const ahora = new Date().toISOString();
+    const ronda = Number(cuerpo.ronda);
+
+    if (cuerpo.action === "leer") return json(await leer(servicio, t, cuerpo.fresca === true));
+
+    if (cuerpo.action === "decidir" || cuerpo.action === "hecho") {
+      const jugador = String(cuerpo.jugador ?? "").replace(/\s+/g, " ").trim().slice(0, 120), clave = claveNombre(jugador);
+      if (!clave || !Number.isInteger(ronda) || ronda < 1 || ronda > 99) throw new Fallo(400, "Falta el jugador o la ronda.");
+      const suya = (q: Servicio) => q.eq("tnr", t.tnr).eq("ronda", ronda).eq("clave", clave);
+      if (cuerpo.action === "hecho") {
+        const hecho = cuerpo.hecho === true;
+        const filas = bien(await suya(servicio.from("centroamericano_ep_decisiones").update({ hecho_en: hecho ? ahora : null, hecho_por: hecho ? yo.nombre : null })).select("id"));
+        if (!filas.length) throw new Fallo(409, "Esa decisión ya no está: actualiza la página.");
+        return json({ ok: true });
+      }
+      const decision = String(cuerpo.decision ?? "");
+      if (decision === "quitar") { bien(await suya(servicio.from("centroamericano_ep_decisiones").delete())); return json({ ok: true }); }
+      if (!["sacar", "retirar", "sigue"].includes(decision)) throw new Fallo(400, "Decisión no válida.");
+      // Una decisión nueva vuelve a quedar por hacer en Swiss-Manager.
+      bien(await servicio.from("centroamericano_ep_decisiones").upsert({ tnr: t.tnr, ronda, clave, jugador, decision, nota: String(cuerpo.nota ?? "").trim().slice(0, 300),
+        por: yo.nombre, decidido_en: ahora, hecho_en: null, hecho_por: null }, { onConflict: "tnr,ronda,clave" }));
+      return json({ ok: true });
+    }
+
+    const torneo = t.evento === METROPOLITANO ? TORNEO_DESCANSO[t.categoria] : undefined;
+    if (!torneo) throw new Fallo(400, "Este torneo no tiene formulario de descansos.");
+    if (cuerpo.action === "cargado") {
+      const id = String(cuerpo.descanso ?? ""), hecho = cuerpo.hecho === true;
+      if (!/^[0-9a-f-]{36}$/.test(id)) throw new Fallo(400, "Descanso no válido.");
+      const filas = bien(await servicio.from("metropolitano_descansos").update({ cargado_en: hecho ? ahora : null, cargado_por: null })
+        .eq("id", id).eq("torneo", torneo).not("confirmado_en", "is", null).is("cancelado_en", null).select("id"));
+      if (!filas.length) throw new Fallo(409, "Ese descanso ya no está vigente: actualiza la página.");
+      return json({ ok: true });
+    }
+    if (cuerpo.action === "salio") {
+      if (!Number.isInteger(ronda) || ronda < 1 || ronda > RONDAS_DESCANSO) throw new Fallo(400, "Ronda no válida.");
+      const tabla = servicio.from("metropolitano_descanso_cierres");
+      if (cuerpo.salio === true) bien(await tabla.upsert({ torneo, ronda }, { onConflict: "torneo,ronda", ignoreDuplicates: true }));
+      else bien(await tabla.delete().eq("torneo", torneo).eq("ronda", ronda));
+      return json({ ok: true });
+    }
+    return json({ error: "Acción desconocida." }, 400);
+  } catch (err) {
+    if (err instanceof Fallo) return json({ error: err.message }, err.estado);
+    console.error("encargado-pareo:", err instanceof Error ? err.message : String(err));
+    return json({ error: "No se pudo completar. Intenta de nuevo." }, 500);
+  }
+});

@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261223032826
+# al-dia-con: 20261223045815
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -61,6 +61,8 @@ tabla  centroamericano_codigo_intentos  rls=true
 tabla  centroamericano_copias  rls=true
 tabla  centroamericano_correos_bitacora  rls=true
 tabla  centroamericano_dgt_usb  rls=true
+tabla  centroamericano_ep_decisiones  rls=true
+tabla  centroamericano_ep_enlaces  rls=true
 tabla  centroamericano_evento_equipo  rls=true
 tabla  centroamericano_eventos  rls=true
 tabla  centroamericano_fair_play  rls=true
@@ -853,6 +855,26 @@ columna  centroamericano_dgt_usb.partida  jsonb
 columna  centroamericano_dgt_usb.ronda  integer
 columna  centroamericano_dgt_usb.tablero  integer
 columna  centroamericano_dgt_usb.tnr  text
+columna  centroamericano_ep_decisiones.clave  text
+columna  centroamericano_ep_decisiones.decidido_en  timestamp with time zone
+columna  centroamericano_ep_decisiones.decision  text
+columna  centroamericano_ep_decisiones.hecho_en  timestamp with time zone
+columna  centroamericano_ep_decisiones.hecho_por  text
+columna  centroamericano_ep_decisiones.id  uuid
+columna  centroamericano_ep_decisiones.jugador  text
+columna  centroamericano_ep_decisiones.nota  text
+columna  centroamericano_ep_decisiones.por  text
+columna  centroamericano_ep_decisiones.ronda  integer
+columna  centroamericano_ep_decisiones.tnr  text
+columna  centroamericano_ep_enlaces.creada  timestamp with time zone
+columna  centroamericano_ep_enlaces.creada_por  uuid
+columna  centroamericano_ep_enlaces.evento  text
+columna  centroamericano_ep_enlaces.id  uuid
+columna  centroamericano_ep_enlaces.nombre  text
+columna  centroamericano_ep_enlaces.revocada  boolean
+columna  centroamericano_ep_enlaces.token  text
+columna  centroamericano_ep_enlaces.ultimo_uso  timestamp with time zone
+columna  centroamericano_ep_enlaces.vence  timestamp with time zone
 columna  centroamericano_evento_equipo.agregado_en  timestamp with time zone
 columna  centroamericano_evento_equipo.agregado_por  uuid
 columna  centroamericano_evento_equipo.evento  text
@@ -4995,6 +5017,9 @@ politica  centroamericano_avisos  centroamericano_avisos_atender  UPDATE
 politica  centroamericano_avisos  centroamericano_avisos_enviar  INSERT
 politica  centroamericano_avisos  centroamericano_avisos_ver  SELECT
 politica  centroamericano_copias  centroamericano_copias_ver  SELECT
+politica  centroamericano_ep_enlaces  centroamericano_ep_enlaces_cambiar  UPDATE
+politica  centroamericano_ep_enlaces  centroamericano_ep_enlaces_crear  INSERT
+politica  centroamericano_ep_enlaces  centroamericano_ep_enlaces_ver  SELECT
 politica  centroamericano_evento_equipo  centroamericano_evento_equipo_ver  SELECT
 politica  centroamericano_eventos  centroamericano_eventos_ver  SELECT
 politica  centroamericano_fair_play  centroamericano_fair_play_ver  SELECT
@@ -5622,6 +5647,7 @@ trigger  centroamericano_apoyo_llamadas  atendido
 trigger  centroamericano_asignaciones  auditar
 trigger  centroamericano_asignaciones  concluyo_ronda
 trigger  centroamericano_avisos  atendido
+trigger  centroamericano_ep_enlaces  auditar
 trigger  centroamericano_evento_equipo  auditar
 trigger  centroamericano_eventos  auditar
 trigger  centroamericano_finales  auditar
@@ -5907,6 +5933,12 @@ indice  centroamericano_correos_bitacora  centroamericano_correos_bitacora_asign
 indice  centroamericano_correos_bitacora  centroamericano_correos_bitacora_pkey
 indice  centroamericano_dgt_usb  centroamericano_dgt_usb_actualizado_idx
 indice  centroamericano_dgt_usb  centroamericano_dgt_usb_pkey
+indice  centroamericano_ep_decisiones  centroamericano_ep_decisiones_pkey
+indice  centroamericano_ep_decisiones  centroamericano_ep_decisiones_una
+indice  centroamericano_ep_enlaces  centroamericano_ep_enlaces_creada_por_idx
+indice  centroamericano_ep_enlaces  centroamericano_ep_enlaces_evento_idx
+indice  centroamericano_ep_enlaces  centroamericano_ep_enlaces_pkey
+indice  centroamericano_ep_enlaces  centroamericano_ep_enlaces_token_key
 indice  centroamericano_evento_equipo  centroamericano_evento_equipo_persona_idx
 indice  centroamericano_evento_equipo  centroamericano_evento_equipo_pkey
 indice  centroamericano_eventos  centroamericano_eventos_dueno_idx
@@ -6952,6 +6984,7 @@ grant  centroamericano_apoyo_llamadas  authenticated  SELECT
 grant  centroamericano_asignaciones  authenticated  SELECT
 grant  centroamericano_avisos  authenticated  SELECT
 grant  centroamericano_copias  authenticated  SELECT
+grant  centroamericano_ep_enlaces  authenticated  SELECT
 grant  centroamericano_evento_equipo  authenticated  SELECT
 grant  centroamericano_eventos  authenticated  SELECT
 grant  centroamericano_fair_play  authenticated  SELECT
