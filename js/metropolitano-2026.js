@@ -83,7 +83,7 @@
   const nombreRonda = (r) => (r.torneo === "BLITZ" ? t().blitz : t().ronda(r.numero));
   // Lo que se pinta aquí no lo toca el traductor del HTML.
   const DINAMICOS = ["plazo", "categorias-lista", "calendario-tablas", "cal-torneo", "hoy-principal", "hoy-cifras", "hoy-texto", "hoy-meet",
-    "costos-tabla", "costos-notas", "costos-metodos", "premios-tablas", "ficha-resultados", "ficha-partidas", "ficha-mi-ronda", "ficha-hospedaje", "ficha-alimentacion", "ficha-quien-viene", "ficha-compartir", "paseos-lista"];
+    "costos-tabla", "costos-notas", "costos-metodos", "premios-tablas", "ficha-resultados", "ficha-partidas", "ficha-mi-ronda", "ficha-hospedaje", "ficha-alimentacion", "ficha-quien-viene", "ficha-compartir", "paseos-lista", "paseos-agenda"];
   DINAMICOS.forEach((id) => { const e = $(id); if (e) e.setAttribute("data-no-traducir", ""); });
 
   /* ===================== Las ventanas (con su dirección #) ===================== */
@@ -347,7 +347,7 @@
   function pintarTodo() {
     pintarPlazo(); pintarCategorias(); pintarCalendario(); armarCifras(); ultimoMinuto = null; pintarHoy();
     pintarCostos(); pintarPremios(); pintarEnVivo();
-    if (window.PaseosSabana && $("paseos-lista")) window.PaseosSabana.pintar($("paseos-lista"), idioma);
+    if (window.PaseosSabana && $("paseos-lista")) { window.PaseosSabana.pintarAgenda($("paseos-agenda"), idioma); window.PaseosSabana.pintar($("paseos-lista"), idioma); }
     if (window.MetroMiRonda) window.MetroMiRonda.pintar(idioma, $("ficha-mi-ronda"));
     if (window.MetropolitanoHospedaje) window.MetropolitanoHospedaje.pintarPagina(idioma, $("ficha-hospedaje"));
     if (window.MetropolitanoAlimentacion) window.MetropolitanoAlimentacion.pintarPagina(idioma, $("ficha-alimentacion"));

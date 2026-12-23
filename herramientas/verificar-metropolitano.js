@@ -2237,6 +2237,26 @@ const FILAS_FIDE = [
     // Qué hacer en el tiempo libre y Mientras esperas, los del Centroamericano.
     await i1.pg.click("a[href='#paseos']");
     igual("«Qué hacer en el tiempo libre» trae los 14 paseos", await i1.pg.locator("#paseos-lista li.paseo").count(), 14);
+    // La agenda de estos días (pedido del dueño, 23/12/2026): lo que ya pasó no sale.
+    const agenda = await i1.pg.evaluate(() => {
+      const caja = document.createElement("div"), real = window.HoraCR.hoy, r = {};
+      for (const dia of ["2026-12-23", "2026-12-27", "2026-12-28", "2027-01-04"]) {
+        window.HoraCR.hoy = () => dia;
+        window.PaseosSabana.pintarAgenda(caja, "es");
+        r[dia] = { n: caja.querySelectorAll("li.paseo").length, cierre: !!caja.querySelector(".paseo-cierre"), oculta: caja.hidden };
+      }
+      window.HoraCR.hoy = () => "2026-12-23";
+      window.PaseosSabana.pintarAgenda(caja, "es");
+      r.texto = caja.textContent;
+      r.fuentes = window.PaseosSabana.AGENDA.every((a) => /^https:/.test(a.fuente) && ["es", "en", "fr"].every((l) => a.nombre[l] && a.lugar[l] && a.texto[l]));
+      window.HoraCR.hoy = real;
+      return r;
+    });
+    igual("la agenda quita sola lo que ya pasó, y el aviso de calles cerradas después del 26",
+      [agenda["2026-12-23"], agenda["2026-12-27"], agenda["2026-12-28"], agenda["2027-01-04"]],
+      [{ n: 7, cierre: true, oculta: false }, { n: 4, cierre: false, oculta: false }, { n: 2, cierre: false, oculta: false }, { n: 0, cierre: false, oculta: true }]);
+    cierto("trae la Villa Navideña (y que está agotada), el tope, los conciertos y Zapote, con su fuente y en los tres idiomas",
+      agenda.fuentes && /Villa Navideña/.test(agenda.texto) && /agotadas/.test(agenda.texto) && /Tope Nacional/.test(agenda.texto) && /Concierto después del tope/.test(agenda.texto) && /Zapote/.test(agenda.texto));
     await i1.pg.click("#paseos-lista button[data-filtro='ninos']");
     const ninos = await i1.pg.evaluate(() => [...document.querySelectorAll("#paseos-lista li.paseo")].filter((l) => l.checkVisibility()).length);
     cierto("y el filtro «Para niños» deja solo los suyos", ninos > 0 && ninos < 14, ninos);
