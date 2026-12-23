@@ -23926,6 +23926,37 @@ y la Edge Function `centroamericano-encargado-pareo`; las cuentas están en su
   contacto, y un descanso sin confirmar por correo no sale.
 - Si chess-results no contesta, se queda lo último que se leyó y lo dice.
 
+**Las mejoras (22/12/2026).** Se le ofrecieron diez al dueño y las pidió todas:
+
+- **Avisos al celular** («ya puedes emparejar», «falta una sola mesa», «descanso
+  de última hora»). Quien entra con el QR no tiene cuenta, así que su aparato va en
+  `centroamericano_ep_aparatos` y no en `push_suscripciones`; con el QR apagado o
+  vencido no se le manda nada. El cron `centroamericano-ep-vigilar` llama a la
+  función cada minuto (acción `vigilar`, sin token) solo si algún QR se usó en las
+  últimas 24 horas. Como cualquiera podría llamarla, no contesta nada de los
+  torneos y una fila (`centroamericano_ep_vigilancia`) impide que trabaje más de una
+  vez por minuto. Que un aviso no salga dos veces lo garantiza la llave primaria de
+  `centroamericano_ep_avisos`. La dirección del aparato la manda el navegador: la
+  función solo le escribe a los servicios de avisos de los navegadores
+  (`servicioDePush`), nunca a cualquier dirección.
+- **Todos los torneos** en una tabla: si uno no se puede leer, lo dice en su fila.
+- **Preguntarle al árbitro**: un mensaje de la organización a la tablet de esa mesa
+  (`centroamericano_avisos`), que empieza por «Pregunta de pareo:»; así se
+  reconoce después y se sabe si lo leyó. No se repite antes de cinco minutos.
+- **Quien vuelve**: el que descansó o se sacó de UNA ronda hay que incluirlo otra
+  vez en la siguiente, y es un paso antes de emparejar. Marcado, es una decisión
+  «sigue» ya hecha.
+- **Revisar el pareo antes de publicarlo** (`leerBorrador`): la tabla pegada con sus
+  títulos, o el archivo TRF de la FIDE, que no trae el número de mesa. No se
+  guarda. **Está hecho con el formato publicado del TRF y con tablas como las de
+  chess-results; no se tenía un archivo real de Swiss-Manager para probarlo.**
+- **Mesas fijas** (`centroamericano_ep_mesas_fijas`): sin el motivo, a propósito.
+- **Historial** de un jugador, **acta** de la ronda en PDF y **tiempo entre rondas**.
+  Una hora es exacta solo si la función venía mirando (menos de cinco minutos
+  entre dos vistas); si no, dice «a más tardar».
+- El total de rondas sale de la página de chess-results; un torneo viejo no lo
+  muestra, y entonces no se sabe cuál es la última.
+
 Verificador: `verificar-encargado-pareo.js` (y su `lib/prueba-encargado-pareo.mjs`).
 
 ### Llamar al principal: al celular y al reloj

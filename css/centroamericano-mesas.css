@@ -1286,17 +1286,27 @@ body[data-entrada="si"] .cam-fab, body[data-entrada="si"] #ver-todas-mesas { dis
 .ep-pasos { display: grid; gap: .5rem; margin-top: .5rem; }
 .ep-botones { display: flex; flex-wrap: wrap; gap: .4rem; }
 .ep-botones .cam-btn[aria-pressed="true"] { background: var(--cac-morado); color: #fff; }
-/* En el celular, las dos tablas con botones van apiladas: de lado, los botones quedaban cortados. */
+/* En el celular, el resumen y las tablas con botones van apilados: de lado, los botones quedaban cortados. */
 @media (max-width: 640px) {
-  #ep-decidir .cam-tabla thead, #ep-fuera .cam-tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #ep-decidir .cam-tabla :is(tbody, tr, td), #ep-fuera .cam-tabla :is(tbody, tr, td) { display: block; }
-  #ep-decidir .cam-tabla td, #ep-fuera .cam-tabla td { border: 0; }
+  #ep-todos .cam-tabla thead, #ep-decidir .cam-tabla thead, #ep-fuera .cam-tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #ep-todos .cam-tabla :is(tbody, tr, td), #ep-decidir .cam-tabla :is(tbody, tr, td), #ep-fuera .cam-tabla :is(tbody, tr, td) { display: block; }
+  #ep-todos .cam-tabla td, #ep-decidir .cam-tabla td, #ep-fuera .cam-tabla td { border: 0; }
   #ep-decidir .cam-tabla td:empty, #ep-fuera .cam-tabla td:empty { display: none; }
-  #ep-decidir .cam-tabla tr, #ep-fuera .cam-tabla tr { border-bottom: 1px solid #aeb1e0; }
+  #ep-todos .cam-tabla td { padding-block: .2rem; }
+  #ep-todos .cam-tabla td[data-t]::before { content: attr(data-t) ": "; }
+  #ep-todos .cam-tabla tr, #ep-decidir .cam-tabla tr, #ep-fuera .cam-tabla tr { border-bottom: 1px solid #aeb1e0; }
 }
 .ep-form { display: grid; gap: .35rem; max-width: 30rem; justify-items: start; }
 .ep-form .cam-campo { width: 100%; }
 .ep-hecho { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; font-weight: 700; white-space: nowrap; }
+.ep-form-ancho { max-width: none; }
+.ep-form-ancho textarea { font-family: monospace; white-space: pre; overflow-x: auto; }
+.ep-nombre { min-height: 28px; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
+.ep-nombre:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.ep-pregunta { display: block; margin-top: .4rem; }
+.ep-dialogo { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; margin: auto; padding: 1.25rem; border: 2px solid var(--cac-morado); border-radius: .75rem; background: #fff; color: #102a43; }
+.dark .ep-dialogo { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: #b8bbf2; }
+.ep-dialogo::backdrop { background: rgba(16, 42, 67, .6); }
 .ep-hecho input { width: 1.4rem; height: 1.4rem; }
 
 /* «Llamar al principal» del personal de apoyo (centroamericano-apoyo.html). El botón es enorme a propósito: se toca

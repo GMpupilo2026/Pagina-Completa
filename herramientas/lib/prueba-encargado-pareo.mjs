@@ -1,6 +1,6 @@
 // Lo corre herramientas/verificar-encargado-pareo.js con `node --experimental-strip-types`: prueba las cuentas del
 // encargado de pareo (supabase/functions/centroamericano-encargado-pareo/analisis.ts).
-import { analizar, buscarNombre, claveNombre, leerRonda, resultadoDe } from "../../supabase/functions/centroamericano-encargado-pareo/analisis.ts";
+import { analizar, anotarTiempo, avisosDe, buscarNombre, leerBorrador, revisarBorrador, claveNombre, leerRonda, resultadoDe } from "../../supabase/functions/centroamericano-encargado-pareo/analisis.ts";
 
 import { sinRival } from "../../supabase/functions/_compartido/inscritos-fed.ts";
 
@@ -74,6 +74,61 @@ igual("dos que ya jugaron; si fue por incomparecencia, no cuenta", rev({ rondas:
 igual("el bye a quien ya ganó sin jugar", rev({ rondas: [r1, { ronda: 2, partidas: [p(1, "Ana", "Fito")], libres: [{ nombre: "Caro", tipo: "bye" }] }] }), ["mal: Caro recibió el bye, y ya había ganado sin jugar en la ronda 1."]);
 igual("alguien sin emparejar que nadie explicó", rev({ rondas: [r1, r2] }), ["aviso: Dani quedó sin emparejar, y aquí no hay un descanso ni una decisión que lo explique."]);
 igual("tres seguidas con el mismo color", rev({ rondas: [1, 2, 3].map((n) => ({ ronda: n, partidas: [p(1, "Ana", "Rival " + n, "1 - 0")], libres: [] })) }), ["aviso: Ana lleva tres partidas seguidas con blancas."]);
+
+console.log("Quien vuelve, y las mesas fijas:");
+const des = (o) => ({ id: "d1", ronda: 2, codigo: "MET-0001", nombre: "Beto", nombres: ["Beto"], cargado_en: null, confirmado_en: null, ...o });
+const R1 = { ronda: 1, partidas: [p(1, "Ana", "Beto", "1 - 0"), p(2, "Caro", "Dani", "0 - 1"), p(3, "Eli", "Fito", "1 - 0")], libres: [] };
+const R2 = { ronda: 2, partidas: [p(1, "Ana", "Dani", "1 - 0"), p(2, "Eli", "Caro", "1 - 0")], libres: [{ nombre: "Beto", tipo: "sin" }, { nombre: "Fito", tipo: "sin" }] };
+const con2 = { ...base, rondas: [R1, R2], descansos: [des({ cargado_en: "x" })], decisiones: [dec(2, "Fito", "sacar", "x")] };
+let v = analizar(con2);
+igual("quien descansó o se sacó de UNA ronda vuelve en la que sigue", v.regresos.map((x) => [x.jugador, x.hecho]), [["Beto", false], ["Fito", false]]);
+igual("y es un paso que falta antes de emparejar", [v.listo, v.pasos.at(-1).texto], [false, "Jugadores por volver a incluir en Swiss-Manager: 2"]);
+v = analizar({ ...con2, decisiones: [...con2.decisiones, dec(3, "Fito", "sigue", "x"), dec(3, "Beto", "sigue", "x")] });
+igual("marcados los dos, ya se puede emparejar", [v.regresos.every((x) => x.hecho), v.listo], [true, true]);
+igual("un retirado no vuelve, y quien descansa otra vez tampoco", analizar({ ...con2, descansos: [des(), des({ id: "d2", ronda: 3 })], decisiones: [dec(2, "Fito", "retirar", "x")] }).regresos, []);
+igual("la mesa fija: avisa solo de quien salió en otra", analizar({ ...con2, fijas: [{ clave: "ana", jugador: "Ana", mesa: 1 }, { clave: "eli", jugador: "Eli", mesa: 1 }] }).revision.filter((x) => /fija/.test(x.texto)).map((x) => x.texto), ["Eli tiene fija la mesa 1 y salió en la 2."]);
+
+console.log("El pareo antes de publicarlo:");
+const pegada = "Mesa\tNo.\tBlancas\tElo\tResultado\tNegras\tNo.\n1\t4\tDani\t1500\t\tEli\t5\n2\t2\tBeto\t\t\tAna\t1\n3\t3\tCaro\t\t\tbye\t\n";
+const b3 = leerBorrador(pegada, 3, sinRival);
+igual("la tabla pegada", b3, { ronda: 3, partidas: [p(1, "Dani", "Eli"), p(2, "Beto", "Ana")], libres: [{ nombre: "Caro", tipo: "bye" }] });
+igual("con «;» y «Nombre» dos veces", leerBorrador('"M.";"Nombre";"Pts";"Nombre"\r\n1;Dani;1;Eli\r\n', 3, sinRival).partidas, [p(1, "Dani", "Eli")]);
+const revisado = revisarBorrador({ ...con2, fijas: [{ clave: "eli", jugador: "Eli", mesa: 2 }] }, b3).revision.map((x) => x.nivel + ": " + x.texto);
+igual("dice el rival repetido, la mesa fija y quien falta porque vuelve", revisado.sort(), ["mal: Beto y Ana ya jugaron entre sí en la ronda 1.", "mal: Eli tiene fija la mesa 2 y salió en la 1.", "mal: Fito vuelve en esta ronda y no está en el pareo."].sort());
+igual("a un retirado emparejado lo dice", revisarBorrador({ ...con2, decisiones: [dec(2, "Dani", "retirar", "x"), dec(3, "Fito", "sacar")] }, b3).revision.some((x) => x.nivel === "mal" && /^Dani salió emparejado/.test(x.texto)), true);
+const falla = (f) => { try { f(); return ""; } catch (e) { return e.message; } };
+igual("la lista de otro torneo es un error", /de otro/.test(falla(() => revisarBorrador(con2, { ronda: 3, partidas: [p(1, "Zoe", "Yan")], libres: [] }))), true);
+igual("sin la fila de títulos es un error que dice qué hacer", /fila de títulos/.test(falla(() => leerBorrador("1\tDani\tEli", 3, sinRival))), true);
+igual("con títulos y sin partidas, también", /ninguna partida/.test(falla(() => leerBorrador("Mesa\tBlancas\tNegras\n", 3, sinRival))), true);
+// El TRF de la FIDE, con sus columnas: número 5-8, nombre 15-47, y cada ronda de a 10 desde la 92 (rival, color, resultado).
+const trf = (n, nombre, rondas) => ("001 " + String(n).padStart(4) + " m    " + nombre.padEnd(33) + " ").padEnd(89) + rondas.map(([r, c, x]) => "  " + String(r).padStart(4, r ? " " : "0") + " " + c + " " + x).join("");
+const TRF = ["012 Torneo", trf(1, "Ana", [[2, "w", "1"], [4, "b", " "]]), trf(2, "Beto", [[1, "b", "0"], [0, "-", "Z"]]), trf(3, "Caro", [[4, "w", "0"], [0, "-", "U"]]), trf(4, "Dani", [[3, "b", "1"], [1, "w", " "]])].join("\r\n");
+igual("la línea del TRF cae en sus columnas", [TRF.split("\r\n")[1].slice(91, 99), TRF.split("\r\n")[1].slice(101, 109)], ["   2 w 1", "   4 b  "]);
+igual("el archivo TRF, sin número de mesa", leerBorrador(TRF, 2, sinRival), { ronda: 2, partidas: [p(0, "Dani", "Ana")], libres: [{ nombre: "Beto", tipo: "sin" }, { nombre: "Caro", tipo: "bye" }] });
+igual("un TRF sin esa ronda es un error", /no trae el emparejamiento de la ronda 3/.test(falla(() => leerBorrador(TRF, 3, sinRival))), true);
+
+console.log("Los tiempos:");
+const T0 = "2026-12-26T17:00:00.000Z", mas = (min) => new Date(Date.parse(T0) + min * 60000).toISOString();
+let ts = [anotarTiempo([], 1, false, T0)];
+igual("la primera vez que se ve no es exacta", [ts[0].publicada_exacta, ts[0].completa_en], [false, null]);
+igual("sin cambios y recién vista, no se guarda nada", anotarTiempo(ts, 1, false, new Date(Date.parse(T0) + 20000).toISOString()), null);
+ts = [anotarTiempo(ts, 1, false, mas(1))]; ts = [anotarTiempo(ts, 1, true, mas(2))];
+igual("mirándola, el último resultado es exacto", [ts[0].completa_en, ts[0].completa_exacta, ts[0].publicada_en], [mas(2), true, T0]);
+igual("y la ronda que sigue también", anotarTiempo(ts, 2, false, mas(4)).publicada_exacta, true);
+igual("si nadie miró un rato, es «a más tardar»", anotarTiempo(ts, 2, false, mas(40)).publicada_exacta, false);
+igual("si se borra un resultado, deja de estar completa", anotarTiempo(ts, 1, false, mas(3)).completa_en, null);
+
+console.log("Los avisos al celular:");
+const cl = (a, c) => avisosDe(a, "Torneo A", c || null).map((x) => x.clave);
+const completo = { ...base, rondas: [R1] };
+igual("listo para emparejar", avisosDe(analizar(completo), "Torneo A", null), [{ clave: "listo|2", titulo: "Ya puedes emparejar", cuerpo: "Torneo A: la ronda 2 está lista para el pareo." }]);
+igual("con todos los resultados y algo pendiente, dice qué", avisosDe(analizar({ ...completo, descansos: [des()] }), "Torneo A", null).map((x) => [x.clave, /por sacar en Swiss-Manager: 1/.test(x.cuerpo)]), [["pendiente|2", true]]);
+const unaMenos = { ...completo, rondas: [{ ...R1, partidas: [...R1.partidas.slice(0, 2), p(3, "Eli", "Fito")] }] };
+igual("falta una sola mesa: dice cuál", avisosDe(analizar(unaMenos), "Torneo A", null).map((x) => x.cuerpo), ["Torneo A, ronda 1: falta la mesa 3 (Eli y Fito)."]);
+igual("faltan dos: todavía no avisa", cl(analizar({ ...completo, rondas: [{ ...R1, partidas: [R1.partidas[0], p(2, "Caro", "Dani"), p(3, "Eli", "Fito")] }] })), []);
+igual("un descanso confirmado después del último resultado es de última hora", cl(analizar({ ...completo, descansos: [des({ confirmado_en: "2026-12-26T18:00:00.123+00:00" })] }), T0), ["pendiente|2", "descanso|d1"]);
+igual("uno de antes no", cl(analizar({ ...completo, descansos: [des({ confirmado_en: "2026-12-26T10:00:00+00:00" })] }), T0), ["pendiente|2"]);
+igual("después de la última ronda no dice que hay que emparejar", cl(analizar({ ...completo, total: 1 })), []);
 
 if (fallos) { console.log("\n✗ " + fallos + " fallo(s)"); process.exit(1); }
 console.log("\n✓ analisis.ts: todo en orden");
