@@ -7108,7 +7108,7 @@ la sección «🛌 Descansos pedidos» de `metropolitano-inscritos.html` con
 `20261221203548_metropolitano_descanso_pedido.sql`,
 `20261221203656_metropolitano_descanso_codigo_con_espacio.sql` y
 `20261222202202_metropolitano_descanso_cero_y_sin_maximo.sql` (las reglas de
-ahora).
+ahora) y `20261223032826_metropolitano_descanso_quien.sql` (de quién es un código).
 Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
 
 - **El formulario solo empieza la solicitud: cuenta cuando se confirma desde
@@ -7120,11 +7120,19 @@ Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
   (`interno.metropolitano_principal()`). El código y la fecha están en el
   gafete y en manos de otros; el correo, no.
 - **La página contesta lo mismo si el código no existe o la fecha no
-  coincide** («Si los datos coinciden, te llega un correo…»): no dice quién
-  está inscrito. Y pasa por el freno de los envíos públicos
+  coincide** («Si los datos coinciden, te llega un correo…»). Y pasa por el freno de los envíos públicos
   (`interno.frenar_envio_publico('descanso', …)`: 40 por IP por hora, 5 por
   código al día, 200 en total por hora), para que nadie le llene el correo a
   una familia.
+- **Al escribir el código sale de quién es** (pedido del dueño, 22/12/2026:
+  «así saben si lo pusieron bien»): `metropolitano_descanso_quien()` da el
+  nombre y **solo las iniciales de los apellidos** («✅ Es el código de Ana M.
+  S.»). El completo no: los códigos van en orden y muchos son menores, y en
+  «¿Quién viene?» sale completo solo quien lo aceptó. Un código que no es de un
+  jugador (un árbitro, un acompañante) sale como «no hay ningún jugador», y quien
+  está solo en el Blitz se entera ahí. Tiene su propio freno
+  (`descanso_nombre`: 60 por IP por hora, 600 en total). Es una ayuda: si no se
+  puede leer, no dice nada y la solicitud se manda igual.
 - **Abrir el enlace no confirma nada**: muestra la solicitud y confirma con el
   botón. Los antivirus y las vistas previas del correo abren los enlaces solos.
   El enlace vence a las 24 h (después hay que pedirlo otra vez) y sirve

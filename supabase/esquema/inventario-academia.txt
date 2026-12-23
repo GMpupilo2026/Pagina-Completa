@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261222204607
+# al-dia-con: 20261223032826
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -4481,6 +4481,7 @@ funcion  metropolitano_descanso_cargar(p_id uuid, p_cargado boolean)  definer  a
 funcion  metropolitano_descanso_cerrar_ronda(p_torneo text, p_ronda integer, p_salio boolean)  definer  anon=false  auth=true
 funcion  metropolitano_descanso_confirmar(p_token text)  definer  anon=true  auth=true
 funcion  metropolitano_descanso_pedir(p_codigo text, p_nacimiento date, p_torneo text, p_rondas integer[], p_motivo text, p_acepta boolean)  definer  anon=true  auth=true
+funcion  metropolitano_descanso_quien(p_codigo text)  definer  anon=true  auth=true
 funcion  metropolitano_descanso_salidas()  definer  anon=true  auth=true
 funcion  metropolitano_descanso_ver(p_token text)  definer  anon=true  auth=true
 funcion  metropolitano_descansos_lista()  definer  anon=false  auth=true
