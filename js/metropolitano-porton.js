@@ -164,7 +164,7 @@
         if (r.lista && r.lista.length) caja.append(opciones("Toca la placa del carro:", r.lista));
       } else {
         const t = el("p", "porton-veredicto");
-        const ico = el("span", "", r.tipo === "si" ? "✅ " : "⛔ "); ico.setAttribute("aria-hidden", "true");
+        const ico = el("span", "porton-marca", r.tipo === "si" ? "✓" : "✕"); ico.setAttribute("aria-hidden", "true");
         t.append(ico, r.tipo === "si" ? "SÍ TIENE ACCESO" : "NO TIENE ACCESO");
         caja.append(t, el("p", "porton-la-placa", r.placa));
         if (r.detalle) caja.append(el("p", "porton-detalle", r.detalle));

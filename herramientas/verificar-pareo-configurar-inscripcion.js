@@ -99,6 +99,12 @@ async function pruebaPantalla(browser) {
     for (let i = 0; i < 40 && pedidos.filter((x) => x.accion === "actualizar").length < cuantos; i++) await page.waitForTimeout(100);
   });
 
+  // Publica un cambio a la vez: el siguiente sale cuando vuelve el anterior. Con la máquina
+  // cargada eso pasa de cualquier espera fija: se espera a que lo publicado ya lo diga.
+  const esperarPublicado = async (dice) => {
+    for (let i = 0; i < 100; i++) { const u = ultimo(); if (u && dice(u.torneo.inscripcion || {})) return; await page.waitForTimeout(100); }
+  };
+
   await page.click('[data-ficha="archivos"]');
   ok(await P.vis(page, "#pi-ic-caja"), "la caja «Configurar el formulario» está dentro de la inscripción");
   ok(/el de siempre/.test(await page.textContent("#pi-ic-resumen")), "sin configurar, dice que es el formulario de siempre");
@@ -124,7 +130,7 @@ async function pruebaPantalla(browser) {
     await page.fill("#pi-ic-cat-hasta-" + i, hasta); await page.dispatchEvent("#pi-ic-cat-hasta-" + i, "change");
   }
   await page.fill("#pi-ic-cat-juegaEn-1", "U20"); await page.dispatchEvent("#pi-ic-cat-juegaEn-1", "change");
-  await page.waitForTimeout(300);
+  await esperarPublicado((c) => (c.categorias || []).some((k) => k.juegaEn === "U20"));
   igual("las categorías por año se publican", (ultimo().torneo.inscripcion.categorias || []).map((k) => [k.nombre, k.desde, k.hasta, k.juegaEn || ""]), [["U12", 2015, 2020, ""], ["U16", 2011, 2014, "U20"]]);
   ok(/la fecha de nacimiento decide/.test(await page.textContent("#pi-ic-nota-categorias")), "la pantalla dice que la fecha de nacimiento decide la categoría");
   igual("y la fecha de nacimiento queda obligatoria y la categoría sin pedir, sin poder cambiarlas",
@@ -136,7 +142,7 @@ async function pruebaPantalla(browser) {
   await page.waitForTimeout(200);
   igual("el foco sigue en el control que se cambió aunque la ficha se redibuje", await page.evaluate(() => document.activeElement && document.activeElement.id), "pi-ic-campo-sexo");
   await page.fill("#pi-ic-institucion-defecto", "ADAPZ"); await page.dispatchEvent("#pi-ic-institucion-defecto", "change");
-  await page.waitForTimeout(300);
+  await esperarPublicado((c) => c.campos && c.campos.institucion && c.campos.institucion.defecto);
   const c = ultimo().torneo.inscripcion;
   igual("la rama obligatoria y la escuela ya escrita se publican", [c.campos && c.campos.sexo && c.campos.sexo.obligatorio, c.campos && c.campos.institucion && c.campos.institucion.defecto], [true, "ADAPZ"]);
   const guardado = (await P.leerTodos(page))[0];
@@ -161,10 +167,9 @@ async function pruebaPantalla(browser) {
   ok(/no se mandó nada/.test(await page.textContent("#pi-ic-previa")), "y lo dice");
 
   console.log("\n=== Volver al formulario de siempre ===");
-  n = pedidos.filter((x) => x.accion === "actualizar").length;
   await page.click("#pi-ic-de-siempre");
   await page.click('dialog[open] [data-avisos-aceptar]');
-  await esperarPedido(++n);
+  await esperarPublicado((c) => !c.campos && !c.categorias && !c.cierre);
   const fin = ultimo().torneo.inscripcion;
   igual("se publica otra vez { abierta, hasta } y nada más", Object.keys(fin).sort(), ["abierta", "hasta"]);
   ok(!(await P.leerTodos(page))[0].inscripcionEvento, "y el torneo ya no guarda configuración");

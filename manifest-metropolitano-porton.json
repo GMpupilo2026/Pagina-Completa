@@ -13,8 +13,8 @@
     "standalone"
   ],
   "orientation": "landscape",
-  "theme_color": "#072128",
-  "background_color": "#072128",
+  "theme_color": "#1d134d",
+  "background_color": "#ffffff",
   "categories": [
     "sports",
     "utilities"
