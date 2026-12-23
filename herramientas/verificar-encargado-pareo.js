@@ -29,6 +29,14 @@ const igual = (texto, hallado, esperado) => { const si = JSON.stringify(hallado)
 if (spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", path.join(__dirname, "lib", "prueba-encargado-pareo.mjs")], { stdio: "inherit", cwd: RAIZ }).status !== 0) fallos++;
 
 console.log("La migración y la función:");
+const mig3 = fs.readdirSync(path.join(RAIZ, "supabase", "migraciones")).find((f) => /_centroamericano_ep_bitacora\.sql$/.test(f)), sql3 = mig3 ? leer("supabase/migraciones/" + mig3) : "";
+ok(/centroamericano_ep_bitacora enable row level security/.test(sql3) && /revoke all on public\.centroamericano_ep_bitacora from public, anon, authenticated/.test(sql3) && !/^\s*(grant|create policy)/m.test(sql3), "la bitácora de los árbitros solo la toca la función");
+{
+    const claves = (t) => [...t.matchAll(/(?:^|[\s[])"?([a-z-]+)"?(?:: "|", ")/g)].map((x) => x[1]).sort();
+    const base = /faltas <@ array\[([^\]]*)\]/.exec(sql3)[1].match(/[a-z-]+/g).sort(), pant = [.../const FALTAS = (\[\[[\s\S]*?\]\]);/.exec(leer("js/centroamericano-encargado-pareo.js"))[1].matchAll(/\["([a-z-]+)"/g)].map((x) => x[1]).sort();
+    const func = claves(/FALTAS: Record<string, string> = \{([\s\S]*?)\};/.exec(leer("supabase/functions/centroamericano-encargado-pareo/bitacora.ts"))[1]);
+    igual("lo que puede faltar es lo mismo en la base, la función y la pantalla", [pant, func], [base, base]);
+}
 const mig = fs.readdirSync(path.join(RAIZ, "supabase", "migraciones")).find((f) => /_centroamericano_encargado_pareo\.sql$/.test(f));
 const sql = mig ? leer("supabase/migraciones/" + mig) : "";
 for (const t of ["centroamericano_ep_enlaces", "centroamericano_ep_decisiones"]) {
@@ -60,8 +68,10 @@ const HOSTIL = "Dani <img src=x onerror=window.__colado=1>";
 
 (async () => {
     const { analizar, claveNombre, leerBorrador, revisarBorrador } = await import(pathToFileURL(path.join(RAIZ, "supabase/functions/centroamericano-encargado-pareo/analisis.ts")).href);
+    const { arbitroDe, mensajes, mismo, porArbitro } = await import(pathToFileURL(path.join(RAIZ, "supabase/functions/centroamericano-encargado-pareo/bitacora.ts")).href);
+    const TABLETS = [["t1", "Ana Árbitra", 1, 1], ["t2", "Beto Juez", 2, 5]].map(([id, arbitro, mesa_desde, mesa_hasta]) => ({ id, arbitro, mesa_desde, mesa_hasta, vence: "2099-01-01", revocada: false }));
     // El doble de la función: guarda lo que le mandan y contesta con las cuentas de verdad.
-    const estado = () => ({ decisiones: [], cargado: null, cerradas: [], pedidos: [], apagado: false, caido: false, fijas: [], consultas: [], sinSegundo: false });
+    const estado = () => ({ decisiones: [], cargado: null, cerradas: [], pedidos: [], apagado: false, caido: false, fijas: [], consultas: [], sinSegundo: false, bit: [], n: 0 });
     function contestar(E, b) {
         E.pedidos.push(b);
         if (E.apagado) return { status: 403, body: { error: "La organización apagó este enlace. Si todavía te toca, pídele uno nuevo." } };
@@ -73,6 +83,17 @@ const HOSTIL = "Dani <img src=x onerror=window.__colado=1>";
         if (b.action === "fija") { E.fijas = E.fijas.filter((x) => x.jugador !== b.jugador).concat(b.mesa ? [{ clave: claveNombre(b.jugador), jugador: b.jugador, mesa: b.mesa }] : []); return { body: { ok: true } }; }
         if (b.action === "regreso") { E.decisiones = E.decisiones.filter((d) => !(d.ronda === b.ronda && d.clave === claveNombre(b.jugador)));
             E.decisiones.push({ ronda: b.ronda, clave: claveNombre(b.jugador), jugador: b.jugador, decision: "sigue", nota: "", por: "Eva", decidido_en: new Date().toISOString(), hecho_en: b.hecho ? new Date().toISOString() : null, hecho_por: "Eva" }); return { body: { ok: true } }; }
+        if (b.action === "anotar") {
+            const ms = b.mesas.length ? b.mesas : [null], quien = (m) => b.arbitro || arbitroDe([], TABLETS, b.ronda, m, Date.now());
+            if (ms.some((m) => !quien(m))) return { status: 409, body: { error: "No se sabe de qué árbitro es la mesa " + ms.filter((m) => !quien(m)).join(", ") + ". Elige al árbitro en el formulario." } };
+            const hay = (a) => TABLETS.some((t) => mismo(t.arbitro, a)), quienes = [...new Set(ms.map(quien))], av = b.avisar;
+            for (const m of ms) E.bit.push({ id: "b" + ++E.n, ronda: b.ronda, mesa: m, arbitro: quien(m), asignacion_id: null, faltas: b.faltas, nota: b.nota, por: "Eva", creada: new Date().toISOString(), avisada_en: av && hay(quien(m)) ? new Date().toISOString() : null, aviso_id: av ? "v" : null, resuelta_en: null, resuelta_por: null, leido_en: null });
+            return { body: { ok: true, anotadas: ms.length, arbitros: quienes, avisados: av ? quienes.filter(hay) : [], sinTablet: av ? quienes.filter((a) => !hay(a)) : [] } };
+        }
+        if (b.action === "entregado") { Object.assign(E.bit.find((e) => e.id === b.id), { resuelta_en: b.hecho ? new Date().toISOString() : null, resuelta_por: "Eva" }); return { body: { ok: true } }; }
+        if (b.action === "borrar") { E.bit = E.bit.filter((e) => e.id !== b.id); return { body: { ok: true } }; }
+        if (b.action === "avisar") { const s = E.bit.filter((e) => e.faltas.length && !e.resuelta_en && (!b.arbitro || mismo(e.arbitro, b.arbitro))); E.mandado = mensajes(s).map((m) => m.texto); s.forEach((e) => { e.avisada_en = new Date().toISOString(); e.aviso_id = b.a_mano ? null : "v"; });
+            return { body: { ok: true, avisados: [...new Set(s.map((e) => e.arbitro))], sinTablet: [] } }; }
         if (b.action === "leer" || b.action === "revisar") {
             const rondas = b.tnr === "2" ? [] : [
                 { ronda: 1, partidas: [p(1, "Ana", "Beto", "1 - 0"), p(2, "Caro", "Eli", "0 - 1")], libres: [{ nombre: HOSTIL, tipo: "bye" }] },
@@ -82,7 +103,7 @@ const HOSTIL = "Dani <img src=x onerror=window.__colado=1>";
             if (b.action === "revisar") { try { return { body: revisarBorrador(datos, leerBorrador(b.texto, 3, (x) => !x || /^bye$/i.test(x))) }; } catch (e) { return { status: 400, body: { error: e.message } }; } }
             const a = analizar(datos);
             const tiempos = [{ ronda: 1, publicada_en: "2026-12-26T15:00:00Z", publicada_exacta: false, completa_en: "2026-12-26T17:00:00Z", completa_exacta: true }, { ronda: 2, publicada_en: "2026-12-26T17:12:00Z", publicada_exacta: true, completa_en: null, completa_exacta: false }];
-            return { body: Object.assign(a, { decisiones: E.decisiones, fijas: E.fijas, consultas: E.consultas, tiempos: b.tnr === "2" ? [] : tiempos, notas: [{ codigo: "MET-0009", nombre: "Gus", nota: "Pasa al B" }], conDescansos: true, cerradas: E.cerradas, leido: new Date().toISOString() }) };
+            return { body: Object.assign(a, { decisiones: E.decisiones, fijas: E.fijas, consultas: E.consultas, arbitros: b.tnr === "2" ? [] : porArbitro(E.bit, TABLETS, [], Date.now()), fotos: [[2, 1]], tiempos: b.tnr === "2" ? [] : tiempos, notas: [{ codigo: "MET-0009", nombre: "Gus", nota: "Pasa al B" }], conDescansos: true, cerradas: E.cerradas, leido: new Date().toISOString() }) };
         }
         if (b.action === "decidir") { E.decisiones = E.decisiones.filter((d) => d.clave !== claveNombre(b.jugador));
             if (b.decision !== "quitar") E.decisiones.push({ ronda: b.ronda, clave: claveNombre(b.jugador), jugador: b.jugador, decision: b.decision, nota: b.nota, por: "Eva", decidido_en: new Date().toISOString(), hecho_en: null, hecho_por: null }); }
@@ -227,7 +248,57 @@ const HOSTIL = "Dani <img src=x onerror=window.__colado=1>";
         ok(["Incomparecencias", HOSTIL, "Fuera de la ronda", "Eva, ", "Consultas a los árbitros", "0-1 (Ana Árbitra)", "Árbitro principal"].every((x) => textoActa.includes(JSON.stringify(x).slice(1, -1))), "con los ausentes, las decisiones con su autor, las consultas y las firmas");
         await pg.screenshot({ path: path.join(os.tmpdir(), "encargado-pareo-mejoras.png"), fullPage: true });
 
+        console.log("La bitácora de los árbitros:");
+        igual("«3, 5-7 y 12», «5 a 7», y lo que no se entiende", await pg.evaluate(() => ["3, 5-7 y 12", "5 a 7", "3,x", "9-2", ""].map(window.EncargadoPareo.leerMesas)), [[3, 5, 6, 7, 12], [5, 6, 7], null, null, []]);
+        await pg.getByRole("button", { name: "Anotar qué faltó en la mesa 2" }).click();
+        igual("«Anotar falta» abre la bitácora con la ronda y la mesa puestas", [await pg.inputValue("#ep-bt-ronda"), await pg.inputValue("#ep-bt-mesas"), await pg.evaluate(() => document.activeElement.id)], ["2", "2", "ep-bt-planilla"]);
+        ok(/sin foto de las planillas: mesa 2\./.test(await pg.locator("#ep-bt-fotos").textContent()), "dice de qué mesas falta la foto");
+        await pg.click("#ep-bt-avisar");
+        ok(/Marca qué faltó/.test(await pg.locator("#ep-bt-decir").textContent()) && !E.pedidos.some((x) => x.action === "anotar"), "sin marcar nada no se anota");
+        await pg.check("#ep-bt-planilla"); await pg.check("#ep-bt-firma-negras");
+        await pg.fill("#ep-bt-mesas", "1, 2");
+        await pg.click("#ep-actualizar");
+        await pg.waitForFunction(() => /Leído/.test(document.getElementById("ep-estado").textContent));
+        ok(await pg.isChecked("#ep-bt-planilla") && await pg.inputValue("#ep-bt-mesas") === "1, 2", "al ponerse al día no se pierde lo que se está anotando");
+        await pg.click("#ep-bt-form button[type=submit]");
+        await pg.waitForFunction(() => /Anotado a Ana Árbitra, Beto Juez/.test(document.getElementById("ep-bt-decir").textContent));
+        igual("cada mesa queda con su árbitro", await pg.locator(".ep-arbitro").evaluateAll((xs) => xs.map((x) => [x.dataset.arbitro, /Pendientes: 1/.test(x.textContent), /Sin avisar/.test(x.textContent)])), [["Ana Árbitra", true, true], ["Beto Juez", true, true]]);
+        ok(/\(2 pendientes\)/.test(await pg.locator("#ep-bitacora summary").textContent()), "y el título dice cuántos faltan");
+        await pg.getByRole("button", { name: "Avisarle lo pendiente a Beto Juez" }).click();
+        await pg.waitForFunction(() => /todavía no lo lee/.test(document.querySelector("[data-arbitro='Beto Juez']").textContent));
+        igual("a cada árbitro le llega solo lo suyo", E.mandado, ["De pareo: ronda 2, mesa 2: falta la planilla, falta la firma de las negras. Tráelo o corrígelo en la mesa de pareo."]);
+        ok(/Sin avisar/.test(await pg.locator("[data-arbitro='Ana Árbitra']").textContent()), "y a los demás no");
+        await pg.fill("#ep-bt-mesas", "9"); await pg.check("#ep-bt-foto");
+        await pg.click("#ep-bt-avisar");
+        await pg.waitForFunction(() => /No se sabe de qué árbitro es la mesa 9/.test(document.getElementById("ep-bt-decir").textContent));
+        ok(await pg.inputValue("#ep-bt-mesas") === "9", "una mesa sin árbitro lo dice y no borra lo escrito");
+        await pg.fill("#ep-bt-arbitro", HOSTIL);
+        await pg.click("#ep-bt-avisar");
+        await pg.waitForFunction(() => /Sin tablet, avísale tú/.test(document.getElementById("ep-bt-decir").textContent));
+        const suelto = pg.locator(".ep-arbitro", { hasText: "Sin tablet" });
+        ok(!(await pg.evaluate(() => window.__colado)) && decodeURIComponent(await suelto.locator("a").getAttribute("href")).startsWith("https://wa.me/?text=De pareo: ronda 2, mesa 9: falta la foto"), "sin tablet, el mensaje sale listo para WhatsApp (y un nombre con HTML es texto)");
+        await suelto.getByRole("button", { name: /Ya está avisado/ }).click();
+        await pg.waitForFunction(() => /a mano/.test(document.getElementById("ep-bt-lista").textContent));
+        ok(E.pedidos.filter((x) => x.action === "avisar").pop().a_mano === true, "«Ya está avisado» queda anotado como a mano");
+        await pg.fill("#ep-bt-mesas", ""); await pg.fill("#ep-bt-arbitro", "Beto Juez"); await pg.fill("#ep-bt-nota", "Muy ordenado");
+        await pg.click("#ep-bt-form button[type=submit]");
+        await pg.waitForFunction(() => /Nota tuya: Muy ordenado/.test(document.getElementById("ep-bt-lista").textContent));
+        ok(!decodeURIComponent(await pg.locator("[data-arbitro='Beto Juez'] a").getAttribute("href")).includes("ordenado"), "la nota privada no va en el mensaje");
+        await pg.screenshot({ path: path.join(os.tmpdir(), "encargado-bitacora.png"), fullPage: true });
+        await pg.locator("[data-arbitro='Ana Árbitra'] input").click();
+        await pg.waitForFunction(() => /Al día/.test(document.querySelector("[data-arbitro='Ana Árbitra']").textContent));
+        await pg.click("#ep-bt-todo");
+        ok(/Entregado a las .*\(Eva\)/.test(await pg.locator("[data-arbitro='Ana Árbitra']").textContent()), "lo entregado se quita de pendientes y se puede volver a ver");
+        const [bajaB] = await Promise.all([pg.waitForEvent("download"), pg.click("#ep-bt-pdf")]);
+        fs.copyFileSync(await bajaB.path(), path.join(os.tmpdir(), "encargado-bitacora.pdf"));
+        ok(bajaB.suggestedFilename() === "bitacora-arbitros-torneo-a.pdf", "la bitácora se baja en PDF");
+        await pg.locator("[data-arbitro='Beto Juez']").getByRole("button", { name: /^Borrar/ }).last().click();
+        await pg.getByRole("dialog").getByRole("button", { name: "Borrar", exact: true }).click();
+        await pg.waitForFunction(() => !/Muy ordenado/.test(document.getElementById("ep-bt-lista").textContent));
+        ok(true, "una línea se borra, con su confirmación");
+
         await pg.setViewportSize({ width: 390, height: 800 });
+        await pg.locator("#ep-bitacora").screenshot({ path: path.join(os.tmpdir(), "encargado-bitacora-celular.png") });
         ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "en un celular la página no se corre de lado");
         ok(await pg.evaluate(() => [...document.querySelectorAll("#ep-decidir td button, #ep-fuera td button")].every((b) => b.getBoundingClientRect().right <= innerWidth)), "y los botones de decidir se ven enteros");
         await pg.screenshot({ path: path.join(os.tmpdir(), "encargado-pareo-celular.png"), fullPage: true });
