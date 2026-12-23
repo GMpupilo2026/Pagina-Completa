@@ -48,6 +48,9 @@ const filasNuevas = () => [
   fila({ id: "p3", numero: 43, nombre: "Eva", apellidos: "Ríos", placa: "QRS555", parqueo_dias: ["2026-12-28"] }),
   fila({ id: "p4", numero: 44, nombre: "Leo", apellidos: "Mata", placa: "TUV111", parqueo_dias: [HOY], pago_verificado: false }),
   fila({ id: "p5", numero: 45, nombre: "Ada", apellidos: "Cruz", placa: "123456", parqueo_dias: [HOY], delegacion: "Escazú" }),
+  // Un proveedor: no se inscribe ni paga, y su entrada de hoy viene en su fila.
+  fila({ id: "v1", numero: null, libre: true, nombre: "Café Prueba", apellidos: "", rol: "proveedor", delegacion: "Proveedor", placa: "CL909131", parqueo_dias: [HOY], entradas: [] }),
+  fila({ id: "v2", numero: null, libre: true, nombre: "Tienda Prueba", apellidos: "", rol: "proveedor", delegacion: "Proveedor", placa: "WWW094", parqueo_dias: [HOY], entradas: [{ inscripcion: "v2", dia: "2026-12-26", placa: "WWW094", entro: "2026-12-26T14:00:00Z" }, { inscripcion: "v2", dia: HOY, placa: "WWW094", entro: HOY + "T14:10:00Z" }] }),
 ];
 const json = (r, cuerpo) => r.fulfill({ contentType: "application/json", body: JSON.stringify(cuerpo) });
 
@@ -141,6 +144,9 @@ const contraste = (p) => p.evaluate(() => {
     await prueba(p, "apartó otro día: no, y dice cuáles", "QRS555", "no", "No apartó este día.*28");
     await prueba(p, "una que no está: no", "ZZZ000", "no", "no está en la lista");
     await captura(p, "no");
+    await prueba(p, "un proveedor, que no paga: sí, con su nombre", "cl 909131", "si", "SÍ TIENE ACCESO.*Café Prueba · Proveedor");
+    cierto("y se le puede anotar la entrada", await p.locator("#anotar").isVisible());
+    await prueba(p, "un proveedor que ya entró hoy: sí, y a qué hora", "WWW094", "si", "Ya había entrado hoy a las 8:10");
     await prueba(p, "una letra mal: no, pero ofrece la parecida", "BCD124", "no", "Parecidas:.*BCD123");
     await prueba(p, "CL123456 ofrece la 123456 registrada", "CL123456", "nada", "123456");
     await prueba(p, "dos caracteres que no coinciden con nada: todavía no dice que no", "ZZ", "nada", "Sigue escribiendo");

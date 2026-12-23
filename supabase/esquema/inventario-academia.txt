@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261223212920
+# al-dia-con: 20261223214317
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -250,6 +250,8 @@ tabla  metropolitano_org_enlaces  rls=true
 tabla  metropolitano_pareo_enlaces  rls=true
 tabla  metropolitano_parqueo  rls=true
 tabla  metropolitano_parqueo_entradas  rls=true
+tabla  metropolitano_parqueo_libre  rls=true
+tabla  metropolitano_parqueo_libre_entradas  rls=true
 tabla  metropolitano_parqueo_manual  rls=true
 tabla  metropolitano_plantillas  rls=true
 tabla  metropolitano_proveedores  rls=true
@@ -2651,6 +2653,14 @@ columna  metropolitano_parqueo_entradas.entro  timestamp with time zone
 columna  metropolitano_parqueo_entradas.inscripcion  uuid
 columna  metropolitano_parqueo_entradas.placa  text
 columna  metropolitano_parqueo_entradas.por  uuid
+columna  metropolitano_parqueo_libre.creado_en  timestamp with time zone
+columna  metropolitano_parqueo_libre.id  uuid
+columna  metropolitano_parqueo_libre.nombre  text
+columna  metropolitano_parqueo_libre.placa  text
+columna  metropolitano_parqueo_libre_entradas.dia  date
+columna  metropolitano_parqueo_libre_entradas.entro  timestamp with time zone
+columna  metropolitano_parqueo_libre_entradas.libre  uuid
+columna  metropolitano_parqueo_libre_entradas.por  uuid
 columna  metropolitano_parqueo_manual.cobrado_en  timestamp with time zone
 columna  metropolitano_parqueo_manual.cobrado_por  uuid
 columna  metropolitano_parqueo_manual.dia  date
@@ -5766,6 +5776,7 @@ trigger  metropolitano_movimientos  auditar
 trigger  metropolitano_org_enlaces  auditar
 trigger  metropolitano_pareo_enlaces  auditar
 trigger  metropolitano_parqueo  auditar
+trigger  metropolitano_parqueo_libre  auditar
 trigger  metropolitano_parqueo_manual  auditar
 trigger  metropolitano_proveedores  auditar
 trigger  metropolitano_sin_recargo  auditar
@@ -6401,6 +6412,9 @@ indice  metropolitano_pareo_enlaces  metropolitano_pareo_enlaces_pkey
 indice  metropolitano_pareo_enlaces  metropolitano_pareo_enlaces_token_key
 indice  metropolitano_parqueo  metropolitano_parqueo_pkey
 indice  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_pkey
+indice  metropolitano_parqueo_libre  metropolitano_parqueo_libre_pkey
+indice  metropolitano_parqueo_libre  metropolitano_parqueo_libre_placa_key
+indice  metropolitano_parqueo_libre_entradas  metropolitano_parqueo_libre_entradas_pkey
 indice  metropolitano_parqueo_manual  metropolitano_parqueo_manual_inscripcion
 indice  metropolitano_parqueo_manual  metropolitano_parqueo_manual_pkey
 indice  metropolitano_parqueo_manual  metropolitano_parqueo_manual_una_por_dia

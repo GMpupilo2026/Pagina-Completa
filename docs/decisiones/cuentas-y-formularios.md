@@ -5404,6 +5404,16 @@ luego, así todo va más rápido y no se atrasa el ingreso».
   (`metropolitano_parqueo.precio_crc_dia`): una placa, una vez por día (índice
   único). La base no la acepta si esa placa sí tiene el espacio libre hoy, ni
   un día sin parqueo; la pantalla deja practicar ese día y no guarda nada.
+- **Las placas que no pagan** (23/12/2026: «Placas de Proveedores […] ellos no
+  pagan») van en `metropolitano_parqueo_libre`: la placa y de quién es. Un
+  proveedor no se inscribe, e inventarle una inscripción pagada habría
+  ensuciado los inscritos, los cupos y el balance. Entran todos los días de
+  parqueo; `metropolitano_parqueo_lista` las da con `libre` y con sus entradas,
+  que van aparte (`metropolitano_parqueo_libre_entradas`: una por placa y por
+  día), porque las otras cuelgan de una inscripción. La base no deja anotarlas
+  para cobrarles. Si la placa está también en una inscripción, manda la
+  inscripción. No hay pantalla para agregarlas: se agregan en la base, y las
+  placas reales no van al repositorio.
 - **El portón no ve los celulares de la gente**: su función
   (`metropolitano_parqueo_manual_porton`) da la placa, el nombre, el día y si
   pagó. La lista con el celular (`metropolitano_parqueo_por_cobrar`) es de
@@ -7115,6 +7125,22 @@ del 21, la hora y el recargo en la migración, y el aviso del correo (no sale si
 ya se aceptó, si se inscribió el 20 en hora de Costa Rica o si es solo blitz).
 La migración se probó en una transacción deshecha: el clásico del 21 pasa el
 plazo, la fila queda sin aceptar con la nota, y la de solo blitz no se toca.
+
+#### La reapertura del A el 23 de diciembre
+
+Pedido del dueño (23/12/2026): «abrir el formulario para inscripción del metro
+A por hoy». Solo el **A**, hasta la medianoche de Costa Rica; el B y el U14
+siguen cerrados. Con las reglas del 21: 30 % de recargo y pendiente de
+aprobación, con los mismos avisos.
+
+- La base decide: `interno.metropolitano_persona()` (migración
+  `20261223214317_metropolitano_reapertura_a_23_dic`). Lo que inscribe administración sigue sin
+  recargo, también ese día.
+- En `js/metropolitano-reglas.js`, `REAPERTURA_A` y `REAPERTURA_A_HASTA`;
+  `abierto(hoy, ahora)` da `soloClasicos: ["A"]` (null los demás días) y el
+  formulario pregunta por cada clásico con `recibe(t)`, no con `plazo.clasicos`.
+- Agregar el A desde «Mi inscripción» (quien ya está en el blitz) sigue cerrado,
+  como el 21.
 
 ## El descanso pedido
 

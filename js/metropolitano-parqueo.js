@@ -25,7 +25,8 @@
   const $ = (id) => document.getElementById(id);
   const R = window.MetropolitanoReglas;
   const plano = window.MetroLectorQr.plano;
-  const codigo = (x) => "MET-" + String(x.numero).padStart(4, "0");
+  // Un proveedor no se inscribe: no tiene código, dice «No paga».
+  const codigo = (x) => (x.libre ? "No paga" : "MET-" + String(x.numero).padStart(4, "0"));
   // La regla de quién entra, la misma del portón (js/metropolitano-placa.js).
   const P = window.MetroPlaca;
   const soloPlaca = P.limpia, placas = P.placas, diaCorto = P.diaCorto;
@@ -52,7 +53,7 @@
     filas = Array.isArray(data) ? data : [];
     const { data: ent, error: e2 } = await window.sb.from("metropolitano_parqueo_entradas").select("*").eq("dia", dia).range(0, 4999);
     if (e2) { $("estado").textContent = "No se pudieron leer las entradas: " + e2.message; return; }
-    entradas = new Map((ent || []).map((e) => [e.inscripcion, e]));
+    entradas = P.entradas(filas, ent, dia);
     pintar();
   }
 
@@ -111,7 +112,7 @@
 
   function nombreDe(x) {
     const p = document.createElement("p"); p.className = "text-sm text-brand-700 dark:text-brand-200";
-    p.textContent = codigo(x) + " · " + x.nombre + " " + x.apellidos + " · " + (x.es_delegado ? "Delegado" : R.rolDe(x.rol, x.sexo)) + (x.delegacion ? " · " + x.delegacion : "");
+    p.textContent = [codigo(x), P.nombre(x), x.es_delegado ? "Delegado" : R.rolDe(x.rol, x.sexo), x.delegacion].filter(Boolean).join(" · ");
     return p;
   }
 
@@ -140,7 +141,7 @@
         const b = document.createElement("button"); b.type = "button"; b.dataset.entraPlaca = pl;
         b.className = "bg-green-700 hover:bg-green-800 text-white font-bold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
         b.textContent = "✓ Entra " + pl;
-        b.setAttribute("aria-label", "Anotar que entra la placa " + pl + " de " + x.nombre + " " + x.apellidos);
+        b.setAttribute("aria-label", "Anotar que entra la placa " + pl + " de " + P.nombre(x));
         b.addEventListener("click", () => entrar(x, pl, b));
         der.append(b);
       });
@@ -188,7 +189,7 @@
     if (data.entro) entradas.set(x.id, { inscripcion: x.id, dia: data.dia, placa: data.entro_placa, entro: data.entro });
     const hora = data.entro ? window.HoraCR.hora(data.entro) : "";
     const texto = {
-      entra: "✓ Entra: placa " + placa + " (" + x.nombre + " " + x.apellidos + ").",
+      entra: "✓ Entra: placa " + placa + " (" + P.nombre(x) + ").",
       misma_placa: "Es el mismo vehículo: la placa " + placa + " ya había entrado hoy a las " + hora + ".",
       ya_ingreso: "⚠ Ya ingresó ese cupo hoy, con la placa " + data.entro_placa + " a las " + hora + ". La placa " + placa + " no tiene espacio hoy.",
     }[data.estado] || data.error || "No se pudo anotar la entrada.";
