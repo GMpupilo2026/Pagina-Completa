@@ -80,6 +80,7 @@
             <div class="cam-menu cam-no-qr" role="tablist" aria-label="Secciones del programa">
                 <button type="button" role="tab" class="cam-pestana" id="pest-ronda" data-panel="ronda" aria-controls="panel-ronda" aria-selected="true">Ronda en curso <span id="contador-pedidos" class="cam-contador" hidden>0</span></button>
                 <button type="button" role="tab" class="cam-pestana" id="pest-avisos" data-panel="avisos" aria-controls="panel-avisos" aria-selected="false" tabindex="-1">Avisos</button>
+                <button type="button" role="tab" class="cam-pestana" id="pest-pareo" data-panel="pareo" aria-controls="panel-pareo" aria-selected="false" tabindex="-1">Pareo</button>
                 <button type="button" role="tab" class="cam-pestana" id="pest-arbitros" data-panel="arbitros" aria-controls="panel-arbitros" aria-selected="false" tabindex="-1">Árbitros y mesas</button>
                 <button type="button" role="tab" class="cam-pestana" id="pest-tiempos" data-panel="tiempos" aria-controls="panel-tiempos" aria-selected="false" tabindex="-1">Control de tiempos</button>
                 <button type="button" role="tab" class="cam-pestana" id="pest-planillas" data-panel="planillas" aria-controls="panel-planillas" aria-selected="false" tabindex="-1">Planillas y Drive</button>
@@ -450,6 +451,12 @@
                 <p id="registro-vacio" class="cam-nota-vacia">Todavía no hay nada anotado.</p>
             </section>
 
+            <!-- El encargado de pareo: resultados, descansos y a quién sacar de la ronda que sigue (js/centroamericano-encargado-pareo.js). -->
+            <section id="panel-pareo" role="tabpanel" aria-labelledby="pest-pareo" class="cam-no-qr" hidden>
+                <div id="ep-enlaces-org" class="mb-4"></div>
+                <div id="ep-app"></div>
+            </section>
+
             <section id="panel-fairplay" role="tabpanel" aria-labelledby="pest-fairplay" class="cam-no-qr" hidden>
                 <h3 class="cam-subtitulo"><span aria-hidden="true">🛡</span> Fair Play</h3>
                 <!-- La arma js/centroamericano-fair-play.js: es la misma pantalla del encargado de Fair Play (centroamericano-fair-play.html). -->
@@ -607,6 +614,7 @@
     <script src="js/ritmo-control.js"></script>
     <script src="js/mesa-pareo-vincular.js"></script>
     <script src="js/centroamericano-apoyo-org.js"></script>
+    <script src="js/centroamericano-encargado-pareo.js"></script>
     <script src="js/centroamericano-mesas-pagina.js"></script>
     <script src="js/centroamericano-vivo-conectar.js"></script>
     <script src="js/centroamericano-mesas-dgt.js"></script>

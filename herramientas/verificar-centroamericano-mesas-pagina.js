@@ -1772,9 +1772,9 @@ const CONTRASTE = `(sel) => {
     const q = o.p;
     await q.evaluate(() => { window.__audio = 0; window.__vib = 0; window.AudioContext = window.webkitAudioContext = function () { window.__audio++; }; navigator.vibrate = () => { window.__vib++; return true; }; });
     await q.waitForSelector(".cam-pedido");
-    igual("se ve como un programa: barra de título, menú con once pestañas (las últimas, Fair Play, Transmisión y Plano de la sala), contenido y barra de estado abajo", await q.evaluate(() => [!!document.querySelector(".cam-ventana .cam-titulo-ventana"), [...document.querySelectorAll(".cam-pestana")].map((b) => b.dataset.panel), !!document.querySelector(".cam-ventana .cam-contenido"), document.querySelector(".cam-ventana > .cam-barra-estado") !== null, document.querySelectorAll("table.cam-rejilla").length > 3]),
-        [true, ["ronda", "avisos", "arbitros", "tiempos", "planillas", "claves", "respaldo", "registro", "fairplay", "transmision", "plano"], true, true, true]);
-    igual("abre en «Ronda en curso» porque ya hay una clave", await q.$$eval(".cam-pestana", (l) => l.map((b) => b.getAttribute("aria-selected"))), ["true", "false", "false", "false", "false", "false", "false", "false", "false", "false", "false"]);
+    igual("se ve como un programa: barra de título, menú con doce pestañas (las últimas, Fair Play, Transmisión y Plano de la sala), contenido y barra de estado abajo", await q.evaluate(() => [!!document.querySelector(".cam-ventana .cam-titulo-ventana"), [...document.querySelectorAll(".cam-pestana")].map((b) => b.dataset.panel), !!document.querySelector(".cam-ventana .cam-contenido"), document.querySelector(".cam-ventana > .cam-barra-estado") !== null, document.querySelectorAll("table.cam-rejilla").length > 3]),
+        [true, ["ronda", "avisos", "pareo", "arbitros", "tiempos", "planillas", "claves", "respaldo", "registro", "fairplay", "transmision", "plano"], true, true, true]);
+    igual("abre en «Ronda en curso» porque ya hay una clave", await q.$$eval(".cam-pestana", (l) => l.map((b) => b.getAttribute("aria-selected"))), ["true", "false", "false", "false", "false", "false", "false", "false", "false", "false", "false", "false"]);
     igual("el resumen dice cuánto le queda a cada árbitro, con las mesas que faltan", await q.$$eval("#resumen tr", (l) => l.map((tr) => [tr.children[0].textContent, tr.children[2].textContent, tr.children[3].textContent.replace(/\s+/g, " ").trim(), tr.children[4].textContent, tr.dataset.estado])),
         [["Ana Árbitra", "1 a 15", "7 de 15", "8 (8 a 15)", "en-curso"], ["Árbitro 1", "16 a 30", "15 de 15", "0", "termino"]]);
     igual("el resumen dice cuántos jugadores revisó cada árbitro y cuántos no han llegado", await q.$$eval("#resumen tr", (l) => l.map((tr) => tr.children[6].textContent)), ["2 de 30 · faltan 1", "Sin revisar"]);
@@ -2543,9 +2543,9 @@ const CONTRASTE = `(sel) => {
         // Como el 9/12: todo archivado salvo un torneo nuevo, sin un solo enlace. Las pestañas de la ronda se ven siempre (con su mensaje vacío).
         const os = await abrir(browser, "centroamericano-mesas.html?sinevento=1", dobleOrganizacion(true), { hash: "ronda", ancho: 1100 });
         await os.p.waitForFunction(() => document.getElementById("pestanas-nota").checkVisibility());
-        igual("sin árbitros en el evento se ven las once pestañas, y #ronda abre «Ronda en curso»",
+        igual("sin árbitros en el evento se ven las doce pestañas, y #ronda abre «Ronda en curso»",
             await os.p.evaluate(() => [[...document.querySelectorAll('[role="tab"]')].filter((b) => b.checkVisibility()).length, document.querySelector('[role="tab"][aria-selected="true"]').dataset.panel]),
-            [11, "ronda"]);
+            [12, "ronda"]);
         igual("una línea dice dónde quedaron y cuándo se llenan; lo que actúa sobre las tablets tampoco sale",
             await os.p.evaluate(() => [document.getElementById("pestanas-nota").checkVisibility(), /se llenan cuando crees el primer enlace/.test(document.getElementById("pestanas-nota").textContent),
                 ["codigos-arbitros", "concentracion-todas", "todas-mesas-admin"].map((id) => document.getElementById(id).checkVisibility())]),
@@ -2559,9 +2559,9 @@ const CONTRASTE = `(sel) => {
         // Con enlaces (la página de siempre) la línea no sale, y siguen las once.
         const oc = await abrir(browser, "centroamericano-mesas.html", dobleOrganizacion(true), { hash: "ronda", ancho: 1100 });
         await oc.p.waitForSelector("#asignaciones .cam-asignacion", { state: "attached" });
-        igual("con árbitros están las once pestañas, sin la línea, y #ronda abre «Ronda en curso»",
+        igual("con árbitros están las doce pestañas, sin la línea, y #ronda abre «Ronda en curso»",
             await oc.p.evaluate(() => [[...document.querySelectorAll('[role="tab"]')].filter((b) => b.checkVisibility()).length, document.getElementById("pestanas-nota").checkVisibility(), document.querySelector('[role="tab"][aria-selected="true"]').dataset.panel]),
-            [11, false, "ronda"]);
+            [12, false, "ronda"]);
         await oc.ctx.close();
     }
 
@@ -2618,7 +2618,7 @@ const CONTRASTE = `(sel) => {
     const coloresOrg = ".cam-pedido, .cam-pestana, .cam-contador, .cam-barra-estado, .cam-celda-estado, .cam-titulo-ventana, .cam-subtitulo, .cam-chip, .cam-btn, .cam-estado-torneo, .cam-asignacion td, .cam-conectado, .cam-clave-grupo, .cam-detalle summary, .cam-estado-drive, .cam-sugerencia, .cam-herramientas, .cam-guardado, .cam-fallo, .cam-rejilla td, .cam-rejilla th, .cam-rejilla thead th";
     const contrastePorPanel = async (pg) => {
         const peores = [];
-        for (const nombre of ["ronda", "avisos", "arbitros", "tiempos", "planillas", "claves", "respaldo", "registro"]) {
+        for (const nombre of ["ronda", "avisos", "pareo", "arbitros", "tiempos", "planillas", "claves", "respaldo", "registro"]) {
             await pg.click("#pest-" + nombre);
             const l = await pg.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(coloresOrg) + ")");
             peores.push(Math.min(...l, 99));
@@ -2626,7 +2626,7 @@ const CONTRASTE = `(sel) => {
         return Math.min(...peores);
     };
     await q.setViewportSize({ width: 820, height: 1180 });
-    igual("en la tablet vertical (820 px) la página no se desplaza a lo ancho, en ninguna pestaña", await (async () => { const w = []; for (const n of ["ronda", "avisos", "arbitros", "tiempos", "planillas", "claves", "respaldo", "registro"]) { await q.click("#pest-" + n); w.push(await q.evaluate(() => document.documentElement.scrollWidth)); } return w; })(), [820, 820, 820, 820, 820, 820, 820, 820]);
+    igual("en la tablet vertical (820 px) la página no se desplaza a lo ancho, en ninguna pestaña", await (async () => { const w = []; for (const n of ["ronda", "avisos", "pareo", "arbitros", "tiempos", "planillas", "claves", "respaldo", "registro"]) { await q.click("#pest-" + n); w.push(await q.evaluate(() => document.documentElement.scrollWidth)); } return w; })(), [820, 820, 820, 820, 820, 820, 820, 820, 820]);
     igual("cada botón y pestaña se toca bien (40 px de alto o más)", await q.evaluate(() => [...document.querySelectorAll(".cam-pestana, .cam-btn")].filter((b) => b.checkVisibility()).every((b) => b.getBoundingClientRect().height >= 40)), true);
     igual("en claro, todo el texto de la organización da 4,5:1 o más, en las ocho pestañas", (await contrastePorPanel(q)) >= 4.5, true);
     await q.click("#pest-ronda");

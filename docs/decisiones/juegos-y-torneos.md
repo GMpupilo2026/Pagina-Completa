@@ -23897,6 +23897,37 @@ conectados a un torneo de prueba). Migración
   intercambio, la respuesta de práctica de la función, la quíntuple, el freno de
   Stockfish y la lista de lo permitido (con «modelo»), saltaron.
 
+### El encargado de pareo
+
+**Pedido del dueño (22/12/2026):** que la persona de pareo pueda revisar todos
+los resultados, quién pidió descanso en el formulario y a quién sacar de la ronda
+que sigue porque perdió por incomparecencia. Es la pestaña «Pareo» de la Mesa
+del árbitro y, para quien no tiene cuenta, `centroamericano-encargado-pareo.html`
+con un QR (`centroamericano_ep_enlaces`: token después del `#`, vence a los 10
+días, se apaga, auditado). Las dos usan `js/centroamericano-encargado-pareo.js`
+y la Edge Function `centroamericano-encargado-pareo`; las cuentas están en su
+`analisis.ts`, sin red ni base, para poder probarlas solas.
+
+- **No escribe en chess-results ni en Swiss-Manager.** Dice a quién sacar y la
+  persona marca «Hecho» cuando lo sacó. La revisión avisa, no decide: el pareo
+  lo hace Swiss-Manager y lo responde el árbitro.
+- **La herramienta no saca a nadie sola por faltar.** Las bases no dicen qué
+  hacer con las ausencias repetidas, así que muestra en qué rondas ya había
+  faltado y se elige «Sacarlo de la ronda», «Retirarlo del torneo» o «Sigue
+  jugando» (`centroamericano_ep_decisiones`, una por jugador y ronda).
+- **Lee la tabla por sus encabezados y no por los enlaces `snr=`** (`leerRonda`):
+  chess-results quita esos enlaces a los días de terminado el torneo, y el lector
+  por enlaces devolvía una ronda vacía sin dar error. Una tabla que no entiende
+  es un error, no una ronda vacía. Un torneo por equipos todavía no se lee.
+- «Ya había faltado» cuenta solo las rondas ANTERIORES: la primera versión contaba
+  también la que se estaba mirando, y todo ausente parecía reincidente.
+- El descanso se marca en `metropolitano_descansos` (la misma marca que usa
+  Inscritos), sin nombre de quién lo cargó. Nunca se manda el motivo ni datos de
+  contacto, y un descanso sin confirmar por correo no sale.
+- Si chess-results no contesta, se queda lo último que se leyó y lo dice.
+
+Verificador: `verificar-encargado-pareo.js` (y su `lib/prueba-encargado-pareo.mjs`).
+
 ### Llamar al principal: al celular y al reloj
 
 Lo pidió el dueño el 8/12/2026: que los pedidos de la mesa del árbitro («Principal en esta mesa», «Necesito ayuda») le

@@ -1282,6 +1282,23 @@ body[data-entrada="si"] .cam-fab, body[data-entrada="si"] #ver-todas-mesas { dis
     .cam-mp-tabla[data-con-foto="si"] .cam-mp-foto { flex: 0 0 100%; white-space: normal; padding-top: 0; }
 }
 
+/* El encargado de pareo (js/centroamericano-encargado-pareo.js): usa la rejilla, los chips y los filtros de la organización. */
+.ep-pasos { display: grid; gap: .5rem; margin-top: .5rem; }
+.ep-botones { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ep-botones .cam-btn[aria-pressed="true"] { background: var(--cac-morado); color: #fff; }
+/* En el celular, las dos tablas con botones van apiladas: de lado, los botones quedaban cortados. */
+@media (max-width: 640px) {
+  #ep-decidir .cam-tabla thead, #ep-fuera .cam-tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #ep-decidir .cam-tabla :is(tbody, tr, td), #ep-fuera .cam-tabla :is(tbody, tr, td) { display: block; }
+  #ep-decidir .cam-tabla td, #ep-fuera .cam-tabla td { border: 0; }
+  #ep-decidir .cam-tabla td:empty, #ep-fuera .cam-tabla td:empty { display: none; }
+  #ep-decidir .cam-tabla tr, #ep-fuera .cam-tabla tr { border-bottom: 1px solid #aeb1e0; }
+}
+.ep-form { display: grid; gap: .35rem; max-width: 30rem; justify-items: start; }
+.ep-form .cam-campo { width: 100%; }
+.ep-hecho { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; font-weight: 700; white-space: nowrap; }
+.ep-hecho input { width: 1.4rem; height: 1.4rem; }
+
 /* «Llamar al principal» del personal de apoyo (centroamericano-apoyo.html). El botón es enorme a propósito: se toca
  * de pie, con prisa y a veces con guantes. Blanco sobre #b91c1c: 6,5:1 (WCAG AA). El estado va siempre escrito. */
 .ap-llamar { display: flex; align-items: center; justify-content: center; gap: .6rem; width: 100%; min-height: 9rem; padding: 1rem; border-radius: 1.25rem; background: #b91c1c; color: #fff; font-size: 1.75rem; font-weight: 800; line-height: 1.15; box-shadow: 0 6px 0 #7f1d1d; cursor: pointer; }
