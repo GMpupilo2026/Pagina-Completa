@@ -77,6 +77,10 @@
   // interno.metropolitano_persona() en la base, que es la que decide.
   const REAPERTURA = "2026-12-21";
   const REAPERTURA_HASTA = "2026-12-21T16:00:00-06:00";
+  // Y solo el A, el miércoles 23 completo (pedido del dueño, 23/12/2026), con las mismas reglas.
+  const REAPERTURA_A = "2026-12-23";
+  const REAPERTURA_A_HASTA = "2026-12-24T00:00:00-06:00";
+  const diaReabierto = (dia) => dia === REAPERTURA || dia === REAPERTURA_A;
   const RECARGO = 0.30;
   const EDAD_SENIOR = 65;                 // «mayores de 65 años»: 10 % en los clásicos, contados por año
   const ANIO_TORNEO = 2026;
@@ -199,13 +203,17 @@
   }
 
   /* Si todavía se recibe cada tipo de torneo el día `hoy` (hora de Costa Rica).
-     `ahora` (milisegundos, opcional): solo con él cuenta la reapertura del 21
-     hasta las 4:00 p. m. (`fueraDePlazo`); sin él, ese día los clásicos están
-     cerrados. El recargo vale también el 21, como en la base. */
+     `ahora` (milisegundos, opcional): solo con él cuentan las reaperturas:
+     el 21 hasta las 4:00 p. m. y el 23 completo, solo el A (`fueraDePlazo`); sin
+     él, esos días los clásicos están cerrados. `soloClasicos` es null, o la
+     lista de los únicos clásicos que se reciben. El recargo vale también esos
+     días, como en la base. */
   function abierto(hoy, ahora) {
-    const fueraDePlazo = hoy === REAPERTURA && Number.isFinite(ahora) && ahora < Date.parse(REAPERTURA_HASTA);
+    const antesDe = (hasta) => Number.isFinite(ahora) && ahora < Date.parse(hasta);
+    const soloA = hoy === REAPERTURA_A && antesDe(REAPERTURA_A_HASTA);
+    const fueraDePlazo = soloA || (hoy === REAPERTURA && antesDe(REAPERTURA_HASTA));
     return { clasicos: hoy <= CIERRE_CLASICOS || fueraDePlazo, blitz: hoy <= CIERRE_BLITZ,
-      recargo: hoy > CIERRE_REGULAR && (hoy <= CIERRE_CLASICOS || hoy === REAPERTURA), fueraDePlazo };
+      recargo: hoy > CIERRE_REGULAR && (hoy <= CIERRE_CLASICOS || diaReabierto(hoy)), fueraDePlazo, soloClasicos: soloA ? ["A"] : null };
   }
 
   const redondear = (x) => Math.round(x * 100) / 100;
@@ -400,7 +408,7 @@
      se le cobró: 0 sin factura). */
   function recargoTardia(o) {
     const torneos = Array.isArray(o.torneos) ? o.torneos : [];
-    if ((o.rol || "jugador") !== "jugador" || !o.dia || o.dia <= CIERRE_REGULAR || (o.dia > CIERRE_CLASICOS && o.dia !== REAPERTURA)) return 0;
+    if ((o.rol || "jugador") !== "jugador" || !o.dia || o.dia <= CIERRE_REGULAR || (o.dia > CIERRE_CLASICOS && !diaReabierto(o.dia))) return 0;
     if (TITULOS_GRATIS.includes(String(o.titulo || "").toUpperCase())) return 0;
     const factor = 1 - Math.max(0, Math.min(100, Number(o.pctInscripcion) || 0)) / 100;
     if (factor <= 0) return 0;
@@ -498,7 +506,7 @@
   }
 
   const api = {
-    TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, llevaGafete, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ, REAPERTURA, REAPERTURA_HASTA,
+    TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, llevaGafete, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ, REAPERTURA, REAPERTURA_HASTA, REAPERTURA_A, REAPERTURA_A_HASTA,
     RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, porcentajesCodigo, soloInscripcion, nombresTorneos, recargoTardia,
     edad, elegibles, abierto, corteDescanso, precio, dinero, colones, ambos, tipoCambioDe, crcDe, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
   };

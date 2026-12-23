@@ -7133,6 +7133,22 @@ ya se aceptó, si se inscribió el 20 en hora de Costa Rica o si es solo blitz).
 La migración se probó en una transacción deshecha: el clásico del 21 pasa el
 plazo, la fila queda sin aceptar con la nota, y la de solo blitz no se toca.
 
+#### La reapertura del A el 23 de diciembre
+
+Pedido del dueño (23/12/2026): «abrir el formulario para inscripción del metro
+A por hoy». Solo el **A**, hasta la medianoche de Costa Rica; el B y el U14
+siguen cerrados. Con las reglas del 21: 30 % de recargo y pendiente de
+aprobación, con los mismos avisos.
+
+- La base decide: `interno.metropolitano_persona()` (migración
+  `20261223214317_metropolitano_reapertura_a_23_dic`). Lo que inscribe administración sigue sin
+  recargo, también ese día.
+- En `js/metropolitano-reglas.js`, `REAPERTURA_A` y `REAPERTURA_A_HASTA`;
+  `abierto(hoy, ahora)` da `soloClasicos: ["A"]` (null los demás días) y el
+  formulario pregunta por cada clásico con `recibe(t)`, no con `plazo.clasicos`.
+- Agregar el A desde «Mi inscripción» (quien ya está en el blitz) sigue cerrado,
+  como el 21.
+
 ## El descanso pedido
 
 La persona de pareo ve y marca estos descansos desde la Mesa del árbitro (ver «El
