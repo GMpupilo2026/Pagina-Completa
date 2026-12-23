@@ -42,7 +42,7 @@
       ritmo: "Ritmo: ", quienJuega: (q) => "Quién juega: " + q + ".",
       columnas: ["Ronda", "Día", "Hora"], horarioDel: (n) => "Horario del " + n,
       ronda: (n) => "Ronda " + n, blitz: "Blitz", todo: "Todo el torneo",
-      congresillo: { titulo: "Congresillo técnico", texto: "Para todos los que juegan: virtual, por Google Meet.", enlace: "Conectarme al congresillo →" },
+      congresillo: { titulo: "Congresillo técnico", texto: "Para jugadores y acompañantes: virtual, por Google Meet.", enlace: "Conectarme al congresillo →" },
       ics: { resumen: (t, r) => t + ": " + r, descripcion: (ritmo, blitz) => "XLVII Torneo Internacional Metropolitano 2026 (FCA). Ritmo: " + ritmo + ". Tiempo de espera: " + (blitz ? "3 minutos." : "30 minutos."),
         congresillo: "Metropolitano 2026: congresillo técnico", congresilloTexto: (url) => "XLVII Torneo Internacional Metropolitano 2026 (FCA). Congresillo técnico, virtual, por Google Meet: " + url },
       hoy: { casillas: ["días", "horas", "min", "seg"], termino: "El Metropolitano 2026 terminó. ¡Gracias por jugar!", terminoCorto: "El torneo terminó.",
@@ -185,7 +185,7 @@
       url: "https://ajedrez-integral.com/metropolitano-2026.html", aviso: "-PT30M",
       descripcion: I.descripcion(R.TORNEOS[r.torneo].ritmo, r.torneo === "BLITZ"),
     }));
-    // El congresillo es de todos los que juegan: va en cualquier calendario.
+    // El congresillo es de jugadores y acompañantes: va en cualquier calendario.
     eventos.unshift({ uid: "metropolitano-2026-congresillo@ajedrez-integral.com", inicio: R.CONGRESILLO.inicio, fin: R.CONGRESILLO.fin,
       resumen: I.congresillo, lugar: R.CONGRESILLO.meet, url: R.CONGRESILLO.meet, aviso: "-PT30M", descripcion: I.congresilloTexto(R.CONGRESILLO.meet) });
     const { texto } = window.CalendarioIcs.armarHoras({ nombre: "Metropolitano 2026" + (torneo ? " · " + R.TORNEOS[torneo].nombre : ""), eventos });
