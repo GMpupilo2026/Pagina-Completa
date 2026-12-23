@@ -2165,14 +2165,14 @@ const FILAS_FIDE = [
     const i1 = await info(null);
     cierto("sin la tarjeta de «Torneos», resultados dice «Pronto»",
       (await i1.pg.getAttribute("#ficha-resultados .metro-ficha", "aria-disabled")) === "true" && /Pronto/.test(await i1.pg.textContent("#ficha-resultados")));
-    // Lo que va a existir pero todavía no: abajo de todo, con su candado.
+    // Lo más esperado: debajo de la cuenta regresiva y antes de las demás fichas, con su candado.
     const pendientes = await i1.pg.evaluate(() => {
-      const fichas = [...document.querySelectorAll("#fichas .metro-ficha")];
-      const ultimas = fichas.slice(-2);
+      const fichas = [...document.querySelectorAll("main .metro-ficha")];
+      const ultimas = fichas.slice(0, 2);
       return { titulos: ultimas.map((f) => f.querySelector(".metro-ficha-titulo").textContent),
-        bloqueadas: ultimas.every((f) => f.getAttribute("aria-disabled") === "true" && !f.hasAttribute("href") && f.tabIndex === 0 && /Pendiente/.test(f.textContent)) };
+        bloqueadas: ultimas.every((f) => f.getAttribute("aria-disabled") === "true" && !f.hasAttribute("href") && f.tabIndex === 0 && /Muy pronto/.test(f.textContent) && !!f.closest("#estelares")) };
     });
-    igual("partidas en vivo y ejercicios de la ronda van al final, bloqueadas como «Pendiente»", pendientes, { titulos: ["Partidas en vivo", "Ejercicios de la ronda"], bloqueadas: true });
+    igual("partidas en vivo y ejercicios de la ronda son las primeras fichas de la página, bloqueadas como «Muy pronto»", pendientes, { titulos: ["Partidas en vivo", "Ejercicios de la ronda"], bloqueadas: true });
     cierto("la dirección #premios abre su ventana", await i1.pg.evaluate(() => document.getElementById("premios").open));
     igual("los premios, de las bases: 4 tablas y el 1.er lugar del A en $700", [await i1.pg.locator("#premios-tablas table").count(), (await i1.pg.locator("#premios-tablas tr").first().textContent()).replace(/\s+/g, " ").trim()], [4, "1.er lugar$700.00"]);
     igual("el calendario: 9 rondas de A, B y U14 y el blitz", await i1.pg.locator("#calendario-tablas tbody tr").count(), 28);
@@ -2237,6 +2237,26 @@ const FILAS_FIDE = [
     // Qué hacer en el tiempo libre y Mientras esperas, los del Centroamericano.
     await i1.pg.click("a[href='#paseos']");
     igual("«Qué hacer en el tiempo libre» trae los 14 paseos", await i1.pg.locator("#paseos-lista li.paseo").count(), 14);
+    // La agenda de estos días (pedido del dueño, 23/12/2026): lo que ya pasó no sale.
+    const agenda = await i1.pg.evaluate(() => {
+      const caja = document.createElement("div"), real = window.HoraCR.hoy, r = {};
+      for (const dia of ["2026-12-23", "2026-12-27", "2026-12-28", "2027-01-04"]) {
+        window.HoraCR.hoy = () => dia;
+        window.PaseosSabana.pintarAgenda(caja, "es");
+        r[dia] = { n: caja.querySelectorAll("li.paseo").length, cierre: !!caja.querySelector(".paseo-cierre"), oculta: caja.hidden };
+      }
+      window.HoraCR.hoy = () => "2026-12-23";
+      window.PaseosSabana.pintarAgenda(caja, "es");
+      r.texto = caja.textContent;
+      r.fuentes = window.PaseosSabana.AGENDA.every((a) => /^https:/.test(a.fuente) && ["es", "en", "fr"].every((l) => a.nombre[l] && a.lugar[l] && a.texto[l]));
+      window.HoraCR.hoy = real;
+      return r;
+    });
+    igual("la agenda quita sola lo que ya pasó, y el aviso de calles cerradas después del 26",
+      [agenda["2026-12-23"], agenda["2026-12-27"], agenda["2026-12-28"], agenda["2027-01-04"]],
+      [{ n: 7, cierre: true, oculta: false }, { n: 4, cierre: false, oculta: false }, { n: 2, cierre: false, oculta: false }, { n: 0, cierre: false, oculta: true }]);
+    cierto("trae la Villa Navideña (y que está agotada), el tope, los conciertos y Zapote, con su fuente y en los tres idiomas",
+      agenda.fuentes && /Villa Navideña/.test(agenda.texto) && /agotadas/.test(agenda.texto) && /Tope Nacional/.test(agenda.texto) && /Concierto después del tope/.test(agenda.texto) && /Zapote/.test(agenda.texto));
     await i1.pg.click("#paseos-lista button[data-filtro='ninos']");
     const ninos = await i1.pg.evaluate(() => [...document.querySelectorAll("#paseos-lista li.paseo")].filter((l) => l.checkVisibility()).length);
     cierto("y el filtro «Para niños» deja solo los suyos", ninos > 0 && ninos < 14, ninos);
@@ -2273,6 +2293,38 @@ const FILAS_FIDE = [
     cierto("y la nota de costos ya no dice que la organización cobra la alimentación", /La alimentación la ofrece Angie por aparte/.test(await i1.pg.textContent("#costos-notas"))
       && !/el hospedaje y la alimentación se piden/.test(await i1.pg.textContent("#costos-notas")));
     await i1.pg.keyboard.press("Escape");
+    // El orden: primero la ronda de quien juega; el aviso de «Mi ronda» también en la portada.
+    igual("los grupos de fichas, por importancia, y ninguna ficha vacía ni repetida", await i1.pg.evaluate(() => {
+      const t = [...document.querySelectorAll("#fichas .metro-ficha-titulo")].map((e) => e.textContent);
+      return [[...document.querySelectorAll("#fichas .metro-grupo")].map((e) => e.textContent), t[0], t.length, new Set(t).size];
+    }), [["Para jugar tu ronda", "Inscripción, reglas y premios", "Comida, hospedaje y viaje", "Actividades y más"], "Mi ronda y mi mesa", 21, 21]);
+    const conMiRonda = async (abrir) => {
+      await abrir();
+      const abierta = await i1.pg.evaluate(() => { const d = document.getElementById("mi-ronda"); return !!d && d.open; });
+      await i1.pg.keyboard.press("Escape");
+      await i1.pg.waitForFunction(() => { const d = document.getElementById("mi-ronda"); return !d || !d.open; });
+      return abierta;
+    };
+    igual("el botón de la portada y el profe abren «Mi ronda y mi mesa»", [
+      await conMiRonda(() => i1.pg.click("#boton-mi-ronda")),
+      await conMiRonda(async () => { await i1.pg.click("#profe-ayuda-boton"); await i1.pg.click("[data-pregunta='mesa']"); await i1.pg.click("#profe-ayuda-panel [data-accion]"); }),
+    ], [true, true]);
+    // El profe Oscar: el botón, la lista, una respuesta con lo que dice la página y su ventana.
+    await i1.pg.click("#profe-ayuda-boton");
+    cierto("el profe Oscar se presenta y ofrece sus preguntas", /Soy el profe Oscar/.test(await i1.pg.textContent("#profe-ayuda-panel")) && (await i1.pg.locator("#profe-ayuda-panel [data-pregunta]").count()) >= 9);
+    await i1.pg.click("#profe-ayuda-panel [data-pregunta='sigue']");
+    cierto("«¿Qué sigue?» contesta lo mismo que la cuenta regresiva", (await i1.pg.textContent("#profe-ayuda-panel .profe-ayuda-texto")).startsWith((await i1.pg.textContent("#hoy-principal")).trim()));
+    await i1.pg.click("#profe-ayuda-panel [data-accion]");
+    cierto("y su botón abre el calendario, con el profe apartado", await i1.pg.evaluate(() => document.getElementById("calendario").open && !document.getElementById("profe-ayuda-boton").checkVisibility()));
+    await i1.pg.keyboard.press("Escape");
+    await i1.pg.waitForFunction(() => !document.getElementById("calendario").open);
+    igual("al cerrar, el foco vuelve al botón del profe", await i1.pg.evaluate(() => document.activeElement.id), "profe-ayuda-boton");
+    igual("cada respuesta del profe lleva a algo que existe, con un dibujo que existe", await i1.pg.evaluate(() => window.MetroProfe.ORDEN
+      .filter(([k, , href]) => (href[0] === "#" && !document.getElementById(href.slice(1))) || ["es", "en", "fr"].some((l) => (window.MetroProfe.T[l][k] || []).length !== 3)).map(([k]) => k)), []);
+    igual("los dibujos y las páginas del profe", await i1.pg.evaluate(async () => {
+      const u = window.MetroProfe.ORDEN.flatMap(([, , href, pose]) => ["img/avatar-profe-oscar/" + pose + ".webp"].concat(/^[a-z-]+\.html/.test(href) ? [href] : []));
+      const r = await Promise.all(u.map((x) => fetch(x))); return u.filter((x, i) => !r[i].ok);
+    }), []);
     // Los idiomas: cada texto de la página tiene su inglés y su francés, y lo
     // que se arma con datos se vuelve a pintar en el idioma.
     for (const [lang, boton, ronda, mes] of [["en", "English", "Round 1", /December/], ["fr", "Français", "Ronde 1", /décembre/]]) {
@@ -2295,6 +2347,9 @@ const FILAS_FIDE = [
           fecha: document.querySelector("#calendario-tablas tbody td").textContent, titulo: document.title };
       });
       igual(boton + ": ningún texto de la página queda en español", r.sin, []);
+      await i1.pg.click("#profe-ayuda-boton");
+      cierto(boton + ": el profe Oscar, en " + boton, (lang === "en" ? /I’m Coach Oscar/ : /Je suis le prof Oscar/).test(await i1.pg.textContent("#profe-ayuda-panel")));
+      await i1.pg.keyboard.press("Escape");
       cierto(boton + ": las condiciones del hospedaje, en " + boton, (lang === "en" ? /The door closes at 10:30 p\.m\./ : /La porte ferme à 22 h 30/).test(await i1.pg.textContent("#hospedaje"))
         && (lang === "en" ? /Lodging at the Estadio Nacional/ : /Hébergement au Stade national/).test(await i1.pg.textContent("#ficha-hospedaje")));
       cierto(boton + ": el menú de Angie, en " + boton, (lang === "en" ? /Meals are offered separately by Angie/ : /Les repas sont proposés à part par Angie/).test(await i1.pg.textContent("#alimentacion"))
