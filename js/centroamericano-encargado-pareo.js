@@ -18,6 +18,22 @@
     const DECISIONES = [["sacar", "Sacarlo de la ronda"], ["retirar", "Retirarlo del torneo"], ["sigue", "Sigue jugando"]];
     const ESTADOS = { bien: "", incomparecencia: "Incomparecencia", falta: "Falta el resultado", "sin-publicar": "El árbitro lo anotó y no está publicado", "no-coincide": "No coincide con lo que anotó el árbitro" };
 
+    // Lo que le puede faltar a una mesa. Los códigos son los de bitacora.ts, que arma el texto del aviso.
+    const FALTAS = [["planilla", "La planilla"], ["firma-blancas", "Firma de las blancas"], ["firma-negras", "Firma de las negras"], ["firma-arbitro", "Firma del árbitro"], ["resultado", "El resultado en la planilla"],
+        ["ilegible", "Planilla incompleta o ilegible"], ["foto", "La foto de las planillas"], ["orden", "Mesa sin ordenar"], ["otro", "Otra cosa (escríbela en la nota)"]];
+    const nombreFalta = (f) => (FALTAS.find(([k]) => k === f) || ["", f])[1].replace(/ \(.*/, "");
+
+    // «3, 5-7 y 12» → [3, 5, 6, 7, 12]. Algo que no se entiende es null: nunca se anota a medias.
+    function leerMesas(texto) {
+        const out = new Set();
+        for (const p of String(texto).replace(/\s+(?:a|al)\s+|\s*[-–]\s*/g, "-").split(/[\s,;]+|\by\b/).filter(Boolean)) {
+            const m = /^(\d{1,4})(?:-(\d{1,4}))?$/.exec(p), a = m && Number(m[1]), b = m && Number(m[2] || m[1]);
+            if (!m || a < 1 || b < a || b - a > 99) return null;
+            for (let i = a; i <= b; i++) out.add(i);
+        }
+        return out.size <= 100 ? [...out].sort((x, y) => x - y) : null;
+    }
+
     function el(tag, attrs, ...hijos) {
         const n = document.createElement(tag);
         for (const [k, v] of Object.entries(attrs || {})) {
@@ -53,6 +69,18 @@
                 !m.resultado ? "Sin resultado" : lado === "0f" ? "0 (no se presentó)" : lado === "1f" ? "1 (el rival no se presentó)" : v === 0.5 ? "½" : String(v)];
         });
         return { puntos: String(puntos).replace(/^0?\.5$/, "½").replace(".5", "½"), filas };
+    }
+
+    // La bitácora de los árbitros de un torneo, para ReportePDF.generar. x: { evento, torneo, por }.
+    function bitacoraPDF(d, x) {
+        const corta = (iso) => new Intl.DateTimeFormat("es-CR", { timeZone: "America/Costa_Rica", day: "2-digit", month: "2-digit" }).format(new Date(iso)) + " " + hora(iso);
+        const b = [{ tipo: "titulo", texto: "Resumen" }, { tipo: "tabla", encabezados: ["Árbitro", "Anotado", "Pendiente"], anchos: [6, 2, 2], filas: d.arbitros.map((a) => [a.nombre, String(a.entradas.filter((e) => e.faltas.length).length), String(a.pendientes)]) }];
+        for (const a of d.arbitros.filter((y) => y.entradas.length)) {
+            b.push({ tipo: "titulo", texto: a.nombre }, { tipo: "lista", items: a.entradas.map((e) => ((e.ronda ? "Ronda " + e.ronda : "General") + (e.mesa ? ", mesa " + e.mesa : "") + ": " + (e.faltas.length ? "faltó " + e.faltas.map(nombreFalta).join(", ").toLowerCase() + (e.nota ? ". " + e.nota : "") : "nota: " + e.nota)
+                + ". Anotado " + corta(e.creada) + "; " + (!e.faltas.length ? "no se le mandó" : (e.avisada_en ? "avisado " + corta(e.avisada_en) : "sin avisar") + "; " + (e.resuelta_en ? "entregado " + corta(e.resuelta_en) : "pendiente"))).replace(/\.?$/, ".")) });
+        }
+        b.push({ tipo: "nota", texto: "Documento interno de la organización, con las notas de quien lleva el pareo. Las horas son de Costa Rica." });
+        return { titulo: "Bitácora de los árbitros", subtitulo: x.torneo + " · " + x.evento + (x.por ? " · " + x.por : ""), autor: "Ajedrez Integral", bloques: b, fotos: [] };
     }
 
     // El acta de una ronda, para ReportePDF.generar. x: { evento, torneo, por }.
@@ -118,7 +146,105 @@
                 el("div", { class: "cam-herramientas mt-4" },
                     el("label", { class: "cam-herramientas-campo", for: "ep-torneo" }, "Torneo"), partes.torneo,
                     boton("Actualizar", () => { leer(true); leerTodos(); }, { id: "ep-actualizar" }), partes.estado),
-                partes.previo, partes.cuerpo].filter(Boolean));
+                armarBitacora(), partes.previo, partes.cuerpo].filter(Boolean));
+        }
+
+        // ------------------------------------------------------------ la bitácora de los árbitros
+        // El formulario y la lista viven fuera del cuerpo: lo que se está anotando no se pierde al ponerse al día.
+        let verTodo = false, datosBit = null;
+        function armarBitacora() {
+            const rondaB = el("input", { id: "ep-bt-ronda", class: "cam-campo", type: "number", min: "1", max: "99", inputmode: "numeric" });
+            const mesasB = el("input", { id: "ep-bt-mesas", class: "cam-campo", autocomplete: "off", placeholder: "3, 5-7, 12", "aria-describedby": "ep-bt-ayuda" });
+            const quienB = el("input", { id: "ep-bt-arbitro", class: "cam-campo", list: "ep-bt-arbitros", maxlength: "80", autocomplete: "off" });
+            const notaB = el("input", { id: "ep-bt-nota", class: "cam-campo", maxlength: "300", autocomplete: "off" });
+            const cajas = FALTAS.map(([k, t]) => el("label", { class: "ep-hecho" }, el("input", { type: "checkbox", value: k, id: "ep-bt-" + k }), t));
+            const marcadas = () => cajas.map((c) => c.firstChild).filter((c) => c.checked).map((c) => c.value);
+            partes.btDecir = el("p", { id: "ep-bt-decir", class: "cam-herramientas-nota", role: "status" });
+            partes.btLista = el("div", { id: "ep-bt-lista" });
+            partes.btTitulo = el("summary", { texto: "Bitácora de los árbitros" });
+            partes.btNombres = el("datalist", { id: "ep-bt-arbitros" });
+            partes.btFotos = el("p", { id: "ep-bt-fotos", class: "cam-herramientas-nota" });
+            const anotar = async (avisar) => {
+                const mesas = leerMesas(mesasB.value), faltas = marcadas(), decir = (t) => { partes.btDecir.textContent = t; };
+                if (!mesas) { decir("No entendí las mesas. Escríbelas así: 3, 5-7, 12."); mesasB.focus(); return; }
+                if (!mesas.length && !quienB.value.trim()) { decir("Escribe las mesas o elige al árbitro."); mesasB.focus(); return; }
+                if (mesas.length && !rondaB.value) { decir("Escribe la ronda."); rondaB.focus(); return; }
+                if (!faltas.length && !notaB.value.trim()) { decir("Marca qué faltó o escribe una nota."); return; }
+                if (avisar && !faltas.length) { decir("Una nota sin nada marcado es solo tuya: usa «Anotar»."); return; }
+                const r = await mandarBt({ action: "anotar", ronda: rondaB.value ? Number(rondaB.value) : null, mesas, faltas, nota: notaB.value.trim(), arbitro: quienB.value.trim(), avisar });
+                if (!r) return;
+                mesasB.value = quienB.value = notaB.value = "";
+                cajas.forEach((c) => { c.firstChild.checked = false; });
+                decir("Anotado a " + r.arbitros.join(", ") + "." + (r.avisados.length ? " Avisado en su tablet: " + r.avisados.join(", ") + "." : "") + (r.sinTablet.length ? " Sin tablet, avísale tú: " + r.sinTablet.join(", ") + "." : ""));
+                mesasB.focus();
+            };
+            partes.bitacora = el("details", { class: "cam-detalle mt-4", id: "ep-bitacora" }, partes.btTitulo,
+                el("p", { class: "cam-herramientas-nota mt-2", texto: "Anota lo que le faltó a cada mesa. El árbitro de la mesa se busca solo. Esto lo ven tú y la organización; al árbitro solo le llega lo que le mandas." }),
+                el("form", { id: "ep-bt-form", class: "ep-form ep-form-ancho mt-2", onsubmit: (e) => { e.preventDefault(); anotar(false); } },
+                    el("div", { class: "ep-fila" }, el("div", {}, el("label", { for: "ep-bt-ronda" }, "Ronda"), rondaB), el("div", {}, el("label", { for: "ep-bt-mesas" }, "Mesas"), mesasB),
+                        el("div", {}, el("label", { for: "ep-bt-arbitro" }, "Árbitro (si no es el de la mesa)"), quienB, partes.btNombres)),
+                    el("fieldset", { class: "ep-faltas" }, el("legend", { texto: "Qué faltó" }), ...cajas),
+                    el("label", { for: "ep-bt-nota" }, "Nota (opcional)"), notaB,
+                    el("p", { id: "ep-bt-ayuda", class: "cam-herramientas-nota", texto: "Si marcas algo, la nota le llega al árbitro con el aviso. Si no marcas nada, es una nota solo tuya. Nada de salud." }),
+                    el("div", { class: "ep-botones" }, el("button", { type: "submit", class: "cam-btn cam-btn-chico" }, "Anotar"), boton("Anotar y avisarle", () => anotar(true), { id: "ep-bt-avisar" }))),
+                partes.btDecir, partes.btFotos, partes.btLista);
+            // Desde la tabla de resultados: la ronda y la mesa ya puestas.
+            partes.anotarMesa = (r, m) => { partes.bitacora.open = true; rondaB.value = r; mesasB.value = m; quienB.value = ""; partes.bitacora.scrollIntoView({ block: "start" }); cajas[0].firstChild.focus({ preventScroll: true }); };
+            partes.rondaBt = rondaB;
+            return partes.bitacora;
+        }
+        async function mandarBt(cuerpo) {
+            if (ocupado) return null;
+            ocupado = true;
+            let r = null;
+            try { r = await pedir(Object.assign({ tnr }, cuerpo)); }
+            catch (e) { partes.btDecir.textContent = e.message; }
+            finally { ocupado = false; }
+            if (r) { await leer(false); leerTodos(); }
+            return r;
+        }
+        function pintarBitacora(d) {
+            datosBit = d;
+            const deben = d.arbitros.reduce((n, a) => n + a.pendientes, 0), foco = partes.btLista.contains(document.activeElement) && document.activeElement.id;
+            partes.btTitulo.textContent = "Bitácora de los árbitros" + (deben ? " (" + deben + (deben === 1 ? " pendiente)" : " pendientes)") : "");
+            partes.btNombres.replaceChildren(...d.arbitros.map((a) => el("option", { value: a.nombre })));
+            // La ronda sigue a la del torneo mientras nadie la haya cambiado a mano.
+            if (d.actual && (!partes.rondaBt.value || partes.rondaBt.value === partes.rondaPuesta)) partes.rondaBt.value = partes.rondaPuesta = String(d.actual);
+            // Solo si en esa ronda ya se subió alguna foto: hay torneos en que no se toman.
+            const r = d.resultados.find((x) => x.ronda === ronda), con = new Set(d.fotos.filter(([x]) => x === ronda).map(([, m]) => m)), sin = r && con.size ? r.mesas.filter((m) => m.resultado && !con.has(m.mesa)).map((m) => m.mesa) : [];
+            partes.btFotos.textContent = sin.length ? "Ronda " + ronda + ", con resultado y sin foto de las planillas: mesa " + sin.join(", ") + "." : "";
+            // Un torneo dura varios días: de otro día va también la fecha.
+            const f = (iso) => (window.HoraCR.fecha(new Date(iso)) === window.HoraCR.fecha(new Date()) ? "a las " : "el " + window.HoraCR.fecha(new Date(iso)) + " a las ") + hora(iso);
+            const fila = (e) => {
+                const que = e.faltas.length ? "Falta: " + e.faltas.map(nombreFalta).join(", ") + (e.nota ? ". " + e.nota : "") : "Nota tuya: " + e.nota, donde = (e.ronda ? "Ronda " + e.ronda : "General") + (e.mesa ? ", mesa " + e.mesa : "");
+                const aviso = !e.faltas.length ? "" : !e.avisada_en ? "Sin avisar" : "Avisado " + f(e.avisada_en) + (!e.por_tablet ? " (a mano)" : e.leido_en ? ", leído " + f(e.leido_en) : ", todavía no lo lee");
+                return el("li", { "data-id": e.id, "data-hecho": e.resuelta_en ? "si" : null }, el("div", {}, el("strong", { texto: donde + ". " }), que, el("span", { class: "block cam-herramientas-nota", texto: e.resuelta_en ? "Entregado " + f(e.resuelta_en) + " (" + e.resuelta_por + ")" : aviso })),
+                    el("div", { class: "ep-botones" }, e.faltas.length ? el("label", { class: "ep-hecho" }, el("input", { type: "checkbox", id: "ep-bt-ok-" + e.id, checked: !!e.resuelta_en, "aria-label": "Ya lo entregó: " + donde, onchange: (x) => mandarBt({ action: "entregado", id: e.id, hecho: x.target.checked }) }), "Entregado") : null,
+                        boton("Borrar", async () => { if (await window.Avisos.confirmar(donde + ". " + que, { titulo: "¿Borrar esta línea?", aceptar: "Borrar", peligro: true })) mandarBt({ action: "borrar", id: e.id }); }, { id: "ep-bt-x-" + e.id, "aria-label": "Borrar: " + donde })));
+            };
+            const arbitros = d.arbitros.map((a, i) => {
+                const ver = a.entradas.filter((e) => verTodo || !e.resuelta_en), mensaje = a.texto;
+                return el("article", { class: "ep-arbitro", "data-arbitro": a.nombre }, el("h4", { class: "font-bold" }, a.nombre + " ", a.pendientes ? chip("Pendientes: " + a.pendientes, "no") : chip("Al día", "si")),
+                    el("p", { class: "cam-herramientas-nota", texto: a.tablet ? (a.mesas.length === 1 && a.mesas[0][0] === a.mesas[0][1] ? "Mesa " : "Mesas ") + a.mesas.map(([x, y]) => (x === y ? x : x + " a " + y)).join(", ") : "Sin tablet con mesas asignadas: el aviso se lo mandas tú." }),
+                    ver.length ? el("ul", { class: "ep-lineas" }, ...ver.map(fila)) : null,
+                    a.pendientes ? el("div", { class: "ep-botones mt-2" }, a.tablet ? boton("Avisarle lo pendiente", async () => { const x = await mandarBt({ action: "avisar", arbitro: a.nombre }); if (x) partes.btDecir.textContent = "Aviso mandado a la tablet de " + a.nombre + "."; }, { id: "ep-bt-av-" + i, "aria-label": "Avisarle lo pendiente a " + a.nombre }) : null,
+                        boton("Copiar el mensaje", async () => {
+                            try { await navigator.clipboard.writeText(mensaje); partes.btDecir.textContent = "Mensaje para " + a.nombre + " copiado."; } catch (e) { window.Avisos.alerta(mensaje, { titulo: "Cópialo de aquí", aceptar: "Cerrar" }); }
+                        }, { id: "ep-bt-cp-" + i, "aria-label": "Copiar el mensaje para " + a.nombre }),
+                        el("a", { class: "cam-btn cam-btn-claro cam-btn-chico", target: "_blank", rel: "noopener", "aria-label": "Mandar por WhatsApp a " + a.nombre, href: "https://wa.me/?text=" + encodeURIComponent(mensaje) }, "WhatsApp"),
+                        boton("Ya está avisado", () => mandarBt({ action: "avisar", arbitro: a.nombre, a_mano: true }), { id: "ep-bt-ya-" + i, "aria-label": "Ya está avisado: " + a.nombre })) : null);
+            });
+            const conTablet = d.arbitros.filter((a) => a.pendientes && a.tablet).length;
+            partes.btLista.replaceChildren(...[el("div", { class: "ep-botones mt-3" },
+                el("button", { type: "button", class: "cam-filtro", id: "ep-bt-todo", "aria-pressed": verTodo ? "true" : "false", onclick: () => { verTodo = !verTodo; pintarBitacora(datosBit); } }, "Ver también lo entregado"),
+                conTablet > 1 ? boton("Avisarles a todos", async () => {
+                    if (!await window.Avisos.confirmar("A cada uno le llega a su tablet solo lo suyo. Árbitros con algo pendiente y tablet: " + conTablet + ".", { titulo: "¿Avisarles a todos?", aceptar: "Sí, avisarles" })) return;
+                    const x = await mandarBt({ action: "avisar" });
+                    if (x) partes.btDecir.textContent = "Avisado en su tablet: " + x.avisados.join(", ") + "." + (x.sinTablet.length ? " Sin tablet, avísale tú: " + x.sinTablet.join(", ") + "." : "");
+                }, { id: "ep-bt-todos" }) : null,
+                window.ReportePDF && d.arbitros.some((a) => a.entradas.length) ? boton("Bajar la bitácora", () => bajar(bitacoraPDF(d, { evento: leidoEvento, torneo: elTorneo().nombre, por: o.token ? quien : "" }), "bitacora-arbitros", "Bitácora descargada."), { id: "ep-bt-pdf" }) : null),
+            ...(arbitros.length ? arbitros : [vacio("Todavía no hay árbitros con mesas en este torneo. Puedes anotar escribiendo el nombre del árbitro.")])]);
+            if (foco && document.getElementById(foco)) document.getElementById(foco).focus();
         }
 
         // Swiss-Manager guarda en Windows: si no es UTF-8, es windows-1252 (las tildes de los nombres).
@@ -142,7 +268,7 @@
 
         // ------------------------------------------------------------ todos los torneos en una tabla
         function elegir(cual) {
-            tnr = cual; datos = null; ronda = 0; partes.torneo.value = cual; partes.revisado.textContent = "";
+            tnr = cual; datos = null; ronda = 0; partes.torneo.value = cual; partes.revisado.textContent = partes.btDecir.textContent = partes.rondaBt.value = "";
             leer(false);
         }
         async function leerTodos() {
@@ -155,13 +281,13 @@
             const foco = partes.todos.contains(document.activeElement) && document.activeElement.dataset.tnr;
             const n = (x) => (x ? el("strong", { texto: String(x) }) : "0");
             partes.todos.replaceChildren(seccion("ep-todos-tabla", "Todos los torneos", "Lo que falta en cada uno antes de emparejar. Leído a las " + hora(d.leido),
-                tabla("Todos los torneos", ["Torneo", "Ronda", "Estado", "Sin resultado", "No coinciden", "Por decidir", "Por sacar", "Por volver"], d.torneos.map((t) => {
+                tabla("Todos los torneos", ["Torneo", "Ronda", "Estado", "Sin resultado", "No coinciden", "Por decidir", "Por sacar", "Por volver", "Deben árbitros"], d.torneos.map((t) => {
                     const b = el("button", { type: "button", class: "ep-nombre", "data-tnr": t.tnr, onclick: () => elegir(t.tnr) }, t.nombre);
-                    if (t.error) return el("tr", {}, el("td", {}, b), el("td", { colspan: "7", texto: t.error }));
+                    if (t.error) return el("tr", {}, el("td", {}, b), el("td", { colspan: "8", texto: t.error }));
                     const falta = t.faltan + t.noCoinciden + t.porDecidir + t.porSacar + t.porVolver;
                     return el("tr", { "data-tnr": t.tnr }, el("td", {}, b), el("td", { "data-t": "Ronda", texto: t.actual || "—" }),
                         el("td", {}, !t.actual ? "Sin empezar" : t.siguiente == null ? (falta ? chip("Última ronda", "neutro") : chip("Terminado", "si")) : chip(t.listo ? "Ya se puede emparejar" : "Falta", t.listo ? "si" : "no"), t.corregir ? el("span", { class: "block" }, chip("Pareo por corregir: " + t.corregir, "no")) : null),
-                        el("td", { "data-t": "Sin resultado" }, n(t.faltan), t.faltan && t.faltan <= 5 ? " (mesa " + t.mesas.join(", ") + ")" : ""), el("td", { "data-t": "No coinciden" }, n(t.noCoinciden)), el("td", { "data-t": "Por decidir" }, n(t.porDecidir)), el("td", { "data-t": "Por sacar" }, n(t.porSacar)), el("td", { "data-t": "Por volver" }, n(t.porVolver)));
+                        el("td", { "data-t": "Sin resultado" }, n(t.faltan), t.faltan && t.faltan <= 5 ? " (mesa " + t.mesas.join(", ") + ")" : ""), el("td", { "data-t": "No coinciden" }, n(t.noCoinciden)), el("td", { "data-t": "Por decidir" }, n(t.porDecidir)), el("td", { "data-t": "Por sacar" }, n(t.porSacar)), el("td", { "data-t": "Por volver" }, n(t.porVolver)), el("td", { "data-t": "Deben árbitros" }, n(t.deArbitros)));
                 }))));
             const otra = foco && [...partes.todos.querySelectorAll("button")].find((b) => b.dataset.tnr === foco);
             if (otra) otra.focus();
@@ -338,15 +464,17 @@
                 })));
         }
 
-        async function bajarActa(d, r) {
+        const elTorneo = () => torneos.find((t) => t.tnr === tnr);
+        const bajarActa = (d, r) => bajar(acta(d, r, { evento: leidoEvento, torneo: elTorneo().nombre, por: o.token ? quien : "" }), "acta-ronda-" + r, "Acta de la ronda " + r + " descargada.");
+        async function bajar(doc, archivo, listo) {
             try {
-                const bytes = await window.ReportePDF.generar(acta(d, r, { evento: leidoEvento, torneo: torneos.find((t) => t.tnr === tnr).nombre, por: o.token ? quien : "" }));
+                const bytes = await window.ReportePDF.generar(doc);
                 const url = URL.createObjectURL(bytes instanceof Blob ? bytes : new Blob([bytes], { type: "application/pdf" }));
-                const a = el("a", { href: url, download: "acta-ronda-" + r + "-" + torneos.find((t) => t.tnr === tnr).nombre.normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase() + ".pdf" });
+                const a = el("a", { href: url, download: archivo + "-" + elTorneo().nombre.normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase() + ".pdf" });
                 document.body.append(a); a.click(); a.remove();
                 setTimeout(() => URL.revokeObjectURL(url), 30000);
-                partes.estado.textContent = "Acta de la ronda " + r + " descargada.";
-            } catch (e) { window.Avisos.alerta(e.message, { titulo: "No se pudo armar el acta", aceptar: "Entendido" }); }
+                partes.estado.textContent = listo;
+            } catch (e) { window.Avisos.alerta(e.message, { titulo: "No se pudo armar el PDF", aceptar: "Entendido" }); }
         }
 
         // «¿Cuál es?» a la tablet del árbitro de esa mesa, y si ya la leyó.
@@ -376,7 +504,7 @@
                     ...FILTROS.map(([k, t, f]) => el("button", { type: "button", class: "cam-filtro", id: "ep-filtro-" + k, "aria-pressed": filtro === k ? "true" : "false", onclick: () => { filtro = k; pintar("ep-filtro-" + k); } }, t + " (" + r.mesas.filter(f).length + ")"))),
                 mesas.length ? tabla("Resultados de la ronda " + r.ronda, ["Mesa", "Blancas", "Resultado", "Negras", "Lo que anotó el árbitro", "Estado"], mesas.map((m) => el("tr", { "data-mesa": m.mesa, "data-estado": m.estado },
                     el("td", { texto: m.mesa }), el("td", {}, nombre(m.blancas)), el("td", {}, el("strong", { texto: m.resultado || "—" })), el("td", {}, nombre(m.negras)),
-                    el("td", { texto: m.anotado ? m.anotado + " (" + m.arbitro + ")" : "—" }), el("td", {}, ESTADOS[m.estado] ? chip(ESTADOS[m.estado], m.estado === "incomparecencia" ? "neutro" : "no") : "Bien", pregunta(d, r.ronda, m))))) : vacio("Ninguna mesa con ese filtro."),
+                    el("td", { texto: m.anotado ? m.anotado + " (" + m.arbitro + ")" : "—" }), el("td", {}, ESTADOS[m.estado] ? chip(ESTADOS[m.estado], m.estado === "incomparecencia" ? "neutro" : "no") : "Bien", pregunta(d, r.ronda, m), el("span", { class: "ep-anotar" }, boton("Anotar falta", () => partes.anotarMesa(r.ronda, m.mesa), { "aria-label": "Anotar qué faltó en la mesa " + m.mesa })))))) : vacio("Ninguna mesa con ese filtro."),
                 r.libres.length ? el("details", { class: "cam-detalle mt-2" }, el("summary", { texto: "Sin rival en la ronda " + r.ronda + " (" + r.libres.length + ")" }),
                     el("ul", { class: "cam-lista-simple mt-2" }, ...r.libres.map((l) => el("li", { texto: l.nombre + ": " + (l.tipo === "bye" ? "bye" : "sin emparejar") })))) : null,
                 window.ReportePDF ? el("div", { class: "ep-botones mt-2" }, boton("Bajar el acta de la ronda " + r.ronda, () => bajarActa(d, r.ronda), { id: "ep-acta" })) : null);
@@ -405,6 +533,7 @@
             const abiertos = [...partes.cuerpo.querySelectorAll("details[open]")].map((x) => x.querySelector("summary").textContent);
             const foco = enfocar || (partes.cuerpo.contains(document.activeElement) && document.activeElement.id);
             const hay = d.actual > 0;
+            pintarBitacora(d);
             partes.cuerpo.replaceChildren(...[
                 hay ? pasos(d) : seccion("ep-pasos", "Todavía no hay emparejamientos", "Cuando salga la ronda 1 aparecen aquí los resultados y los ausentes."),
                 hay && porDecidir(d), noEmparejar(d), regresos(d), hay && revision(d), hay && resultados(d), descansos(d), fijas(d), tiempos(d), notas(d)].filter(Boolean));
@@ -480,7 +609,7 @@
             try { await app.abrir(); } catch (e) { document.getElementById("ep-estado").textContent = e.message; }
         } };
     }
-    window.EncargadoPareo = { iniciar, historial, acta };
+    window.EncargadoPareo = { leerMesas, bitacoraPDF, iniciar, historial, acta };
 
     // La página suelta.
     const suelta = document.getElementById("ep-suelta");

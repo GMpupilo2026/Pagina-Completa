@@ -18,6 +18,10 @@
 //   "fija"      {tnr, jugador, mesa}                      → su mesa fija (mesa vacía: quitarla)
 //   "revisar"   {tnr, texto}                              → el pareo de la ronda que sigue, antes de publicarlo (no se guarda)
 //   "preguntar" {tnr, ronda, mesa}                        → la consulta a la tablet del árbitro de esa mesa
+//   "anotar"    {tnr, ronda?, mesas, faltas, nota?, arbitro?, avisar?} → lo que faltó en esas mesas (sin faltas: una nota privada)
+//   "entregado" {tnr, id, hecho}                          → el árbitro ya lo entregó
+//   "borrar"    {tnr, id}                                 → quitar una línea de la bitácora
+//   "avisar"    {tnr, arbitro?, a_mano?}                  → lo que debe un árbitro (o todos), a su tablet; a_mano: ya se le dijo
 //   "resumen"   {}                                        → todos los torneos del evento, en una línea cada uno
 //   "llave", "aparato" {suscripcion}, "sin-aparato" {endpoint}  → los avisos al celular (solo con el QR)
 //   "vigilar"   {}                                        → sin token: la base lo manda cada minuto (ver vigilar())
@@ -30,6 +34,7 @@ import { esTnrPareo, partidasDePareo } from "./fuente-pareo.ts";
 import { sinRival } from "./inscritos-fed.ts";
 import { mandar } from "./webpush.ts";
 import { analizar, anotarTiempo, avisosDe, claveNombre, type Decision, type Descanso, type Fija, leerBorrador, leerRonda, revisarBorrador, type Ronda, type Tiempo } from "./analisis.ts";
+import { arbitroDe, type Entrada, esPendiente, FALTAS, mensajes, mismo, porArbitro, type Tablet, tabletDe } from "./bitacora.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -192,7 +197,6 @@ async function tiemposDe(servicio: Servicio, t: Torneo, rondas: Ronda[]): Promis
 }
 
 // Las tablets de un torneo y lo que se les preguntó desde aquí.
-type Tablet = { id: string; arbitro: string; mesa_desde: number; mesa_hasta: number; vence: string; revocada: boolean };
 const tabletsDe = (servicio: Servicio, t: Torneo): Promise<Tablet[]> =>
   todas((a, b) => servicio.from("centroamericano_asignaciones").select("id, arbitro, mesa_desde, mesa_hasta, vence, revocada").eq("tnr", t.tnr).order("creada", { ascending: false }).order("id").range(a, b));
 async function consultasDe(servicio: Servicio, tablets: Tablet[]) {
@@ -202,25 +206,62 @@ async function consultasDe(servicio: Servicio, tablets: Tablet[]) {
   return filas.map((f: Record<string, unknown>) => ({ ronda: f.ronda, mesa: f.mesa, creado: f.creado, leido_en: f.leido_en, arbitro: tablets.find((x) => x.id === f.asignacion_id)?.arbitro ?? "" }));
 }
 
+// ---------------------------------------------------------------- la bitácora de los árbitros
+async function entradasDe(servicio: Servicio, tnr: string): Promise<Entrada[]> {
+  const filas = await todas((a, b) => servicio.from("centroamericano_ep_bitacora")
+    .select("id, ronda, mesa, arbitro, asignacion_id, faltas, nota, por, creada, avisada_en, aviso_id, resuelta_en, resuelta_por, centroamericano_avisos(leido_en)").eq("tnr", tnr).order("creada").order("id").range(a, b));
+  return filas.map(({ centroamericano_avisos: av, ...e }) => ({ ...e, leido_en: (Array.isArray(av) ? av[0] : av)?.leido_en ?? null }));
+}
+// De qué mesas hay foto de las planillas, para decir cuáles faltan.
+const fotosDe = (servicio: Servicio, tnr: string) => todas((a, b) => servicio.from("centroamericano_planillas").select("ronda, mesa").eq("tnr", tnr).order("id").range(a, b));
+
+// Le manda a cada árbitro lo que debe, a su tablet. A quien no tiene tablet no se le puede escribir: se devuelve su nombre.
+async function avisarPendientes(servicio: Servicio, tnr: string, tablets: Tablet[], entradas: Entrada[], obligado: boolean) {
+  const ahora = Date.now(), porQuien = new Map<string, { arbitro: string; tablet: Tablet | null; suyas: Entrada[] }>();
+  for (const e of entradas.filter(esPendiente)) {
+    // Un doble toque no le manda dos veces lo mismo.
+    if (e.avisada_en && ahora - Date.parse(e.avisada_en) < 2 * 60_000) continue;
+    const tablet = tabletDe(tablets, e.arbitro, e.asignacion_id, ahora), k = tablet?.id ?? "sin:" + e.arbitro.toLowerCase();
+    if (!porQuien.has(k)) porQuien.set(k, { arbitro: e.arbitro, tablet, suyas: [] });
+    porQuien.get(k)!.suyas.push(e);
+  }
+  const avisados: string[] = [], sinTablet: string[] = [];
+  for (const x of porQuien.values()) {
+    if (!x.tablet) { sinTablet.push(x.arbitro); continue; }
+    for (const m of mensajes(x.suyas)) {
+      const aviso = bien(await servicio.from("centroamericano_avisos").insert({ de: "organizacion", asignacion_id: x.tablet.id, texto: m.texto }).select("id").single());
+      bien(await servicio.from("centroamericano_ep_bitacora").update({ avisada_en: new Date().toISOString(), aviso_id: aviso.id }).eq("tnr", tnr).in("id", m.ids));
+    }
+    avisados.push(x.arbitro);
+  }
+  if (obligado && !avisados.length) {
+    throw new Fallo(409, sinTablet.length ? "No tiene una tablet con mesas asignadas (" + sinTablet.join(", ") + "). Copia el mensaje o mándalo por WhatsApp." : entradas.some(esPendiente) ? "Ya se le avisó hace menos de dos minutos." : "No tiene nada pendiente.");
+  }
+  return { avisados, sinTablet };
+}
+
 async function leer(servicio: Servicio, t: Torneo, fresca: boolean) {
   const torneoDescanso = t.evento === METROPOLITANO ? TORNEO_DESCANSO[t.categoria] : undefined;
-  const [datos, notas, cierres, consultas] = await Promise.all([
+  const [datos, notas, cierres, [tablets, consultas], entradas, fotos] = await Promise.all([
     datosDe(servicio, t, fresca),
     notasDe(servicio, t.evento),
     torneoDescanso ? servicio.from("metropolitano_descanso_cierres").select("ronda").eq("torneo", torneoDescanso).then(bien) : Promise.resolve([]),
-    tabletsDe(servicio, t).then((x) => consultasDe(servicio, x)),
+    tabletsDe(servicio, t).then(async (x) => [x, await consultasDe(servicio, x)] as const),
+    entradasDe(servicio, t.tnr),
+    fotosDe(servicio, t.tnr),
   ]);
   const tiempos = await tiemposDe(servicio, t, datos.rondas);
-  return { ...analizar(datos), decisiones: datos.decisiones, fijas: datos.fijas, tiempos, consultas, notas, conDescansos: !!torneoDescanso,
+  return { ...analizar(datos), decisiones: datos.decisiones, fijas: datos.fijas, tiempos, consultas, notas, arbitros: porArbitro(entradas, tablets, datos.registro, Date.now()), fotos: fotos.map((f) => [f.ronda, f.mesa]), conDescansos: !!torneoDescanso,
     cerradas: (cierres as { ronda: number }[]).map((c) => c.ronda), leido: new Date().toISOString() };
 }
 
 // Todos los torneos en una línea cada uno. Si uno no se puede leer, lo dice en su línea: no tapa a los demás.
 async function resumen(servicio: Servicio, torneos: Torneo[]) {
   const filas = [];
+  const deben = torneos.length ? await todas((a, b) => servicio.from("centroamericano_ep_bitacora").select("tnr").in("tnr", torneos.map((t) => t.tnr)).is("resuelta_en", null).neq("faltas", "{}").order("id").range(a, b)) : [];
   for (let i = 0; i < torneos.length; i += 3) {
     filas.push(...await Promise.all(torneos.slice(i, i + 3).map(async (t) => {
-      const yo = { tnr: t.tnr, nombre: t.nombre };
+      const yo = { tnr: t.tnr, nombre: t.nombre, deArbitros: deben.filter((x) => x.tnr === t.tnr).length };
       try {
         const a = analizar(await datosDe(servicio, t, false));
         return { ...yo, actual: a.actual, siguiente: a.siguiente, listo: a.listo, faltan: a.faltan.length, mesas: a.faltan.slice(0, 5).map((m) => m.mesa), noCoinciden: a.noCoinciden.length,
@@ -378,6 +419,56 @@ Deno.serve(async (req) => {
         : quienes + ": ¿cómo terminó? El resultado todavía no está publicado.") + " Corrígelo en tu tablet o dile a quien hace el pareo.";
       bien(await servicio.from("centroamericano_avisos").insert({ de: "organizacion", asignacion_id: suya.id, mesa, ronda, texto: texto.slice(0, 500) }));
       return json({ ok: true, arbitro: suya.arbitro });
+    }
+
+    if (cuerpo.action === "anotar") {
+      const faltas = [...new Set((Array.isArray(cuerpo.faltas) ? cuerpo.faltas : []).map(String))], nota = String(cuerpo.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+      const mesas = [...new Set((Array.isArray(cuerpo.mesas) ? cuerpo.mesas : []).map(Number))], elegido = String(cuerpo.arbitro ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+      if (faltas.some((f) => !Object.hasOwn(FALTAS, f))) throw new Fallo(400, "Eso no está en la lista de lo que puede faltar.");
+      if (!faltas.length && !nota) throw new Fallo(400, "Marca qué faltó o escribe una nota.");
+      if (faltas.includes("otro") && !nota) throw new Fallo(400, "Escribe en la nota qué es lo otro que falta.");
+      if (mesas.length > 100 || mesas.some((m) => !Number.isInteger(m) || m < 1 || m > 9999)) throw new Fallo(400, "Revisa los números de las mesas.");
+      const conRonda = Number.isInteger(ronda) && ronda >= 1 && ronda <= 99;
+      if (mesas.length && !conRonda) throw new Fallo(400, "Falta la ronda.");
+      if (!mesas.length && !elegido) throw new Fallo(400, "Escribe las mesas o elige al árbitro.");
+      const [tablets, registro] = await Promise.all([tabletsDe(servicio, t),
+        mesas.length ? todas((a, b) => servicio.from("centroamericano_registro").select("ronda, mesa, arbitro, ocurrio").eq("tnr", t.tnr).eq("ronda", ronda).in("tipo", ["resultado", "correccion"]).order("id").range(a, b)) : Promise.resolve([])]);
+      const nuevas = (mesas.length ? mesas : [null]).map((mesa) => ({ mesa, arbitro: elegido || arbitroDe(registro, tablets, ronda, mesa!, Date.now()) }));
+      const sin = nuevas.filter((x) => !x.arbitro).map((x) => x.mesa);
+      if (sin.length) throw new Fallo(409, "No se sabe de qué árbitro es la mesa " + sin.join(", ") + ". Elige al árbitro en el formulario.");
+      const abiertas = (await entradasDe(servicio, t.tnr)).filter(esPendiente), ids: string[] = [];
+      for (const x of nuevas) {
+        // Si esa mesa ya tenía algo pendiente con ese árbitro, se SUMA; y como cambió, hay que avisarle otra vez.
+        const ya = faltas.length && x.mesa ? abiertas.find((e) => e.ronda === ronda && e.mesa === x.mesa && mismo(e.arbitro, x.arbitro!)) : undefined;
+        const g = ya
+          ? await servicio.from("centroamericano_ep_bitacora").update({ faltas: [...new Set([...ya.faltas, ...faltas])], nota: [ya.nota, nota].filter((n, i, xs) => n && xs.indexOf(n) === i).join(". ").slice(0, 300), avisada_en: null, aviso_id: null }).eq("id", ya.id).is("resuelta_en", null).select("id")
+          : await servicio.from("centroamericano_ep_bitacora").insert({ tnr: t.tnr, ronda: conRonda ? ronda : null, mesa: x.mesa, arbitro: x.arbitro, asignacion_id: tabletDe(tablets, x.arbitro!, null, Date.now())?.id ?? null, faltas, nota, por: yo.nombre }).select("id");
+        if (g.error?.code === "23505" || (!g.error && !g.data?.length)) throw new Fallo(409, "La mesa " + x.mesa + " acaba de cambiar en otra pantalla. Actualiza y revísala.");
+        ids.push(...(bien(g) as { id: string }[]).map((f) => f.id));
+      }
+      const r = cuerpo.avisar === true && faltas.length ? await avisarPendientes(servicio, t.tnr, tablets, (await entradasDe(servicio, t.tnr)).filter((e) => ids.includes(e.id)), false) : { avisados: [], sinTablet: [] };
+      return json({ ok: true, anotadas: ids.length, arbitros: [...new Set(nuevas.map((x) => x.arbitro))], ...r });
+    }
+
+    if (cuerpo.action === "entregado" || cuerpo.action === "borrar") {
+      const id = String(cuerpo.id ?? "");
+      if (!/^[0-9a-f-]{36}$/.test(id)) throw new Fallo(400, "Esa línea no es válida.");
+      const tabla = servicio.from("centroamericano_ep_bitacora"), hecho = cuerpo.hecho === true;
+      const g = await (cuerpo.action === "borrar" ? tabla.delete() : tabla.update({ resuelta_en: hecho ? ahora : null, resuelta_por: hecho ? yo.nombre : null })).eq("tnr", t.tnr).eq("id", id).select("id");
+      if (g.error?.code === "23505") throw new Fallo(409, "Esa mesa ya tiene otra línea pendiente del mismo árbitro.");
+      if (!bien(g).length) throw new Fallo(409, "Esa línea ya no está: actualiza la página.");
+      return json({ ok: true });
+    }
+
+    if (cuerpo.action === "avisar") {
+      const quienEs = String(cuerpo.arbitro ?? "").trim();
+      const suyas = (await entradasDe(servicio, t.tnr)).filter((e) => esPendiente(e) && (!quienEs || mismo(e.arbitro, quienEs)));
+      if (cuerpo.a_mano === true) {
+        if (!quienEs || !suyas.length) throw new Fallo(409, "No tiene nada pendiente.");
+        bien(await servicio.from("centroamericano_ep_bitacora").update({ avisada_en: ahora, aviso_id: null }).eq("tnr", t.tnr).in("id", suyas.map((e) => e.id)));
+        return json({ ok: true });
+      }
+      return json({ ok: true, ...await avisarPendientes(servicio, t.tnr, await tabletsDe(servicio, t), suyas, true) });
     }
 
     if (cuerpo.action === "regreso" || cuerpo.action === "fija") {

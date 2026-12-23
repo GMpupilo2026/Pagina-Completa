@@ -23957,6 +23957,29 @@ y la Edge Function `centroamericano-encargado-pareo`; las cuentas están en su
 - El total de rondas sale de la página de chess-results; un torneo viejo no lo
   muestra, y entonces no se sabe cuál es la última.
 
+**La bitácora de los árbitros (23/12/2026).** El dueño pidió que la persona de pareo
+lleve su propia bitácora de todos los árbitros, marque si faltaron firmas,
+planillas y demás, y les avise según sus mesas (`centroamericano_ep_bitacora`; las
+cuentas, en `bitacora.ts`):
+
+- **De quién es una mesa**: manda quien anotó el resultado ESA ronda y, si nadie, la
+  tablet que hoy la tiene. Las mesas cambian de una ronda a otra: con la asignación
+  de hoy, lo que faltó en la ronda 1 se le cobraría a otro. Si la tienen dos
+  árbitros no se adivina: se elige en el formulario.
+- **Con algo marcado es un pendiente; solo con texto es una nota privada**, que
+  nunca se manda ni sale en el mensaje para copiar. La nota de un pendiente sí le
+  llega, y la pantalla lo dice.
+- **El aviso va a la tablet** por `centroamericano_avisos`, como los demás de la
+  organización, y se sabe si lo leyó. Va sin mesa a propósito: con mesa, esa tarjeta
+  se pone en rojo, y lo que falta suele ser de una ronda anterior. Aguanta 500
+  letras: si no cabe se parte, sin cortar una mesa.
+- **Sin tablet** se copia el mensaje o se manda por WhatsApp (sin número: los datos
+  de contacto no llegan aquí) y se marca «Ya está avisado».
+- Un solo pendiente abierto por árbitro, ronda y mesa (índice único): anotar otra
+  vez la misma mesa SUMA lo que faltó y vuelve a quedar sin avisar.
+- No frena el pareo: deber una planilla no impide emparejar.
+- El árbitro no ve la bitácora; la ven la persona de pareo y la organización.
+
 Verificador: `verificar-encargado-pareo.js` (y su `lib/prueba-encargado-pareo.mjs`).
 
 ### Llamar al principal: al celular y al reloj

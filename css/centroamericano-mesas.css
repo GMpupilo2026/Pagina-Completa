@@ -1303,7 +1303,14 @@ body[data-entrada="si"] .cam-fab, body[data-entrada="si"] #ver-todas-mesas { dis
 .ep-form-ancho textarea { font-family: monospace; white-space: pre; overflow-x: auto; }
 .ep-nombre { min-height: 28px; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
 .ep-nombre:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
-.ep-pregunta { display: block; margin-top: .4rem; }
+.ep-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; width: 100%; }
+.ep-faltas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0 1rem; width: 100%; }
+.ep-faltas legend { font-weight: 700; }
+.ep-faltas .ep-hecho { font-weight: 400; white-space: normal; }
+.ep-arbitro { margin-top: .75rem; padding: .75rem; border: 1px solid #aeb1e0; border-radius: .75rem; }
+.ep-lineas > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; padding-block: .4rem; border-top: 1px solid #aeb1e0; }
+.ep-lineas > li > div:first-child { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.ep-pregunta, .ep-anotar { display: block; margin-top: .4rem; }
 .ep-dialogo { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; margin: auto; padding: 1.25rem; border: 2px solid var(--cac-morado); border-radius: .75rem; background: #fff; color: #102a43; }
 .dark .ep-dialogo { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: #b8bbf2; }
 .ep-dialogo::backdrop { background: rgba(16, 42, 67, .6); }
