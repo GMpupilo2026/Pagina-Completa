@@ -96,6 +96,7 @@ cierto("hay una migración que define interno.metropolitano_descanso_corte()", !
   cierto("abierta = falta más de una hora Y no ha salido", /metropolitano_descanso_corte\(p_torneo, p_ronda\) > now\(\), false\)\s+and not interno\.metropolitano_ronda_salio\(p_torneo, p_ronda\)/.test(vigente("interno", "metropolitano_descanso_abierta")));
   const salio = vigente("interno", "metropolitano_ronda_salio");
   cierto("ya salió: la que marcó administración o la que se leyó de chess-results (la última, solo si trae mesas)", /metropolitano_descanso_cierres/.test(salio) && /centroamericano_lecturas/.test(salio) && /l\.ronda > p_ronda/.test(salio) && /jsonb_array_length\(l\.mesas\) > 0/.test(salio));
+  cierto("ya salió también: la que vio publicada la herramienta del encargado de pareo, y las anteriores", /centroamericano_ep_rondas e where e\.tnr = t\.tnr and e\.ronda >= p_ronda/.test(salio), salio);
   cierto("los cierres tampoco se leen desde afuera", /revoke all on public\.metropolitano_descanso_cierres from anon, authenticated/.test(sql));
   cierto("las dos tablas no se leen desde afuera (sin permisos para anon ni authenticated)",
     /revoke all on public\.metropolitano_descanso_solicitudes from anon, authenticated/.test(sql) && /revoke all on public\.metropolitano_descansos from anon, authenticated/.test(sql));

@@ -23925,6 +23925,10 @@ y la Edge Function `centroamericano-encargado-pareo`; las cuentas están en su
   Inscritos), sin nombre de quién lo cargó. Nunca se manda el motivo ni datos de
   contacto, y un descanso sin confirmar por correo no sale.
 - Si chess-results no contesta, se queda lo último que se leyó y lo dice.
+- **Cierra los pedidos de descanso de la ronda que sigue** (`cierre()`, junto a lo
+  que falta para emparejar; estaba al fondo de la página). La que ya salió no se
+  ofrece: se cierra sola en la base (ver «El descanso pedido» en
+  `cuentas-y-formularios.md`).
 
 **Las mejoras (22/12/2026).** Se le ofrecieron diez al dueño y las pidió todas:
 
