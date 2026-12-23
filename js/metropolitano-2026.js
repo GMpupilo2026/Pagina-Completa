@@ -16,8 +16,8 @@
  * Los resultados (chess-results) y las partidas en vivo (Lichess) salen de la
  * ficha del torneo en «Torneos» (tabla salas_torneo, clave
  * «metropolitano-2026», que edita quien administra en admin.html#torneos):
- * mientras no tenga esos enlaces, resultados dice «Pronto» y partidas queda
- * abajo, con su candado, como «Pendiente».
+ * mientras no tenga esos enlaces, resultados dice «Pronto» y partidas queda en
+ * «¡Se viene lo mejor!», con su candado, como «Muy pronto».
  *
  * Ver «La página del Metropolitano 2026» en docs/decisiones/cuentas-y-formularios.md.
  */
@@ -67,7 +67,7 @@
         pronto: "Pronto: se publican cuando la FCA cree los torneos",
         partidas: "Partidas en vivo", textoPartidas: "La transmisión de los tableros en directo, jugada a jugada, en Lichess.", verPartidas: "Ver las partidas →",
         textoPartidasPendiente: "La transmisión de los tableros en directo, jugada a jugada, para seguir las partidas desde aquí.",
-        pendiente: "Pendiente", todavia: "Todavía no está habilitado", cerrar: "Cerrar" },
+        pendiente: "Muy pronto", todavia: "Se habilita durante el torneo", cerrar: "Cerrar" },
     },
   };
   TX.en = Object.assign({}, TX.es, (window.MetropolitanoEN && window.MetropolitanoEN.dinamico) || {});
@@ -97,6 +97,13 @@
   }
   document.addEventListener("click", (ev) => {
     const a = ev.target.closest('a[href^="#"]');
+    // «Mi ronda y mi mesa» se arma al tocar su ficha: el botón de la portada y
+    // el profe Oscar la tocan por la persona.
+    if (a && a.getAttribute("href") === "#mi-ronda" && !a.closest("#ficha-mi-ronda")) {
+      const f = document.querySelector("#ficha-mi-ronda a");
+      if (f) { ev.preventDefault(); f.click(); }
+      return;
+    }
     if (a && abrir(a.getAttribute("href").slice(1))) {
       ev.preventDefault();
       const id = a.getAttribute("href").slice(1);
@@ -352,6 +359,7 @@
     if (window.MetropolitanoHospedaje) window.MetropolitanoHospedaje.pintarPagina(idioma, $("ficha-hospedaje"));
     if (window.MetropolitanoAlimentacion) window.MetropolitanoAlimentacion.pintarPagina(idioma, $("ficha-alimentacion"));
     if (window.MetroQuienViene) window.MetroQuienViene.pintarPagina(idioma, $("ficha-quien-viene"));
+    if (window.MetroProfe) window.MetroProfe.pintar(idioma);
     if (window.MetroCompartir) window.MetroCompartir.pintarPagina(idioma, $("ficha-compartir"));
   }
   const idiomas = window.IdiomaPagina.iniciar({

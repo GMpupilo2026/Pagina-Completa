@@ -96,8 +96,9 @@
                 <h1 id="titulo" class="mt-4 text-2xl sm:text-4xl font-semibold tracking-wide">XLVII Torneo Internacional Metropolitano 2026</h1>
                 <p class="mt-2 text-base sm:text-lg">Del sábado 26 al miércoles 30 de diciembre de 2026 · Estadio Nacional de Costa Rica, La Sabana</p>
                 <p class="mt-2 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wide"><img src="img/fca-logo.png" alt="" class="h-8 w-8 object-contain"> Federación Costarricense de Ajedrez</p>
-                <div class="mt-6 flex flex-wrap justify-center gap-3">
-                    <a id="boton-inscribirme" href="inscripcion-metropolitano.html" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-6 py-3 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">📝 </span>Inscribirme</a>
+                <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                    <a id="boton-mi-ronda" href="#mi-ronda" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-6 py-3 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🎯 </span>Mi ronda y mi mesa</a>
+                    <a id="boton-inscribirme" href="inscripcion-metropolitano.html" class="metro-boton py-3"><span aria-hidden="true">📝 </span>Inscribirme</a>
                     <a href="documentos/metropolitano-2026/bases-metropolitano-2026.pdf" data-visor="Bases del Metropolitano 2026" class="metro-boton py-3"><span aria-hidden="true">📄 </span>Bases (PDF)</a>
                 </div>
                 <p class="mt-3 text-sm">Árbitro principal: Oscar Angulo Cubero, Árbitro Internacional de FIDE (Costa Rica).</p>
@@ -122,40 +123,68 @@
             </div>
         </section>
 
+        <!-- Lo más esperado, justo debajo de la cuenta regresiva para que se vea.
+             «Partidas en vivo» se enciende sola cuando administración agrega la
+             transmisión en «Torneos»; mientras tanto, con su candado. -->
+        <section id="estelares" class="max-w-6xl mx-auto px-4 sm:px-6 pt-8" aria-labelledby="estelares-titulo">
+            <div class="metro-estelar">
+                <div class="metro-estelar-cabeza">
+                    <img src="img/avatar-profe-oscar/que-jugadon.webp" alt="" class="metro-estelar-profe">
+                    <div>
+                        <h2 id="estelares-titulo" class="metro-estelar-titulo">¡Se viene lo mejor!</h2>
+                        <p class="metro-estelar-texto">Sigue las partidas en directo y resuelve los mejores momentos de cada ronda. Se habilitan aquí mismo durante el torneo.</p>
+                    </div>
+                </div>
+                <ul class="grid sm:grid-cols-2 gap-4" aria-labelledby="estelares-titulo">
+                    <li id="ficha-partidas"></li>
+                    <li><div class="metro-ficha" data-tono="2" tabindex="0" aria-disabled="true"><span class="metro-ficha-pendiente"><span aria-hidden="true">🔒</span> Muy pronto</span><span class="metro-ficha-emoji" aria-hidden="true">🧩</span><span class="metro-ficha-titulo">Ejercicios de la ronda</span><span class="metro-ficha-texto">Los mejores momentos de cada ronda: posiciones de las partidas del torneo con una sola jugada que gana, para resolver.</span><span class="metro-ficha-accion">Se habilita durante el torneo</span></div></li>
+                </ul>
+            </div>
+        </section>
+
         <!-- Las fichas: cada una abre su ventana o su enlace. -->
         <section id="fichas" class="max-w-6xl mx-auto px-4 sm:px-6 py-10" aria-labelledby="fichas-titulo">
             <h2 id="fichas-titulo" class="metro-titulo text-center mb-6">Todo el torneo</h2>
-            <ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <li><a href="inscripcion-metropolitano.html" class="metro-ficha" data-tono="0"><span class="metro-ficha-emoji" aria-hidden="true">📝</span><span class="metro-ficha-titulo">Inscripción</span><span class="metro-ficha-texto">Jugadores, entrenadores y acompañantes, de a uno o la delegación entera con su delegado. Con el ID FIDE, el pago y el gafete.</span><span class="metro-ficha-accion">Inscribirme →</span></a></li>
-                <li><a href="documentos/metropolitano-2026/bases-metropolitano-2026.pdf" data-visor="Bases del Metropolitano 2026" class="metro-ficha" data-tono="1"><span class="metro-ficha-emoji" aria-hidden="true">📄</span><span class="metro-ficha-titulo">Bases del torneo</span><span class="metro-ficha-texto">Las bases oficiales de la FCA: categorías, ritmos, desempates, horario, premios, costos y apelaciones.</span><span class="metro-ficha-accion">Abrir el PDF →</span></a></li>
-                <li><a href="#categorias" class="metro-ficha" data-tono="2"><span class="metro-ficha-emoji" aria-hidden="true">♟️</span><span class="metro-ficha-titulo">Categorías y ritmos</span><span class="metro-ficha-texto">A, B, U14 y el blitz: quién puede jugar cada uno y a qué ritmo.</span><span class="metro-ficha-accion">Ver →</span></a></li>
-                <li><a href="#calendario" class="metro-ficha" data-tono="3"><span class="metro-ficha-emoji" aria-hidden="true">🗓️</span><span class="metro-ficha-titulo">Calendario</span><span class="metro-ficha-texto">Las nueve rondas de cada categoría y el blitz, día por día, en hora de Costa Rica.</span><span class="metro-ficha-accion">Ver el calendario →</span></a></li>
-                <li><a href="#costos" class="metro-ficha" data-tono="4"><span class="metro-ficha-emoji" aria-hidden="true">💵</span><span class="metro-ficha-titulo">Costos y pago</span><span class="metro-ficha-texto">Cuánto cuesta cada torneo, el recargo, los descuentos y cómo pagar.</span><span class="metro-ficha-accion">Ver →</span></a></li>
-                <li><a href="#premios" class="metro-ficha" data-tono="5"><span class="metro-ficha-emoji" aria-hidden="true">🏆</span><span class="metro-ficha-titulo">Premios</span><span class="metro-ficha-texto">Los premios en dólares de cada categoría y del blitz.</span><span class="metro-ficha-accion">Ver →</span></a></li>
-                <li><a href="#reglamento" class="metro-ficha" data-tono="0"><span class="metro-ficha-emoji" aria-hidden="true">📋</span><span class="metro-ficha-titulo">Lo esencial del reglamento</span><span class="metro-ficha-texto">Sistema, desempates, tiempo de espera y apelaciones.</span><span class="metro-ficha-accion">Ver →</span></a></li>
-                <li><a href="metropolitano-conferencias.html" class="metro-ficha" data-tono="2"><span class="metro-ficha-emoji" aria-hidden="true">🎤</span><span class="metro-ficha-titulo">Conferencias magistrales</span><span class="metro-ficha-texto">Tres charlas presenciales en el Estadio Nacional: el 25 de diciembre a las 3:00 p. m., el 27 a las 3:30 p. m. (para padres de familia) y el 31 a las 10:00 a. m.</span><span class="metro-ficha-accion">Inscribirme a las conferencias →</span></a></li>
-                <li><a href="metropolitano-descanso.html" class="metro-ficha" data-tono="1"><span class="metro-ficha-emoji" aria-hidden="true">🛌</span><span class="metro-ficha-titulo">Pedir un descanso</span><span class="metro-ficha-texto">¿No vas a poder jugar una ronda? Pide un descanso (0 puntos) en la ronda que necesites, hasta 1 hora antes, con confirmación por correo.</span><span class="metro-ficha-accion">Pedir un descanso →</span></a></li>
-                <li id="ficha-resultados"></li>
+            <!-- En orden de importancia para quien ya está jugando: primero su ronda,
+                 después las reglas, la estadía y lo demás. -->
+            <h3 id="grupo-jugar" class="metro-grupo">Para jugar tu ronda</h3>
+            <ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-labelledby="grupo-jugar">
                 <!-- Mi ronda y mi mesa: a donde lleva el QR del gafete (js/metropolitano-mi-ronda.js). -->
                 <li id="ficha-mi-ronda"></li>
-                <!-- ¿Quién viene?: los jugadores inscritos de cada torneo (js/metropolitano-quien-viene.js). -->
-                <li id="ficha-quien-viene"></li>
-                <!-- Comparte el torneo: el mensaje para WhatsApp, las imágenes y el afiche (js/metropolitano-compartir.js). -->
-                <li id="ficha-compartir"></li>
+                <li id="ficha-resultados"></li>
+                <li><a href="#calendario" class="metro-ficha" data-tono="3"><span class="metro-ficha-emoji" aria-hidden="true">🗓️</span><span class="metro-ficha-titulo">Calendario</span><span class="metro-ficha-texto">Las nueve rondas de cada categoría y el blitz, día por día, en hora de Costa Rica.</span><span class="metro-ficha-accion">Ver el calendario →</span></a></li>
+                <li><a href="metropolitano-descanso.html" class="metro-ficha" data-tono="1"><span class="metro-ficha-emoji" aria-hidden="true">🛌</span><span class="metro-ficha-titulo">Pedir un descanso</span><span class="metro-ficha-texto">¿No vas a poder jugar una ronda? Pide un descanso (0 puntos) en la ronda que necesites, hasta 1 hora antes, con confirmación por correo.</span><span class="metro-ficha-accion">Pedir un descanso →</span></a></li>
                 <li><a href="https://www.google.com/maps/search/?api=1&amp;query=Estadio+Nacional+de+Costa+Rica+La+Sabana" target="_blank" rel="noopener" class="metro-ficha" data-tono="4"><span class="metro-ficha-emoji" aria-hidden="true">📍</span><span class="metro-ficha-titulo">La sede</span><span class="metro-ficha-texto">Estadio Nacional de Costa Rica, Parque Metropolitano La Sabana, San José. Hay zonas de acceso restringido: se respetan las señales.</span><span class="metro-ficha-accion">Abrir en el mapa →<span class="sr-only"> (se abre en otra pestaña)</span></span></a></li>
                 <li><a href="https://chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV" target="_blank" rel="noopener" class="metro-ficha" data-tono="1"><span class="metro-ficha-emoji" aria-hidden="true">💬</span><span class="metro-ficha-titulo">Grupo de WhatsApp</span><span class="metro-ficha-texto">El grupo oficial del torneo, para los avisos de la organización.</span><span class="metro-ficha-accion">Entrar al grupo →<span class="sr-only"> (se abre en otra pestaña)</span></span></a></li>
-                <li><a href="#contacto" class="metro-ficha" data-tono="2"><span class="metro-ficha-emoji" aria-hidden="true">📞</span><span class="metro-ficha-titulo">Contacto</span><span class="metro-ficha-texto">Los correos de la organización y de tesorería.</span><span class="metro-ficha-accion">Ver →</span></a></li>
-                <!-- Las condiciones del hospedaje en el Estadio (js/metropolitano-hospedaje.js). -->
-                <li id="ficha-hospedaje"></li>
+            </ul>
+            <h3 id="grupo-reglas" class="metro-grupo">Inscripción, reglas y premios</h3>
+            <ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-labelledby="grupo-reglas">
+                <li><a href="inscripcion-metropolitano.html" class="metro-ficha" data-tono="0"><span class="metro-ficha-emoji" aria-hidden="true">📝</span><span class="metro-ficha-titulo">Inscripción</span><span class="metro-ficha-texto">Jugadores, entrenadores y acompañantes, de a uno o la delegación entera con su delegado. Con el ID FIDE, el pago y el gafete.</span><span class="metro-ficha-accion">Inscribirme →</span></a></li>
+                <li><a href="#categorias" class="metro-ficha" data-tono="2"><span class="metro-ficha-emoji" aria-hidden="true">♟️</span><span class="metro-ficha-titulo">Categorías y ritmos</span><span class="metro-ficha-texto">A, B, U14 y el blitz: quién puede jugar cada uno y a qué ritmo.</span><span class="metro-ficha-accion">Ver →</span></a></li>
+                <li><a href="#costos" class="metro-ficha" data-tono="4"><span class="metro-ficha-emoji" aria-hidden="true">💵</span><span class="metro-ficha-titulo">Costos y pago</span><span class="metro-ficha-texto">Cuánto cuesta cada torneo, el recargo, los descuentos y cómo pagar.</span><span class="metro-ficha-accion">Ver →</span></a></li>
+                <li><a href="#premios" class="metro-ficha" data-tono="5"><span class="metro-ficha-emoji" aria-hidden="true">🏆</span><span class="metro-ficha-titulo">Premios</span><span class="metro-ficha-texto">Los premios en dólares de cada categoría y del blitz.</span><span class="metro-ficha-accion">Ver →</span></a></li>
+                <li><a href="documentos/metropolitano-2026/bases-metropolitano-2026.pdf" data-visor="Bases del Metropolitano 2026" class="metro-ficha" data-tono="1"><span class="metro-ficha-emoji" aria-hidden="true">📄</span><span class="metro-ficha-titulo">Bases del torneo</span><span class="metro-ficha-texto">Las bases oficiales de la FCA: categorías, ritmos, desempates, horario, premios, costos y apelaciones.</span><span class="metro-ficha-accion">Abrir el PDF →</span></a></li>
+                <li><a href="#reglamento" class="metro-ficha" data-tono="0"><span class="metro-ficha-emoji" aria-hidden="true">📋</span><span class="metro-ficha-titulo">Lo esencial del reglamento</span><span class="metro-ficha-texto">Sistema, desempates, tiempo de espera y apelaciones.</span><span class="metro-ficha-accion">Ver →</span></a></li>
+            </ul>
+            <h3 id="grupo-estadia" class="metro-grupo">Comida, hospedaje y viaje</h3>
+            <ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-labelledby="grupo-estadia">
                 <!-- La alimentación: el menú de Angie, que se le pide y se le paga a ella (js/metropolitano-alimentacion.js). -->
                 <li id="ficha-alimentacion"></li>
+                <!-- Las condiciones del hospedaje en el Estadio (js/metropolitano-hospedaje.js). -->
+                <li id="ficha-hospedaje"></li>
                 <li><a href="#ingreso" class="metro-ficha" data-tono="0"><span class="metro-ficha-emoji" aria-hidden="true">🛂</span><span class="metro-ficha-titulo">Si vienes de otro país</span><span class="metro-ficha-texto">Recomendaciones para entrar a Costa Rica: pasaporte, visa, boleto de salida, vacunas y a dónde llamar para confirmar.</span><span class="metro-ficha-accion">Ver las recomendaciones →</span></a></li>
-                <li><a href="#paseos" class="metro-ficha" data-tono="3"><span class="metro-ficha-emoji" aria-hidden="true">🌴</span><span class="metro-ficha-titulo">Qué hacer en el tiempo libre</span><span class="metro-ficha-texto">Paseos cerca del Estadio Nacional y en San José: parques, museos y excursiones, con filtros para niños y para días de lluvia.</span><span class="metro-ficha-accion">Ver los paseos →</span></a></li>
-                <li><a href="#esperas" class="metro-ficha" data-tono="5"><span class="metro-ficha-emoji" aria-hidden="true">🎈</span><span class="metro-ficha-titulo">Mientras esperas</span><span class="metro-ficha-texto">Juegos de ajedrez gratis y sin cuenta para los que esperan entre rondas: hermanos, amigos y quien ya terminó su partida.</span><span class="metro-ficha-accion">Ver los juegos →</span></a></li>
             </ul>
-            <!-- Lo que va a existir pero todavía no: se ve, con su candado, para
-                 que la gente sepa que viene. «Partidas en vivo» se enciende sola
-                 cuando administración agrega la transmisión en «Torneos». -->
+            <h3 id="grupo-mas" class="metro-grupo">Actividades y más</h3>
+            <ul class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-labelledby="grupo-mas">
+                <li><a href="metropolitano-conferencias.html" class="metro-ficha" data-tono="2"><span class="metro-ficha-emoji" aria-hidden="true">🎤</span><span class="metro-ficha-titulo">Conferencias magistrales</span><span class="metro-ficha-texto">Tres charlas presenciales en el Estadio Nacional: el 25 de diciembre a las 3:00 p. m., el 27 a las 3:30 p. m. (para padres de familia) y el 31 a las 10:00 a. m.</span><span class="metro-ficha-accion">Inscribirme a las conferencias →</span></a></li>
+                <!-- ¿Quién viene?: los jugadores inscritos de cada torneo (js/metropolitano-quien-viene.js). -->
+                <li id="ficha-quien-viene"></li>
+                <li><a href="#esperas" class="metro-ficha" data-tono="5"><span class="metro-ficha-emoji" aria-hidden="true">🎈</span><span class="metro-ficha-titulo">Mientras esperas</span><span class="metro-ficha-texto">Juegos de ajedrez gratis y sin cuenta para los que esperan entre rondas: hermanos, amigos y quien ya terminó su partida.</span><span class="metro-ficha-accion">Ver los juegos →</span></a></li>
+                <li><a href="#paseos" class="metro-ficha" data-tono="3"><span class="metro-ficha-emoji" aria-hidden="true">🌴</span><span class="metro-ficha-titulo">Qué hacer en el tiempo libre</span><span class="metro-ficha-texto">Paseos cerca del Estadio Nacional y en San José: parques, museos y excursiones, con filtros para niños y para días de lluvia.</span><span class="metro-ficha-accion">Ver los paseos →</span></a></li>
+                <!-- Comparte el torneo: el mensaje para WhatsApp, las imágenes y el afiche (js/metropolitano-compartir.js). -->
+                <li id="ficha-compartir"></li>
+                <li><a href="#contacto" class="metro-ficha" data-tono="2"><span class="metro-ficha-emoji" aria-hidden="true">📞</span><span class="metro-ficha-titulo">Contacto</span><span class="metro-ficha-texto">Los correos de la organización y de tesorería.</span><span class="metro-ficha-accion">Ver →</span></a></li>
+            </ul>
             <!-- Preguntas frecuentes: respuestas fijas, sacadas de las bases y de esta
                  página (sin inteligencia artificial). El dibujo es el del profe Oscar
                  de árbitro; va de adorno, porque su nombre va escrito al lado. -->
@@ -226,12 +255,6 @@
                     </details>
                 </div>
             </section>
-            <h2 id="pendientes-titulo" class="metro-titulo text-center mt-10 mb-2">Pronto en esta página</h2>
-            <p class="text-center text-sm mb-6">Se habilitan durante el torneo.</p>
-            <ul class="grid sm:grid-cols-2 gap-4" aria-labelledby="pendientes-titulo">
-                <li id="ficha-partidas"></li>
-                <li><div class="metro-ficha" data-tono="2" tabindex="0" aria-disabled="true"><span class="metro-ficha-pendiente"><span aria-hidden="true">🔒</span> Pendiente</span><span class="metro-ficha-emoji" aria-hidden="true">🧩</span><span class="metro-ficha-titulo">Ejercicios de la ronda</span><span class="metro-ficha-texto">Los mejores momentos de cada ronda: posiciones de las partidas del torneo con una sola jugada que gana, para resolver.</span><span class="metro-ficha-accion">Todavía no está habilitado</span></div></li>
-            </ul>
             <p class="text-center text-xs text-brand-500 dark:text-brand-300 mt-8">Organiza la Federación Costarricense de Ajedrez. La información sale de las bases oficiales; si algo cambia, manda lo que diga la organización.</p>
         </section>
         <img src="img/metropolitano-2026/hojas-abajo.jpg" alt="" width="1400" height="364" class="block w-full h-20 sm:h-28 object-cover object-bottom">
@@ -399,6 +422,9 @@
     <script src="js/metropolitano-alimentacion.js"></script>
     <script src="js/metropolitano-quien-viene.js"></script>
     <script src="js/metropolitano-compartir.js"></script>
+    <script src="js/avatar-profe-oscar.js"></script>
+    <script src="js/profe-ayuda.js"></script>
+    <script src="js/metropolitano-profe.js"></script>
     <script src="js/metropolitano-2026.js"></script>
 </body>
 </html>
