@@ -4812,8 +4812,10 @@ conferencias se cierran por fecha.
 - **La inscripción al torneo también, y sin el 30 %** (el dueño lo confirmó ese
   mismo día: «Sí, sin recargo»; `metropolitano_administracion_inscribe_siempre`).
   A administración se le abren los clásicos (cerraron el 20) y, desde el 27, el
-  formulario entero, con sus archivos y códigos. El recargo no hizo falta
-  tocarlo: va por fecha y se acabó el 21. Elo y edad se siguen pidiendo.
+  formulario entero, con sus archivos y códigos. Elo y edad se siguen pidiendo.
+  - Un día de reapertura con recargo (el del A, el 23) no se lo cobra a
+    administración: la base lo excluye con `soy_admin()` y la página con
+    `esAdmin` en `yo.sinRecargo`. `abrirAdmin()` también quita `soloClasicos`.
   - El clásico que inscribe administración entra **aceptado**, con «la inscribió
     administración… sin recargo» en la nota: si no, el correo le diría al
     jugador que está pendiente de aprobación.

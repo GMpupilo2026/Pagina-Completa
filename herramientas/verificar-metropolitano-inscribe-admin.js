@@ -5,7 +5,7 @@
    abriría los clásicos a todo el mundo.
 
    1. La migración: el plazo se abre SOLO con soy_admin(), envuelto en coalesce.
-   2. La página, con la base doblada por la red, el 23 y el 27 de diciembre:
+   2. La página, con la base doblada por la red, entre el 23 y el 27 de diciembre:
       sin sesión y con una cuenta cualquiera sigue cerrada; a administración se
       le abre, con el precio de siempre y sin un blitz que no eligió.
    Ver «Administración entra siempre» en docs/decisiones/cuentas-y-formularios.md.
@@ -48,8 +48,15 @@ const SOFIA = { fideId: "6400777", nombre: "Vargas Mena, Sofia", titulo: "", fed
       await p.route("**/rest/v1/rpc/soy_admin", (r) => json(r, quien === "admin"));
       await p.route("**/rest/v1/rpc/fide_buscar", (r) => json(r, { periodo: "2026-12", filas: [SOFIA], hayMas: false }));
       await p.route("**/rest/v1/rpc/metropolitano_menu_ver", (r) => json(r, []));
-      await p.goto(BASE + "/inscripcion-metropolitano.html" + q);
-      await p.waitForLoadState("networkidle");
+      // El servidor de prueba rechaza conexiones si se le llena la cola: sin un script, se vuelve a cargar.
+      let sinScript = false;
+      p.on("requestfailed", (r) => { if (/\.js(\?|$)/.test(r.url()) && /REFUSED|RESET/.test((r.failure() || {}).errorText || "")) sinScript = true; });
+      for (let i = 0; i < 4; i += 1) {
+        sinScript = false; errores.length = 0;
+        await p.goto(BASE + "/inscripcion-metropolitano.html" + q);
+        await p.waitForLoadState("networkidle");
+        if (!sinScript) break;
+      }
       return { p, ctx, errores };
     }
     const clasicos = (p) => p.locator('[name="p1-clasico"]').evaluateAll((rs) => rs.map((r) => (r.value || "-") + (r.disabled ? "×" : "")).join(" "));
@@ -58,8 +65,7 @@ const SOFIA = { fideId: "6400777", nombre: "Vargas Mena, Sofia", titulo: "", fed
       await p.locator("[data-buscar]").first().fill("6400777");
       await p.locator("[data-elegido]:not(.hidden)").first().waitFor({ timeout: 8000 });
     };
-    // Cada caso es una página aparte: de a dos a la vez (con siete, el servidor de
-    // prueba se saturaba y la página quedaba sin sus scripts).
+    // Cada caso es una página aparte: de a dos a la vez, para no saturar el servidor de prueba.
     const casos = [
       async () => {
         const { p, ctx } = await abrir("2026-12-27", null);
@@ -70,9 +76,9 @@ const SOFIA = { fideId: "6400777", nombre: "Vargas Mena, Sofia", titulo: "", fed
         cierto("el 27, con una cuenta que no administra: cerrado", await p.isVisible("#cerrado") && !(await p.isVisible("#formulario"))); await ctx.close();
       },
       async () => {
-        const { p, ctx } = await abrir("2026-12-23", "alumno");
+        const { p, ctx } = await abrir("2026-12-24", "alumno");
         await elegirSofia(p);
-        cierto("el 23, sin administrar: solo el blitz", (await clasicos(p)) === "A× B× U14× -" && await p.isChecked("[data-blitz]"), await clasicos(p)); await ctx.close();
+        cierto("el 24, sin administrar: solo el blitz", (await clasicos(p)) === "A× B× U14× -" && await p.isChecked("[data-blitz]"), await clasicos(p)); await ctx.close();
       },
       ...["2026-12-23", "2026-12-27"].map((dia) => async () => {
         const { p, ctx, errores } = await abrir(dia, "admin");
@@ -83,9 +89,8 @@ const SOFIA = { fideId: "6400777", nombre: "Vargas Mena, Sofia", titulo: "", fed
         cierto(dia + ": el B se puede elegir; el A sigue pidiendo su Elo", /^A× B U14× -$/.test(await clasicos(p)), await clasicos(p));
         cierto(dia + ": el blitz no queda marcado sin elegirlo", !(await p.isChecked("[data-blitz]")));
         await p.locator('[name="p1-clasico"][value="B"]').check();
-        const usd = await p.evaluate((d) => window.MetropolitanoReglas.precio({ torneos: ["B"], metodo: "dolares", hoy: d }).usd, dia);
-        const texto = await p.locator("#formulario").innerText();
-        cierto(dia + ": el B a $45, sin el 30 %", usd === 45 && /\$45\.00/.test(texto) && !/\$58\.50|inscripción tardía/.test(texto), usd);
+        const texto = await p.locator("#total").innerText();
+        cierto(dia + ": el B a $45, sin el 30 %", /\$45\.00/.test(texto) && !/\$58\.50|tardía/.test(texto), texto);
         cierto(dia + ": sin errores de JavaScript", !errores.length, errores);
         if (process.env.FOTOS) await p.screenshot({ path: path.join(process.env.FOTOS, "inscribe-admin-" + dia + ".png"), fullPage: true });
         await ctx.close();

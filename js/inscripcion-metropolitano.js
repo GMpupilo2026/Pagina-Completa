@@ -38,8 +38,10 @@
   // Administración inscribe también después del cierre y sin el 30 % (pedido del
   // dueño, 23/12/2026; js/admin-siempre.js). La base decide lo mismo por su cuenta;
   // el recargo ya no corre después del 21. Ver «Administración entra siempre».
-  const cerroAlgo = !plazo.clasicos || !plazo.blitz;
-  const abrirAdmin = () => { plazo.clasicos = plazo.blitz = true; plazo.fueraDePlazo = false; };
+  // `soloClasicos`: los únicos clásicos que se reciben ese día (la reapertura de uno solo).
+  const cerroAlgo = !plazo.clasicos || !plazo.blitz || !!plazo.soloClasicos;
+  let esAdmin = false;
+  const abrirAdmin = () => { esAdmin = true; plazo.clasicos = plazo.blitz = true; plazo.fueraDePlazo = false; plazo.soloClasicos = null; };
   if (admin === true) abrirAdmin();
   // La fecha del pago arranca en hoy (casi siempre se paga el mismo día que se inscribe); se puede cambiar.
   if ($("pago_fecha") && !$("pago_fecha").value) $("pago_fecha").value = hoy;
@@ -1012,7 +1014,7 @@
         SIN_RECARGO.set(String(id), !error && data === true);
       }, () => SIN_RECARGO.delete(String(id))).then(() => recalcular());
     }
-    yo.sinRecargo = () => !!(yo.elegido && !sinFide() && SIN_RECARGO.get(String(yo.elegido.fideId)));
+    yo.sinRecargo = () => (esAdmin && cerroAlgo) || !!(yo.elegido && !sinFide() && SIN_RECARGO.get(String(yo.elegido.fideId)));
 
     /* La licencia de la FCA de quien juega por Costa Rica (pedido del dueño, 1/12/2026):
        sin la licencia activa paga la de un torneo, ₡5 000 (art. 8.b del reglamento de la
