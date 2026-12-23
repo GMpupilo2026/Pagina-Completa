@@ -5356,6 +5356,12 @@ luego, así todo va más rápido y no se atrasa el ingreso».
   se instala, pero la gira la persona. En vertical también funciona, con la
   respuesta en medio. Como app en pantalla completa ya no contesta que sí a
   `display-mode: standalone`: `MetroDispositivo.comoApp()` mira los dos.
+- **La pantalla es clara, siempre** (23/12/2026: el dueño dijo que la primera,
+  oscura, no le gustaba, y entre cuatro diseños eligió «Claro y limpio»). Fondo
+  claro con el azul y el logo del Metropolitano, el campo con forma de placa y
+  la respuesta en un bloque entero verde o rojo. No sigue el tema oscuro de la
+  plataforma: se usa al aire libre, y bajo el sol lo oscuro no se lee. «Anotar
+  que entró» no es verde: junto al bloque verde parecía parte de la respuesta.
 - **«Dejar pasar y cobrarle después»** sale con cualquier «no». El nombre de
   quien está inscrito ya viene escrito. Lleva la casilla del consentimiento,
   como todo formulario con datos personales. Va a

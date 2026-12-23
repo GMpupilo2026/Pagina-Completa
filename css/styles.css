@@ -3922,60 +3922,71 @@ html.dark .interruptor[aria-checked="true"]::after { color: #86efac; }
 
 /* El portón del parqueo (metropolitano-porton.html, js/metropolitano-porton.js):
    ocupa toda la pantalla del celular, pensado de forma horizontal. A la
-   izquierda se escribe, a la derecha la respuesta entera de un color. Se
-   esconde lo demás de la página: en un celular acostado no cabe. */
+   izquierda se escribe, a la derecha la respuesta. Se esconde lo demás de la
+   página: en un celular acostado no cabe. Va en claro SIEMPRE, también con el
+   tema oscuro: se usa al aire libre, y bajo el sol lo oscuro no se lee. */
 .porton-pantalla, .porton-pantalla body { overflow: hidden; overscroll-behavior: none; }
 .porton-pantalla #header, .porton-pantalla #migas, .porton-pantalla footer, .porton-pantalla #metro-celular,
 .porton-pantalla #burbuja-en-linea { display: none !important; }
-.porton { position: fixed; inset: 0; height: 100dvh; box-sizing: border-box; display: grid; gap: .4rem; background: #04161b; color: #fff;
-  padding: max(.4rem, env(safe-area-inset-top)) max(.4rem, env(safe-area-inset-right)) max(.4rem, env(safe-area-inset-bottom)) max(.4rem, env(safe-area-inset-left));
+.porton { position: fixed; inset: 0; height: 100dvh; box-sizing: border-box; display: grid; gap: .4rem .6rem; background: #eceefa; color: #1d134d; color-scheme: light;
+  padding: env(safe-area-inset-top) max(.5rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left));
   grid-template: "barra" auto "dia" auto "campos" auto "contesta" minmax(0, 1fr) "teclado" minmax(0, 15rem) / minmax(0, 1fr); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .porton.hidden, .porton .hidden { display: none; }
-.porton-barra { grid-area: barra; display: flex; align-items: center; gap: .4rem; min-width: 0; }
-#lista-estado { flex: 1; min-width: 0; font-size: .75rem; line-height: 1.2; color: #cfe3e8; }
-#lista-estado.porton-mal { color: #fecaca; font-weight: 700; }
-.porton-chico { flex-shrink: 0; min-height: 2rem; padding: 0 .6rem; border: 1px solid #5b8a96; border-radius: .5rem; background: #0b2c35; color: #fff; font-size: .75rem; font-weight: 600; }
-.porton-otro-dia { grid-area: dia; margin: 0; padding: .25rem .6rem; border-radius: .5rem; background: #fef3c7; color: #451a03; font-size: .75rem; line-height: 1.25; font-weight: 600; }
+.porton-barra { grid-area: barra; display: flex; align-items: center; gap: .5rem; min-width: 0; margin: 0 -.5rem; padding: .25rem .5rem; background: #fff; border-bottom: 1px solid #c9cbe0; }
+.porton-logo { flex-shrink: 0; height: 1.9rem; width: auto; }
+#lista-estado { flex: 1; min-width: 0; font-size: .75rem; line-height: 1.2; color: #433b6b; }
+#lista-estado.porton-mal { color: #b91c1c; font-weight: 700; }
+.porton-chico { flex-shrink: 0; min-height: 2rem; padding: 0 .7rem; border: 1px solid #7c78a3; border-radius: 999px; background: #fff; color: #1d134d; font-size: .75rem; font-weight: 600; }
+.porton-otro-dia { grid-area: dia; margin: 0; padding: .2rem .6rem; border-radius: .5rem; background: #fef3c7; color: #451a03; font-size: .75rem; line-height: 1.25; font-weight: 600; }
 .porton-campos { grid-area: campos; display: flex; gap: .4rem; min-width: 0; }
-.porton-campos input { width: 100%; min-width: 0; box-sizing: border-box; border: 2px solid #5b8a96; border-radius: .75rem; background: #fff; color: #04161b; font-weight: 800; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
-#placa { flex: 1; height: clamp(3rem, 17dvh, 5.5rem); text-align: center; font-family: ui-monospace, "Roboto Mono", monospace; font-size: clamp(1.7rem, min(11dvh, 11vw), 3.5rem); letter-spacing: .1em; padding: 0 .25rem; }
-#placa::placeholder { color: #64748b; opacity: 1; font-size: .7em; }
+.porton-campos input { width: 100%; min-width: 0; box-sizing: border-box; background: #fff; color: #1d134d; font-weight: 800; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
+/* El campo tiene forma de placa: la franja de arriba es su etiqueta. */
+.porton-matricula { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; border: 3px solid #1d134d; border-radius: .75rem; background: #fff; }
+.porton-matricula label { background: #1d134d; color: #fff; font-size: .7rem; font-weight: 700; letter-spacing: .2em; line-height: 1.35; text-align: center; text-transform: uppercase; }
+.porton-matricula:focus-within { outline: 3px solid #b45309; outline-offset: 1px; }
+.porton #placa { height: clamp(2.4rem, 14dvh, 4.75rem); border: 0; outline: 0; text-align: center; font-family: ui-monospace, "Roboto Mono", monospace; font-size: clamp(1.7rem, min(11dvh, 11vw), 3.5rem); line-height: 1; letter-spacing: .1em; padding: 0 .25rem; }
 .porton-campo { flex: 1 1 0; min-width: 0; }
 .porton-campo:first-child { flex-grow: 1.4; }
-.porton-campo label { display: block; font-size: .75rem; font-weight: 700; line-height: 1.2; }
-.porton-campo input { height: clamp(2.4rem, 13dvh, 3.5rem); padding: 0 .5rem; font-size: 1.15rem; }
-.porton-revisar { flex-shrink: 0; padding: 0 .9rem; border: 1px solid #5b8a96; border-radius: .75rem; background: #0b2c35; color: #fff; font-weight: 700; }
-.porton-teclado { grid-area: teclado; display: flex; flex-direction: column; gap: .3rem; min-height: 0; }
+.porton-campo label { display: block; margin-bottom: .25rem; font-size: .75rem; font-weight: 700; line-height: 1.2; }
+.porton-campo input { height: clamp(2.4rem, 13dvh, 3.5rem); padding: 0 .5rem; border: 2px solid #1d134d; border-radius: .6rem; font-size: 1.15rem; }
+.porton-revisar { flex-shrink: 0; padding: 0 1rem; border-radius: .75rem; background: #1d134d; color: #fff; font-weight: 700; }
+.porton-teclado { grid-area: teclado; display: flex; flex-direction: column; gap: .35rem; min-height: 0; }
 .porton-fila { flex: 1 1 0; display: flex; gap: .3rem; min-height: 0; justify-content: center; }
-.porton-tecla { flex: 1 1 0; min-width: 0; max-width: 33%; border-radius: .5rem; background: #1d4b58; color: #fff; font-size: clamp(1.1rem, 6.5dvh, 1.75rem); font-weight: 700; line-height: 1; }
-.porton-tecla-ancha { flex-grow: 2; font-size: clamp(.9rem, 5dvh, 1.35rem); background: #0b2c35; border: 1px solid #5b8a96; }
-.porton-tecla:active { background: #e8c478; color: #04161b; }
-.porton-contesta { grid-area: contesta; display: flex; flex-direction: column; gap: .4rem; min-height: 0; padding: .6rem; border-radius: 1rem; background: #0b2c35; color: #fff; text-align: center; }
-.porton-contesta[data-tipo="si"], #respuesta[data-tipo="si"] { background: #166534; }
-.porton-contesta[data-tipo="no"], #respuesta[data-tipo="no"] { background: #991b1b; }
-#respuesta { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: .25rem; color: #fff; background: #0b2c35; line-height: 1.2; }
+.porton-tecla { flex: 1 1 0; min-width: 0; max-width: 33%; border-radius: .5rem; background: #fff; color: #1d134d; box-shadow: 0 1px 0 1px #b4b7d3; font-size: clamp(1.1rem, 6.5dvh, 1.75rem); font-weight: 600; line-height: 1; }
+.porton-tecla-ancha { flex-grow: 2; font-size: clamp(.9rem, 5dvh, 1.35rem); background: #d5d8ee; }
+.porton-tecla:active { background: #1d134d; color: #fff; }
+.porton-contesta { grid-area: contesta; display: flex; flex-direction: column; gap: .5rem; min-height: 0; padding: .5rem; border: 1px solid #c9cbe0; border-radius: 1rem; background: #fff; color: #1d134d; text-align: center; }
+/* La respuesta sí va entera de un color: se tiene que ver de un vistazo. */
+#respuesta { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: .25rem; padding: .4rem; border-radius: .7rem; color: #1d134d; background: #f5f6fc; line-height: 1.2; }
+#respuesta[data-tipo="si"] { background: #166534; color: #fff; }
+#respuesta[data-tipo="no"] { background: #b91c1c; color: #fff; }
 .porton-titulo { font-size: 1.35rem; font-weight: 700; }
-.porton-veredicto { font-size: clamp(1.4rem, min(8.5dvh, 4.6vw), 3.5rem); font-weight: 800; line-height: 1.05; }
+.porton-marca { display: inline-flex; align-items: center; justify-content: center; width: 1.25em; height: 1.25em; margin-right: .3em; border-radius: 999px; background: #fff; color: #166534; font-size: .8em; line-height: 1; vertical-align: middle; }
+#respuesta[data-tipo="no"] .porton-marca { color: #b91c1c; }
+.porton-veredicto { font-size: clamp(1.3rem, min(8dvh, 3.5vw), 3.25rem); font-weight: 800; line-height: 1.05; }
 .porton-la-placa { font-family: ui-monospace, "Roboto Mono", monospace; font-size: clamp(1.3rem, 7dvh, 2.5rem); font-weight: 800; letter-spacing: .1em; }
 .porton-detalle { font-weight: 600; font-size: clamp(.9rem, 4.2dvh, 1.35rem); }
 .porton-quien { font-size: clamp(.8rem, 3.6dvh, 1.1rem); }
 .porton-opciones { font-size: .85rem; font-weight: 600; }
 .porton-placas { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; margin-top: .3rem; }
-.porton-placa { min-height: 2.5rem; padding: 0 .7rem; border-radius: .6rem; background: #fff; color: #04161b; font-family: ui-monospace, "Roboto Mono", monospace; font-size: 1.15rem; font-weight: 800; letter-spacing: .05em; }
-#anotado { font-size: .95rem; font-weight: 700; color: #fff; }
-.porton-acciones { display: flex; flex-direction: column; gap: .4rem; flex-shrink: 0; }
-.porton-acciones button { width: 100%; min-height: 2.75rem; padding: .3rem .5rem; border-radius: .75rem; font-weight: 800; font-size: 1.05rem; line-height: 1.15; }
+.porton-placa { min-height: 2.5rem; padding: 0 .7rem; border: 2px solid #1d134d; border-radius: .5rem; background: #fff; color: #1d134d; font-family: ui-monospace, "Roboto Mono", monospace; font-size: 1.15rem; font-weight: 800; letter-spacing: .05em; }
+#anotado { font-size: .95rem; font-weight: 700; color: #14532d; }
+.porton-acciones { display: flex; flex-wrap: wrap; gap: .4rem; flex-shrink: 0; }
+.porton-acciones > :not(button) { flex: 1 0 100%; box-sizing: border-box; }
+.porton-acciones button { flex: 1 1 100%; min-height: 2.75rem; padding: .3rem .5rem; border-radius: .75rem; font-weight: 700; font-size: 1.05rem; line-height: 1.15; }
+#manual-acciones button { flex: 1 1 0; }
+#manual-acciones #m-guardar { flex-grow: 1.7; }
 .porton-acciones button:disabled { opacity: .65; }
-.porton-acciones button.porton-si { background: #fff; color: #14532d; min-height: 3.25rem; font-size: 1.2rem; }
-.porton-acciones button.porton-dejar { background: #fde68a; color: #451a03; }
-.porton-otra { border: 2px solid #fff; background: transparent; color: #fff; }
-#m-error { padding: .3rem .5rem; border-radius: .5rem; background: #fff; color: #991b1b; font-size: .85rem; font-weight: 700; line-height: 1.2; }
+.porton-acciones button.porton-si { background: #1d134d; color: #fff; min-height: 3.25rem; font-size: 1.2rem; }
+.porton-acciones button.porton-dejar { background: #fcd34d; color: #451a03; }
+.porton-otra { border: 2px solid #1d134d; background: #fff; color: #1d134d; }
+#m-error { padding: .3rem .5rem; border: 2px solid #b91c1c; border-radius: .5rem; background: #fff; color: #991b1b; font-size: .85rem; font-weight: 700; line-height: 1.2; }
 .porton-acepta { display: flex; align-items: center; gap: .6rem; text-align: left; font-size: .8rem; line-height: 1.25; }
-.porton-acepta input { width: 1.75rem; height: 1.75rem; flex-shrink: 0; accent-color: #fde68a; }
-.porton-acepta a, .porton-mas a { text-decoration: underline; text-underline-offset: 2px; }
-.porton :is(button, input, a):focus-visible, .porton-mas :is(button, a):focus-visible { outline: 3px solid #fbbf24; outline-offset: 1px; }
-.porton-mas { width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow-y: auto; padding: 1rem 1.25rem; border-radius: 1rem; background: #0b2c35; color: #fff; }
-.porton-mas::backdrop { background: rgba(0, 0, 0, .6); }
+.porton-acepta input { width: 1.75rem; height: 1.75rem; flex-shrink: 0; accent-color: #1d134d; }
+.porton-acepta a, .porton-mas a { color: #1d134d; text-decoration: underline; text-underline-offset: 2px; }
+.porton :is(button, .porton-campo input, .porton-acepta input, a):focus-visible, .porton-mas :is(button, a):focus-visible { outline: 3px solid #b45309; outline-offset: 1px; }
+.porton-mas { width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow-y: auto; padding: 1rem 1.25rem; border-radius: 1rem; background: #fff; color: #1d134d; color-scheme: light; }
+.porton-mas::backdrop { background: rgba(29, 19, 77, .55); }
 .porton-mas h2 { font-size: 1.25rem; font-weight: 800; }
 .porton-mas h3 { margin-top: .75rem; font-weight: 700; }
 .porton-mas p { margin-top: .4rem; }
@@ -3983,5 +3994,9 @@ html.dark .interruptor[aria-checked="true"]::after { color: #86efac; }
 .porton-mas-botones { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .porton-mas-botones button { flex: 1 1 12rem; min-height: 2.75rem; border-radius: .75rem; font-weight: 700; }
 @media (orientation: landscape) {
-  .porton { grid-template: "barra contesta" auto "dia contesta" auto "campos contesta" auto "teclado contesta" minmax(0, 1fr) / minmax(0, 1.35fr) minmax(0, 1fr); }
+  .porton { grid-template: "barra barra" auto "dia dia" auto "campos contesta" auto "teclado contesta" minmax(0, 1fr) / minmax(0, 1.35fr) minmax(0, 1fr); }
+}
+@media (orientation: portrait) {
+  .porton-logo { display: none; }
+  .porton-veredicto { font-size: clamp(1.3rem, 6.8vw, 3.25rem); }
 }

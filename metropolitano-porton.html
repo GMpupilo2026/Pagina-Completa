@@ -32,6 +32,7 @@
     <div id="app" class="porton hidden">
         <h1 class="sr-only">Portón del parqueo: ¿esta placa tiene acceso?</h1>
         <div class="porton-barra">
+            <img src="img/metropolitano-2026/logo.png" alt="Metropolitano 2026" width="900" height="397" class="porton-logo">
             <p id="lista-estado"></p>
             <button type="button" id="instalar" class="porton-chico hidden"><span aria-hidden="true">📲 </span>Instalar</button>
             <button type="button" id="completa" class="porton-chico"><span aria-hidden="true">⛶ </span><span id="completa-texto">Pantalla completa</span></button>
@@ -39,8 +40,7 @@
         </div>
         <p id="otro-dia" class="porton-otro-dia hidden"></p>
         <form id="formulario" class="porton-campos" autocomplete="off">
-            <label for="placa" class="sr-only">Placa</label>
-            <input id="placa" type="text" inputmode="none" maxlength="14" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="PLACA">
+            <div class="porton-matricula"><label for="placa">Placa</label><input id="placa" type="text" inputmode="none" maxlength="14" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
             <button type="submit" class="porton-revisar">Revisar</button>
         </form>
         <form id="manual" class="porton-campos hidden" autocomplete="off" aria-label="Dejar pasar y cobrarle después" novalidate>
