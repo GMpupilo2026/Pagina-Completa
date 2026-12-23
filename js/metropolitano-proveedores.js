@@ -1,4 +1,4 @@
-/* Los proveedores y la limpieza del Metropolitano 2026, en
+/* Los proveedores, los patrocinadores y la limpieza, control y orden del Metropolitano 2026, en
  * metropolitano-inscritos.html: cada uno en su ventana, que abre su ficha de
  * las cifras.
  *
@@ -23,10 +23,12 @@
  * lista cambia, avisa con el evento «metropolitano-proveedores» para que la
  * página vuelva a pintar las cifras y el balance.
  *
- * La ventana de limpieza muestra además el rol del personal de apoyo (los
- * días, los horarios y los puestos que mandó el dueño el 19/12/2026, en
- * ROL_APOYO). El monto de cada fila se puede cambiar («Cambiar monto»): al
- * anotar a alguien muchas veces todavía no se sabe cuánto se le paga.
+ * La ventana de «Limpieza, control y orden» (pedido del dueño, 23/12/2026)
+ * lleva además, por persona, lo que gana por hora (tarifa_hora) y sus turnos
+ * (el día, las horas, el puesto y si lleva almuerzo), que se cambian con
+ * «Horas y pago». Con tarifa, el monto son las horas por la tarifa y se
+ * guarda en el mismo cambio; sin tarifa se pone a mano con «Cambiar monto».
+ * El rol del personal, día por día, se arma de esos turnos (rolApoyo).
  *
  * Todo lo que escribe la persona va por textContent. Ver «Proveedores y
  * limpieza del Metropolitano» en docs/decisiones/cuentas-y-formularios.md.
@@ -37,6 +39,8 @@
   const $ = (id) => document.getElementById(id);
   let filas = null; // null: todavía no se leyeron
   let errorLectura = "";
+  let editando = null; // el id de quien tiene abierto «Horas y pago»
+  let rolAbierto = true;
 
   const AREAS = {
     proveedor: {
@@ -56,62 +60,150 @@
       intro: "Quienes patrocinan el torneo y lo que aportan. Lo que ya aportaron entra solo al balance como ingreso; un aporte en especie se anota con monto 0. Solo administración ve esta lista, y cada cambio queda en la bitácora.",
     },
     limpieza: {
-      caja: "limpieza", nombre: "Quién limpia", detalle: "Lo que hace", monto: "Lo que se le paga",
+      caja: "limpieza", nombre: "Persona", detalle: "Lo que hace", monto: "Lo que se le paga",
       pagado: "Ya se le pagó", pendiente: "Todavía no se le paga", tipo: "gasto",
-      ejemplo: "Limpieza de la sala y los baños, los 5 días…", vacio: "Todavía no hay nadie de limpieza. Agrega el primero arriba.",
-      agregar: "Agregar a limpieza", nota: "Opcional: horario, cómo se le paga…",
-      concepto: "Limpieza: ", cobrado: "pagado ", falta: "falta pagar ", tabla: "Limpieza del Metropolitano 2026",
-      intro: "Quienes hacen la limpieza y lo que se les paga. Entra solo al balance como gasto (esté pagado o no, como los premios). Solo administración ve esta lista, y cada cambio queda en la bitácora.",
+      ejemplo: "Limpieza, entrada, control y orden…", vacio: "Todavía no hay nadie en la lista. Agrega a la primera persona arriba.",
+      agregar: "Agregar a la lista", nota: "Opcional: cómo se le paga…", porHora: true,
+      concepto: "Limpieza, control y orden: ", cobrado: "pagado ", falta: "falta pagar ", tabla: "Limpieza, control y orden del Metropolitano 2026",
+      intro: "Quienes hacen la limpieza, cuidan la entrada y llevan el control y el orden, con sus horas y lo que ganan por hora. Entra solo al balance como gasto (esté pagado o no, como los premios). Solo administración ve esta lista, y cada cambio queda en la bitácora.",
     },
   };
 
-  /* El rol del personal de apoyo (entrada y limpieza), tal como lo mandó el
-     dueño el 19/12/2026. Horas de Costa Rica. */
-  const SALA = "Sala de torneo y baños de jugadores", BANOS = "Baños de acompañantes y espacios";
-  const ROL_APOYO = [
-    { dia: "Jueves 24 de diciembre", antes: true, horario: "1:00 p.m. – 4:00 p.m.", personas: 2 },
-    { dia: "Viernes 25 de diciembre", antes: true, horario: "1:00 p.m. – 4:00 p.m.", personas: 2 },
-    { dia: "Sábado 26 de diciembre", puestos: [SALA, BANOS], personas: 3 },
-    { dia: "Domingo 27 de diciembre", puestos: [SALA, BANOS, "Apoyo en las otras áreas"], personas: 4 },
-    { dia: "Lunes 28 de diciembre", puestos: [SALA, BANOS, "Apoyo en las otras áreas (ese día llega más gente)"], personas: 4 },
-    { dia: "Martes 29 de diciembre", puestos: [SALA, BANOS, "Apoyo en las otras áreas (ese día llega más gente)"], personas: 4 },
-    { dia: "Miércoles 30 de diciembre", puestos: [SALA, BANOS, "Apoyo en las otras áreas (ese día llega más gente)"], personas: 4 },
+  /* Los días en que trabaja el personal: dos antes del torneo y los cinco del
+     torneo. Las horas son de Costa Rica. */
+  const DIAS = [
+    ["2026-12-24", "Jueves 24 de diciembre", true], ["2026-12-25", "Viernes 25 de diciembre", true],
+    ["2026-12-26", "Sábado 26 de diciembre"], ["2026-12-27", "Domingo 27 de diciembre"], ["2026-12-28", "Lunes 28 de diciembre"],
+    ["2026-12-29", "Martes 29 de diciembre"], ["2026-12-30", "Miércoles 30 de diciembre"],
   ];
-  const ENTRADA = "7:30 a.m. – 5:00 p.m.", LIMPIEZA = "8:00 a.m. – 5:00 p.m.";
+  const PUESTOS = [["entrada", "Entrada"], ["limpieza", "Limpieza"], ["apoyo", "Apoyo en otras áreas"], ["control", "Control y orden"]];
+  const POR_DEFINIR = "horas por definir";
 
+  const turnosDe = (f) => (Array.isArray(f.turnos) ? f.turnos : []);
+  const minutos = (h) => { const m = /^(\d{2}):(\d{2})/.exec(h || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  // Las horas de un turno: 0 si le falta alguna de las dos.
+  function horasDe(t) { const de = minutos(t.de), a = minutos(t.a); return de === null || a === null || a <= de ? 0 : (a - de) / 60; }
+  const sumaHoras = (turnos) => turnos.reduce((s, t) => s + horasDe(t), 0);
+  const textoHoras = (n) => n.toLocaleString("es-CR", { maximumFractionDigits: 2 }) + (n === 1 ? " hora" : " horas");
+  function hora12(h) { const m = minutos(h), H = Math.floor(m / 60); return (H % 12 || 12) + ":" + String(m % 60).padStart(2, "0") + (H < 12 ? " a.m." : " p.m."); }
+  const horario = (t) => (t.de && t.a ? hora12(t.de) + " – " + hora12(t.a) : POR_DEFINIR);
+  const enMoneda = (v, moneda) => (moneda === "CRC" ? R.colones(v) : R.dinero(v));
+
+  // El rol de cada día, armado de los turnos: quién está, dónde y a qué horas.
   function rolApoyo() {
+    const gente = (filas || []).filter((f) => f.area === "limpieza");
     const d = el("details", "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4");
-    d.id = "limpieza-rol"; d.open = true;
-    const turnos = ROL_APOYO.reduce((t, x) => t + x.personas, 0);
+    d.id = "limpieza-rol"; d.open = rolAbierto;
+    d.addEventListener("toggle", () => { rolAbierto = d.open; });
+    const delDia = (dia, puestos) => gente.flatMap((f) => turnosDe(f).filter((t) => t.dia === dia && (!puestos || puestos.includes(t.puesto))).map((t) => ({ f, t })));
+    const turnos = DIAS.reduce((n, [dia]) => n + delDia(dia).length, 0);
+    const conGente = DIAS.filter(([dia]) => delDia(dia).length).length;
     d.append(el("summary", "font-semibold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded",
-      "Rol del personal de apoyo: " + turnos + " turnos en " + ROL_APOYO.length + " días"));
+      "Rol del personal: " + (turnos === 1 ? "1 turno" : turnos + " turnos") + " en " + (conGente === 1 ? "1 día" : conGente + " días")));
     const env = el("div", "overflow-x-auto mt-3");
     const t = el("table", "w-full text-sm");
-    t.append(el("caption", "sr-only", "Rol del personal de apoyo del Metropolitano 2026"));
+    t.append(el("caption", "sr-only", "Rol del personal del Metropolitano 2026"));
     const th = el("thead", "text-left text-xs uppercase tracking-wide text-brand-500 dark:text-brand-300 border-b border-brand-200 dark:border-brand-700");
     const trh = el("tr");
-    ["Día", "Entrada", "Limpieza", "Personas"].forEach((x) => { const c = el("th", "p-2", x); c.scope = "col"; trh.append(c); });
+    ["Día", "Entrada", "Limpieza", "Control y orden", "Personas", "Almuerzos"].forEach((x) => { const c = el("th", "p-2", x); c.scope = "col"; trh.append(c); });
     th.append(trh);
     const tb = el("tbody");
-    ROL_APOYO.forEach((x) => {
-      const tr = el("tr", "border-b border-brand-100 dark:border-brand-800 align-top");
-      const dia = el("th", "p-2 text-left font-semibold whitespace-nowrap", x.dia); dia.scope = "row";
-      if (x.antes) dia.append(el("span", "block text-xs font-normal text-brand-600 dark:text-brand-300", "Antes del torneo"));
-      const entrada = el("td", "p-2", x.antes ? "—" : "1 persona · " + ENTRADA);
-      const limpieza = el("td", "p-2");
-      if (x.antes) limpieza.textContent = x.personas + " personas · " + x.horario;
-      else {
-        limpieza.append(el("span", "block", x.puestos.length + " personas · " + LIMPIEZA));
-        const ol = el("ol", "list-decimal ms-5 text-brand-600 dark:text-brand-300");
-        x.puestos.forEach((q) => ol.append(el("li", "", q)));
-        limpieza.append(ol);
-      }
-      tr.append(dia, entrada, limpieza, el("td", "p-2 font-semibold", String(x.personas)));
+    DIAS.forEach(([dia, nombre, antes]) => {
+      const tr = el("tr", "border-b border-brand-100 dark:border-brand-800 align-top"); tr.dataset.dia = dia;
+      const c1 = el("th", "p-2 text-left font-semibold whitespace-nowrap", nombre); c1.scope = "row";
+      if (antes) c1.append(el("span", "block text-xs font-normal text-brand-600 dark:text-brand-300", "Antes del torneo"));
+      tr.append(c1);
+      [["entrada"], ["limpieza", "apoyo"], ["control"]].forEach((puestos) => {
+        const c = el("td", "p-2"), l = delDia(dia, puestos);
+        if (!l.length) c.textContent = "—";
+        else {
+          const ul = el("ul", "space-y-1");
+          l.forEach((x) => {
+            const li = el("li"); li.append(el("span", "block", x.f.nombre),
+              el("span", "block text-xs text-brand-600 dark:text-brand-300", horario(x.t) + (x.t.puesto === "apoyo" ? " · apoyo en otras áreas" : "")));
+            ul.append(li);
+          });
+          c.append(ul);
+        }
+        tr.append(c);
+      });
+      const todos = delDia(dia);
+      tr.append(el("td", "p-2 font-semibold", String(new Set(todos.map((x) => x.f.id)).size)),
+        el("td", "p-2 font-semibold", String(todos.filter((x) => x.t.almuerzo).length)));
       tb.append(tr);
     });
     t.append(th, tb); env.append(t); d.append(env);
-    d.append(el("p", "text-xs text-brand-500 dark:text-brand-300 mt-2", "Horas de Costa Rica. La entrada abre a las 7:30 a.m.; la limpieza empieza a las 8:00 a.m."));
+    d.append(el("p", "text-xs text-brand-500 dark:text-brand-300 mt-2",
+      "Horas de Costa Rica. Sale de las horas de cada persona: se cambian abajo, en «Horas y pago». Del 26 al 30, la limpieza se reparte la sala de torneo con los baños de jugadores, y los baños de acompañantes con los espacios."));
     return d;
+  }
+
+  // «Horas y pago» de una persona: lo que gana por hora y, por día, las horas,
+  // el puesto y el almuerzo. Va en su propia fila, debajo de la suya.
+  function editorHoras(f) {
+    const pre = "prov-horas-" + f.id + "-";
+    const form = el("form", "sticky left-3 max-w-[calc(100vw-6rem)] bg-brand-50 dark:bg-brand-950 rounded-xl p-4"); form.id = pre + "form"; form.noValidate = true;
+    form.setAttribute("aria-label", "Horas y pago de " + f.nombre);
+    const tarifa = el("input", CAMPO); tarifa.id = pre + "tarifa"; tarifa.type = "number"; tarifa.min = "0"; tarifa.step = "0.01"; tarifa.inputMode = "decimal";
+    if (f.tarifa_hora !== null && f.tarifa_hora !== undefined) tarifa.value = String(Number(f.tarifa_hora));
+    form.append(campo("Lo que gana por hora, en " + (f.moneda === "CRC" ? "colones (₡)" : "dólares ($)"), tarifa, "max-w-xs mb-3"));
+    const lista = el("div", "space-y-2");
+    const renglones = DIAS.map(([dia, nombre], i) => {
+      const t = turnosDe(f).find((x) => x.dia === dia);
+      const g = el("fieldset", "flex flex-wrap items-end gap-3 border-t border-brand-200 dark:border-brand-700 pt-2");
+      g.append(el("legend", "sr-only", nombre));
+      const casilla = (id, texto, marcada, ancho) => {
+        const c = el("input"); c.type = "checkbox"; c.id = pre + id + "-" + i; c.checked = marcada;
+        const l = el("label", "flex items-center gap-2 text-sm pb-2 " + (ancho || "")); l.htmlFor = c.id; l.append(c, el("span", "", texto)); g.append(l); return c;
+      };
+      const trabaja = casilla("trabaja", nombre, !!t, "w-full sm:w-56 font-semibold");
+      const reloj = (id, texto, valor) => { const c = el("input", CAMPO + " dark:[color-scheme:dark]"); c.type = "time"; c.id = pre + id + "-" + i; c.value = valor || ""; g.append(campo(texto, c, "w-36")); return c; };
+      const de = reloj("de", "Desde", t && t.de), a = reloj("a", "Hasta", t && t.a);
+      const puesto = el("select", CAMPO); puesto.id = pre + "puesto-" + i;
+      PUESTOS.forEach(([v, x]) => { const o = el("option", "", x); o.value = v; puesto.append(o); });
+      const suyo = turnosDe(f)[0]; puesto.value = t ? t.puesto : suyo ? suyo.puesto : "limpieza";
+      g.append(campo("Puesto", puesto, "w-48"));
+      const almuerzo = casilla("almuerzo", "Almuerzo", !!(t && t.almuerzo));
+      const activar = () => { [de, a, puesto, almuerzo].forEach((c) => { c.disabled = !trabaja.checked; }); };
+      trabaja.addEventListener("change", activar); activar();
+      lista.append(g);
+      return { nombre, trabaja, de, a, leer: () => ({ dia, de: de.value || null, a: a.value || null, puesto: puesto.value, almuerzo: almuerzo.checked }) };
+    });
+    form.append(lista);
+    const leidos = () => renglones.filter((x) => x.trabaja.checked).map((x) => x.leer());
+    const conTarifa = () => tarifa.value !== "" && Number(tarifa.value) >= 0;
+    const total = el("p", "text-sm font-semibold mt-3"); total.id = pre + "total"; total.setAttribute("aria-live", "polite");
+    const sumar = () => {
+      const h = sumaHoras(leidos());
+      total.textContent = textoHoras(h) + (conTarifa() ? " × " + enMoneda(Number(tarifa.value), f.moneda) + " = " + enMoneda(redondear(h * Number(tarifa.value)), f.moneda)
+        : ". Sin el pago por hora, el monto queda como está.");
+    };
+    form.addEventListener("input", sumar); form.addEventListener("change", sumar); sumar();
+    const BOTON = " font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60";
+    const guardar = el("button", "bg-brand-800 hover:bg-brand-700 text-white" + BOTON, "Guardar horas y pago"); guardar.type = "submit";
+    const cancelar = el("button", "border border-brand-300 dark:border-brand-600" + BOTON, "Cancelar"); cancelar.type = "button";
+    const botones = el("div", "flex flex-wrap gap-3 mt-3"); botones.append(guardar, cancelar);
+    form.append(total, botones);
+    const volver = () => { const b = $("prov-horas-" + f.id); if (b) b.focus(); };
+    cancelar.addEventListener("click", () => { editando = null; pintarArea(f.area); volver(); });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const mal = (texto, control) => { window.Avisos.avisar(texto, { tipo: "error" }); control.focus(); };
+      if (tarifa.validity.badInput || (tarifa.value !== "" && !conTarifa())) return mal("El pago por hora tiene que ser un número de 0 en adelante.", tarifa);
+      for (const x of renglones.filter((y) => y.trabaja.checked)) {
+        if (!x.de.value !== !x.a.value) return mal(x.nombre + ": falta la hora de entrada o la de salida.", x.de.value ? x.a : x.de);
+        if (x.de.value && minutos(x.a.value) <= minutos(x.de.value)) return mal(x.nombre + ": la salida tiene que ser después de la entrada.", x.a);
+      }
+      const turnos = leidos(), cambio = { turnos, tarifa_hora: conTarifa() ? redondear(Number(tarifa.value)) : null };
+      if (conTarifa()) cambio.monto = redondear(sumaHoras(turnos) * cambio.tarifa_hora);
+      guardar.disabled = true;
+      const { error } = await window.sb.from("metropolitano_proveedores").update(cambio).eq("id", f.id);
+      if (error) { guardar.disabled = false; window.Avisos.avisar("No se pudo guardar: " + error.message, { tipo: "error" }); return; }
+      editando = null;
+      window.Avisos.avisar("Guardado: " + f.nombre + ", " + textoHoras(sumaHoras(turnos)) + ".");
+      await recargar(); volver();
+    });
+    return form;
   }
 
   const usdDe = (f) => (f.moneda === "CRC" ? Number(f.monto) / Number(f.tipo_cambio) : Number(f.monto));
@@ -187,13 +279,31 @@
       const c1 = el("td", "p-3 align-top"); c1.append(el("span", "block font-semibold", f.nombre));
       if (f.telefono) c1.append(el("span", "block text-xs text-brand-600 dark:text-brand-300", f.telefono));
       if (f.nota) c1.append(el("span", "block text-xs text-brand-600 dark:text-brand-300", f.nota));
+      if (A.porHora && turnosDe(f).length) {
+        const almuerzos = turnosDe(f).filter((t) => t.almuerzo).length, sinHora = turnosDe(f).filter((t) => !horasDe(t)).length;
+        c1.append(el("span", "block text-xs text-brand-600 dark:text-brand-300", textoHoras(sumaHoras(turnosDe(f)))
+          + (sinHora ? " · " + (sinHora === 1 ? "1 día" : sinHora + " días") + " con " + POR_DEFINIR : "")
+          + " · " + (almuerzos === 0 ? "sin almuerzo" : almuerzos === 1 ? "1 almuerzo" : almuerzos + " almuerzos")));
+      }
       const c2 = el("td", "p-3 align-top", f.detalle || "—");
       const c3 = el("td", "p-3 align-top whitespace-nowrap");
       c3.append(el("span", "block font-semibold", textoMonto(f)));
+      const porHora = A.porHora && f.tarifa_hora !== null && f.tarifa_hora !== undefined;
+      if (porHora) c3.append(el("span", "block text-xs text-brand-600 dark:text-brand-300", enMoneda(Number(f.tarifa_hora), f.moneda) + " por hora"));
+      if (A.porHora) {
+        const horas = el("button", "block text-xs underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded", "Horas y pago");
+        horas.type = "button"; horas.id = "prov-horas-" + f.id; horas.setAttribute("aria-label", "Horas y pago de «" + f.nombre + "»");
+        horas.setAttribute("aria-expanded", String(editando === f.id));
+        horas.addEventListener("click", () => {
+          editando = editando === f.id ? null : f.id; pintarArea(area);
+          const foco = $(editando === null ? horas.id : horas.id + "-tarifa"); if (foco) foco.focus();
+        });
+        c3.append(horas);
+      }
       const cambiar = el("button", "text-xs underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded", "Cambiar monto");
       cambiar.type = "button"; cambiar.id = "prov-monto-" + f.id; cambiar.setAttribute("aria-label", "Cambiar el monto de «" + f.nombre + "»");
       cambiar.addEventListener("click", () => cambiarMonto(f, cambiar));
-      c3.append(cambiar);
+      if (!porHora) c3.append(cambiar); // con pago por hora, el monto sale de las horas
       const c4 = el("td", "p-3 align-top");
       const casilla = el("input"); casilla.type = "checkbox"; casilla.checked = !!f.pagado; casilla.id = "prov-pagado-" + f.id;
       const etiqueta = el("label", "flex items-center gap-2 text-sm"); etiqueta.htmlFor = casilla.id;
@@ -206,6 +316,10 @@
       b.addEventListener("click", () => borrar(f, b));
       c5.append(b);
       tr.append(c1, c2, c3, c4, c5); tb.append(tr);
+      if (A.porHora && editando === f.id) {
+        const tr2 = el("tr", "border-b border-brand-100 dark:border-brand-800"), td = el("td", "p-3"); td.colSpan = 5;
+        td.append(editorHoras(f)); tr2.append(td); tb.append(tr2);
+      }
     });
     tabla.append(cap, thead, tb); envoltura.append(tabla); caja.append(envoltura);
   }
@@ -216,7 +330,7 @@
     f.id = p + "form";
     const nombre = el("input", CAMPO); nombre.id = p + "nombre"; nombre.required = true; nombre.maxLength = 160;
     const detalle = el("input", CAMPO); detalle.id = p + "detalle"; detalle.maxLength = 300; detalle.placeholder = A.ejemplo;
-    const monto = el("input", CAMPO); monto.id = p + "monto"; monto.type = "number"; monto.min = "0"; monto.step = "0.01"; monto.required = true; monto.inputMode = "decimal";
+    const monto = el("input", CAMPO); monto.id = p + "monto"; monto.type = "number"; monto.min = "0"; monto.step = "0.01"; monto.required = !A.porHora; monto.inputMode = "decimal";
     const moneda = el("select", CAMPO); moneda.id = p + "moneda";
     [["CRC", "Colones (₡)"], ["USD", "Dólares ($)"]].forEach(([v, t]) => { const o = el("option", "", t); o.value = v; moneda.append(o); });
     const telefono = el("input", CAMPO); telefono.id = p + "telefono"; telefono.maxLength = 40; telefono.inputMode = "tel";
@@ -226,21 +340,23 @@
     const enviar = el("button", "bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60", A.agregar);
     enviar.type = "submit"; enviar.id = p + "agregar";
     const cambio = el("p", "w-full text-xs text-brand-500 dark:text-brand-300");
-    const rotular = () => { cambio.textContent = moneda.value === "CRC" ? "Se pasa a dólares con el tipo de cambio de venta de hoy (₡" + R.TIPO_CAMBIO.toLocaleString("es-CR") + " por dólar), y ese queda guardado." : ""; };
+    const rotular = () => { cambio.textContent = (A.porHora ? "Las horas de cada día se ponen después, en «Horas y pago». " : "") + (moneda.value === "CRC" ? "Se pasa a dólares con el tipo de cambio de venta de hoy (₡" + R.TIPO_CAMBIO.toLocaleString("es-CR") + " por dólar), y ese queda guardado." : ""); };
     moneda.addEventListener("change", rotular); rotular();
-    f.append(campo(A.nombre, nombre, "min-w-[12rem] grow"), campo(A.detalle, detalle, "grow min-w-[14rem]"), campo(A.monto, monto, "w-36"),
+    f.append(campo(A.nombre, nombre, "min-w-[12rem] grow"), campo(A.detalle, detalle, "grow min-w-[14rem]"), campo(A.porHora ? "Lo que gana por hora" : A.monto, monto, A.porHora ? "w-44" : "w-36"),
       campo("Moneda", moneda, "w-36"), campo("Teléfono", telefono, "w-36"), campo("Nota", nota, "grow min-w-[12rem]"), pagado, enviar, cambio);
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       const v = Number(monto.value);
-      if (!nombre.value.trim() || !(v >= 0) || monto.value === "") { window.Avisos.avisar("Falta el nombre o el monto.", { tipo: "error" }); return; }
+      if (!nombre.value.trim() || !(v >= 0) || (monto.value === "" && !A.porHora)) { window.Avisos.avisar("Falta el nombre o el monto.", { tipo: "error" }); return; }
       enviar.disabled = true;
       try {
         const fila = { area, nombre: nombre.value.trim(), detalle: detalle.value.trim() || null, monto: redondear(v), moneda: moneda.value,
           tipo_cambio: moneda.value === "CRC" ? R.TIPO_CAMBIO : null, pagado: pagadoCaja.checked, telefono: telefono.value.trim() || null, nota: nota.value.trim() || null };
+        // Por hora: entra sin horas (monto 0) y se le ponen en «Horas y pago».
+        if (A.porHora) { fila.tarifa_hora = monto.value === "" ? null : fila.monto; fila.monto = 0; }
         const { error } = await window.sb.from("metropolitano_proveedores").insert(fila);
         if (error) { window.Avisos.avisar("No se pudo agregar: " + error.message, { tipo: "error" }); return; }
-        window.Avisos.avisar("Agregado: " + fila.nombre + ".");
+        window.Avisos.avisar("Agregado: " + fila.nombre + "." + (A.porHora ? " Falta ponerle las horas en «Horas y pago»." : ""));
         await recargar();
         const otro = $(p + "nombre"); if (otro) otro.focus();
       } finally { enviar.disabled = false; }
