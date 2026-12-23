@@ -97,7 +97,8 @@
                     </div>
                     <fieldset class="space-y-2">
                         <legend class="text-sm font-semibold">Torneo</legend>
-                        <div class="flex flex-wrap gap-4 text-sm">
+                        <p id="torneo-suyo" class="hidden text-sm"></p>
+                        <div id="torneo-opciones" class="flex flex-wrap gap-4 text-sm">
                             <label class="flex items-center gap-2"><input type="radio" name="torneo" value="A"> Metropolitano A</label>
                             <label class="flex items-center gap-2"><input type="radio" name="torneo" value="B"> Metropolitano B</label>
                             <label class="flex items-center gap-2"><input type="radio" name="torneo" value="U14"> Metropolitano U14</label>
@@ -105,7 +106,7 @@
                     </fieldset>
                     <fieldset class="space-y-2">
                         <legend class="text-sm font-semibold">Ronda que no vas a jugar (una o varias)</legend>
-                        <p id="rondas-vacio" class="text-sm text-brand-600 dark:text-brand-300">Elige primero el torneo para ver sus rondas.</p>
+                        <p id="rondas-vacio" class="text-sm text-brand-600 dark:text-brand-300">Escribe el código o el ID FIDE del jugador (o elige el torneo) para ver sus rondas.</p>
                         <div id="rondas" class="grid sm:grid-cols-2 gap-2 text-sm"></div>
                     </fieldset>
                     <div><label for="motivo" class="block text-sm font-semibold mb-1">Motivo (opcional)</label><textarea id="motivo" data-campo rows="2" maxlength="500"></textarea></div>

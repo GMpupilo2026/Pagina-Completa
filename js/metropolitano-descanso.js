@@ -5,7 +5,9 @@
  * torneo y las rondas a public.metropolitano_descanso_pedir(), que contesta
  * lo mismo coincidan o no el código, la fecha y el torneo.
  * Al escribir el código sale de quién es (metropolitano_descanso_quien): el
- * nombre y las iniciales de los apellidos, para saber si está bien puesto.
+ * nombre y las iniciales de los apellidos, para saber si está bien puesto, y
+ * su torneo, que se elige solo: se ven nada más sus rondas y no hay otro que
+ * marcar por error. Si no se reconoce a nadie, el torneo se elige a mano.
  * Si coinciden, la base le pide a metropolitano-correo el correo con el
  * enlace para confirmar, al correo registrado del jugador.
  *
@@ -45,7 +47,7 @@
   const salio = (t, n) => salidas.some((s) => s.torneo === t && s.ronda === n);
   function pintarRondas() {
     const t = torneoElegido();
-    const marcadas = [...document.querySelectorAll('input[name="ronda"]:checked')].map((x) => t + x.value);
+    const marcadas = [...document.querySelectorAll('input[name="ronda"]:checked')].map((x) => x.dataset.torneo + x.value);
     const caja = $("rondas");
     caja.replaceChildren();
     $("rondas-vacio").classList.toggle("hidden", !!t);
@@ -56,7 +58,7 @@
       const abierta = !yaSalio && Date.parse(corte) > ahora();
       const l = el("label", "flex items-start gap-2 rounded-lg border border-brand-200 dark:border-brand-700 p-2" + (abierta ? "" : " opacity-70"));
       const c = el("input", "mt-1 h-4 w-4 shrink-0");
-      c.type = "checkbox"; c.name = "ronda"; c.value = String(r.numero); c.disabled = !abierta; c.checked = abierta && marcadas.includes(t + r.numero);
+      c.type = "checkbox"; c.name = "ronda"; c.value = String(r.numero); c.dataset.torneo = t; c.disabled = !abierta; c.checked = abierta && marcadas.includes(t + r.numero);
       const txt = el("span");
       txt.append(el("span", "font-semibold", "Ronda " + r.numero + " · " + cuando(r.inicio)));
       txt.append(el("span", "block text-xs", abierta ? conPunto("Se pide hasta el " + cuando(corte)) : yaSalio ? "Ya no se puede: el emparejamiento ya salió." : "Ya cerró el plazo (" + cuando(corte) + ")."));
@@ -73,7 +75,19 @@
   /* De quién es el código, para saber si está bien puesto. Es solo una ayuda:
      si no se puede leer, no dice nada y la solicitud se manda igual. */
   let preguntado = "", espera = 0;
-  const decirQuien = (t) => { $("codigo-quien").textContent = t; };
+  // Reconocido el jugador, su torneo queda puesto y los otros no se ofrecen; al
+  // cambiar el código, la elección vuelve a quedar abierta.
+  let suyo = "";
+  function ponerTorneo(t) {
+    if (t === suyo) return;
+    suyo = t;
+    document.querySelectorAll('input[name="torneo"]').forEach((x) => { x.checked = x.value === t; });
+    $("torneo-opciones").classList.toggle("hidden", !!t);
+    $("torneo-suyo").classList.toggle("hidden", !t);
+    $("torneo-suyo").textContent = t ? R.TORNEOS[t].nombre + ", donde está inscrito el jugador. Estas son sus rondas:" : "";
+    pintarRondas();
+  }
+  const decirQuien = (t, torneo) => { $("codigo-quien").textContent = t; ponerTorneo(torneo || ""); };
   async function verQuien() {
     clearTimeout(espera);
     const codigo = $("codigo").value.trim().toUpperCase();
@@ -87,9 +101,10 @@
     // Cinco cifras o más sin «MET» son un ID FIDE, como en la base.
     const fide = /^((ID[-\s]*)?FIDE[-:\s]*)?\d{5,10}$/.test(codigo);
     if (data.ok) {
+      const torneo = ["A", "B", "U14"].includes(data.torneo) ? data.torneo : "";
       decirQuien(data.solo_blitz
         ? "⚠️ " + data.nombre + " está solo en el Blitz, que no lleva descanso."
-        : "✅ Es el " + (fide ? "ID FIDE" : "código") + " de " + conPunto(data.nombre) + " Si no es, revísalo.");
+        : "✅ Es el " + (fide ? "ID FIDE" : "código") + " de " + conPunto(data.nombre) + (torneo ? " Juega en el " + R.TORNEOS[torneo].nombre + "." : "") + " Si no es, revísalo.", torneo);
     } else if (data.motivo === "no_hay") decirQuien(fide
       ? "⚠️ No hay ningún jugador inscrito con ese ID FIDE. Revísalo, o escribe el código (MET-0012)."
       : "⚠️ No hay ningún jugador inscrito con ese código. Revísalo.");
