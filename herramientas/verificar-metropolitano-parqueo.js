@@ -191,6 +191,17 @@ const FILAS = [
     cierto("otro día: la lista de ese día (Rosa y Eva), sin botones para anotar", /BCD123/.test(l28) && /QRS555/.test(l28) && !/JKL789/.test(l28) && (await p.locator("[data-entra-placa]").count()) === 0, l28);
     cierto("y dice que la entrada se anota el mismo día", /se anota el mismo día/.test(l28));
 
+    // Un proveedor: no paga, no tiene código, y su entrada viene en su fila.
+    FILAS.push(fila({ id: "v1", numero: null, libre: true, rol: "proveedor", nombre: "Café Prueba", apellidos: "", delegacion: "Proveedor", placa: "CL909131", parqueo_dias: [HOY],
+      entradas: [{ inscripcion: "v1", dia: HOY, placa: "CL909131", entro: HOY + "T14:10:00Z" }] }));
+    await p.click('#dias button:has-text("27")');
+    await p.fill("#buscar", "CL909131");
+    const conProveedor = await p.waitForFunction(() => /CL909131/.test(document.getElementById("lista").textContent), null, { timeout: 8000 }).then(() => true, () => false);
+    const lp = await p.textContent("#lista");
+    cierto("un proveedor sale con su nombre y «No paga», sin código inventado", conProveedor && /No paga · Café Prueba · Proveedor/.test(lp) && !/MET-/.test(lp), lp);
+    cierto("y si ya entró hoy, a qué hora, sin botón", /Entró a las 8:10/.test(lp) && (await p.locator("#lista [data-entra-placa]").count()) === 0, lp);
+    await p.fill("#buscar", "");
+
     // En el celular, sin barra de lado.
     await p.setViewportSize({ width: 375, height: 800 });
     cierto("en el celular, sin barra de desplazamiento de lado", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
