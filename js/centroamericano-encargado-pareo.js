@@ -382,17 +382,27 @@
                 window.ReportePDF ? el("div", { class: "ep-botones mt-2" }, boton("Bajar el acta de la ronda " + r.ronda, () => bajarActa(d, r.ronda), { id: "ep-acta" })) : null);
         }
 
+        // Cierra en el formulario del jugador la ronda que sigue, antes de publicarla. La que ya salió se cierra sola
+        // en la base (interno.metropolitano_ronda_salio), y por eso aquí no se ofrece.
+        function cierre(d) {
+            if (!d.conDescansos || d.siguiente == null) return null;
+            const n = d.siguiente, abierta = !d.cerradas.includes(n);
+            return seccion("ep-cierre", "Pedidos de descanso de la ronda " + n, abierta
+                ? "Los jugadores los piden en el formulario hasta 1 hora antes de la ronda. Ciérralos cuando vayas a hacer el pareo; si no, se cierran solos cuando el pareo sale publicado."
+                : "En el formulario la ronda " + n + " sale bloqueada: nadie más puede pedir, confirmar ni cancelar un descanso.",
+            el("div", { class: "ep-botones mt-2" }, chip(abierta ? "Sin cerrar" : "Cerrados", abierta ? "neutro" : "si"), abierta
+                ? boton("Cerrar los descansos de la ronda " + n, async () => {
+                    if (await window.Avisos.confirmar("Nadie más puede pedir, confirmar ni cancelar un descanso de la ronda " + n + ". Lo puedes deshacer.", { titulo: "¿Cerrar los descansos de la ronda " + n + "?", aceptar: "Sí, cerrarlos" })) mandar({ action: "salio", ronda: n, salio: true });
+                }, { id: "ep-salio" })
+                : boton("Volver a abrirlos", () => mandar({ action: "salio", ronda: n, salio: false }), { id: "ep-salio", "aria-label": "Volver a abrir los descansos de la ronda " + n })),
+            d.actual ? el("p", { class: "cam-herramientas-nota mt-2", texto: "La ronda " + d.actual + " ya está cerrada: su pareo salió." }) : null);
+        }
+
         function descansos(d) {
             if (!d.conDescansos) return null;
-            const abierta = d.siguiente != null && !d.cerradas.includes(d.siguiente);
             return seccion("ep-descansos", "Descansos pedidos en el formulario", "Solo los confirmados desde el correo del jugador o anotados en la mesa. Valen 0 puntos.",
                 d.descansos.length ? tabla("Descansos pedidos", ["Ronda", "Jugador", "En el torneo", "En Swiss-Manager"], d.descansos.map((x) => [String(x.ronda), x.nombre + " (" + x.codigo + ")",
-                    x.enTorneo || (d.jugadores.length ? "No lo encuentro con ese nombre: búscalo a mano" : "Todavía no hay emparejamientos"), x.cargado_en ? "Hecho" : "Por hacer"])) : vacio("Nadie tiene un descanso confirmado."),
-                d.siguiente == null ? null : el("div", { class: "ep-botones mt-2" }, abierta
-                    ? boton("El pareo de la ronda " + d.siguiente + " ya salió: cerrar sus descansos", async () => {
-                        if (await window.Avisos.confirmar("Nadie más puede pedir, confirmar ni cancelar un descanso de la ronda " + d.siguiente + ". Lo puedes deshacer.", { titulo: "¿Ya salió la ronda " + d.siguiente + "?", aceptar: "Sí, cerrarla" })) mandar({ action: "salio", ronda: d.siguiente, salio: true });
-                    }, { id: "ep-salio" })
-                    : boton("Volver a abrir los descansos de la ronda " + d.siguiente, () => mandar({ action: "salio", ronda: d.siguiente, salio: false }), { id: "ep-salio" })));
+                    x.enTorneo || (d.jugadores.length ? "No lo encuentro con ese nombre: búscalo a mano" : "Todavía no hay emparejamientos"), x.cargado_en ? "Hecho" : "Por hacer"])) : vacio("Nadie tiene un descanso confirmado."));
         }
 
         const notas = (d) => (d.notas.length ? seccion("ep-notas", "Cambios que anotó la organización", "De todos los torneos del evento.",
@@ -407,7 +417,7 @@
             const hay = d.actual > 0;
             partes.cuerpo.replaceChildren(...[
                 hay ? pasos(d) : seccion("ep-pasos", "Todavía no hay emparejamientos", "Cuando salga la ronda 1 aparecen aquí los resultados y los ausentes."),
-                hay && porDecidir(d), noEmparejar(d), regresos(d), hay && revision(d), hay && resultados(d), descansos(d), fijas(d), tiempos(d), notas(d)].filter(Boolean));
+                cierre(d), hay && porDecidir(d), noEmparejar(d), regresos(d), hay && revision(d), hay && resultados(d), descansos(d), fijas(d), tiempos(d), notas(d)].filter(Boolean));
             partes.cuerpo.querySelectorAll("details").forEach((x) => { if (abiertos.includes(x.querySelector("summary").textContent)) x.open = true; });
             for (const [id, v] of escrito) { const c = document.getElementById(id); if (c && v && !ocupado) c.value = v; }
             const otro = document.getElementById("ep-otro");

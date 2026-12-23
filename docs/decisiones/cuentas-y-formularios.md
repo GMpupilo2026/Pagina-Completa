@@ -7160,7 +7160,13 @@ Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
   botón. Los antivirus y las vistas previas del correo abren los enlaces solos.
   El enlace vence a las 24 h (después hay que pedirlo otra vez) y sirve
   también para cancelar, ronda por ronda, mientras no cierre su plazo.
-- **Que una ronda «ya salió» se sabe por dos vías**
+- **La cierra el encargado de pareo, desde su herramienta** (pedido del dueño,
+  23/12/2026): «Cerrar los descansos de la ronda N», arriba, para la que sigue
+  y antes de publicarla. Si publica primero, la herramienta ya pasó a la otra
+  ronda: por eso la que sale se cierra sola, con lo que esa función anota en
+  `centroamericano_ep_rondas` (migración `20261223164107`). «La ronda ya salió»
+  de Inscritos queda de respaldo.
+- **Que una ronda «ya salió» se sabe, además, por dos vías**
   (`interno.metropolitano_ronda_salio()`): administración la marca en Inscritos
   con «La ronda ya salió» (`metropolitano_descanso_cierres`), o la mesa del
   árbitro ya la leyó de chess-results (`centroamericano_lecturas`). La segunda es
