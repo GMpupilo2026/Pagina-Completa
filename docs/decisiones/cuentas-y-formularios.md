@@ -7089,6 +7089,14 @@ del descanso pedido, y sin nada en las bases vale cero (C.04.2, art. 3.3, citado
 en la revista de arbitraje n.º 13). Una regla que las bases no traen se pregunta,
 no se supone.
 
+**El mínimo de 4 inscritos y 6 partidas jugadas es solo de dos premios: atleta
+sordo y atleta ciego o de baja visión, en el B** (aclarado por el dueño,
+22/12/2026). En las bases la frase está dentro del recuadro de los asteriscos;
+leída en el texto extraído del PDF, sin el recuadro, parecía de todos los
+premios, y así estuvo en la página del torneo, en el congresillo de los árbitros
+y un día en el formulario de descanso. Los demás premios no tienen mínimo de
+partidas. Lo revisa `verificar-metropolitano-descanso.js`.
+
 Piezas: `metropolitano-descanso.html` con `js/metropolitano-descanso.js`;
 la sección «🛌 Descansos pedidos» de `metropolitano-inscritos.html` con
 `js/metropolitano-descansos-admin.js`; los plazos en `js/metropolitano-reglas.js`
