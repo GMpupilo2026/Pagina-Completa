@@ -458,7 +458,7 @@
   const MEDIOS = { avion: "En avión", bus: "En bus internacional", carro: "En carro", otro: "De otra forma" };
 
   /* El congresillo técnico (pedido del dueño, 17/12/2026): el viernes 25 a
-     las 19:00, virtual, por Google Meet, para todos los que juegan. La
+     las 19:00, virtual, por Google Meet, para jugadores y acompañantes. La
      página lo pone como «Lo próximo» antes de la ronda 1 y en el calendario;
      el correo de la inscripción lo dice con su propia copia (Deno), en
      supabase/functions/metropolitano-correo/correo.ts. */

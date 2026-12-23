@@ -4063,7 +4063,7 @@ también con su dirección (`#calendario`, `#premios`…). Verificador:
   el torneo o una categoría).
 - **El congresillo técnico es lo primero del torneo** (pedido del dueño,
   17/12/2026): viernes 25 de diciembre a las 19:00, virtual, por Google Meet,
-  para todos los que juegan. Sale de `CONGRESILLO` en
+  para jugadores y acompañantes (los acompañantes, desde el 23/12/2026). Sale de `CONGRESILLO` en
   `js/metropolitano-reglas.js` (inicio, fin y el enlace de Meet). Antes de esa
   hora, «Hoy en el torneo» dice que lo próximo es el congresillo y cuenta
   hacia él, con el enlace a Meet a la vista; mientras dura, dice «Ahora: el
