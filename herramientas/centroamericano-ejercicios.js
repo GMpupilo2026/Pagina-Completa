@@ -30,12 +30,12 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { spawn } = require("child_process");
 
 const RAIZ = path.join(__dirname, "..");
 const { Chess } = require(path.join(RAIZ, "node_modules/chess.js"));
 const L = require(path.join(RAIZ, "js/lichess-transmision.js"));
 const E = require(path.join(RAIZ, "js/ejercicios-partidas.js"));
+const { base, motor, conPaciencia } = require("./lib/ejercicios-motor.js");
 const ARCHIVO = path.join(RAIZ, "data/centroamericano-ejercicios.json");
 const SALA = "centroamericano-2026";   // la clave de la sala en salas_torneo (la de la página)
 const HORAS_RONDA = 8;
@@ -46,16 +46,6 @@ function arg(nombre, defecto) {
   return i === -1 ? defecto : process.argv[i + 1];
 }
 
-// La dirección y la clave pública de la base, de js/supabase-client.js (la
-// clave «anon» es pública por diseño: lo que se lee lo decide la RLS).
-function base() {
-  const t = fs.readFileSync(path.join(RAIZ, "js/supabase-client.js"), "utf8");
-  const url = (t.match(/SUPABASE_URL\s*=\s*"([^"]+)"/) || [])[1];
-  const clave = (t.match(/SUPABASE_ANON_KEY\s*=\s*"([^"]+)"/) || [])[1];
-  if (!url || !clave) throw new Error("No encontré la dirección de la base en js/supabase-client.js");
-  return { url, clave };
-}
-
 async function enlacesDeLaSala() {
   const b = base();
   const res = await fetch(b.url + "/rest/v1/salas_torneo?select=enlaces&clave=eq." + SALA, { headers: { apikey: b.clave, Authorization: "Bearer " + b.clave } });
@@ -63,49 +53,6 @@ async function enlacesDeLaSala() {
   const filas = await res.json();
   const enlaces = filas[0] && Array.isArray(filas[0].enlaces) ? filas[0].enlaces : [];
   return enlaces.map((e) => ({ texto: String((e && e.texto) || ""), lichess: L.idDeEnlace(e && e.url) })).filter((e) => e.lichess);
-}
-
-// Stockfish de la máquina: analizar(fen, multipv) → [{ cp, mate, pv }], desde quien mueve.
-function motor(profundidad) {
-  const ruta = process.env.STOCKFISH || ["/usr/games/stockfish", "/usr/bin/stockfish", "/usr/local/bin/stockfish"].find((r) => fs.existsSync(r)) || "stockfish";
-  const sf = spawn(ruta);
-  sf.on("error", (e) => { console.error("No pude abrir Stockfish (" + ruta + "): " + e.message); process.exit(1); });
-  let buf = "", espera = null;
-  sf.stdout.on("data", (d) => { buf += d; if (espera && /bestmove/.test(buf)) { const t = buf; buf = ""; const e = espera; espera = null; e(t); } });
-  sf.stdin.write("uci\nsetoption name Threads value 2\nsetoption name Hash value 128\n");
-  let cola = Promise.resolve();
-  function analizar(fen, mpv) {
-    const p = cola.then(() => new Promise((ok) => {
-      buf = ""; espera = ok;
-      sf.stdin.write("setoption name MultiPV value " + mpv + "\nposition fen " + fen + "\ngo depth " + profundidad + "\n");
-    })).then((t) => {
-      const res = [];
-      t.split("\n").forEach((l) => {
-        const m = l.match(/ depth (\d+) .*multipv (\d+) score (cp|mate) (-?\d+).* pv (.+)$/);
-        if (m && +m[1] === profundidad) res[+m[2] - 1] = { cp: m[3] === "cp" ? +m[4] : null, mate: m[3] === "mate" ? +m[4] : null, pv: m[5].trim().split(/\s+/) };
-      });
-      return res.filter(Boolean);
-    });
-    cola = p.catch(() => {});
-    return p;
-  }
-  analizar.cerrar = () => sf.kill();
-  return analizar;
-}
-
-// Lichess contesta 429 cuando se le pide mucho seguido y pide esperar un
-// minuto antes de volver a pedir. El 3 de noviembre eso tumbaba la vuelta
-// entera después de la ronda 1, y como el archivo se escribía al final, no se
-// publicaba ni la ronda que ya estaba lista.
-const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
-async function conPaciencia(pedir, intentos = 4) {
-  for (let i = 1; ; i++) {
-    try { return await pedir(); } catch (e) {
-      if (i >= intentos || !/ 429 /.test(String(e && e.message))) throw e;
-      console.log("Lichess pidió esperar (429); se vuelve a intentar en " + (60 * i) + " s.");
-      await espera(60000 * i);
-    }
-  }
 }
 
 function leerArchivo() {

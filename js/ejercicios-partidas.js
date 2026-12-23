@@ -2,8 +2,9 @@
  * UNA sola jugada buena y qué gana. Sin nada de la pantalla ni del motor: el
  * motor se recibe como una función, así que lo mismo corre en el navegador
  * y en node con el Stockfish de la máquina. Lo usa el generador de «Ejercicios
- * de la ronda» de la página del Centroamericano
- * (herramientas/centroamericano-ejercicios.js, que corre solo en GitHub);
+ * de la ronda» de las páginas del Centroamericano y del Metropolitano
+ * (herramientas/centroamericano-ejercicios.js y metropolitano-ejercicios.js,
+ * que corren solos en GitHub);
  * ver «Los ejercicios de la ronda» en docs/decisiones/juegos-y-torneos.md.
  *
  * Ninguna posición se inventa: todas salen de una partida jugada, y ninguna

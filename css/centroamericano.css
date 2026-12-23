@@ -910,35 +910,6 @@ a.cac-despedida:hover .cac-globo { transform: translateY(-2px); }
 .cac-espera-texto { font-size: 0.88rem; line-height: 1.35; }
 .cac-espera-edad { font-size: 0.8rem; font-weight: 700; color: #40478f; }
 .dark .cac-espera-edad { color: #b8bbf2; }
-/* Ejercicios de la ronda (js/centroamericano-ejercicios.js). */
-.cac-ejercicios-lista { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
-.cac-ejercicio-tarjeta { display: grid; gap: 0.2rem; width: 100%; text-align: left; background: #fff; border-radius: 1rem; padding: 0.5rem; border: 2px solid #dfe0f7; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
-.cac-ejercicio-tarjeta:hover { border-color: #40478f; }
-.cac-ejercicio-tarjeta:focus-visible { outline: 3px solid #ce1328; outline-offset: 2px; }
-.dark .cac-ejercicio-tarjeta { background: rgb(var(--c-brand-900, 16 42 67)); border-color: rgb(255 255 255 / 0.15); }
-.cac-ejercicio-tarjeta .cine-tablero { margin-bottom: 0.3rem; }
-.cac-ejercicio-hecho { border-color: #1f774c; }
-.dark .cac-ejercicio-hecho { border-color: #6fd3a0; }
-.cac-ejercicio-nombre { font-weight: 800; font-size: 0.9rem; }
-.cac-ejercicio-dato { font-size: 0.8rem; }
-.cac-ejercicio-resuelto { font-size: 0.8rem; font-weight: 800; color: #1f774c; }
-.dark .cac-ejercicio-resuelto { color: #6fd3a0; }
-.cac-ejercicios-ronda[aria-pressed="true"] { background: #40478f; border-color: #40478f; color: #fff; }
-.cac-ejercicio-pregunta { font-family: var(--font-serif, Georgia, serif); font-weight: 700; font-size: 1.45rem; line-height: 1.2; margin-top: 0.25rem; }
-.cac-ejercicio-pregunta:focus { outline: none; }
-.cac-ejercicio-tablero { width: 100%; max-width: 26rem; margin: 0.75rem auto 0; border-radius: 0.5rem; overflow: hidden; }
-.cac-ejercicio-aviso { min-height: 1.5rem; margin-top: 0.6rem; font-weight: 700; }
-.cac-ejercicio-aviso-mal { color: #a50f1f; }
-.dark .cac-ejercicio-aviso-mal { color: #ff9ca7; }
-.cac-ejercicio-aviso-bien { color: #1f774c; }
-.dark .cac-ejercicio-aviso-bien { color: #6fd3a0; }
-.cac-ejercicio-escribir { margin-top: 0.5rem; }
-.cac-ejercicio-input { flex: 1; min-width: 0; border: 2px solid #40478f; border-radius: 0.75rem; padding: 0.5rem 0.75rem; background: #fff; color: #102a43; }
-.dark .cac-ejercicio-input { background: rgb(var(--c-brand-900, 16 42 67)); color: #fff; border-color: #b8bbf2; }
-.cac-ejercicio-resultado { margin-top: 0.75rem; padding: 0.75rem 0.9rem; border-radius: 1rem; background: #f4f4fd; border: 2px solid #dfe0f7; }
-.dark .cac-ejercicio-resultado { background: rgb(255 255 255 / 0.05); border-color: rgb(255 255 255 / 0.15); }
-.cac-ejercicio-resultado-bien { background: #e8f5ee; border-color: #1f774c; color: #123f29; }
-.dark .cac-ejercicio-resultado-bien { background: rgb(31 119 76 / 0.2); border-color: #6fd3a0; color: #e8f5ee; }
 @media (max-width: 640px) {
   .cac-momentos-lista { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 0.4rem; }
   .cac-momento { flex: 0 0 88%; scroll-snap-align: start; grid-template-columns: 5.25rem minmax(0, 1fr); gap: 0.6rem; }
@@ -997,16 +968,10 @@ a.cac-despedida:hover .cac-globo { transform: translateY(-2px); }
 body:has(dialog[open]) .cac-profe-boton, body:has(dialog[open]) .cac-profe-panel { display: none; }
 @media print { .cac-profe-boton, .cac-profe-panel { display: none; } }
 
-/* El profe reacciona: en el buscador (no encontró a nadie) y en los ejercicios. */
-#buscador-estado[data-profe], .cac-ejercicio-aviso[data-profe] { display: flex; align-items: center; gap: 0.6rem; }
-#buscador-estado[data-profe]::before, .cac-ejercicio-aviso[data-profe]::before, .cac-ejercicio-resultado [data-profe]::before { content: ""; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 9999px; background-color: var(--cac-morado); background-repeat: no-repeat; background-size: 2.5rem auto; background-position: 50% 0.35rem; }
-/* En «¡Bien!», la cara va en la línea, antes del ✓. */
-.cac-ejercicio-resultado [data-profe]::before { display: inline-block; vertical-align: middle; margin-right: 0.5rem; }
+/* El profe reacciona en el buscador (no encontró a nadie); en los ejercicios, css/ejercicios-ronda.css. */
+#buscador-estado[data-profe] { display: flex; align-items: center; gap: 0.6rem; }
+#buscador-estado[data-profe]::before { content: ""; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 9999px; background-color: var(--cac-morado); background-repeat: no-repeat; background-size: 2.5rem auto; background-position: 50% 0.35rem; }
 [data-profe="mmm"]::before { background-image: url("../img/avatar-profe-oscar/mmm.webp"); }
-[data-profe="casi"]::before { background-image: url("../img/avatar-profe-oscar/casi.webp"); }
-[data-profe="muy-bien"]::before { background-image: url("../img/avatar-profe-oscar/muy-bien.webp"); }
-[data-profe="idea"]::before { background-image: url("../img/avatar-profe-oscar/idea.webp"); }
-[data-profe="excelente"]::before { background-image: url("../img/avatar-profe-oscar/excelente.webp"); }
 
 /* «Conoce la Academia» y la cuenta gratis de 5 días (js/centroamericano-academia.js). */
 .cac-academia-conoce { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0.35rem 1rem; border-radius: 999px; background: var(--cac-naranja); color: var(--cac-morado-hondo); font-weight: 800; font-size: 0.9rem; text-decoration: none; }

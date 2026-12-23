@@ -360,6 +360,7 @@
     if (window.MetropolitanoAlimentacion) window.MetropolitanoAlimentacion.pintarPagina(idioma, $("ficha-alimentacion"));
     if (window.MetroQuienViene) window.MetroQuienViene.pintarPagina(idioma, $("ficha-quien-viene"));
     if (window.MetroProfe) window.MetroProfe.pintar(idioma);
+    if (window.MetroEjercicios) window.MetroEjercicios.pintar(idioma);
     if (window.MetroCompartir) window.MetroCompartir.pintarPagina(idioma, $("ficha-compartir"));
   }
   const idiomas = window.IdiomaPagina.iniciar({

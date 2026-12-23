@@ -2166,6 +2166,8 @@ const FILAS_FIDE = [
       const pg = await ctx.newPage();
       const errs = []; pg.on("pageerror", (e) => errs.push(e.message));
       await pg.route("**/rest/v1/salas_torneo**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(sala) }));
+      // Sin ejercicios todavía: los publicados durante el torneo no cambian esta prueba (los mira verificar-metropolitano-ejercicios.js).
+      await pg.route("**/data/metropolitano-ejercicios.json", (r) => r.fulfill({ contentType: "application/json", body: '{"rondas":{}}' }));
       await pg.goto(BASE + "/metropolitano-2026.html#premios");
       await pg.waitForFunction(() => document.querySelector("#ficha-resultados .metro-ficha"));
       return { pg, errs };

@@ -1,0 +1,49 @@
+/* Los «Ejercicios de la ronda» (js/ejercicios-ronda.js): la lista, el tablero y
+   el aviso. La cargan las páginas de los torneos que los tienen
+   (centroamericano-2026.html, metropolitano-2026.html); el botón y la ventana
+   son los de cada página. */
+.cac-ejercicios-lista { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+.cac-ejercicio-tarjeta { display: grid; gap: 0.2rem; width: 100%; text-align: left; background: #fff; border-radius: 1rem; padding: 0.5rem; border: 2px solid #dfe0f7; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+.cac-ejercicio-tarjeta:hover { border-color: #40478f; }
+.cac-ejercicio-tarjeta:focus-visible { outline: 3px solid #ce1328; outline-offset: 2px; }
+.dark .cac-ejercicio-tarjeta { background: rgb(var(--c-brand-900, 16 42 67)); border-color: rgb(255 255 255 / 0.15); }
+.cac-ejercicio-tarjeta .cine-tablero { margin-bottom: 0.3rem; }
+.cac-ejercicio-hecho { border-color: #1f774c; }
+.dark .cac-ejercicio-hecho { border-color: #6fd3a0; }
+.cac-ejercicio-nombre { font-weight: 800; font-size: 0.9rem; }
+.cac-ejercicio-dato { font-size: 0.8rem; }
+.cac-ejercicio-resuelto { font-size: 0.8rem; font-weight: 800; color: #1f774c; }
+.dark .cac-ejercicio-resuelto { color: #6fd3a0; }
+.cac-ejercicios-ronda[aria-pressed="true"] { background: #40478f; border-color: #40478f; color: #fff; }
+.cac-ejercicio-pregunta { font-family: var(--font-serif, Georgia, serif); font-weight: 700; font-size: 1.45rem; line-height: 1.2; margin-top: 0.25rem; }
+.cac-ejercicio-pregunta:focus { outline: none; }
+.cac-ejercicio-tablero { width: 100%; max-width: 26rem; margin: 0.75rem auto 0; border-radius: 0.5rem; overflow: hidden; }
+.cac-ejercicio-aviso { min-height: 1.5rem; margin-top: 0.6rem; font-weight: 700; }
+.cac-ejercicio-aviso-mal { color: #a50f1f; }
+.dark .cac-ejercicio-aviso-mal { color: #ff9ca7; }
+.cac-ejercicio-aviso-bien { color: #1f774c; }
+.dark .cac-ejercicio-aviso-bien { color: #6fd3a0; }
+.cac-ejercicio-escribir { margin-top: 0.5rem; }
+.cac-ejercicio-input { flex: 1; min-width: 0; border: 2px solid #40478f; border-radius: 0.75rem; padding: 0.5rem 0.75rem; background: #fff; color: #102a43; }
+.dark .cac-ejercicio-input { background: rgb(var(--c-brand-900, 16 42 67)); color: #fff; border-color: #b8bbf2; }
+.cac-ejercicio-resultado { margin-top: 0.75rem; padding: 0.75rem 0.9rem; border-radius: 1rem; background: #f4f4fd; border: 2px solid #dfe0f7; }
+.dark .cac-ejercicio-resultado { background: rgb(255 255 255 / 0.05); border-color: rgb(255 255 255 / 0.15); }
+.cac-ejercicio-resultado-bien { background: #e8f5ee; border-color: #1f774c; color: #123f29; }
+.dark .cac-ejercicio-resultado-bien { background: rgb(31 119 76 / 0.2); border-color: #6fd3a0; color: #e8f5ee; }
+
+/* El profe reacciona al lado del aviso. */
+.cac-ejercicio-aviso[data-profe] { display: flex; align-items: center; gap: 0.6rem; }
+.cac-ejercicio-aviso[data-profe]::before, .cac-ejercicio-resultado [data-profe]::before { content: ""; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 9999px; background-color: #40478f; background-repeat: no-repeat; background-size: 2.5rem auto; background-position: 50% 0.35rem; }
+/* En «¡Bien!», la cara va en la línea, antes del ✓. */
+.cac-ejercicio-resultado [data-profe]::before { display: inline-block; vertical-align: middle; margin-right: 0.5rem; }
+.cac-ejercicio-aviso[data-profe="casi"]::before { background-image: url("../img/avatar-profe-oscar/casi.webp"); }
+.cac-ejercicio-aviso[data-profe="muy-bien"]::before { background-image: url("../img/avatar-profe-oscar/muy-bien.webp"); }
+.cac-ejercicio-aviso[data-profe="idea"]::before { background-image: url("../img/avatar-profe-oscar/idea.webp"); }
+.cac-ejercicio-resultado [data-profe="excelente"]::before { background-image: url("../img/avatar-profe-oscar/excelente.webp"); }
+/* En oscuro, la ronda elegida va clara: el azul no se distingue del fondo. */
+.dark .cac-ejercicios-ronda[aria-pressed="true"] { background: #b8bbf2; border-color: #b8bbf2; color: #1e2453; }
+/* «Siguiente ejercicio» en el Metropolitano, en dorado (#1d134d encima, 9,0:1). */
+.metro-ejercicio-siguiente, .dark .metro-ejercicio-siguiente { background: #f0b429; border-color: #f0b429; color: #1d134d; }
+.metro-ejercicio-siguiente:hover, .dark .metro-ejercicio-siguiente:hover { background: #f7c948; }
+
+/*! rev bfb5bbb0d2d82f9f */
