@@ -28,13 +28,19 @@
  * Lo que se decide acá es cortesía; quien decide es la base. Ver «La
  * inscripción del Metropolitano 2026» en docs/decisiones/cuentas-y-formularios.md.
  */
-(function () {
+(function arrancar(admin) {
   "use strict";
   const $ = (id) => document.getElementById(id);
   const R = window.MetropolitanoReglas;
   const BUCKET = "metropolitano-2026";
   const hoy = window.HoraCR.hoy();
   const plazo = R.abierto(hoy, Date.now());
+  // Administración inscribe también después del cierre y sin el 30 % (pedido del
+  // dueño, 23/12/2026; js/admin-siempre.js). La base decide lo mismo por su cuenta;
+  // el recargo ya no corre después del 21. Ver «Administración entra siempre».
+  const cerroAlgo = !plazo.clasicos || !plazo.blitz;
+  const abrirAdmin = () => { plazo.clasicos = plazo.blitz = true; plazo.fueraDePlazo = false; };
+  if (admin === true) abrirAdmin();
   // La fecha del pago arranca en hoy (casi siempre se paga el mismo día que se inscribe); se puede cambiar.
   if ($("pago_fecha") && !$("pago_fecha").value) $("pago_fecha").value = hoy;
   const ROJO = "text-red-700 dark:text-red-400";
@@ -46,9 +52,16 @@
   if (!plazo.blitz) {
     $("formulario").classList.add("hidden");
     $("cerrado").classList.remove("hidden");
+    window.AdminSiempre.soy().then((si) => {
+      if (!si) return;
+      $("cerrado").classList.add("hidden");
+      $("formulario").classList.remove("hidden");
+      arrancar(true);
+    });
     return;
   }
-  $("aviso-plazo").textContent = plazo.fueraDePlazo
+  const AVISO_ADMIN = "Los plazos ya cerraron para el público. Tú puedes inscribir igual porque administras la plataforma, y sin el recargo del 30 %.";
+  $("aviso-plazo").textContent = admin === true ? AVISO_ADMIN : plazo.fueraDePlazo
     ? "La inscripción de los clásicos cerró ayer, 20 de diciembre. Hoy se reciben solo hasta las 4:00 p. m. (hora de Costa Rica), con el 30 % de recargo, y cada inscripción queda pendiente de aprobación de la organización. El blitz se recibe hasta el 26."
     : !plazo.clasicos
     ? "Los torneos clásicos ya cerraron (el 20 de diciembre). Todavía se reciben jugadores para el blitz, hasta el 26 de diciembre."
@@ -1231,7 +1244,11 @@
       if (sinPropio) q("[data-nota-contacto]").classList.add("hidden");
       if (juega) {
         pintarClasicos(R.elegibles(eloEstandar(), nac || anioFide || null), !!(nac || anioFide));
-        if (!plazo.clasicos) q("[data-blitz]").checked = true;
+        // Con los clásicos cerrados queda marcado el blitz; si lo marcó esto y no la
+        // persona, se suelta al abrirle los clásicos a administración (no se le cobra).
+        const bl = q("[data-blitz]");
+        if (!plazo.clasicos) { if (!bl.checked) { bl.checked = true; yo.blitzSolo = true; } }
+        else if (yo.blitzSolo) { yo.blitzSolo = false; bl.checked = false; }
       }
       q("[data-hosp-lleno]").classList.toggle("hidden", !hospedajeLleno() || hospedajeCerrado() || esTitulado());
       q("[data-hosp-cerrado]").classList.toggle("hidden", !hospedajeCerrado());
@@ -2630,6 +2647,13 @@
   leerParqueo();
   iniciarAgregar();
   anotarPaso(1);
+  // Con el blitz abierto el formulario ya se ve: a administración se le abren además los clásicos.
+  if (admin !== true && cerroAlgo) window.AdminSiempre.soy().then((si) => {
+    if (!si) return;
+    abrirAdmin();
+    $("aviso-plazo").textContent = AVISO_ADMIN;
+    personas.forEach((p) => p.recalcular());
+  });
 
   // El modo «agregar»: lee el grupo con el enlace y deja el formulario listo para sumarle personas.
   async function iniciarAgregar() {

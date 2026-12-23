@@ -4809,8 +4809,17 @@ conferencias se cierran por fecha.
 - **Las páginas** preguntan con `js/admin-siempre.js`, que sin sesión contesta
   que no sin pedir nada. La alimentación avisa que ya cerró para el público.
 - Con un enlace en la dirección, el avance sigue pidiéndose sin la sesión.
-- La inscripción al torneo (`inscripcion-metropolitano.html`) **no** cambió:
-  sus plazos deciden el recargo y el cobro.
+- **La inscripción al torneo también, y sin el 30 %** (el dueño lo confirmó ese
+  mismo día: «Sí, sin recargo»; `metropolitano_administracion_inscribe_siempre`).
+  A administración se le abren los clásicos (cerraron el 20) y, desde el 27, el
+  formulario entero, con sus archivos y códigos. El recargo no hizo falta
+  tocarlo: va por fecha y se acabó el 21. Elo y edad se siguen pidiendo.
+  - El clásico que inscribe administración entra **aceptado**, con «la inscribió
+    administración… sin recargo» en la nota: si no, el correo le diría al
+    jugador que está pendiente de aprobación.
+  - Con los clásicos cerrados el formulario marca el blitz solo; al abrírselos a
+    administración se suelta (`blitzSolo`), para no cobrar uno que nadie eligió.
+  - Lo revisa `verificar-metropolitano-inscribe-admin.js`.
 
 Impersonando en una transacción que se deshace: administración entra a los
 tres; un profesor y alguien sin cuenta, a ninguno. Lo revisan

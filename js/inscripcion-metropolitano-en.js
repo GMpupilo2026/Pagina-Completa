@@ -284,6 +284,7 @@ window.InscripcionMetroEN = {
     "Jugadores encontrados en la lista de FIDE": "Players found in the FIDE list",
     "La comisión de la transferencia la cubre quien se inscribe.": "The transfer fee is paid by the person registering.",
     "La inscripción de los clásicos cerró el 20 de diciembre.": "Registration for the classical tournaments closed on 20 December.",
+    "Los plazos ya cerraron para el público. Tú puedes inscribir igual porque administras la plataforma, y sin el recargo del 30 %.": "Registration has closed for the public. You can still register players because you administer the platform, without the 30 % surcharge.",
     "La inscripción del Metropolitano 2026 ya cerró": "Registration for the Metropolitano 2026 has closed",
     "La inscripción regular cerró el 16 de diciembre: hasta el 20, los clásicos llevan el 30 % de recargo de las bases.": "Regular registration closed on 16 December: until the 20th, the classical tournaments carry the 30 % surcharge of the regulations.",
     "La inscripción regular cierra el 16 de diciembre; del 17 al 20 lleva un 30 % de recargo. El blitz se recibe hasta el 26.": "Regular registration closes on 16 December; from the 17th to the 20th there is a 30 % surcharge. The blitz is open until the 26th.",
