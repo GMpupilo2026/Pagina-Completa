@@ -3,7 +3,9 @@
  *
  * Sin #c=: el formulario. Manda el código MET-…, la fecha de nacimiento, el
  * torneo y las rondas a public.metropolitano_descanso_pedir(), que contesta
- * lo mismo coincidan o no con una inscripción (no dice quién está inscrito).
+ * lo mismo coincidan o no el código, la fecha y el torneo.
+ * Al escribir el código sale de quién es (metropolitano_descanso_quien): el
+ * nombre y las iniciales de los apellidos, para saber si está bien puesto.
  * Si coinciden, la base le pide a metropolitano-correo el correo con el
  * enlace para confirmar, al correo registrado del jugador.
  *
@@ -68,6 +70,36 @@
   }
   document.querySelectorAll('input[name="torneo"]').forEach((x) => x.addEventListener("change", pintarRondas));
 
+  /* De quién es el código, para saber si está bien puesto. Es solo una ayuda:
+     si no se puede leer, no dice nada y la solicitud se manda igual. */
+  let preguntado = "", espera = 0;
+  const decirQuien = (t) => { $("codigo-quien").textContent = t; };
+  async function verQuien() {
+    clearTimeout(espera);
+    const codigo = $("codigo").value.trim().toUpperCase();
+    if (codigo === preguntado) return;
+    preguntado = codigo;
+    decirQuien("");
+    if (!codigo) return;
+    const { data, error } = await window.sb.rpc("metropolitano_descanso_quien", { p_codigo: codigo });
+    if (preguntado !== codigo) return; // Ya escribió otro.
+    if (error || !data) { preguntado = ""; return; }
+    if (data.ok) {
+      decirQuien(data.solo_blitz
+        ? "⚠️ " + data.nombre + " está solo en el Blitz, que no lleva descanso."
+        : "✅ Es el código de " + conPunto(data.nombre) + " Si no es, revísalo.");
+    } else if (data.motivo === "no_hay") decirQuien("⚠️ No hay ningún jugador inscrito con ese código. Revísalo.");
+    else if (data.motivo === "forma") decirQuien("⚠️ El código se escribe así: MET-0012.");
+    else preguntado = "";
+  }
+  // Con los cuatro números ya está completo; más corto, se pregunta al salir del cuadro.
+  $("codigo").addEventListener("input", () => {
+    clearTimeout(espera);
+    if ($("codigo").value.trim().toUpperCase() !== preguntado) { preguntado = ""; decirQuien(""); }
+    if (/^(MET[-\s]*)?\d{4}$/i.test($("codigo").value.trim())) espera = setTimeout(verQuien, 400);
+  });
+  $("codigo").addEventListener("change", verQuien);
+
   $("pedir").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const rondas = [...document.querySelectorAll('input[name="ronda"]:checked')].map((x) => Number(x.value));
@@ -86,6 +118,7 @@
     if (error || !data) { msg.textContent = "No se pudo mandar la solicitud. Revisa la conexión e intenta de nuevo."; return; }
     if (!data.ok) { msg.textContent = data.error; leerSalidas(); return; }
     $("pedir").reset();
+    preguntado = ""; decirQuien("");
     pintarRondas();
     msg.textContent = "";
     window.Avisos.alerta("Si los datos coinciden con un jugador inscrito, en unos minutos llega un correo para confirmar el descanso al correo de la inscripción (revisa también el correo no deseado). El descanso cuenta solo cuando se confirma desde ese correo.", { titulo: "Solicitud recibida", aceptar: "Entendido" });

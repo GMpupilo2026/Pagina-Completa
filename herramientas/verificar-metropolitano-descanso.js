@@ -100,7 +100,7 @@ cierto("hay una migración que define interno.metropolitano_descanso_corte()", !
   cierto("las dos tablas no se leen desde afuera (sin permisos para anon ni authenticated)",
     /revoke all on public\.metropolitano_descanso_solicitudes from anon, authenticated/.test(sql) && /revoke all on public\.metropolitano_descansos from anon, authenticated/.test(sql));
   const sinCuenta = [...sql.matchAll(/grant execute on function public\.(metropolitano_descans\w+)\([^)]*\) to anon, authenticated/g)].map((m) => m[1]).sort();
-  igual("sin cuenta solo se pide, se ve, se confirma, se cancela y se lee qué rondas salieron", sinCuenta, ["metropolitano_descanso_cancelar", "metropolitano_descanso_confirmar", "metropolitano_descanso_pedir", "metropolitano_descanso_salidas", "metropolitano_descanso_ver"]);
+  igual("sin cuenta solo se pide, se ve, se confirma, se cancela, se lee qué rondas salieron y de quién es un código", sinCuenta, ["metropolitano_descanso_cancelar", "metropolitano_descanso_confirmar", "metropolitano_descanso_pedir", "metropolitano_descanso_quien", "metropolitano_descanso_salidas", "metropolitano_descanso_ver"]);
   cierto("lo que se manda por correo solo lo toma la clave de servicio", /grant execute on function public\.metropolitano_descansos_tomar\(\) to service_role/.test(sql)
     && /revoke execute on function public\.metropolitano_descansos_tomar\(\) from public, anon, authenticated/.test(sql));
   ["metropolitano_descansos_lista", "metropolitano_descanso_cargar", "metropolitano_descanso_anular", "metropolitano_descanso_anotar", "metropolitano_descanso_cerrar_ronda"].forEach((f) => {
@@ -109,6 +109,10 @@ cierto("hay una migración que define interno.metropolitano_descanso_corte()", !
   });
   const lista = pub("metropolitano_descansos_lista");
   cierto("la lista del árbitro no trae el secreto del correo", !!lista && !/'token'/.test(lista));
+  const quien = pub("metropolitano_descanso_quien");
+  cierto("de quién es un código: el nombre y solo las iniciales de los apellidos, nada más", /string_agg\(upper\(left\(x\.palabra, 1\)\) \|\| '\.'/.test(quien)
+    && [...quien.matchAll(/v_p\.(\w+)/g)].map((m) => m[1]).sort().join() === "apellidos,nombre,torneos", quien);
+  cierto("y con su propio freno, para que no se prueben los códigos uno por uno", /frenar_envio_publico\('descanso_nombre'/.test(quien) && quien.indexOf("frenar_envio_publico") < quien.indexOf("from public.metropolitano_inscripciones"));
   const pedir = pub("metropolitano_descanso_pedir");
   cierto("pedir contesta lo mismo si el código no coincide (no dice quién está inscrito)", /if not found then\s+return jsonb_build_object\('ok', true\);/.test(pedir));
   cierto("pedir pasa por el freno de los envíos públicos, por código", /interno\.frenar_envio_publico\('descanso', 'metropolitano-descanso', 'met-' \|\| v_num\)/.test(pedir));
@@ -160,10 +164,34 @@ async function formulario(ctx) {
   let respuesta = { ok: true };
   await p.route("**/rest/v1/**", (r) => json(r, []));
   await p.route("**/rest/v1/rpc/metropolitano_descanso_pedir", (r) => { pedidos.push(JSON.parse(r.request().postData())); json(r, respuesta); });
+  const preguntas = [];
+  await p.route("**/rest/v1/rpc/metropolitano_descanso_quien", (r) => {
+    const c = JSON.parse(r.request().postData()).p_codigo; preguntas.push(c);
+    const n = Number(c.replace(/\D/g, ""));
+    json(r, !/^(MET[-\s]*)?\d{1,6}$/.test(c) ? { ok: false, motivo: "forma" } : n === 42 ? { ok: true, nombre: "Ana <b>x</b> M. S.", solo_blitz: false } : n === 50 ? { ok: true, nombre: "Luis P.", solo_blitz: true } : n === 77 ? { ok: false, motivo: "freno" } : { ok: false, motivo: "no_hay" });
+  });
   await p.route("**/rest/v1/rpc/metropolitano_descanso_salidas", (r) => json(r, [{ torneo: "A", ronda: 4, a_mano: true }]));
   await p.goto(BASE + "/metropolitano-descanso.html");
   cierto("sin enlace, se ve el formulario y no la confirmación", await p.isVisible("#pedir") && !(await p.isVisible("#confirmar")));
   cierto("sin torneo, no hay rondas", (await p.$$('input[name="ronda"]')).length === 0 && await p.isVisible("#rondas-vacio"));
+  /* Al escribir el código sale de quién es. */
+  const quien = async (texto, re, salir) => {
+    await p.fill("#codigo", ""); await p.locator("#codigo").pressSequentially(texto);
+    await p.clock.runFor(500);
+    if (salir) await p.press("#codigo", "Tab");
+    await p.waitForFunction((r) => new RegExp(r).test(document.getElementById("codigo-quien").textContent), re.source, { timeout: 5000 }).catch(() => {});
+    const t = await p.textContent("#codigo-quien");
+    cierto("con «" + texto + "»" + (salir ? " al salir del cuadro" : "") + " dice: " + re.source, re.test(t) && await p.locator("#codigo-quien").evaluate((e) => e.checkVisibility()), t);
+  };
+  await quien("met-0042", /Es el código de Ana <b>x<\/b> M\. S\. Si no es, revísalo\./);
+  igual("con el código completo pregunta una sola vez, no por cada letra", preguntas, ["MET-0042"]);
+  await p.press("#codigo", "Backspace");
+  igual("al cambiar el código, el nombre anterior se quita", await p.textContent("#codigo-quien"), "");
+  await quien("MET-9999", /No hay ningún jugador inscrito con ese código/);
+  await quien("50", /Luis P\. está solo en el Blitz/, true);
+  await quien("hola", /se escribe así: MET-0012/, true);
+  await quien("MET-0077", /^$/);
+  cierto("el nombre se lee con el cuadro (aria-describedby) y se anuncia", await p.evaluate(() => document.getElementById("codigo").getAttribute("aria-describedby").split(" ").includes("codigo-quien") && document.getElementById("codigo-quien").getAttribute("aria-live") === "polite"));
   await p.check('input[name="torneo"][value="A"]');
   const rondas = () => p.$$eval('input[name="ronda"]', (l) => l.map((x) => ({ n: Number(x.value), off: x.disabled })));
   let rs = await rondas();
@@ -187,6 +215,7 @@ async function formulario(ctx) {
   igual("se manda lo escrito", pedidos[0], { p_codigo: "met 0042", p_nacimiento: "2013-05-04", p_torneo: "A", p_rondas: [3, 5, 9], p_motivo: "Viaje", p_acepta: true });
   const aviso = await p.evaluate(() => { const d = document.querySelector("dialog[open]"); return d ? d.textContent : ""; });
   cierto("el aviso no dice si el código existe, y dice que cuenta solo al confirmar", /Si los datos coinciden/.test(aviso) && /cuenta solo cuando se confirma/.test(aviso), aviso);
+  igual("al mandarla, el nombre también se borra", await p.textContent("#codigo-quien"), "");
   await p.keyboard.press("Escape");
   respuesta = { ok: false, error: "La ronda 3 ya no se puede pedir." };
   await p.check('input[name="torneo"][value="B"]'); await p.check('input[name="ronda"][value="3"]'); await p.check("#acepta");
