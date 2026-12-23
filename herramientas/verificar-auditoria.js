@@ -109,6 +109,8 @@ const VIGILADAS = [
   "metropolitano_parqueo",
   // Los carros sin parqueo que el portón dejó pasar: cuánto deben y quién los marcó cobrados.
   "metropolitano_parqueo_manual",
+  // Las placas que entran al parqueo sin pagar (los proveedores).
+  "metropolitano_parqueo_libre",
   "metropolitano_hospedaje",
   "metropolitano_menu",
   "metropolitano_menu_cocinas",
