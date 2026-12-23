@@ -108,12 +108,19 @@ ok("la ficha y la línea de «Hoy en el torneo» llevan a la ventana", /id="fich
       await p4.context().close();
 
       // El mismo modo invitado, desde «Mientras esperas» del Metropolitano 2026:
-      // del 26 al 30 de diciembre, con su vuelta y sin la cuenta gratis (que es del Centroamericano).
+      // del 23 al 31 de diciembre, con su vuelta y sin la cuenta gratis (que es del Centroamericano).
       const p5 = await pestana("2026-12-27T10:00:00-06:00");
       const r5 = await abrir(p5, ruta + "?invitado=metropolitano");
       ok(nombre + ": en el Metropolitano (27 de diciembre) abre como invitado, con la vuelta a su página",
          r5.app && !/login\.html/.test(r5.url) && /Juegas como invitado del Metropolitano 2026/.test(r5.franja) && /Volver al Metropolitano/.test(r5.franja) && !/cuenta gratis/.test(r5.franja), JSON.stringify(r5));
       await p5.context().close();
+      // El primer y el último minuto (pedido del dueño, 23/12/2026), y el siguiente ya no.
+      for (const [cuando, abre] of [["2026-12-22T23:59:00-06:00", false], ["2026-12-23T00:01:00-06:00", true], ["2026-12-31T23:58:00-06:00", true], ["2027-01-01T00:01:00-06:00", false]]) {
+        const p7 = await pestana(cuando);
+        const r7 = await abrir(p7, ruta + "?invitado=metropolitano");
+        ok(nombre + ": el Metropolitano, " + cuando.slice(0, 16) + ", " + (abre ? "abre sin cuenta" : "pide cuenta"), /login\.html/.test(r7.url) === !abre && !!r7.franja === abre, JSON.stringify(r7));
+        await p7.context().close();
+      }
       const p6 = await pestana("2026-11-03T15:00:00-06:00");
       const r6 = await abrir(p6, ruta + "?invitado=metropolitano");
       ok(nombre + ": el ?invitado=metropolitano no abre nada fuera de sus fechas", /login\.html/.test(r6.url) && !r6.franja, JSON.stringify(r6));

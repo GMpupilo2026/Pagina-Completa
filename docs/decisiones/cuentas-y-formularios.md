@@ -4115,17 +4115,59 @@ Centroamericano, y lo que todavía no existe a la vista pero bloqueado.
   bases (30 minutos los clásicos, 3 el blitz).
 - **«Mientras esperas», los mismos juegos**, abiertos encima. Batalla naval y
   «Aprende a jugar» se abren como invitado con `?invitado=metropolitano` solo
-  del 26 al 30 de diciembre (`EVENTOS` de `js/invitado-centroamericano.js`,
+  del 23 al 31 de diciembre (antes, del 26 al 30; lo amplió el dueño el
+  23/12/2026; `EVENTOS` de `js/invitado-centroamericano.js`,
   sin la cuenta gratis de 5 días, que es del Centroamericano). Los
   «Ejercicios de la ronda» no van ahí: todavía no existen.
-- **Lo que viene, abajo y bloqueado**: «Pronto en esta página», con
-  «Partidas en vivo» y «Ejercicios de la ronda», cada una con su candado y
-  «Pendiente», sin `href` pero alcanzable con Tab. «Partidas en vivo» se
+- **Lo que viene, a la vista y bloqueado** (desde el 23/12/2026, en «¡Se viene
+  lo mejor!»; ver «El orden de la página y el profe Oscar»): «Partidas en
+  vivo» y «Ejercicios de la ronda», cada una con su candado y «Muy pronto», sin `href` pero alcanzable con Tab. «Partidas en vivo» se
   enciende sola cuando administración agrega la transmisión de Lichess en
   «Torneos»; los ejercicios se encienden cuando se armen.
 - `herramientas/verificar-metropolitano.js` cambia la página a inglés y a
   francés y falla si queda un solo texto en español fuera de lo que se pinta
   con datos (se rompió a propósito quitando una traducción: salta).
+
+#### La agenda de estos días en «Qué hacer en el tiempo libre»
+
+Pedido del dueño el 23/12/2026: agregar la Villa Navideña, el tope, los
+conciertos y lo demás que haya en esas fechas.
+
+- Es la `AGENDA` de `js/paseos-sabana.js`, arriba de los paseos. A diferencia de
+  los paseos, **sí lleva fechas y horas**, porque cada una sale de una nota de
+  diciembre de 2026 enlazada en su «Más información». Lo que no se pudo
+  confirmar no está: el Avenidazo y la noche del 31 (solo aparecían notas de
+  años anteriores), y los días de cada artista en Zapote.
+- **Cada actividad desaparece al pasar su último día** (`hasta`, en hora de
+  Costa Rica), y el bloque entero cuando no queda ninguna.
+- **La Villa Navideña dice que está agotada**: así lo ponía su página de
+  reservas el 23/12. Sin ese dato, una familia iría para nada.
+- **El aviso de calles cerradas** (26 de diciembre, 6:00 a. m. a 9:00 p. m.) va
+  primero: el tope termina en La Sabana el mismo día de la ronda 1.
+- Verificador: `metropolitano` (con el reloj puesto en el 23, el 27, el 28 y el 4 de
+  enero) y `centroamericano-esperas` (los juegos sin cuenta, del 23 al 31).
+
+#### El orden de la página y el profe Oscar
+
+Pedido del dueño el 23/12/2026, a tres días de la ronda 1: reacomodar la
+página con lo más importante primero, poner las partidas en vivo y los
+ejercicios de la ronda «donde se vea bastante para que la gente lo espere con
+ansias», y agregar el avatar del profe Oscar para ayudar.
+
+- **El orden**: la portada (el botón dorado pasó a «Mi ronda y mi mesa»;
+  «Inscribirme» va al lado, porque los clásicos ya cerraron), «Hoy en el
+  torneo», «¡Se viene lo mejor!» (`#estelares`) y las 21 fichas, que antes iban
+  en una sola lista, en cuatro grupos: «Para jugar tu ronda», «Inscripción,
+  reglas y premios», «Comida, hospedaje y viaje» y «Actividades y más». Ninguna
+  ficha se quitó y las direcciones (`#calendario`, `#mi-ronda=`…) son las mismas.
+- **El profe Oscar** (`js/metropolitano-profe.js`): el botón «¿Te ayudo?»
+  abajo a la derecha, en los tres idiomas. El botón y el panel son los de
+  `js/profe-ayuda.js`, que ahora los arma con `armar()` para la Academia y para
+  esta página. Lo que cambia con los días (qué sigue, el plazo) lo lee de la
+  página al contestar. Respuestas fijas, sin inteligencia artificial. Sale
+  siempre Oscar, aunque quien mira sea de una academia con su propio profe.
+- Verificador: `metropolitano` (el orden, los destinos, el foco y los idiomas) y
+  `profe-ayuda`.
 
 #### La tarjeta en «Torneos», con el diseño de las bases
 

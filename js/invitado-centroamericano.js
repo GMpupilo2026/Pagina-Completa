@@ -13,8 +13,8 @@
  * sube nada sin cuenta), y fuera de las fechas la página pide cuenta como
  * siempre.
  *
- * Lo mismo vale para el Metropolitano 2026 (`?invitado=metropolitano`, del 26
- * al 30 de diciembre, desde «Mientras esperas» de metropolitano-2026.html):
+ * Lo mismo vale para el Metropolitano 2026 (`?invitado=metropolitano`, del 23
+ * al 31 de diciembre, desde «Mientras esperas» de metropolitano-2026.html):
  * cada torneo con sus fechas, su nombre y su página para volver, en EVENTOS.
  * La cuenta gratis de 5 días es solo del Centroamericano.
  *
@@ -27,7 +27,7 @@ window.InvitadoCentroamericano = (function () {
   // Las fechas, en hora de Costa Rica.
   const EVENTOS = {
     centroamericano: { desde: "2026-11-01", hasta: "2026-11-09", nombre: "Centroamericano 2026", pagina: "centroamericano-2026.html", volver: "← Volver al Centroamericano", cuenta: true },
-    metropolitano: { desde: "2026-12-26", hasta: "2026-12-30", nombre: "Metropolitano 2026", pagina: "metropolitano-2026.html", volver: "← Volver al Metropolitano", cuenta: false },
+    metropolitano: { desde: "2026-12-23", hasta: "2026-12-31", nombre: "Metropolitano 2026", pagina: "metropolitano-2026.html", volver: "← Volver al Metropolitano", cuenta: false },
   };
   const DESDE = EVENTOS.centroamericano.desde, HASTA = EVENTOS.centroamericano.hasta;
   const CLAVE = "invitado_centroamericano";            // sessionStorage: sigue al cambiar de nivel
