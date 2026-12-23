@@ -82,7 +82,7 @@
     if (esta !== vuelta) return cargar();   // se anotó una entrada mientras se leía
     dia = d;
     filas = lista.data;
-    entradas = new Map((ent.data || []).map((e) => [e.inscripcion, e]));
+    entradas = P.entradas(filas, ent.data, dia);
     if (!man.error && Array.isArray(man.data)) manuales = man.data;
     leida = Date.now(); fallo = false;
     pintar();
@@ -127,14 +127,14 @@
     if (!q) return { tipo: "nada", titulo: "Escribe la placa", detalle: "La respuesta sale sola." };
     if (!filas) return { tipo: "nada", titulo: "Todavía no hay lista", detalle: "Sin la lista de placas no se puede saber. Espera un momento." };
     const r = P.revisar(q, filas, entradas, dia);
-    const quien = r.x ? r.x.nombre + " " + r.x.apellidos + (r.x.delegacion ? " · " + r.x.delegacion : "") : "";
+    const quien = r.x ? P.nombre(r.x) + (r.x.delegacion ? " · " + r.x.delegacion : "") : "";
     if (r.estado === "entra") return { tipo: "si", placa: q, quien, anotar: esHoy() };
     const hoyManual = manuales.find((m) => m.placa === q && m.dia === dia);
     if (hoyManual) return { tipo: "si", placa: q, quien: hoyManual.nombre, detalle: "Ya se dejó pasar hoy a las " + hora(hoyManual.entro) + (hoyManual.cobrado ? "." : ", para cobrarle después.") };
     if (r.estado === "misma_placa") return { tipo: "si", placa: q, quien, detalle: "Ya había entrado hoy a las " + hora(r.entrada.entro) + "." };
     const debe = manuales.filter((m) => m.placa === q && !m.cobrado).map((m) => P.diaCorto(m.dia));
     const deuda = debe.length ? "Debe el parqueo de: " + debe.join(", ") + "." : "";
-    const nombre = r.x ? r.x.nombre + " " + r.x.apellidos : (manuales.filter((m) => m.placa === q).pop() || {}).nombre || "";
+    const nombre = r.x ? P.nombre(r.x) : (manuales.filter((m) => m.placa === q).pop() || {}).nombre || "";
     if (r.estado === "ya_ingreso") return { tipo: "no", placa: q, quien, nombre, deuda, detalle: "Ese espacio ya se usó hoy: entró la placa " + r.entrada.placa + " a las " + hora(r.entrada.entro) + "." };
     if (r.x) return { tipo: "no", placa: q, quien, nombre, deuda, detalle: P.motivo(r.x, dia) };
     const todas = filas.flatMap(P.placas).map(P.limpia);

@@ -4,12 +4,17 @@
  * sí o no) y la lista del acceso vehicular (js/metropolitano-parqueo.js): si
  * cada una tuviera la suya, un día dirían cosas distintas del mismo carro.
  *
+ * Las placas que no pagan (los proveedores) llegan en la misma lista con
+ * «libre»: entran todos los días de parqueo y traen sus propias entradas.
+ *
  * Tiene derecho quien apartó ese día y tiene el pago verificado, que es la
  * regla de la base (metropolitano_parqueo_entrada): aquí solo se pinta, y al
  * anotar la entrada decide ella.
  *
  *   MetroPlaca.limpia("bcd-123")        → "BCD123"
  *   MetroPlaca.placas(x)                → las placas de una inscripción
+ *   MetroPlaca.nombre(x)                → el nombre completo
+ *   MetroPlaca.entradas(filas, ent, dia) → id → su entrada de ese día
  *   MetroPlaca.derecho(x, dia)          → true si entra ese día
  *   MetroPlaca.motivo(x, dia)           → por qué no entra, con palabras
  *   MetroPlaca.diaDeParqueo(hoy)        → hoy, o el próximo día con parqueo
@@ -24,6 +29,9 @@ window.MetroPlaca = (function () {
   "use strict";
   const limpia = (t) => String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   const placas = (x) => [x.placa, x.placa2].filter(Boolean);
+  const nombre = (x) => [x.nombre, x.apellidos].filter(Boolean).join(" ");
+  // Las de las inscripciones salen de su tabla; las de los que no pagan, de su fila.
+  const entradas = (filas, ent, dia) => new Map((ent || []).concat(filas.flatMap((x) => x.entradas || []).filter((e) => e.dia === dia)).map((e) => [e.inscripcion, e]));
   const aparto = (x, dia) => (x.parqueo_dias || []).includes(dia);
   const derecho = (x, dia) => x.pago_verificado === true && aparto(x, dia);
   const diaCorto = (d) => window.HoraCR.fecha(d, { weekday: "short", day: "numeric", month: "short" });
@@ -62,7 +70,7 @@ window.MetroPlaca = (function () {
     return filas.flatMap(placas).map(limpia).filter((p) => aUno(p, placa)).sort();
   }
 
-  return { limpia, placas, aparto, derecho, motivo, diaCorto, diaDeParqueo, revisar, parecidas };
+  return { limpia, placas, nombre, entradas, aparto, derecho, motivo, diaCorto, diaDeParqueo, revisar, parecidas };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

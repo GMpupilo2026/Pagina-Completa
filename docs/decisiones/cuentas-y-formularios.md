@@ -5369,6 +5369,16 @@ luego, así todo va más rápido y no se atrasa el ingreso».
   (`metropolitano_parqueo.precio_crc_dia`): una placa, una vez por día (índice
   único). La base no la acepta si esa placa sí tiene el espacio libre hoy, ni
   un día sin parqueo; la pantalla deja practicar ese día y no guarda nada.
+- **Las placas que no pagan** (23/12/2026: «Placas de Proveedores […] ellos no
+  pagan») van en `metropolitano_parqueo_libre`: la placa y de quién es. Un
+  proveedor no se inscribe, e inventarle una inscripción pagada habría
+  ensuciado los inscritos, los cupos y el balance. Entran todos los días de
+  parqueo; `metropolitano_parqueo_lista` las da con `libre` y con sus entradas,
+  que van aparte (`metropolitano_parqueo_libre_entradas`: una por placa y por
+  día), porque las otras cuelgan de una inscripción. La base no deja anotarlas
+  para cobrarles. Si la placa está también en una inscripción, manda la
+  inscripción. No hay pantalla para agregarlas: se agregan en la base, y las
+  placas reales no van al repositorio.
 - **El portón no ve los celulares de la gente**: su función
   (`metropolitano_parqueo_manual_porton`) da la placa, el nombre, el día y si
   pagó. La lista con el celular (`metropolitano_parqueo_por_cobrar`) es de
