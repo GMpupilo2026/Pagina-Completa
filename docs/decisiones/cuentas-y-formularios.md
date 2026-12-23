@@ -3721,18 +3721,26 @@ tabla `public.metropolitano_proveedores` (migración
   gasto) vive en `AREAS` de `js/metropolitano-proveedores.js`: un área nueva
   es una entrada más ahí, su `<dialog>` y su ficha en `cifras()`.
 
-- **El rol del personal de apoyo va en la ventana de limpieza** (lo mandó el
-  dueño el 19/12/2026, con el personal: Walter Orozco, Fátima Calderón
-  Rivera, Alejandra del Socorro García Robleto y Raichell Naomi Castillo
-  Portobanco). `ROL_APOYO` de `js/metropolitano-proveedores.js` tiene cada
-  día con sus horarios y puestos: el 24 y el 25, 2 personas de 1:00 a
-  4:00 p.m.; del 26 al 30, 1 persona en la entrada (7:30 a.m. a 5:00 p.m.)
-  y la limpieza de 8:00 a.m. a 5:00 p.m. (2 personas el 26, 3 del 27 en
-  adelante: sala y baños de jugadores, baños de acompañantes y espacios, y
-  apoyo en las otras áreas). En total, 23 turnos. Las cuatro personas se
-  cargaron en la base con monto 0, porque todavía no se sabía cuánto se les
-  paga; para eso está «Cambiar monto» en cada fila, que cambia el monto en
-  la misma moneda (en colones, con el tipo de cambio que ya tenía).
+#### Las horas y el pago por hora
+
+Pedido del dueño (23/12/2026): «que se llame limpieza y control y orden»,
+«que se puedan modificar las horas y a cada uno ponerle cuanto va a ganar por
+hora», y agregar a Sebastián Mora y Aaron Barrantes como control y orden. La
+ficha y su ventana se llaman **«Limpieza, control y orden»**; en la base el
+área sigue siendo `limpieza`. Migración `*_metropolitano_personal_horas_y_tarifa`.
+
+- **Cada persona tiene su `tarifa_hora` y sus `turnos`** (el día, desde,
+  hasta, el puesto y si lleva almuerzo), que se cambian con «Horas y pago» en
+  su fila. Un turno puede ir sin horas («horas por definir»): se sabe que
+  viene ese día y que almuerza, pero no a qué hora. O van las dos o ninguna.
+- **El monto son las horas por la tarifa** y se guarda en el mismo cambio que
+  los turnos, para que el balance y la bitácora digan lo mismo. Con tarifa no
+  sale «Cambiar monto»; sin tarifa, el monto se pone a mano, como antes.
+- **El rol del personal se arma de los turnos** (`rolApoyo()`). Antes estaba
+  escrito en el código (`ROL_APOYO`, del 19/12/2026) y no cuadraba con lo que
+  se pagaba: decía 2 personas de limpieza el 24, el 25 y el 26, y las horas
+  acordadas eran de 3. Una sola fuente no puede contradecirse.
+- El almuerzo solo se cuenta: no suma al balance.
 
 Verificador: `metropolitano-balance` (con un doble de la tabla en memoria).
 

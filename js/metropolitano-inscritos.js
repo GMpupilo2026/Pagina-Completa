@@ -213,7 +213,7 @@
       // js/metropolitano-proveedores.js (19/12/2026).
       { k: "Proveedores", ventana: "proveedores", sub: "Quién vende, qué y cuánto paga por el puesto", plata: () => plataArea("proveedor") },
       { k: "Patrocinadores", ventana: "patrocinadores", sub: "Quién patrocina y cuánto aporta", plata: () => plataArea("patrocinador") },
-      { k: "Limpieza", ventana: "limpieza", sub: "Quién limpia, qué hace y cuánto se le paga", plata: () => plataArea("limpieza") },
+      { k: "Limpieza, control y orden", ventana: "limpieza", sub: "Quién trabaja, sus horas y cuánto gana por hora", plata: () => plataArea("limpieza") },
       { k: "Pagos por revisar", f: (x) => x.pago_estado === "por_revisar", plata: (l) => "Por revisar " + monto(l, "monto_usd"), det: (x) => monto([x], "monto_usd") + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
       { k: "Pagos rechazados", f: (x) => x.pago_estado === "rechazado", plata: (l) => "Rechazado " + monto(l, "monto_usd"), det: (x) => x.nota_organizacion || "" },
       { k: "Aceptadas con algo pendiente", f: (x) => x.aceptada && pendientesDe(x).length > 0, det: (x) => "Falta: " + textoPendientes(x) },

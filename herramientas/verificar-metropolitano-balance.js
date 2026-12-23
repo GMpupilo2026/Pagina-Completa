@@ -23,7 +23,9 @@
  *   - las fichas «Proveedores» y «Limpieza» (metropolitano_proveedores en
  *     memoria): agregar uno lo guarda con su área, su moneda y su tipo de
  *     cambio; el puesto pagado entra al balance como ingreso y la limpieza sale
- *     como gasto; marcarla pagada lo guarda.
+ *     como gasto; marcarla pagada lo guarda;
+ *   - «Limpieza, control y orden»: las horas y el pago por hora de cada
+ *     persona dan el monto, y el rol de cada día se arma de esas horas.
  *
  * Ver «El balance del Metropolitano» en docs/decisiones/cuentas-y-formularios.md.
  *
@@ -189,32 +191,66 @@ const mil = (n) => n.toLocaleString("es-CR").replace(/\s/g, " ");
 
     await p.click('#cifras [data-abre-ventana="limpieza"]');
     await p.locator("#limpieza-form").waitFor({ state: "visible", timeout: 5000 });
+    igual("la ventana se llama «Limpieza, control y orden»", (await p.textContent("#limpieza-titulo")).replace("🧹", "").trim(), "Limpieza, control y orden");
     await p.fill("#limpieza-nombre", "Limpiezas Sol");
-    await p.fill("#limpieza-detalle", "La sala y los baños, los 5 días");
-    await p.fill("#limpieza-monto", "100");
+    await p.fill("#limpieza-detalle", "La sala y los baños");
+    await p.fill("#limpieza-monto", "10");
     await p.selectOption("#limpieza-moneda", "USD");
     await p.click("#limpieza-agregar");
     await p.waitForFunction(() => document.querySelectorAll("#limpieza-filas tr[data-proveedor]").length === 1, null, { timeout: 5000 });
-    igual("la limpieza se guarda en su área, en dólares y sin tipo de cambio", provInsertados.slice(1).map((f) => [f.area, f.monto, f.moneda, f.tipo_cambio, f.pagado]), [["limpieza", 100, "USD", null, false]]);
-    await p.waitForFunction(() => /falta pagar \$100\.00/.test(document.querySelector('#cifras [data-plata="Limpieza"]').textContent), null, { timeout: 5000 }).catch(() => {});
-    igual("la ficha de limpieza dice lo invertido y lo que falta pagar", await plata("Limpieza"), "Invertido $100.00 (₡50 000) · falta pagar $100.00 (₡50 000)");
+    igual("la persona se guarda en su área con lo que gana por hora, todavía sin horas", provInsertados.slice(1).map((f) => [f.area, f.monto, f.tarifa_hora, f.moneda, f.tipo_cambio, f.pagado]), [["limpieza", 0, 10, "USD", null, false]]);
+
+    console.log("   Horas y pago");
+    await p.click("#prov-horas-2");
+    igual("el foco va al pago por hora, con lo que ya tenía", [await p.evaluate(() => document.activeElement.id), await p.inputValue("#prov-horas-2-tarifa")], ["prov-horas-2-tarifa", "10"]);
+    cierto("un día que no trabaja no deja poner horas", await p.isDisabled("#prov-horas-2-de-2"));
+    await p.check("#prov-horas-2-trabaja-2");
+    await p.fill("#prov-horas-2-de-2", "08:00");
+    await p.click("#prov-horas-2-form button[type=submit]");
+    await p.waitForTimeout(200);
+    igual("sin la hora de salida no guarda", provCambios, []);
+    await p.fill("#prov-horas-2-a-2", "07:00");
+    await p.click("#prov-horas-2-form button[type=submit]");
+    await p.waitForTimeout(200);
+    igual("con la salida antes de la entrada, tampoco", provCambios, []);
+    await p.fill("#prov-horas-2-a-2", "17:30");
+    await p.check("#prov-horas-2-almuerzo-2");
+    await p.check("#prov-horas-2-trabaja-3");
+    await p.fill("#prov-horas-2-de-3", "13:00"); await p.fill("#prov-horas-2-a-3", "13:30");
+    await p.selectOption("#prov-horas-2-puesto-3", "control");
+    await p.check("#prov-horas-2-trabaja-4"); await p.selectOption("#prov-horas-2-puesto-4", "control");
+    igual("la cuenta se ve antes de guardar", (await p.textContent("#prov-horas-2-total")).replace(/\s/g, " "), "10 horas × $10.00 = $100.00");
+    await p.click("#prov-horas-2-form button[type=submit]");
+    await p.locator("#prov-horas-2-form").waitFor({ state: "detached", timeout: 5000 });
+    igual("guarda los turnos, la tarifa y el monto juntos", provCambios.splice(0), [[2, { turnos: [
+      { dia: "2026-12-26", de: "08:00", a: "17:30", puesto: "limpieza", almuerzo: true }, { dia: "2026-12-27", de: "13:00", a: "13:30", puesto: "control", almuerzo: false },
+      { dia: "2026-12-28", de: null, a: null, puesto: "control", almuerzo: false }], tarifa_hora: 10, monto: 100 }]]);
+    await p.waitForFunction(() => /falta pagar \$100\.00/.test(document.querySelector('#cifras [data-plata="Limpieza, control y orden"]').textContent), null, { timeout: 5000 }).catch(() => {});
+    igual("la ficha de limpieza dice lo invertido y lo que falta pagar", await plata("Limpieza, control y orden"), "Invertido $100.00 (₡50 000) · falta pagar $100.00 (₡50 000)");
     t = await txt();
     cierto("la limpieza sale del balance como gasto, aunque no esté pagada", t.includes("Gastos$" + (FIJOS + 213) + ".00"), t);
     await p.check("#limpieza-filas input[type=checkbox]");
-    await p.waitForFunction(() => document.querySelector('#cifras [data-plata="Limpieza"]').textContent.replace(/\s/g, " ") === "Invertido $100.00 (₡50 000)", null, { timeout: 5000 }).catch(() => {});
+    await p.waitForFunction(() => document.querySelector('#cifras [data-plata="Limpieza, control y orden"]').textContent.replace(/\s/g, " ") === "Invertido $100.00 (₡50 000)", null, { timeout: 5000 }).catch(() => {});
     igual("marcarla pagada lo guarda", provCambios, [[2, { pagado: true }]]);
-    igual("y la ficha ya no dice que falte pagar", await plata("Limpieza"), "Invertido $100.00 (₡50 000)");
-    cierto("la ventana de limpieza trae el rol del personal de apoyo (23 turnos en 7 días)", await p.locator("#limpieza-rol").isVisible()
-      && /23 turnos en 7 días/.test(await p.textContent("#limpieza-rol summary")), await p.textContent("#limpieza-rol summary"));
-    t = (await p.textContent("#limpieza-rol")).replace(/\s+/g, " ");
-    cierto("el rol dice horarios y puestos de cada día", t.includes("Jueves 24 de diciembre") && t.includes("1:00 p.m. – 4:00 p.m.") && t.includes("1 persona · 7:30 a.m. – 5:00 p.m.")
-      && t.includes("Baños de acompañantes y espacios") && t.includes("Apoyo en las otras áreas (ese día llega más gente)"), t);
+    igual("y la ficha ya no dice que falte pagar", await plata("Limpieza, control y orden"), "Invertido $100.00 (₡50 000)");
+    cierto("el rol del personal se arma de los turnos", /3 turnos en 3 días/.test(await p.textContent("#limpieza-rol summary")), await p.textContent("#limpieza-rol summary"));
+    const celdas = (dia) => p.locator('#limpieza-rol tr[data-dia="' + dia + '"] td').allTextContents();
+    igual("cada día dice quién, dónde, a qué horas y los almuerzos", [await celdas("2026-12-25"), await celdas("2026-12-26"), await celdas("2026-12-27"), await celdas("2026-12-28")], [
+      ["—", "—", "—", "0", "0"], ["—", "Limpiezas Sol8:00 a.m. – 5:30 p.m.", "—", "1", "1"],
+      ["—", "—", "Limpiezas Sol1:00 p.m. – 1:30 p.m.", "1", "0"], ["—", "—", "Limpiezas Solhoras por definir", "1", "0"]]);
+    igual("con pago por hora no hay «Cambiar monto»: sale de las horas", await p.locator("#limpieza-filas button[id^=prov-monto-]").count(), 0);
+    await p.click("#prov-horas-2");
+    await p.fill("#prov-horas-2-tarifa", "");
+    await p.click("#prov-horas-2-form button[type=submit]");
+    await p.locator("#prov-horas-2-form").waitFor({ state: "detached", timeout: 5000 });
+    const sinTarifa = provCambios.pop()[1];
+    igual("quitar el pago por hora deja el monto como estaba", [sinTarifa.tarifa_hora, "monto" in sinTarifa, sinTarifa.turnos.length], [null, false, 3]);
     await p.click("#limpieza-filas button[id^=prov-monto-]");
     await p.locator("dialog input[name=valor]").fill("120");
     await p.locator("dialog [data-avisos-aceptar]").click();
-    await p.waitForFunction(() => document.querySelector('#cifras [data-plata="Limpieza"]').textContent.replace(/\s/g, " ") === "Invertido $120.00 (₡60 000)", null, { timeout: 5000 }).catch(() => {});
+    await p.waitForFunction(() => document.querySelector('#cifras [data-plata="Limpieza, control y orden"]').textContent.replace(/\s/g, " ") === "Invertido $120.00 (₡60 000)", null, { timeout: 5000 }).catch(() => {});
     igual("«Cambiar monto» guarda el monto nuevo", provCambios.slice(1), [[2, { monto: 120 }]]);
-    igual("y la ficha y el balance lo usan", [await plata("Limpieza"), (await txt()).includes("Gastos$" + (FIJOS + 213 + 20) + ".00")], ["Invertido $120.00 (₡60 000)", true]);
+    igual("y la ficha y el balance lo usan", [await plata("Limpieza, control y orden"), (await txt()).includes("Gastos$" + (FIJOS + 213 + 20) + ".00")], ["Invertido $120.00 (₡60 000)", true]);
     await p.click("#limpieza-cerrar");
 
     console.log("   Patrocinadores");
