@@ -3719,6 +3719,8 @@ html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
 .dark .paseo { background: #102a43; border-color: #334e68; color: #fff; }
 .dark .paseo a { color: #fff; }
 .dark .paseo-etiquetas { color: #9fe3b0; }
+.paseo-cierre { margin-top: .75rem; border: 2px solid #b45309; background: #fffbeb; color: #1d134d; }
+.dark .paseo-cierre { background: #3b2506; border-color: #f0b429; color: #fff; }
 .paseo-filtro { min-height: 2.75rem; padding: .4rem .9rem; border-radius: 999px; border: 2px solid #1d134d; background: #fff; color: #1d134d; font-weight: 700; font-size: .9rem; }
 .paseo-filtro[aria-pressed="true"] { background: #1d134d; color: #fff; }
 .paseo-filtro[aria-pressed="true"]::before { content: "✓ "; }
@@ -3737,7 +3739,25 @@ html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
 .espera-edad { font-size: .8rem; font-weight: 700; color: #377746; }
 .dark .espera-edad { color: #9fe3b0; }
 
-/* Lo que va a existir pero todavía no: la ficha con su candado y «Pendiente». */
+/* Los grupos de fichas, y «¡Se viene lo mejor!»: lo más esperado del torneo,
+   en grande, debajo de la cuenta regresiva. Las dos fichas van siempre en el
+   azul del logo: blanco 16,1:1 y dorado #f0b429 por encima de 8:1. */
+.metro-grupo { margin: 2rem 0 .8rem; font-size: 1.15rem; font-weight: 700; color: #1d134d; }
+.dark .metro-grupo { color: #fff; }
+.metro-estelar { border: 3px solid #f0b429; border-radius: 1.5rem; padding: 1.25rem; background: #fff6dc; color: #1d134d; box-shadow: 0 10px 30px rgba(29, 19, 77, .16); }
+.dark .metro-estelar { background: #0b1c2e; color: #fff; }
+.metro-estelar-cabeza { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.metro-estelar-profe { height: 7rem; width: auto; flex: none; }
+.metro-estelar-titulo { font-size: clamp(1.5rem, 4.5vw, 2.25rem); line-height: 1.15; font-weight: 800; }
+.metro-estelar-texto { margin-top: .35rem; font-size: 1rem; }
+.metro-estelar .metro-ficha, .dark .metro-estelar .metro-ficha { background: #1d134d; color: #fff; border: 2px solid #f0b429; padding: 1.5rem; }
+.metro-estelar .metro-ficha-emoji { font-size: 3rem; }
+.metro-estelar .metro-ficha-titulo { font-size: clamp(1.3rem, 3.5vw, 1.7rem); }
+.metro-estelar .metro-ficha-texto { font-size: 1rem; color: #fff; }
+.metro-estelar .metro-ficha-accion, .dark .metro-estelar .metro-ficha-accion { font-size: 1rem; color: #f0b429; }
+.metro-estelar .metro-ficha-pendiente, .dark .metro-estelar .metro-ficha-pendiente { background: #f0b429; color: #1d134d; font-size: .85rem; }
+
+/* Lo que va a existir pero todavía no: la ficha con su candado y «Muy pronto». */
 .metro-ficha-pendiente { align-self: flex-start; display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .6rem; border-radius: 999px; background: #1d134d; color: #fff; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
 .dark .metro-ficha-pendiente { background: #fff; color: #1d134d; }
 

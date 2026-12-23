@@ -16,6 +16,9 @@
  *   Oscar, que es lo que dice su tarjeta. Cada profe puede tener preguntas
  *   suyas (PROPIAS: la profe Karina lleva a la página de la eliminatoria JDN
  *   de Pérez Zeledón, que ella dirige).
+ * - El botón y el panel los arma armar(), que también usa la página del
+ *   Metropolitano (js/metropolitano-profe.js) con el profe Oscar y sus tres
+ *   idiomas; montar() es solo la parte del panel de la Academia.
  * - Las respuestas son fijas y dicen lo que ya dice el panel (las tarjetas de
  *   js/clases.js): nada inventado, sin inteligencia artificial.
  * - Los dibujos van de adorno (alt vacío): lo que dice va escrito al lado.
@@ -26,7 +29,6 @@
   if (window.ProfeAyuda) return;
   const CLAVE_VISTO = "profe_ayuda_visto";
   const A = () => window.AvatarProfeOscar;
-  const ruta = (pose) => A().ruta(pose);
 
   // [icono, pregunta, respuesta, botón, página, pose]
   const PREGUNTAS = {
@@ -59,7 +61,9 @@
     });
     return Object.assign(p, PROPIAS[profe] || {});
   }
-  let MIAS = {};
+  // Lo de quien lo monta: { preguntas, ruta(pose), clave, textos }. Una
+  // respuesta puede ser una función: se arma al abrirla.
+  let C = null;
 
   function el(tag, cls, texto) {
     const e = document.createElement(tag);
@@ -72,7 +76,7 @@
 
   function figura(pose) {
     const i = el("img", "profe-ayuda-figura");
-    i.src = ruta(pose);
+    i.src = C.ruta(pose);
     i.alt = "";
     return i;
   }
@@ -89,15 +93,15 @@
   function cerrarX() {
     const x = el("button", "profe-ayuda-cerrar", "✕");
     x.type = "button";
-    x.setAttribute("aria-label", "Cerrar");
+    x.setAttribute("aria-label", C.textos.cerrar);
     x.addEventListener("click", () => cerrar(true));
     return x;
   }
 
   function pintarLista(foco) {
     const ul = el("ul", "profe-ayuda-lista");
-    Object.keys(MIAS).forEach((k) => {
-      const [icono, pregunta] = MIAS[k];
+    Object.keys(C.preguntas).forEach((k) => {
+      const [icono, pregunta] = C.preguntas[k];
       const li = el("li", "");
       const b = el("button", "profe-ayuda-pregunta");
       b.type = "button";
@@ -108,24 +112,28 @@
       li.appendChild(b);
       ul.appendChild(li);
     });
-    panel.replaceChildren(cerrarX(), cabeza("presentando", "¡Hola! Soy " + nombre().charAt(0).toLowerCase() + nombre().slice(1), "Te ayudo a encontrar lo que buscas en la plataforma. ¿Qué necesitas?"), ul);
+    panel.replaceChildren(cerrarX(), cabeza("presentando", C.textos.titulo, C.textos.intro), ul);
     delete panel.dataset.respuesta;
     const f = foco ? panel.querySelector('[data-pregunta="' + foco + '"]') : panel.querySelector("[data-pregunta]");
     if (f) f.focus();
   }
 
   function pintarRespuesta(k) {
-    const [, pregunta, respuesta, accion, href, pose] = MIAS[k];
+    const [, pregunta, respuesta, accion, href, pose] = C.preguntas[k];
     const fila = el("div", "profe-ayuda-acciones");
     const ir = el("a", "profe-ayuda-ir", accion);
     ir.href = href;
     ir.dataset.accion = k;
-    const volver = el("button", "profe-ayuda-volver", "← Otras preguntas");
+    if (/^https?:/.test(href)) { ir.target = "_blank"; ir.rel = "noopener"; }
+    // Lo de la misma página (una ventana, una sección): el panel se quita y el
+    // foco queda en el botón, a donde vuelve al cerrar la ventana.
+    if (href.charAt(0) === "#") ir.addEventListener("click", () => cerrar(true));
+    const volver = el("button", "profe-ayuda-volver", C.textos.volver);
     volver.type = "button";
     volver.dataset.volver = "";
     volver.addEventListener("click", () => pintarLista(k));
     fila.append(ir, volver);
-    panel.replaceChildren(cerrarX(), cabeza(pose, pregunta, respuesta), fila);
+    panel.replaceChildren(cerrarX(), cabeza(pose, pregunta, typeof respuesta === "function" ? respuesta() : respuesta), fila);
     panel.dataset.respuesta = k;
     panel.querySelector("#profe-ayuda-titulo").focus();
   }
@@ -133,7 +141,7 @@
   function abrir() {
     panel.hidden = false;
     boton.setAttribute("aria-expanded", "true");
-    if (!visto) { visto = true; try { localStorage.setItem(CLAVE_VISTO, "1"); } catch (e) { /* sin espacio: sale otra vez */ } globo.hidden = true; }
+    if (!visto) { visto = true; try { localStorage.setItem(C.clave, "1"); } catch (e) { /* sin espacio: sale otra vez */ } globo.hidden = true; }
     pintarLista();
   }
   function cerrar(devolverFoco) {
@@ -146,20 +154,39 @@
   function montar(perfil) {
     if (boton || !A() || !A().PROFES[A().PROFE] || A().PROFE === "oscar") return false;
     if (!perfil || perfil.role !== "alumno" || perfil._persona) return false;
-    MIAS = preguntasDe(A().PROFE);
+    return armar({
+      preguntas: preguntasDe(A().PROFE), ruta: (pose) => A().ruta(pose), clave: CLAVE_VISTO,
+      textos: {
+        globo: "¿Te ayudo?", etiqueta: "¿Te ayudo? " + nombre() + " contesta lo que más se pregunta",
+        titulo: "¡Hola! Soy " + nombre().charAt(0).toLowerCase() + nombre().slice(1),
+        intro: "Te ayudo a encontrar lo que buscas en la plataforma. ¿Qué necesitas?",
+        cerrar: "Cerrar", volver: "← Otras preguntas",
+      },
+    });
+  }
 
+  // El botón y su panel. Llamado otra vez, cambia los textos (otro idioma).
+  function armar(config) {
+    C = config;
+    if (boton) {
+      boton.setAttribute("aria-label", C.textos.etiqueta);
+      globo.textContent = C.textos.globo;
+      if (!panel.hidden) cerrar(false);
+      return true;
+    }
     boton = el("button", "profe-ayuda-boton");
     boton.type = "button";
     boton.id = "profe-ayuda-boton";
     boton.setAttribute("aria-expanded", "false");
     boton.setAttribute("aria-controls", "profe-ayuda-panel");
-    boton.setAttribute("aria-label", "¿Te ayudo? " + nombre() + " contesta lo que más se pregunta");
-    globo = el("span", "profe-ayuda-globo", "¿Te ayudo?");
-    try { visto = localStorage.getItem(CLAVE_VISTO) === "1"; } catch (e) { visto = false; }
+    boton.setAttribute("aria-label", C.textos.etiqueta);
+    boton.setAttribute("data-no-traducir", "");
+    globo = el("span", "profe-ayuda-globo", C.textos.globo);
+    try { visto = localStorage.getItem(C.clave) === "1"; } catch (e) { visto = false; }
     globo.hidden = visto;
     const cara = el("span", "profe-ayuda-cara");
     const img = el("img", "");
-    img.src = ruta("hola");
+    img.src = C.ruta("hola");
     img.alt = "";
     cara.appendChild(img);
     boton.append(globo, cara);
@@ -167,6 +194,7 @@
     panel = el("div", "profe-ayuda-panel");
     panel.id = "profe-ayuda-panel";
     panel.hidden = true;
+    panel.setAttribute("data-no-traducir", "");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "false");
     panel.setAttribute("aria-labelledby", "profe-ayuda-titulo");
@@ -181,7 +209,7 @@
     return true;
   }
 
-  window.ProfeAyuda = { PREGUNTAS, PROPIAS, preguntasDe, montar, abrir: () => panel && abrir(), cerrar: () => panel && cerrar(false) };
+  window.ProfeAyuda = { PREGUNTAS, PROPIAS, preguntasDe, montar, armar, abrir: () => panel && abrir(), cerrar: () => panel && cerrar(false) };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
