@@ -14,7 +14,10 @@
      que sobra se dice, y con el mismo azar sale lo mismo;
    - el reloj elegido viaja en la práctica (crearPractica, la única puerta);
    - «Emparejar» arma una partida por pareja con el ritmo elegido, desde la
-     posición inicial o la del tablero, y la lista de la clase dice cómo va;
+     posición inicial, la del tablero o una de ajedrez 960 sorteada (sin
+     enroque), y la lista de la clase dice cómo va y cuál 960 es;
+   - las 960 posiciones: la numeración de siempre (518 = la normal), todas
+     distintas, con las reglas del 960 y válidas en chess.js;
    - la alumna ve su reloj, al mover se le descuenta lo que pensó más el
      incremento, y al caer la partida termina por tiempo;
    - con las piezas ocultas, la alumna ve la partida escrita;
@@ -75,6 +78,30 @@ function pruebaEmparejador() {
   igual("terminada, no corre", P.relojDe(Object.assign({}, enJuego, { status: "finished" }), "w", t0 + 30000), 180);
   igual("nunca baja de cero", P.relojDe(enJuego, "w", t0 + 999000), 0);
   igual("sin reloj, nada", P.relojDe({ status: "playing", fen: INICIAL }, "w", t0), null);
+
+  console.log("\n=== Las posiciones del ajedrez 960 ===");
+  const { Chess } = require("chess.js");
+  const filas = Array.from({ length: 960 }, (_, i) => P.filaDe960(i));
+  igual("la 518 es la posición normal", P.filaDe960(518), "RNBQKBNR");
+  igual("la 0 y la 959, con la numeración de siempre", [P.filaDe960(0), P.filaDe960(959)], ["BBQNNRKR", "RKRNNQBB"]);
+  igual("son 960 distintas", new Set(filas).size, 960);
+  const malas = filas.filter((f) => {
+    const alfiles = [...f].map((p, i) => (p === "B" ? i % 2 : -1)).filter((x) => x >= 0);
+    const torres = [...f].map((p, i) => (p === "R" ? i : -1)).filter((x) => x >= 0);
+    const rey = f.indexOf("K");
+    const cuenta = (p) => f.split(p).length - 1;
+    return alfiles.length !== 2 || alfiles[0] === alfiles[1] || torres.length !== 2 || !(torres[0] < rey && rey < torres[1])
+      || cuenta("Q") !== 1 || cuenta("N") !== 2 || cuenta("K") !== 1;
+  });
+  igual("todas: alfiles de distinto color, rey entre las torres, piezas completas", malas, []);
+  const invalidas = filas.map((_, i) => P.fen960(i)).filter((fen) => {
+    const c = new Chess();
+    return !c.validate_fen(fen).valid || !c.load(fen) || c.moves().length < 1 || /O-O/.test(c.moves().join(" "));
+  });
+  igual("las 960 cargan en chess.js, se pueden jugar y no ofrecen enroque", invalidas, []);
+  igual("del número a la FEN y de vuelta", [0, 518, 734, 959].map((n) => P.numeroDe960(P.fen960(n))), [0, 518, 734, 959]);
+  igual("una posición que no es de 960 no tiene número", [P.numeroDe960(INICIAL), P.numeroDe960(FINAL), P.numeroDe960(null)], [null, null, null]);
+  igual("el sorteo da del 0 al 959", [P.azar960(() => 0), P.azar960(() => 0.9999999)], [0, 959]);
 }
 
 async function pruebaProfesor(browser) {
@@ -105,7 +132,8 @@ async function pruebaProfesor(browser) {
   igual("con menos de dos conectados no arma nada", /al menos dos alumnos/.test(await page.textContent("#partidas-msg")), true);
   await page.evaluate(() => { window.__entraAlumno(); window.__entraOtroAlumno(); });
   await page.selectOption("#partidas-ritmo", "2");
-  await page.check("#partidas-desde-tablero");
+  igual("la nota del 960 no se ve con la posición inicial", await seVe(page, "#partidas-posicion-nota"), false);
+  await page.selectOption("#partidas-posicion", "tablero");
   await page.click("#emparejar-btn");
   await page.waitForFunction(() => window.__inserts.some((i) => i.tabla === "game_rooms"), null, { timeout: 5000 });
   const filas = await page.evaluate(() => window.__inserts.filter((i) => i.tabla === "game_rooms").pop().fila);
@@ -119,11 +147,13 @@ async function pruebaProfesor(browser) {
      Realtime avisa: la lista se recarga. */
   await page.evaluate((fen) => {
     const fila = { id: "g2", class_session_id: "c-viva", created_by: "u-profe", white_id: "u-ana", black_id: "u-beto", variant: "estandar",
-      status: "playing", result: null, moves: [], fen, white_time_left: 600, black_time_left: 600, clock_updated_at: null, created_at: "2" };
+      status: "playing", result: null, moves: [], fen, fen_inicial: fen, white_time_left: 600, black_time_left: 600, clock_updated_at: null, created_at: "2" };
     window.__tablas.game_rooms.push(fila);
     window.__cambioEnBase("game_rooms", fila, "INSERT");
-  }, FINAL);
+  }, "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w - - 0 1");
   await page.waitForFunction(() => document.querySelectorAll("#partidas-lista li").length === 2, null, { timeout: 5000 });
+  igual("la de 960 dice cuál posición es", /· 960 n.º 0 · Por empezar$/.test(await page.evaluate(() =>
+    document.querySelectorAll("#partidas-lista li span")[1].textContent)), true);
   igual("con una en juego, se puede terminar la práctica", await seVe(page, "#partidas-terminar-btn"), true);
   igual("y ver todas las partidas", await page.textContent("#partidas-ver-todas-btn"), "👀 Ver todas las partidas (2)");
   await page.click("#partidas-ver-todas-btn");
@@ -150,6 +180,26 @@ async function pruebaProfesor(browser) {
   igual("sin partidas en juego, ya no hay qué terminar", await seVe(page, "#partidas-terminar-btn"), false);
   await page.keyboard.press("Escape");
   igual("Escape vuelve a la clase", await seVe(page, "#partidas-todas"), false);
+
+  // Ajedrez 960: la sala de siempre, desde una posición sorteada y sin enroque.
+  const insertsDePartidas = () => page.evaluate(() => window.__inserts.filter((i) => i.tabla === "game_rooms").length);
+  await page.selectOption("#partidas-posicion", "960-misma");
+  igual("con el 960 elegido, se ve la nota de qué es y que va sin enroque", await seVe(page, "#partidas-posicion-nota"), true);
+  await page.click("#emparejar-btn");
+  await page.waitForFunction(() => window.__inserts.filter((i) => i.tabla === "game_rooms").length >= 2, null, { timeout: 5000 });
+  const f960 = await page.evaluate(() => {
+    const fila = window.__inserts.filter((i) => i.tabla === "game_rooms").pop().fila[0];
+    return { fila, n: PartidasClase.numeroDe960(fila.fen) };
+  });
+  igual("arranca desde una posición de 960, sin enroque", [typeof f960.n, f960.fila.variant, / w - - 0 1$/.test(f960.fila.fen)], ["number", "estandar", true]);
+  igual("y dice cuál es", (await page.textContent("#partidas-msg")).includes("de ajedrez 960 desde la posición n.º " + f960.n + " ("), true);
+  await page.selectOption("#partidas-posicion", "960-cada");
+  await page.click("#emparejar-btn");
+  await page.waitForFunction(() => window.__inserts.filter((i) => i.tabla === "game_rooms").length >= 3, null, { timeout: 5000 });
+  igual("una al azar para cada pareja también arranca en 960", await page.evaluate(() =>
+    PartidasClase.numeroDe960(window.__inserts.filter((i) => i.tabla === "game_rooms").pop().fila[0].fen) !== null), true);
+  igual("y lo dice", /cada una con su posición al azar, sin enroque/.test(await page.textContent("#partidas-msg")), true);
+  igual("tres tandas de partidas armadas", await insertsDePartidas(), 3);
   igual("sin errores en consola", errores, []);
   await ctx.close();
 }
