@@ -121,7 +121,7 @@
 
     // ------------------------------------------------------------- pestañas
 
-    const PANELES = ["ronda", "avisos", "arbitros", "tiempos", "planillas", "claves", "respaldo", "registro", "fairplay", "transmision", "plano"];
+    const PANELES = ["ronda", "avisos", "pareo", "arbitros", "tiempos", "planillas", "claves", "respaldo", "registro", "fairplay", "transmision", "plano"];
     // Todas las pestañas se ven siempre, también sin árbitros: sin enlaces en el evento, las de la ronda quedan con su
     // mensaje vacío y una línea (#pestanas-nota) explica que se llenan con el primer enlace. Lo que actúa sobre las
     // tablets (códigos en papel, modo concentración, «¿Dónde juega?») sí se esconde mientras no haya tablets.
@@ -133,6 +133,7 @@
     }
 
     let panelAbierto = false;
+    let encargadoPareo = null; // la pestaña «Pareo» (js/centroamericano-encargado-pareo.js)
     function abrirPanel(nombre, enfocar) {
         panelAbierto = true;
         if (!PANELES.includes(nombre)) nombre = "ronda";
@@ -151,6 +152,7 @@
         if (nombre === "registro") cargarRegistro();
         if (nombre === "fairplay") window.CentroamericanoFairPlay.cargar();
         if (nombre === "transmision") window.CentroamericanoTransmision.cargar();
+        if (nombre === "pareo" && encargadoPareo) encargadoPareo.abrir();
     }
     function teclaPestana(ev) {
         const visibles = PANELES; // las flechas recorren todas las pestañas
@@ -759,6 +761,7 @@
         crPedido = false;
         await recargarTodo();
         if (window.CentroamericanoApoyoOrg) window.CentroamericanoApoyoOrg.recargar();
+        if (encargadoPareo && !$("panel-pareo").hidden) encargadoPareo.abrir();
     }
 
     // Lo de chess-results (la clave del grupo y las otras claves) solo sale si el evento tiene torneos de chess-results, o si
@@ -2073,6 +2076,7 @@
         window.CentroamericanoTransmision.iniciar({ raiz: $("tx-app"), principal: true, enlaces: $("tx-encargados"), contador: $("contador-tx"), dentro });
         // «Llamar al principal»: recibirlas en el celular (y el reloj) y los QR del personal de apoyo del evento elegido.
         if (window.CentroamericanoApoyoOrg) window.CentroamericanoApoyoOrg.iniciar({ raiz: $("llamadas-principal"), evento: () => eventoElegido });
+        if (window.EncargadoPareo) encargadoPareo = window.EncargadoPareo.iniciar({ raiz: $("ep-app"), asignar: $("ep-enlaces-org"), evento: () => eventoElegido, visible: () => !$("panel-pareo").hidden });
         // LiveChess (centroamericano-vivo-conectar.js) pregunta qué torneos son del evento elegido.
         window.MesaEvento = { dentro: (tnr) => dentro(tnr), tnrs: () => torneos.map((t) => t.tnr), evento: () => eventoElegido };
         $("evento-elegido").addEventListener("change", cambiarEvento);

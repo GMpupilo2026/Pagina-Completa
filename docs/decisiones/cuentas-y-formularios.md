@@ -7083,6 +7083,9 @@ plazo, la fila queda sin aceptar con la nota, y la de solo blitz no se toca.
 
 ## El descanso pedido
 
+La persona de pareo ve y marca estos descansos desde la Mesa del árbitro (ver «El
+encargado de pareo» en `juegos-y-torneos.md`).
+
 Pedido del dueño (21/12/2026): un formulario para pedir que a un jugador no se
 le empareje en una ronda del Metropolitano 2026, que garantice que lo pide la
 persona misma. Las reglas son las que fijó el dueño el 22/12/2026: **suma 0

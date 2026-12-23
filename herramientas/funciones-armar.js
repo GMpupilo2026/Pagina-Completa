@@ -165,6 +165,9 @@ const FUNCIONES = {
   // «Llamar al principal» del personal de apoyo del evento (guardas, acreditación, parqueos), sin cuenta: entra
   // con el token de su QR (verify_jwt en false). La llamada sale como push al celular de quien organiza. Ver su cabecera.
   "centroamericano-apoyo": ["webpush.ts", "llamar-principal.ts"],
+  // El encargado de pareo (sin cuenta, con su QR, o la pestaña «Pareo» de la organización). fuente-pareo.ts trae con él
+  // la lectura compartida y sus dos ayudantes. Ver su cabecera.
+  "centroamericano-encargado-pareo": ["fuente-pareo.ts", "lecturas-cache.ts", "chess-results-ingreso.ts", "inscritos-fed.ts"],
 };
 
 function armar(nombre) {
