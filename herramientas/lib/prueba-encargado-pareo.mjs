@@ -86,6 +86,7 @@ igual("y es un paso que falta antes de emparejar", [v.listo, v.pasos.at(-1).text
 v = analizar({ ...con2, decisiones: [...con2.decisiones, dec(3, "Fito", "sigue", "x"), dec(3, "Beto", "sigue", "x")] });
 igual("marcados los dos, ya se puede emparejar", [v.regresos.every((x) => x.hecho), v.listo], [true, true]);
 igual("un retirado no vuelve, y quien descansa otra vez tampoco", analizar({ ...con2, descansos: [des(), des({ id: "d2", ronda: 3 })], decisiones: [dec(2, "Fito", "retirar", "x")] }).regresos, []);
+igual("a quien salió emparejado aunque estaba fuera no hay que volver a incluirlo", analizar({ ...con2, decisiones: [...con2.decisiones, dec(2, "Ana", "sacar", "x")] }).regresos.some((x) => x.jugador === "Ana"), false);
 igual("la mesa fija: avisa solo de quien salió en otra", analizar({ ...con2, fijas: [{ clave: "ana", jugador: "Ana", mesa: 1 }, { clave: "eli", jugador: "Eli", mesa: 1 }] }).revision.filter((x) => /fija/.test(x.texto)).map((x) => x.texto), ["Eli tiene fija la mesa 1 y salió en la 2."]);
 
 console.log("El pareo antes de publicarlo:");
