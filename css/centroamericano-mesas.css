@@ -1284,7 +1284,7 @@ body[data-entrada="si"] .cam-fab, body[data-entrada="si"] #ver-todas-mesas { dis
 
 /* El encargado de pareo (js/centroamericano-encargado-pareo.js): usa la rejilla, los chips y los filtros de la organización. */
 .ep-pasos { display: grid; gap: .5rem; margin-top: .5rem; }
-.ep-botones { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ep-botones { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .ep-botones .cam-btn[aria-pressed="true"] { background: var(--cac-morado); color: #fff; }
 /* En el celular, el resumen y las tablas con botones van apilados: de lado, los botones quedaban cortados. */
 @media (max-width: 640px) {
