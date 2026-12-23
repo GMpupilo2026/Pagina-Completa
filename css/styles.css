@@ -3719,6 +3719,8 @@ html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
 .dark .paseo { background: #102a43; border-color: #334e68; color: #fff; }
 .dark .paseo a { color: #fff; }
 .dark .paseo-etiquetas { color: #9fe3b0; }
+.paseo-cierre { margin-top: .75rem; border: 2px solid #b45309; background: #fffbeb; color: #1d134d; }
+.dark .paseo-cierre { background: #3b2506; border-color: #f0b429; color: #fff; }
 .paseo-filtro { min-height: 2.75rem; padding: .4rem .9rem; border-radius: 999px; border: 2px solid #1d134d; background: #fff; color: #1d134d; font-weight: 700; font-size: .9rem; }
 .paseo-filtro[aria-pressed="true"] { background: #1d134d; color: #fff; }
 .paseo-filtro[aria-pressed="true"]::before { content: "✓ "; }

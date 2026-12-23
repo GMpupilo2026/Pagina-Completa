@@ -4115,7 +4115,8 @@ Centroamericano, y lo que todavía no existe a la vista pero bloqueado.
   bases (30 minutos los clásicos, 3 el blitz).
 - **«Mientras esperas», los mismos juegos**, abiertos encima. Batalla naval y
   «Aprende a jugar» se abren como invitado con `?invitado=metropolitano` solo
-  del 26 al 30 de diciembre (`EVENTOS` de `js/invitado-centroamericano.js`,
+  del 23 al 31 de diciembre (antes, del 26 al 30; lo amplió el dueño el
+  23/12/2026; `EVENTOS` de `js/invitado-centroamericano.js`,
   sin la cuenta gratis de 5 días, que es del Centroamericano). Los
   «Ejercicios de la ronda» no van ahí: todavía no existen.
 - **Lo que viene, a la vista y bloqueado** (desde el 23/12/2026, en «¡Se viene
@@ -4126,6 +4127,25 @@ Centroamericano, y lo que todavía no existe a la vista pero bloqueado.
 - `herramientas/verificar-metropolitano.js` cambia la página a inglés y a
   francés y falla si queda un solo texto en español fuera de lo que se pinta
   con datos (se rompió a propósito quitando una traducción: salta).
+
+#### La agenda de estos días en «Qué hacer en el tiempo libre»
+
+Pedido del dueño el 23/12/2026: agregar la Villa Navideña, el tope, los
+conciertos y lo demás que haya en esas fechas.
+
+- Es la `AGENDA` de `js/paseos-sabana.js`, arriba de los paseos. A diferencia de
+  los paseos, **sí lleva fechas y horas**, porque cada una sale de una nota de
+  diciembre de 2026 enlazada en su «Más información». Lo que no se pudo
+  confirmar no está: el Avenidazo y la noche del 31 (solo aparecían notas de
+  años anteriores), y los días de cada artista en Zapote.
+- **Cada actividad desaparece al pasar su último día** (`hasta`, en hora de
+  Costa Rica), y el bloque entero cuando no queda ninguna.
+- **La Villa Navideña dice que está agotada**: así lo ponía su página de
+  reservas el 23/12. Sin ese dato, una familia iría para nada.
+- **El aviso de calles cerradas** (26 de diciembre, 6:00 a. m. a 9:00 p. m.) va
+  primero: el tope termina en La Sabana el mismo día de la ronda 1.
+- Verificador: `metropolitano` (con el reloj puesto en el 23, el 27, el 28 y el 4 de
+  enero) y `centroamericano-esperas` (los juegos sin cuenta, del 23 al 31).
 
 #### El orden de la página y el profe Oscar
 

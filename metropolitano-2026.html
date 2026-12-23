@@ -180,7 +180,7 @@
                 <!-- ¿Quién viene?: los jugadores inscritos de cada torneo (js/metropolitano-quien-viene.js). -->
                 <li id="ficha-quien-viene"></li>
                 <li><a href="#esperas" class="metro-ficha" data-tono="5"><span class="metro-ficha-emoji" aria-hidden="true">🎈</span><span class="metro-ficha-titulo">Mientras esperas</span><span class="metro-ficha-texto">Juegos de ajedrez gratis y sin cuenta para los que esperan entre rondas: hermanos, amigos y quien ya terminó su partida.</span><span class="metro-ficha-accion">Ver los juegos →</span></a></li>
-                <li><a href="#paseos" class="metro-ficha" data-tono="3"><span class="metro-ficha-emoji" aria-hidden="true">🌴</span><span class="metro-ficha-titulo">Qué hacer en el tiempo libre</span><span class="metro-ficha-texto">Paseos cerca del Estadio Nacional y en San José: parques, museos y excursiones, con filtros para niños y para días de lluvia.</span><span class="metro-ficha-accion">Ver los paseos →</span></a></li>
+                <li><a href="#paseos" class="metro-ficha" data-tono="3"><span class="metro-ficha-emoji" aria-hidden="true">🌴</span><span class="metro-ficha-titulo">Qué hacer en el tiempo libre</span><span class="metro-ficha-texto">La Villa Navideña, el tope, conciertos gratis y las fiestas de estos días, y paseos cerca del Estadio Nacional y en San José.</span><span class="metro-ficha-accion">Ver los paseos →</span></a></li>
                 <!-- Comparte el torneo: el mensaje para WhatsApp, las imágenes y el afiche (js/metropolitano-compartir.js). -->
                 <li id="ficha-compartir"></li>
                 <li><a href="#contacto" class="metro-ficha" data-tono="2"><span class="metro-ficha-emoji" aria-hidden="true">📞</span><span class="metro-ficha-titulo">Contacto</span><span class="metro-ficha-texto">Los correos de la organización y de tesorería.</span><span class="metro-ficha-accion">Ver →</span></a></li>
@@ -360,13 +360,14 @@
                     <p class="mt-1">Los horarios y los precios cambian: «Ver en el mapa» muestra los de hoy. Y vuelve con tiempo a la sala: el tiempo de espera es de 30 minutos en los clásicos y de 3 minutos en el blitz.</p>
                 </div>
                 <!-- Los paseos, en el idioma de la página: js/paseos-sabana.js. -->
-                <div id="paseos-lista" data-no-traducir></div>
+                <div id="paseos-agenda" data-no-traducir></div>
+                <div id="paseos-lista" class="mt-8" data-no-traducir></div>
             </div>
         </dialog>
 
         <!-- Mientras esperas: juegos de ajedrez sin cuenta, los mismos del
              Centroamericano. Batalla naval y «Aprende a jugar» son de la
-             Academia y se abren como invitado solo del 26 al 30 de diciembre
+             Academia y se abren como invitado solo del 23 al 31 de diciembre
              (js/invitado-centroamericano.js); los demás ya son públicos. Cada
              uno se abre encima (js/visor-documento.js). -->
         <dialog id="esperas" class="metro-ventana" aria-labelledby="esperas-titulo">
