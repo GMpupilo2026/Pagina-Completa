@@ -34,6 +34,11 @@ const sql = mig ? leer("supabase/migraciones/" + mig) : "";
 for (const t of ["centroamericano_ep_enlaces", "centroamericano_ep_decisiones"]) {
     ok(sql.includes("alter table public." + t + " enable row level security") && sql.includes("revoke all on public." + t + " from public, anon, authenticated"), t + ": con RLS y sin permisos de más");
 }
+const mig2 = fs.readdirSync(path.join(RAIZ, "supabase", "migraciones")).find((f) => /_centroamericano_encargado_pareo_mejoras\.sql$/.test(f));
+const sql2 = mig2 ? leer("supabase/migraciones/" + mig2) : "";
+const nuevas = [...sql2.matchAll(/create table public\.(\w+)/g)].map((x) => x[1]);
+ok(nuevas.length === 5 && nuevas.every((t) => sql2.includes("alter table public." + t + " enable row level security") && new RegExp("revoke all on [^;]*public\\." + t + "\\b[^;]*from public, anon, authenticated").test(sql2)) && !/^\s*(grant|create policy)/m.test(sql2), "las tablas de las mejoras solo las toca la función");
+ok(/revoke all on function interno\.centroamericano_ep_vigilar\(\) from public, anon, authenticated/.test(sql2), "la vigilancia de la base no la puede llamar nadie");
 ok(!/(grant|policy)[^;]*centroamericano_ep_decisiones/.test(sql), "las decisiones solo las toca la función");
 ok(/for select to authenticated using \(evento in \(select interno\.ca_mis_eventos\(\)\)\)/.test(sql), "los QR se ven solo en los eventos propios");
 ok(/^centroamericano-encargado-pareo\s+false\s/m.test(leer("supabase/esquema/funciones-desplegadas.txt")), "la función está en funciones-desplegadas.txt, sin JWT");
@@ -42,6 +47,11 @@ ok(/if \(e\.revocada\)/.test(fn) && /new Date\(e\.vence\)\.getTime\(\) < Date\.n
 ok(/persona\.rpc\("centroamericano_mis_eventos"\)/.test(fn), "la organización entra con SU sesión, no con la clave de servicio");
 ok(fn.indexOf("torneos.find((x) => x.tnr ===") > 0 && fn.indexOf("torneos.find((x) => x.tnr ===") < fn.indexOf('cuerpo.action === "leer"'), "todo pasa antes por «ese torneo es de su evento»");
 ok(!/select\([^)]*\b(motivo|correo|para|telefono|nacimiento|documento|nota_organizacion)\b/.test(fn), "no se pide el motivo del descanso ni datos de contacto");
+ok(/if \(!toca\.length\) return;/.test(fn) && fn.indexOf("if (!toca.length) return;") < fn.indexOf('from("centroamericano_ep_enlaces").select("evento")'), "«vigilar» (sin token) no trabaja más de una vez por minuto");
+ok(/return json\(\{ ok: true \}\); \}\n\s*const yo = await quien/.test(fn), "y no contesta nada de los torneos");
+const push = /const servicioDePush = [\s\S]*?\n\};/.exec(fn);
+const servicioDePush = push ? new Function(push[0].replace("(u: string)", "(u)") + "return servicioDePush;")() : () => null;
+igual("los avisos solo salen a los servicios de los navegadores", ["https://fcm.googleapis.com/fcm/send/x", "https://web.push.apple.com/x", "https://updates.push.services.mozilla.com/x", "https://malo.com/x", "https://fcm.googleapis.com.malo.com/x", "http://fcm.googleapis.com/x", "https://malofcm.googleapis.com/x"].map(servicioDePush), [true, true, true, false, false, false, false]);
 ok(!/guardarYComprobar|centroamericano_acceso/.test(fn), "nunca escribe en chess-results");
 
 const TOKEN = "a".repeat(64);
@@ -49,21 +59,30 @@ const p = (mesa, blancas, negras, resultado) => ({ mesa, blancas, negras, result
 const HOSTIL = "Dani <img src=x onerror=window.__colado=1>";
 
 (async () => {
-    const { analizar, claveNombre } = await import(pathToFileURL(path.join(RAIZ, "supabase/functions/centroamericano-encargado-pareo/analisis.ts")).href);
+    const { analizar, claveNombre, leerBorrador, revisarBorrador } = await import(pathToFileURL(path.join(RAIZ, "supabase/functions/centroamericano-encargado-pareo/analisis.ts")).href);
     // El doble de la función: guarda lo que le mandan y contesta con las cuentas de verdad.
-    const estado = () => ({ decisiones: [], cargado: null, cerradas: [], pedidos: [], apagado: false, caido: false });
+    const estado = () => ({ decisiones: [], cargado: null, cerradas: [], pedidos: [], apagado: false, caido: false, fijas: [], consultas: [], sinSegundo: false });
     function contestar(E, b) {
         E.pedidos.push(b);
         if (E.apagado) return { status: 403, body: { error: "La organización apagó este enlace. Si todavía te toca, pídele uno nuevo." } };
         if (E.caido) return { status: 502, body: { error: "No se pudo leer la ronda 2 en chess-results." } };
         if (b.action === "torneos") return { body: { nombre: b.token ? "Eva Pareo" : "Organización", evento: b.evento || "Metropolitano 2026", torneos: [{ tnr: "1", nombre: "Torneo A" }, { tnr: "2", nombre: "Torneo B" }] } };
-        if (b.action === "leer") {
+        const FILA = { actual: 0, siguiente: 1, listo: false, faltan: 0, mesas: [], noCoinciden: 0, porDecidir: 0, porSacar: 0, porVolver: 0, corregir: 0 };
+        if (b.action === "resumen") return { body: { leido: new Date().toISOString(), torneos: [Object.assign({ tnr: "1", nombre: "Torneo A" }, FILA, { actual: 2, siguiente: 3, faltan: 2, mesas: [4, 9], corregir: 1 }), { tnr: "2", nombre: "Torneo B", error: "No se pudo leer la ronda 1 en chess-results." }] } };
+        if (b.action === "preguntar") { E.consultas = [{ ronda: b.ronda, mesa: b.mesa, creado: new Date().toISOString(), leido_en: null, arbitro: "Ana Árbitra" }]; return { body: { ok: true } }; }
+        if (b.action === "fija") { E.fijas = E.fijas.filter((x) => x.jugador !== b.jugador).concat(b.mesa ? [{ clave: claveNombre(b.jugador), jugador: b.jugador, mesa: b.mesa }] : []); return { body: { ok: true } }; }
+        if (b.action === "regreso") { E.decisiones = E.decisiones.filter((d) => !(d.ronda === b.ronda && d.clave === claveNombre(b.jugador)));
+            E.decisiones.push({ ronda: b.ronda, clave: claveNombre(b.jugador), jugador: b.jugador, decision: "sigue", nota: "", por: "Eva", decidido_en: new Date().toISOString(), hecho_en: b.hecho ? new Date().toISOString() : null, hecho_por: "Eva" }); return { body: { ok: true } }; }
+        if (b.action === "leer" || b.action === "revisar") {
             const rondas = b.tnr === "2" ? [] : [
                 { ronda: 1, partidas: [p(1, "Ana", "Beto", "1 - 0"), p(2, "Caro", "Eli", "0 - 1")], libres: [{ nombre: HOSTIL, tipo: "bye" }] },
                 { ronda: 2, partidas: [p(1, "Eli", "Ana", "1 - 0"), p(2, HOSTIL, "Caro", "- - +")], libres: [{ nombre: "Beto", tipo: "sin" }] }];
-            const a = analizar({ rondas, total: 9, ausentes: [], decisiones: E.decisiones, registro: [{ ronda: 2, mesa: 1, resultado: "0-1", arbitro: "Ana Árbitra", ocurrio: "2026-12-26T17:00:00Z" }],
-                descansos: [{ id: "11111111-1111-1111-1111-111111111111", ronda: b.tnr === "2" ? 1 : 3, codigo: "MET-0007", nombre: "Beto", nombres: ["Beto"], cargado_en: E.cargado }] });
-            return { body: Object.assign(a, { notas: [{ codigo: "MET-0009", nombre: "Gus", nota: "Pasa al B" }], conDescansos: true, cerradas: E.cerradas, leido: new Date().toISOString() }) };
+            const datos = { rondas, total: 9, ausentes: [], fijas: E.fijas, decisiones: E.decisiones, registro: [{ ronda: 2, mesa: 1, resultado: "0-1", arbitro: "Ana Árbitra", ocurrio: "2026-12-26T17:00:00Z" }],
+                descansos: [{ id: "11111111-1111-1111-1111-111111111111", ronda: b.tnr === "2" ? 1 : 3, codigo: "MET-0007", nombre: "Beto", nombres: ["Beto"], cargado_en: E.cargado, confirmado_en: "2026-12-26T14:00:00Z" }].filter(() => !E.sinSegundo) };
+            if (b.action === "revisar") { try { return { body: revisarBorrador(datos, leerBorrador(b.texto, 3, (x) => !x || /^bye$/i.test(x))) }; } catch (e) { return { status: 400, body: { error: e.message } }; } }
+            const a = analizar(datos);
+            const tiempos = [{ ronda: 1, publicada_en: "2026-12-26T15:00:00Z", publicada_exacta: false, completa_en: "2026-12-26T17:00:00Z", completa_exacta: true }, { ronda: 2, publicada_en: "2026-12-26T17:12:00Z", publicada_exacta: true, completa_en: null, completa_exacta: false }];
+            return { body: Object.assign(a, { decisiones: E.decisiones, fijas: E.fijas, consultas: E.consultas, tiempos: b.tnr === "2" ? [] : tiempos, notas: [{ codigo: "MET-0009", nombre: "Gus", nota: "Pasa al B" }], conDescansos: true, cerradas: E.cerradas, leido: new Date().toISOString() }) };
         }
         if (b.action === "decidir") { E.decisiones = E.decisiones.filter((d) => d.clave !== claveNombre(b.jugador));
             if (b.decision !== "quitar") E.decisiones.push({ ronda: b.ronda, clave: claveNombre(b.jugador), jugador: b.jugador, decision: b.decision, nota: b.nota, por: "Eva", decidido_en: new Date().toISOString(), hecho_en: null, hecho_por: null }); }
@@ -139,6 +158,70 @@ const HOSTIL = "Dani <img src=x onerror=window.__colado=1>";
         await pg.waitForFunction(() => /Sigues viendo/.test(document.getElementById("ep-estado").textContent));
         ok(await pg.locator("#ep-resultados").isVisible(), "si chess-results no contesta, lo dice y deja lo último que leyó");
         E.caido = false;
+
+        // Las mejoras: el resumen, el historial, la consulta, las mesas fijas, quien vuelve, el pareo sin publicar y el acta.
+        await pg.click("#ep-actualizar");
+        await pg.waitForFunction(() => /Leído/.test(document.getElementById("ep-estado").textContent));
+        const todos = await pg.locator("#ep-todos tbody tr").allTextContents();
+        ok(/Falta/.test(todos[0]) && /mesa 4, 9/.test(todos[0]) && /Pareo por corregir: 1/.test(todos[0]), "todos los torneos: qué falta en cada uno y en qué mesas");
+        ok(/No se pudo leer/.test(todos[1]), "un torneo que no se puede leer lo dice en su fila, sin tapar a los demás");
+        await pg.click("#ep-todos button[data-tnr='2']");
+        await pg.waitForFunction(() => /Todavía no hay emparejamientos/.test(document.getElementById("ep-cuerpo").textContent));
+        igual("tocar un torneo del resumen lo abre", await pg.inputValue("#ep-torneo"), "2");
+        await pg.selectOption("#ep-torneo", "1");
+        await pg.waitForSelector("#ep-decidir");
+
+        const eli = pg.locator("#ep-resultados tr[data-mesa='1'] .ep-nombre", { hasText: "Eli" });
+        await eli.click();
+        igual("el historial de un jugador, ronda por ronda", [await pg.locator("#ep-historial tbody tr").allTextContents(), (await pg.locator("#ep-historial p").textContent()).includes("Puntos con lo publicado: 2.")], [["12CaroNegras1", "21AnaBlancas1"], true]);
+        await pg.keyboard.press("Escape");
+        await pg.waitForFunction(() => !document.getElementById("ep-historial"));
+        igual("al cerrarlo, el foco vuelve al nombre", await pg.evaluate(() => document.activeElement.textContent), "Eli");
+
+        ok(await pg.locator("#ep-resultados .ep-pregunta button").count() === 1, "se puede preguntar solo por la mesa con problema");
+        await pg.click("#ep-resultados .ep-pregunta button");
+        await pg.waitForFunction(() => /Se le preguntó a Ana Árbitra.*todavía no lo lee/.test(document.getElementById("ep-resultados").textContent));
+        igual("la consulta dice la mesa y la ronda", (({ ronda, mesa, tnr }) => [ronda, mesa, tnr])(E.pedidos.filter((x) => x.action === "preguntar").pop()), [2, 1, "1"]);
+
+        await pg.locator("#ep-fijas summary").click();
+        await pg.fill("#ep-fija-jugador", "Ana");
+        await pg.fill("#ep-fija-mesa", "7");
+        await pg.click("#ep-fija-form button");
+        await pg.waitForFunction(() => /Ana tiene fija la mesa 7 y salió en la 1/.test(document.getElementById("ep-revision").textContent));
+        ok(true, "una mesa fija que no se respetó sale en la revisión");
+
+        E.sinSegundo = true;
+        E.decisiones.push({ ronda: 2, clave: "beto", jugador: "Beto", decision: "sacar", nota: "", por: "Eva", decidido_en: "2026-12-26T17:05:00Z", hecho_en: "2026-12-26T17:06:00Z", hecho_por: "Eva" });
+        await pg.click("#ep-actualizar");
+        await pg.waitForSelector("#ep-regresos");
+        await pg.locator("#ep-regresos input").click();
+        await pg.waitForFunction(() => document.querySelector("#ep-regresos input").checked && /Incluido/.test(document.getElementById("ep-regresos").textContent));
+        igual("quien vuelve se marca para la ronda que sigue", (({ ronda, jugador, hecho }) => [ronda, jugador, hecho])(E.pedidos.filter((x) => x.action === "regreso").pop()), [3, "Beto", true]);
+
+        await pg.locator("#ep-previo summary").click();
+        await pg.fill("#ep-pegado", "Mesa\tBlancas\tNegras\n1\tAna\tBeto\n2\tEli\tCaro");
+        await pg.click("#ep-previo-form button");
+        await pg.waitForFunction(() => /ya jugaron entre sí/.test(document.getElementById("ep-revisado").textContent));
+        await pg.click("#ep-actualizar");
+        await pg.waitForFunction(() => /Leído/.test(document.getElementById("ep-estado").textContent));
+        ok(/Eli/.test(await pg.inputValue("#ep-pegado")) && /ya jugaron/.test(await pg.locator("#ep-revisado").textContent()), "el pareo sin publicar se revisa, y ponerse al día no lo borra");
+        await pg.setInputFiles("#ep-archivo", { name: "pareo.txt", mimeType: "text/plain", buffer: Buffer.from("Mesa;Blancas;Negras\r\n1;Peña;Núñez", "latin1") });
+        await pg.waitForFunction(() => /Peña;Núñez/.test(document.getElementById("ep-pegado").value));
+        ok(true, "un archivo de Windows conserva las tildes y la ñ");
+        await pg.click("#ep-previo-form button");
+        await pg.waitForFunction(() => /otro\?/.test(document.getElementById("ep-revisado").textContent));
+        ok(true, "la lista de otro torneo se rechaza");
+
+        ok(/Hasta el pareo siguiente/i.test(await pg.locator("#ep-tiempos").textContent()) && /12 min/.test(await pg.locator("#ep-tiempos tbody tr").first().textContent()) && /a más tardar/.test(await pg.locator("#ep-tiempos tbody tr").first().textContent()), "cuánto pasó hasta el pareo siguiente, y qué hora no es exacta");
+        await pg.selectOption("#ep-ronda", "2");
+        const [baja] = await Promise.all([pg.waitForEvent("download"), pg.click("#ep-acta")]);
+        const pdf = fs.readFileSync(await baja.path());
+        ok(baja.suggestedFilename() === "acta-ronda-2-torneo-a.pdf" && pdf.subarray(0, 5).toString() === "%PDF-", "el acta de la ronda baja en PDF");
+        fs.writeFileSync(path.join(os.tmpdir(), "encargado-pareo-acta.pdf"), pdf);
+        const textoActa = JSON.stringify(await pg.evaluate((d) => window.EncargadoPareo.acta(d, 2, { evento: "Metropolitano 2026", torneo: "Torneo A", por: "Eva" }), contestar(E, { action: "leer", tnr: "1" }).body));
+        ok(["Incomparecencias", HOSTIL, "Fuera de la ronda", "Eva, ", "Consultas a los árbitros", "0-1 (Ana Árbitra)", "Árbitro principal"].every((x) => textoActa.includes(JSON.stringify(x).slice(1, -1))), "con los ausentes, las decisiones con su autor, las consultas y las firmas");
+        await pg.screenshot({ path: path.join(os.tmpdir(), "encargado-pareo-mejoras.png"), fullPage: true });
+
         await pg.setViewportSize({ width: 390, height: 800 });
         ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "en un celular la página no se corre de lado");
         ok(await pg.evaluate(() => [...document.querySelectorAll("#ep-decidir td button, #ep-fuera td button")].every((b) => b.getBoundingClientRect().right <= innerWidth)), "y los botones de decidir se ven enteros");
@@ -149,6 +232,30 @@ const HOSTIL = "Dani <img src=x onerror=window.__colado=1>";
         ok(!(await pg.locator("#ep-suelta").isVisible()), "con el QR apagado se quita todo");
         igual("sin errores en la página", errores, []);
         await ctx.close();
+
+        console.log("Los avisos en el celular:");
+        const A = estado(), c3 = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 800 } });
+        c3.setDefaultTimeout(8000);
+        const LLAVE = Buffer.alloc(65, 4).toString("base64url");
+        await c3.exposeFunction("__funcion", (f, b) => { const x = JSON.parse(b); if (x.action === "llave") { A.pedidos.push(x); return { body: { llave: LLAVE } }; } if (x.action === "aparato") { A.pedidos.push(x); return { body: { ok: true, llego: true } }; } return contestar(A, x); });
+        await c3.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "text/javascript", body: "window.sb = { functions: { " + invocar + " }, auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) } };" }));
+        await c3.addInitScript(() => {
+            let sus = null;
+            const reg = { pushManager: { getSubscription: async () => sus, subscribe: async (o) => (sus = { endpoint: "https://fcm.googleapis.com/x", options: o, toJSON: () => ({ keys: { p256dh: "P", auth: "A" } }), unsubscribe: async () => { sus = null; } }) } };
+            Object.defineProperty(navigator, "serviceWorker", { value: { getRegistration: async () => reg, ready: Promise.resolve(reg), register: async () => reg, addEventListener() {}, controller: null } });
+            window.PushManager = function () {}; window.Notification = { permission: "default", requestPermission: async () => (window.Notification.permission = "granted") };
+        });
+        const pa = await c3.newPage();
+        await pa.goto(BASE + "/centroamericano-encargado-pareo.html#" + TOKEN);
+        await pa.waitForSelector("#ep-avisarme");
+        ok(!A.pedidos.some((x) => x.action === "aparato"), "el permiso no se pide solo: hay que tocar el botón");
+        await pa.click("#ep-avisarme");
+        await pa.waitForFunction(() => /aviso de prueba/.test(document.getElementById("ep-avisos").textContent));
+        igual("al encenderlos se guarda este aparato en su QR", (({ token, suscripcion }) => [token, suscripcion])(A.pedidos.find((x) => x.action === "aparato")), [TOKEN, { endpoint: "https://fcm.googleapis.com/x", p256dh: "P", auth: "A" }]);
+        await pa.click("#ep-avisarme");
+        await pa.waitForFunction(() => /Avisos apagados/.test(document.getElementById("ep-avisos").textContent));
+        igual("y se pueden apagar", A.pedidos.filter((x) => x.action === "sin-aparato").map((x) => x.endpoint), ["https://fcm.googleapis.com/x"]);
+        await c3.close();
 
         console.log("La pestaña «Pareo» de la organización:");
         const O = estado(), erroresO = [];
@@ -165,6 +272,7 @@ const HOSTIL = "Dani <img src=x onerror=window.__colado=1>";
         ok(!O.pedidos.length, "no se lee nada hasta abrir la pestaña");
         await po.click("#pest-pareo");
         await po.waitForSelector("#panel-pareo #ep-decidir");
+        ok(await po.locator("#ep-avisos").count() === 0, "ahí no salen los avisos: son del celular de la persona de pareo");
         igual("pide lo del evento elegido, sin token", [O.pedidos[0].evento, "token" in O.pedidos[0]], ["Centroamericano 2026", false]);
         await po.locator("#ep-asignar summary").click();
         await po.fill("#ep-nombre", "Eva Pareo");

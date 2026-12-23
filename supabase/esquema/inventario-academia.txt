@@ -61,8 +61,13 @@ tabla  centroamericano_codigo_intentos  rls=true
 tabla  centroamericano_copias  rls=true
 tabla  centroamericano_correos_bitacora  rls=true
 tabla  centroamericano_dgt_usb  rls=true
+tabla  centroamericano_ep_aparatos  rls=true
+tabla  centroamericano_ep_avisos  rls=true
 tabla  centroamericano_ep_decisiones  rls=true
 tabla  centroamericano_ep_enlaces  rls=true
+tabla  centroamericano_ep_mesas_fijas  rls=true
+tabla  centroamericano_ep_rondas  rls=true
+tabla  centroamericano_ep_vigilancia  rls=true
 tabla  centroamericano_evento_equipo  rls=true
 tabla  centroamericano_eventos  rls=true
 tabla  centroamericano_fair_play  rls=true
@@ -855,6 +860,15 @@ columna  centroamericano_dgt_usb.partida  jsonb
 columna  centroamericano_dgt_usb.ronda  integer
 columna  centroamericano_dgt_usb.tablero  integer
 columna  centroamericano_dgt_usb.tnr  text
+columna  centroamericano_ep_aparatos.auth  text
+columna  centroamericano_ep_aparatos.creado  timestamp with time zone
+columna  centroamericano_ep_aparatos.endpoint  text
+columna  centroamericano_ep_aparatos.enlace_id  uuid
+columna  centroamericano_ep_aparatos.id  uuid
+columna  centroamericano_ep_aparatos.p256dh  text
+columna  centroamericano_ep_avisos.clave  text
+columna  centroamericano_ep_avisos.mandado  timestamp with time zone
+columna  centroamericano_ep_avisos.tnr  text
 columna  centroamericano_ep_decisiones.clave  text
 columna  centroamericano_ep_decisiones.decidido_en  timestamp with time zone
 columna  centroamericano_ep_decisiones.decision  text
@@ -875,6 +889,21 @@ columna  centroamericano_ep_enlaces.revocada  boolean
 columna  centroamericano_ep_enlaces.token  text
 columna  centroamericano_ep_enlaces.ultimo_uso  timestamp with time zone
 columna  centroamericano_ep_enlaces.vence  timestamp with time zone
+columna  centroamericano_ep_mesas_fijas.clave  text
+columna  centroamericano_ep_mesas_fijas.creada  timestamp with time zone
+columna  centroamericano_ep_mesas_fijas.jugador  text
+columna  centroamericano_ep_mesas_fijas.mesa  integer
+columna  centroamericano_ep_mesas_fijas.por  text
+columna  centroamericano_ep_mesas_fijas.tnr  text
+columna  centroamericano_ep_rondas.completa_en  timestamp with time zone
+columna  centroamericano_ep_rondas.completa_exacta  boolean
+columna  centroamericano_ep_rondas.publicada_en  timestamp with time zone
+columna  centroamericano_ep_rondas.publicada_exacta  boolean
+columna  centroamericano_ep_rondas.ronda  integer
+columna  centroamericano_ep_rondas.tnr  text
+columna  centroamericano_ep_rondas.vista  timestamp with time zone
+columna  centroamericano_ep_vigilancia.ultima  timestamp with time zone
+columna  centroamericano_ep_vigilancia.unica  boolean
 columna  centroamericano_evento_equipo.agregado_en  timestamp with time zone
 columna  centroamericano_evento_equipo.agregado_por  uuid
 columna  centroamericano_evento_equipo.evento  text
@@ -4219,6 +4248,7 @@ funcion  interno.ca_mis_tnr()  definer  anon=false  auth=true
 funcion  interno.ca_puede_tnr(p_tnr text)  definer  anon=false  auth=true
 funcion  interno.centroamericano_calentar()  definer  anon=false  auth=false
 funcion  interno.centroamericano_copia_a_drive()  definer  anon=false  auth=false
+funcion  interno.centroamericano_ep_vigilar()  definer  anon=false  auth=false
 funcion  interno.centroamericano_hacer_copia(p_anillo text, p_forzar boolean)  definer  anon=false  auth=false
 funcion  interno.centroamericano_instantanea()  definer  anon=false  auth=false
 funcion  interno.cerrar_clases_inactivas(p_inactiva interval)  definer  anon=false  auth=false
@@ -5934,12 +5964,19 @@ indice  centroamericano_correos_bitacora  centroamericano_correos_bitacora_asign
 indice  centroamericano_correos_bitacora  centroamericano_correos_bitacora_pkey
 indice  centroamericano_dgt_usb  centroamericano_dgt_usb_actualizado_idx
 indice  centroamericano_dgt_usb  centroamericano_dgt_usb_pkey
+indice  centroamericano_ep_aparatos  centroamericano_ep_aparatos_endpoint_key
+indice  centroamericano_ep_aparatos  centroamericano_ep_aparatos_enlace_idx
+indice  centroamericano_ep_aparatos  centroamericano_ep_aparatos_pkey
+indice  centroamericano_ep_avisos  centroamericano_ep_avisos_pkey
 indice  centroamericano_ep_decisiones  centroamericano_ep_decisiones_pkey
 indice  centroamericano_ep_decisiones  centroamericano_ep_decisiones_una
 indice  centroamericano_ep_enlaces  centroamericano_ep_enlaces_creada_por_idx
 indice  centroamericano_ep_enlaces  centroamericano_ep_enlaces_evento_idx
 indice  centroamericano_ep_enlaces  centroamericano_ep_enlaces_pkey
 indice  centroamericano_ep_enlaces  centroamericano_ep_enlaces_token_key
+indice  centroamericano_ep_mesas_fijas  centroamericano_ep_mesas_fijas_pkey
+indice  centroamericano_ep_rondas  centroamericano_ep_rondas_pkey
+indice  centroamericano_ep_vigilancia  centroamericano_ep_vigilancia_pkey
 indice  centroamericano_evento_equipo  centroamericano_evento_equipo_persona_idx
 indice  centroamericano_evento_equipo  centroamericano_evento_equipo_pkey
 indice  centroamericano_eventos  centroamericano_eventos_dueno_idx
@@ -6775,6 +6812,7 @@ cron  centroamericano-calentar  * * * * *
 cron  centroamericano-copia-5min  */5 * * * *
 cron  centroamericano-copia-drive  */10 * * * *
 cron  centroamericano-copia-hora  0 * * * *
+cron  centroamericano-ep-vigilar  * * * * *
 cron  cerrar-clases-inactivas  */10 * * * *
 cron  cerrar-seminarios-inactivos  */15 * * * *
 cron  cobros-cuentas-avisos  30 13 * * *

@@ -5,12 +5,15 @@
  *     (el token va después del «#»: no viaja en las visitas);
  *   - la pestaña «Pareo» de centroamericano-mesas.html: quien organiza ve lo mismo y crea o apaga esos QR.
  * Las cuentas las hace la Edge Function centroamericano-encargado-pareo (analisis.ts); esto pinta y manda.
+ * El pareo que se pega o se sube para revisarlo se manda a la función y no se guarda.
  * Nada de aquí cambia Swiss-Manager ni chess-results.
  * Ver «El encargado de pareo» en docs/decisiones/juegos-y-torneos.md. */
 (function () {
     "use strict";
     const VENCE_DIAS = 10;
     const LEER_MS = 30000;
+    const TODOS_MS = 60000;
+    const DE_LA_LISTA = "Elige el nombre de la lista, como está en el torneo.";
     const PAGINA = "centroamericano-encargado-pareo.html";
     const DECISIONES = [["sacar", "Sacarlo de la ronda"], ["retirar", "Retirarlo del torneo"], ["sigue", "Sigue jugando"]];
     const ESTADOS = { bien: "", incomparecencia: "Incomparecencia", falta: "Falta el resultado", "sin-publicar": "El árbitro lo anotó y no está publicado", "no-coincide": "No coincide con lo que anotó el árbitro" };
@@ -37,10 +40,50 @@
         el("caption", { class: "sr-only", texto: titulo }), el("thead", {}, el("tr", {}, ...encabezados.map((t) => el("th", { scope: "col", texto: t })))),
         el("tbody", {}, ...filas.map((f) => (f instanceof Node ? f : el("tr", {}, ...f.map((c) => el("td", {}, c))))))));
 
+    // Lo que lleva un jugador, ronda por ronda, con lo publicado. El bye vale 1 punto; sin emparejar (el descanso), 0.
+    function historial(d, jugador) {
+        let puntos = 0;
+        const filas = d.resultados.map((r) => {
+            const m = r.mesas.find((x) => x.blancas === jugador || x.negras === jugador), l = r.libres.find((x) => x.nombre === jugador);
+            if (!m) { if (l && l.tipo === "bye") puntos += 1; return [String(r.ronda), "—", l ? (l.tipo === "bye" ? "Bye" : "Sin emparejar") : "No estaba", "", l && l.tipo === "bye" ? "1" : "0"]; }
+            const blancas = m.blancas === jugador, lado = (m.resultado || "").split("-")[blancas ? 0 : 1] || "";
+            const v = m.resultado === "1/2" ? 0.5 : /^1/.test(lado) ? 1 : 0;
+            puntos += v;
+            return [String(r.ronda), String(m.mesa), blancas ? m.negras : m.blancas, blancas ? "Blancas" : "Negras",
+                !m.resultado ? "Sin resultado" : lado === "0f" ? "0 (no se presentó)" : lado === "1f" ? "1 (el rival no se presentó)" : v === 0.5 ? "½" : String(v)];
+        });
+        return { puntos: String(puntos).replace(/^0?\.5$/, "½").replace(".5", "½"), filas };
+    }
+
+    // El acta de una ronda, para ReportePDF.generar. x: { evento, torneo, por }.
+    function acta(d, ronda, x) {
+        const r = d.resultados.find((y) => y.ronda === ronda), t = (d.tiempos || []).find((y) => y.ronda === ronda), t2 = (d.tiempos || []).find((y) => y.ronda === ronda + 1);
+        const aus = r.mesas.flatMap((m) => [[m.blancas, /^0f/.test(m.resultado)], [m.negras, /0f$/.test(m.resultado)]].filter(([, si]) => si).map(([n]) => [String(m.mesa), n]));
+        const que = { sacar: "Fuera de la ronda", retirar: "Retirado del torneo", sigue: "Sigue jugando" };
+        const dec = (d.decisiones || []).filter((y) => y.ronda === ronda), des = d.descansos.filter((y) => y.ronda === ronda);
+        const con = (d.consultas || []).filter((y) => y.ronda === ronda), sin = r.mesas.filter((m) => !m.resultado), no = r.mesas.filter((m) => m.estado === "no-coincide");
+        const cuando = (iso, exacta) => (iso ? (exacta ? "" : "a más tardar a las ") + window.HoraCR.fecha(new Date(iso)) + ", " + hora(iso) : "sin registro");
+        const corta = (iso) => new Intl.DateTimeFormat("es-CR", { timeZone: "America/Costa_Rica", day: "2-digit", month: "2-digit" }).format(new Date(iso)) + " " + hora(iso);
+        const b = [], poner = (titulo, encabezados, anchos, filas, nada) => { b.push({ tipo: "titulo", texto: titulo }); b.push(filas.length ? { tipo: "tabla", encabezados, anchos, filas } : { tipo: "parrafo", texto: nada }); };
+        b.push({ tipo: "titulo", texto: "Resumen" }, { tipo: "lista", items: [r.mesas.length + " partidas; " + sin.length + " sin resultado publicado.", "Emparejamiento publicado: " + cuando(t && t.publicada_en, t && t.publicada_exacta),
+            "Último resultado: " + cuando(t && t.completa_en, t && t.completa_exacta), "Emparejamiento de la ronda siguiente: " + cuando(t2 && t2.publicada_en, t2 && t2.publicada_exacta)] });
+        poner("Incomparecencias", ["Mesa", "Jugador"], [1, 7], aus, "Ninguna.");
+        poner("Sin rival", ["Jugador", "Cómo"], [5, 3], r.libres.map((l) => [l.nombre, l.tipo === "bye" ? "Bye" : "Sin emparejar"]), "Nadie.");
+        poner("Descansos pedidos para esta ronda", ["Código", "Jugador", "Confirmado", "En Swiss-Manager"], [2, 5, 3, 3], des.map((y) => [y.codigo, y.enTorneo || y.nombre, y.confirmado_en ? corta(y.confirmado_en) : "—", y.cargado_en ? corta(y.cargado_en) : "Sin marcar"]), "Ninguno.");
+        poner("Decisiones para esta ronda", ["Jugador", "Decisión", "Quién y cuándo", "En Swiss-Manager"], [4, 4, 4, 3], dec.map((y) => [y.jugador, (que[y.decision] || y.decision) + (y.nota ? ": " + y.nota : ""), y.por + ", " + corta(y.decidido_en), y.hecho_en ? corta(y.hecho_en) : "Sin marcar"]), "Ninguna.");
+        if (no.length) poner("Resultados que no coinciden", ["Mesa", "Partida", "Publicado", "El árbitro anotó"], [1, 5, 2, 3], no.map((m) => [String(m.mesa), m.blancas + " y " + m.negras, m.resultado, m.anotado + " (" + m.arbitro + ")"]), "");
+        if (con.length) poner("Consultas a los árbitros", ["Mesa", "Árbitro", "Enviada", "Leída"], [1, 4, 3, 3], con.map((y) => [String(y.mesa), y.arbitro, corta(y.creado), y.leido_en ? corta(y.leido_en) : "No"]), "");
+        b.push({ tipo: "nota", texto: "Los resultados son los publicados en chess-results cuando se generó esta acta (" + cuando(d.leido, true) + "). Las horas son de Costa Rica. «A más tardar» quiere decir que a esa hora ya estaba, y nadie lo había visto antes." });
+        b.push({ tipo: "titulo", texto: "Firmas" }, { tipo: "parrafo", texto: "Encargado de pareo: " + (x.por || "______________________________") }, { tipo: "parrafo", texto: "Árbitro principal: ______________________________" });
+        return { titulo: "Acta de la ronda " + ronda, subtitulo: x.torneo + " · " + x.evento, autor: "Ajedrez Integral", bloques: b, fotos: [] };
+    }
+
+    const minutos = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000));
+
     // o: { raiz, token? | evento? (función), visible? }
     function crear(o) {
         const raiz = o.raiz;
-        let torneos = [], tnr = "", datos = null, ronda = 0, filtro = "todos", turno = 0, ocupado = false, leidoEvento = null;
+        let torneos = [], tnr = "", datos = null, ronda = 0, filtro = "todos", turno = 0, ocupado = false, leidoEvento = null, quien = "", turnoTodos = 0;
         const partes = {};
 
         async function pedir(cuerpo) {
@@ -57,14 +100,99 @@
         }
 
         function armar() {
-            partes.torneo = el("select", { id: "ep-torneo", class: "cam-select", onchange: () => { tnr = partes.torneo.value; datos = null; ronda = 0; leer(false); } });
+            partes.torneo = el("select", { id: "ep-torneo", class: "cam-select", onchange: () => elegir(partes.torneo.value) });
             partes.estado = el("p", { id: "ep-estado", class: "cam-herramientas-nota", role: "status" });
             partes.cuerpo = el("div", { id: "ep-cuerpo" });
-            raiz.replaceChildren(
-                el("div", { class: "cam-herramientas" },
+            partes.todos = el("div", { id: "ep-todos" });
+            partes.avisos = o.token ? el("div", { id: "ep-avisos", class: "cam-herramientas mt-2" }) : null;
+            const pegado = el("textarea", { id: "ep-pegado", class: "cam-campo", rows: "5", spellcheck: "false" });
+            const archivo = el("input", { id: "ep-archivo", type: "file", accept: ".txt,.trf,.csv", class: "cam-campo", onchange: async () => { if (archivo.files[0]) { pegado.value = await textoDe(archivo.files[0]); archivo.value = ""; } } });
+            partes.revisado = el("div", { id: "ep-revisado", role: "status" });
+            // Vive fuera del cuerpo: lo pegado no se pierde cuando la página se pone al día sola.
+            partes.previo = el("details", { class: "cam-detalle mt-6", id: "ep-previo" }, el("summary", { texto: "Revisar el pareo antes de publicarlo" }),
+                el("form", { id: "ep-previo-form", class: "ep-form ep-form-ancho mt-2", onsubmit: (e) => { e.preventDefault(); revisarPrevio(pegado.value); } },
+                    el("p", { class: "cam-herramientas-nota", texto: "Haz el pareo en Swiss-Manager y, sin subirlo todavía, copia la tabla (con su fila de títulos) y pégala aquí, o elige el archivo TRF. No se guarda." }),
+                    el("label", { for: "ep-pegado" }, "Tabla del emparejamiento"), pegado, el("label", { for: "ep-archivo" }, "O elige el archivo (TRF, TXT o CSV)"), archivo,
+                    el("button", { type: "submit", class: "cam-btn cam-btn-chico" }, "Revisarlo")), partes.revisado);
+            raiz.replaceChildren(...[partes.avisos, partes.todos,
+                el("div", { class: "cam-herramientas mt-4" },
                     el("label", { class: "cam-herramientas-campo", for: "ep-torneo" }, "Torneo"), partes.torneo,
-                    boton("Actualizar", () => leer(true), { id: "ep-actualizar" }), partes.estado),
-                partes.cuerpo);
+                    boton("Actualizar", () => { leer(true); leerTodos(); }, { id: "ep-actualizar" }), partes.estado),
+                partes.previo, partes.cuerpo].filter(Boolean));
+        }
+
+        // Swiss-Manager guarda en Windows: si no es UTF-8, es windows-1252 (las tildes de los nombres).
+        async function textoDe(f) {
+            const b = await f.arrayBuffer();
+            try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch (e) { return new TextDecoder("windows-1252").decode(b); }
+        }
+        async function revisarPrevio(texto) {
+            if (!texto.trim()) { partes.revisado.textContent = "Pega la tabla o elige el archivo."; return; }
+            const de = tnr;
+            partes.revisado.textContent = "Revisando…";
+            try {
+                const d = await pedir({ action: "revisar", tnr: de, texto });
+                if (de !== tnr) return;
+                const mal = d.revision.filter((x) => x.nivel === "mal").length;
+                partes.revisado.replaceChildren(el("p", { class: "font-bold mt-3", texto: "Ronda " + d.ronda + ": " + d.partidas + " partidas y " + d.libres + " sin rival. " + (mal ? "Hay " + mal + " por corregir." : d.revision.length ? "Nada por corregir; mira esto:" : "No se encontró nada raro.") }),
+                    d.conMesas ? "" : el("p", { class: "cam-herramientas-nota", texto: "La lista no trae el número de mesa: las mesas fijas no se revisaron." }), listaRevision(d.revision));
+            } catch (e) { if (de === tnr) partes.revisado.textContent = e.message; }
+        }
+        const listaRevision = (xs) => el("ul", { class: "ep-pasos" }, ...xs.map((x) => el("li", {}, chip(x.nivel === "mal" ? "Corregir" : "Mirar", x.nivel === "mal" ? "no" : "neutro"), " " + (x.mesa ? "Mesa " + x.mesa + ": " : "") + x.texto)));
+
+        // ------------------------------------------------------------ todos los torneos en una tabla
+        function elegir(cual) {
+            tnr = cual; datos = null; ronda = 0; partes.torneo.value = cual; partes.revisado.textContent = "";
+            leer(false);
+        }
+        async function leerTodos() {
+            if (torneos.length < 2) { partes.todos.replaceChildren(); return; }
+            const este = ++turnoTodos;
+            let d;
+            try { d = await pedir({ action: "resumen" }); }
+            catch (e) { if (este === turnoTodos && !partes.todos.firstChild) partes.todos.replaceChildren(vacio("No se pudo leer el resumen de los torneos.")); return; }
+            if (este !== turnoTodos || !d.torneos) return;
+            const foco = partes.todos.contains(document.activeElement) && document.activeElement.dataset.tnr;
+            const n = (x) => (x ? el("strong", { texto: String(x) }) : "0");
+            partes.todos.replaceChildren(seccion("ep-todos-tabla", "Todos los torneos", "Lo que falta en cada uno antes de emparejar. Leído a las " + hora(d.leido),
+                tabla("Todos los torneos", ["Torneo", "Ronda", "Estado", "Sin resultado", "No coinciden", "Por decidir", "Por sacar", "Por volver"], d.torneos.map((t) => {
+                    const b = el("button", { type: "button", class: "ep-nombre", "data-tnr": t.tnr, onclick: () => elegir(t.tnr) }, t.nombre);
+                    if (t.error) return el("tr", {}, el("td", {}, b), el("td", { colspan: "7", texto: t.error }));
+                    const falta = t.faltan + t.noCoinciden + t.porDecidir + t.porSacar + t.porVolver;
+                    return el("tr", { "data-tnr": t.tnr }, el("td", {}, b), el("td", { "data-t": "Ronda", texto: t.actual || "—" }),
+                        el("td", {}, !t.actual ? "Sin empezar" : t.siguiente == null ? (falta ? chip("Última ronda", "neutro") : chip("Terminado", "si")) : chip(t.listo ? "Ya se puede emparejar" : "Falta", t.listo ? "si" : "no"), t.corregir ? el("span", { class: "block" }, chip("Pareo por corregir: " + t.corregir, "no")) : null),
+                        el("td", { "data-t": "Sin resultado" }, n(t.faltan), t.faltan && t.faltan <= 5 ? " (mesa " + t.mesas.join(", ") + ")" : ""), el("td", { "data-t": "No coinciden" }, n(t.noCoinciden)), el("td", { "data-t": "Por decidir" }, n(t.porDecidir)), el("td", { "data-t": "Por sacar" }, n(t.porSacar)), el("td", { "data-t": "Por volver" }, n(t.porVolver)));
+                }))));
+            const otra = foco && [...partes.todos.querySelectorAll("button")].find((b) => b.dataset.tnr === foco);
+            if (otra) otra.focus();
+        }
+
+        // ------------------------------------------------------------ los avisos en este celular (solo con el QR)
+        const octetos = (s) => Uint8Array.from(atob((s + "===".slice((s.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+        const llaveDe = (sus) => btoa(String.fromCharCode(...new Uint8Array(sus.options.applicationServerKey || []))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        async function pintarAvisos(decir) {
+            if (!partes.avisos) return;
+            const hay = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+            const reg = hay && await navigator.serviceWorker.getRegistration(), sus = reg && await reg.pushManager.getSubscription();
+            let en = false; try { en = !!sus && localStorage.getItem("ep-avisos") === o.token; } catch (e) { /* sin almacenamiento */ }
+            const estado = el("p", { class: "cam-herramientas-nota", role: "status", texto: decir || (!hay ? "Este navegador no puede recibir avisos. En un iPhone, primero agrega esta página a la pantalla de inicio y ábrela desde ahí."
+                : Notification.permission === "denied" ? "Los avisos están bloqueados: permítelos para este sitio en la configuración del navegador."
+                : en ? "Este aparato recibe el aviso cuando ya se puede emparejar, aunque la página esté cerrada." : "Te avisamos cuando ya puedas emparejar, si falta una sola mesa o si alguien pide descanso a última hora.") });
+            const b = hay && Notification.permission !== "denied" ? boton(en ? "Apagar los avisos" : "Avisarme en este aparato", async () => {
+                b.disabled = true;
+                try {
+                    if (en) { await pedir({ action: "sin-aparato", endpoint: sus.endpoint }); localStorage.removeItem("ep-avisos"); pintarAvisos("Avisos apagados en este aparato."); return; }
+                    if (await Notification.requestPermission() !== "granted") throw new Error("Sin permiso no se pueden mandar avisos.");
+                    const { llave } = await pedir({ action: "llave" }), r = await navigator.serviceWorker.ready;
+                    let s = await r.pushManager.getSubscription();
+                    if (s && llaveDe(s) !== llave) { await s.unsubscribe(); s = null; }
+                    if (!s) s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octetos(llave) });
+                    const j = s.toJSON(), x = await pedir({ action: "aparato", suscripcion: { endpoint: s.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth } });
+                    localStorage.setItem("ep-avisos", o.token);
+                    pintarAvisos(x.llego ? "Listo: te acaba de llegar un aviso de prueba." : "Quedó encendido, pero el aviso de prueba no salió. Apágalo y enciéndelo otra vez.");
+                } catch (e) { pintarAvisos(e.name === "AbortError" ? "Este navegador no logró conectarse con su servicio de avisos. Prueba en Chrome." : e.message); }
+            }, { id: "ep-avisarme" }) : null;
+            partes.avisos.replaceChildren(...[b, estado].filter(Boolean));
         }
 
         async function torneosDe() {
@@ -104,10 +232,23 @@
             catch (e) { await window.Avisos.alerta(e.message, { titulo: "No se guardó", aceptar: "Entendido" }); }
             finally { ocupado = false; }
             await leer(false);
+            leerTodos();
         }
 
         const decidir = (jugador, decision, nota) => mandar({ action: "decidir", ronda: datos.siguiente, jugador, decision, nota: nota || "" });
         const hecho = (x, si) => mandar(x.descanso ? { action: "cargado", descanso: x.descanso, hecho: si } : { action: "hecho", ronda: x.ronda, jugador: x.jugador, hecho: si });
+
+        // El nombre de un jugador, que abre lo que lleva en el torneo.
+        const nombre = (n) => el("button", { type: "button", class: "ep-nombre", "aria-haspopup": "dialog", onclick: (e) => abrirHistorial(n, e.currentTarget) }, n);
+        function abrirHistorial(n, desde) {
+            const h = historial(datos, n), f = (datos.fijas || []).find((x) => x.jugador === n);
+            const cerrar = boton("Cerrar", () => dlg.close(), { id: "ep-historial-cerrar" });
+            const dlg = el("dialog", { id: "ep-historial", class: "ep-dialogo", "aria-labelledby": "ep-historial-t", onclose: () => { dlg.remove(); if (desde.isConnected) desde.focus(); } },
+                el("h3", { class: "cam-subtitulo", id: "ep-historial-t", texto: n }), el("p", { class: "mt-2", texto: "Puntos con lo publicado: " + h.puntos + "." + (f ? " Mesa fija: " + f.mesa + "." : "") }),
+                tabla("Partidas de " + n, ["Ronda", "Mesa", "Rival", "Color", "Punto"], h.filas), el("div", { class: "mt-3" }, cerrar));
+            document.body.append(dlg);
+            dlg.showModal();
+        }
 
         // ------------------------------------------------------------ las secciones
         function pasos(d) {
@@ -123,11 +264,11 @@
                 const motivo = (x.seguro ? "Perdió por incomparecencia en la mesa " : "Todavía no ha llegado a la mesa ") + x.mesa
                     + (x.ausencias.length ? ". Ya había faltado en la ronda " + x.ausencias.join(", ") : "") + ".";
                 return el("tr", { "data-jugador": x.jugador },
-                    el("td", {}, el("strong", { texto: x.jugador }), el("span", { class: "block", texto: motivo })),
+                    el("td", {}, d.jugadores.includes(x.jugador) ? nombre(x.jugador) : el("strong", { texto: x.jugador }), el("span", { class: "block", texto: motivo })),
                     el("td", {}, x.descansa ? "Ya pidió descanso en la ronda " + d.siguiente : dec ? (DECISIONES.find(([k]) => k === dec.decision) || ["", dec.decision])[1] + " (" + dec.por + ", " + hora(dec.decidido_en) + ")" : chip("Por decidir", "no")),
                     el("td", {}, el("div", { class: "ep-botones" }, ...DECISIONES.map(([k, t]) => boton(t, () => decidir(x.jugador, k), { "data-decision": k, "aria-pressed": dec && dec.decision === k ? "true" : "false", "aria-label": t + ": " + x.jugador })))));
             });
-            const quien = el("input", { id: "ep-otro", class: "cam-campo", list: "ep-jugadores", autocomplete: "off", required: true, maxlength: "120" });
+            const otro = el("input", { id: "ep-otro", class: "cam-campo", list: "ep-jugadores", autocomplete: "off", required: true, maxlength: "120" });
             const que = el("select", { id: "ep-otro-que", class: "cam-select" }, ...DECISIONES.slice(0, 2).map(([k, t]) => el("option", { value: k, texto: t })));
             const nota = el("input", { id: "ep-otro-nota", class: "cam-campo", maxlength: "300", autocomplete: "off" });
             return seccion("ep-decidir", "Ausentes de la ronda " + d.actual + ": ¿juegan la " + d.siguiente + "?",
@@ -136,11 +277,13 @@
                 el("details", { class: "cam-detalle mt-3" }, el("summary", { texto: "Sacar a otro jugador" }),
                     el("form", { class: "ep-form mt-2", id: "ep-otro-form", onsubmit: (e) => {
                         e.preventDefault();
-                        const n = quien.value.trim();
-                        if (!d.jugadores.includes(n)) { quien.setCustomValidity("Elige el nombre de la lista, como está en el torneo."); quien.reportValidity(); return; }
-                        decidir(n, que.value, nota.value);
+                        const n = otro.value.trim();
+                        if (!d.jugadores.includes(n)) { otro.setCustomValidity(DE_LA_LISTA); otro.reportValidity(); return; }
+                        const escrita = nota.value;
+                        otro.value = nota.value = "";
+                        decidir(n, que.value, escrita);
                     } },
-                    el("label", { for: "ep-otro" }, "Jugador"), quien, el("datalist", { id: "ep-jugadores" }, ...d.jugadores.map((n) => el("option", { value: n }))),
+                    el("label", { for: "ep-otro" }, "Jugador"), otro, el("datalist", { id: "ep-jugadores" }, ...d.jugadores.map((n) => el("option", { value: n }))),
                     el("label", { for: "ep-otro-que" }, "Qué hacer"), que, el("label", { for: "ep-otro-nota" }, "Nota (opcional; nada de salud)"), nota,
                     el("button", { type: "submit", class: "cam-btn cam-btn-chico" }, "Anotarlo"))));
         }
@@ -159,9 +302,64 @@
                 })) : null);
         }
 
+        function regresos(d) {
+            if (d.siguiente == null || !d.regresos.length) return null;
+            return seccion("ep-regresos", "Vuelven en la ronda " + d.siguiente, "No jugaron la ronda " + d.actual + " y sí juegan esta. Confirma en Swiss-Manager que se les empareja otra vez.",
+                tabla("Jugadores que vuelven en la ronda " + d.siguiente, ["Jugador", "En Swiss-Manager"], d.regresos.map((x) => el("tr", { "data-jugador": x.jugador },
+                    el("td", {}, el("strong", { texto: x.jugador }), el("span", { class: "block", texto: x.motivo })),
+                    el("td", {}, el("label", { class: "ep-hecho" }, el("input", { type: "checkbox", checked: x.hecho, "aria-label": "Ya está incluido otra vez: " + x.jugador, onchange: (e) => mandar({ action: "regreso", ronda: d.siguiente, jugador: x.jugador, hecho: e.target.checked }) }), x.hecho ? "Incluido" : "Por incluir"))))));
+        }
+
+        function fijas(d) {
+            const quienF = el("input", { id: "ep-fija-jugador", class: "cam-campo", list: "ep-jugadores-fija", autocomplete: "off", required: true, maxlength: "120" });
+            const mesaF = el("input", { id: "ep-fija-mesa", class: "cam-campo", type: "number", min: "1", max: "9999", inputmode: "numeric", required: true });
+            quienF.addEventListener("input", () => quienF.setCustomValidity(""));
+            return seccion("ep-fijas", "Mesas fijas", "Quien no se cambia de mesa. Se avisa si el pareo lo puso en otra; no se escribe el motivo.",
+                d.fijas.length ? tabla("Mesas fijas", ["Jugador", "Mesa", ""], d.fijas.map((f) => el("tr", {}, el("td", { texto: f.jugador }), el("td", { texto: f.mesa }), el("td", {}, boton("Quitar", () => mandar({ action: "fija", jugador: f.jugador, mesa: null }), { "aria-label": "Quitar la mesa fija de " + f.jugador }))))) : vacio("Nadie tiene mesa fija."),
+                d.jugadores.length ? el("details", { class: "cam-detalle mt-2" }, el("summary", { texto: "Agregar una mesa fija" }), el("form", { class: "ep-form mt-2", id: "ep-fija-form", onsubmit: (e) => {
+                    e.preventDefault();
+                    const n = quienF.value.trim();
+                    if (!d.jugadores.includes(n)) { quienF.setCustomValidity(DE_LA_LISTA); quienF.reportValidity(); return; }
+                    const mesa = Number(mesaF.value);
+                    quienF.value = mesaF.value = "";
+                    mandar({ action: "fija", jugador: n, mesa });
+                } }, el("label", { for: "ep-fija-jugador" }, "Jugador"), quienF, el("datalist", { id: "ep-jugadores-fija" }, ...d.jugadores.map((n) => el("option", { value: n }))),
+                el("label", { for: "ep-fija-mesa" }, "Mesa, como sale en chess-results"), mesaF, el("button", { type: "submit", class: "cam-btn cam-btn-chico" }, "Guardarla"))) : null);
+        }
+
+        function tiempos(d) {
+            if (!d.tiempos.length) return null;
+            const h = (iso, exacta) => (iso ? (exacta ? "" : "a más tardar ") + hora(iso) : "—");
+            return seccion("ep-tiempos", "Tiempo entre rondas", "Desde el último resultado hasta que salió el pareo siguiente. «A más tardar»: nadie lo estaba mirando en ese momento.",
+                tabla("Tiempo entre rondas", ["Ronda", "Salió el pareo", "Último resultado", "Hasta el pareo siguiente"], d.tiempos.map((t) => {
+                    const s = d.tiempos.find((x) => x.ronda === t.ronda + 1);
+                    return [String(t.ronda), h(t.publicada_en, t.publicada_exacta), h(t.completa_en, t.completa_exacta),
+                        s && t.completa_en ? (t.completa_exacta && s.publicada_exacta ? "" : "unos ") + minutos(t.completa_en, s.publicada_en) + " min" : t.completa_en && !s && d.siguiente != null ? "Van " + minutos(t.completa_en, d.leido) + " min" : "—"];
+                })));
+        }
+
+        async function bajarActa(d, r) {
+            try {
+                const bytes = await window.ReportePDF.generar(acta(d, r, { evento: leidoEvento, torneo: torneos.find((t) => t.tnr === tnr).nombre, por: o.token ? quien : "" }));
+                const url = URL.createObjectURL(bytes instanceof Blob ? bytes : new Blob([bytes], { type: "application/pdf" }));
+                const a = el("a", { href: url, download: "acta-ronda-" + r + "-" + torneos.find((t) => t.tnr === tnr).nombre.normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase() + ".pdf" });
+                document.body.append(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 30000);
+                partes.estado.textContent = "Acta de la ronda " + r + " descargada.";
+            } catch (e) { window.Avisos.alerta(e.message, { titulo: "No se pudo armar el acta", aceptar: "Entendido" }); }
+        }
+
+        // «¿Cuál es?» a la tablet del árbitro de esa mesa, y si ya la leyó.
+        function pregunta(d, r, m) {
+            if (!["no-coincide", "falta", "sin-publicar"].includes(m.estado)) return null;
+            const c = d.consultas.find((x) => x.ronda === r && x.mesa === m.mesa);
+            return el("span", { class: "ep-pregunta" }, c ? el("span", { class: "block", texto: "Se le preguntó a " + c.arbitro + " a las " + hora(c.creado) + (c.leido_en ? "; lo leyó a las " + hora(c.leido_en) : "; todavía no lo lee") + "." }) : null,
+                boton(c ? "Preguntar otra vez" : "Preguntarle al árbitro", () => mandar({ action: "preguntar", ronda: r, mesa: m.mesa }), { "aria-label": "Preguntarle al árbitro por la mesa " + m.mesa }));
+        }
+
         function revision(d) {
             return seccion("ep-revision", "Revisión del emparejamiento de la ronda " + d.actual, "Compara lo publicado con los descansos, las decisiones y las rondas anteriores. Avisa; no reemplaza la revisión del árbitro.",
-                d.revision.length ? el("ul", { class: "ep-pasos" }, ...d.revision.map((x) => el("li", {}, chip(x.nivel === "mal" ? "Corregir" : "Mirar", x.nivel === "mal" ? "no" : "neutro"), " " + (x.mesa ? "Mesa " + x.mesa + ": " : "") + x.texto)))
+                d.revision.length ? listaRevision(d.revision)
                     : vacio("No se encontró nada raro."));
         }
 
@@ -177,10 +375,11 @@
                 el("div", { class: "cam-herramientas" }, el("label", { class: "cam-herramientas-campo", for: "ep-ronda" }, "Ver"), sel,
                     ...FILTROS.map(([k, t, f]) => el("button", { type: "button", class: "cam-filtro", id: "ep-filtro-" + k, "aria-pressed": filtro === k ? "true" : "false", onclick: () => { filtro = k; pintar("ep-filtro-" + k); } }, t + " (" + r.mesas.filter(f).length + ")"))),
                 mesas.length ? tabla("Resultados de la ronda " + r.ronda, ["Mesa", "Blancas", "Resultado", "Negras", "Lo que anotó el árbitro", "Estado"], mesas.map((m) => el("tr", { "data-mesa": m.mesa, "data-estado": m.estado },
-                    el("td", { texto: m.mesa }), el("td", { texto: m.blancas }), el("td", {}, el("strong", { texto: m.resultado || "—" })), el("td", { texto: m.negras }),
-                    el("td", { texto: m.anotado ? m.anotado + " (" + m.arbitro + ")" : "—" }), el("td", {}, ESTADOS[m.estado] ? chip(ESTADOS[m.estado], m.estado === "incomparecencia" ? "neutro" : "no") : "Bien")))) : vacio("Ninguna mesa con ese filtro."),
+                    el("td", { texto: m.mesa }), el("td", {}, nombre(m.blancas)), el("td", {}, el("strong", { texto: m.resultado || "—" })), el("td", {}, nombre(m.negras)),
+                    el("td", { texto: m.anotado ? m.anotado + " (" + m.arbitro + ")" : "—" }), el("td", {}, ESTADOS[m.estado] ? chip(ESTADOS[m.estado], m.estado === "incomparecencia" ? "neutro" : "no") : "Bien", pregunta(d, r.ronda, m))))) : vacio("Ninguna mesa con ese filtro."),
                 r.libres.length ? el("details", { class: "cam-detalle mt-2" }, el("summary", { texto: "Sin rival en la ronda " + r.ronda + " (" + r.libres.length + ")" }),
-                    el("ul", { class: "cam-lista-simple mt-2" }, ...r.libres.map((l) => el("li", { texto: l.nombre + ": " + (l.tipo === "bye" ? "bye" : "sin emparejar") })))) : null);
+                    el("ul", { class: "cam-lista-simple mt-2" }, ...r.libres.map((l) => el("li", { texto: l.nombre + ": " + (l.tipo === "bye" ? "bye" : "sin emparejar") })))) : null,
+                window.ReportePDF ? el("div", { class: "ep-botones mt-2" }, boton("Bajar el acta de la ronda " + r.ronda, () => bajarActa(d, r.ronda), { id: "ep-acta" })) : null);
         }
 
         function descansos(d) {
@@ -202,13 +401,13 @@
         function pintar(enfocar) {
             const d = datos;
             // Lo que se está escribiendo en «Sacar a otro» no se pierde cuando la página se pone al día sola.
-            const escrito = ["ep-otro", "ep-otro-que", "ep-otro-nota"].map((id) => [id, (document.getElementById(id) || {}).value]);
+            const escrito = ["ep-otro", "ep-otro-que", "ep-otro-nota", "ep-fija-jugador", "ep-fija-mesa"].map((id) => [id, (document.getElementById(id) || {}).value]);
             const abiertos = [...partes.cuerpo.querySelectorAll("details[open]")].map((x) => x.querySelector("summary").textContent);
             const foco = enfocar || (partes.cuerpo.contains(document.activeElement) && document.activeElement.id);
             const hay = d.actual > 0;
             partes.cuerpo.replaceChildren(...[
                 hay ? pasos(d) : seccion("ep-pasos", "Todavía no hay emparejamientos", "Cuando salga la ronda 1 aparecen aquí los resultados y los ausentes."),
-                hay && porDecidir(d), noEmparejar(d), hay && revision(d), hay && resultados(d), descansos(d), notas(d)].filter(Boolean));
+                hay && porDecidir(d), noEmparejar(d), regresos(d), hay && revision(d), hay && resultados(d), descansos(d), fijas(d), tiempos(d), notas(d)].filter(Boolean));
             partes.cuerpo.querySelectorAll("details").forEach((x) => { if (abiertos.includes(x.querySelector("summary").textContent)) x.open = true; });
             for (const [id, v] of escrito) { const c = document.getElementById(id); if (c && v && !ocupado) c.value = v; }
             const otro = document.getElementById("ep-otro");
@@ -219,11 +418,15 @@
         async function abrir() {
             const d = await torneosDe();
             leidoEvento = d.evento;
+            quien = d.nombre;
+            leerTodos();
             await leer(false);
             return d;
         }
         armar();
         setInterval(() => { if (!document.hidden && !ocupado && tnr && datos && (!o.visible || o.visible())) leer(false); }, LEER_MS);
+        setInterval(() => { if (!document.hidden && !ocupado && torneos.length && (!o.visible || o.visible())) leerTodos(); }, TODOS_MS);
+        pintarAvisos();
         return { abrir, evento: () => leidoEvento };
     }
 
@@ -277,7 +480,7 @@
             try { await app.abrir(); } catch (e) { document.getElementById("ep-estado").textContent = e.message; }
         } };
     }
-    window.EncargadoPareo = { iniciar };
+    window.EncargadoPareo = { iniciar, historial, acta };
 
     // La página suelta.
     const suelta = document.getElementById("ep-suelta");

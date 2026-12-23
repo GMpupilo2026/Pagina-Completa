@@ -167,7 +167,7 @@ const FUNCIONES = {
   "centroamericano-apoyo": ["webpush.ts", "llamar-principal.ts"],
   // El encargado de pareo (sin cuenta, con su QR, o la pestaña «Pareo» de la organización). fuente-pareo.ts trae con él
   // la lectura compartida y sus dos ayudantes. Ver su cabecera.
-  "centroamericano-encargado-pareo": ["fuente-pareo.ts", "lecturas-cache.ts", "chess-results-ingreso.ts", "inscritos-fed.ts"],
+  "centroamericano-encargado-pareo": ["fuente-pareo.ts", "webpush.ts", "lecturas-cache.ts", "chess-results-ingreso.ts", "inscritos-fed.ts"],
 };
 
 function armar(nombre) {
