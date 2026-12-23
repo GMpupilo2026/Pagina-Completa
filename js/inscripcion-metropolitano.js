@@ -35,6 +35,8 @@
   const BUCKET = "metropolitano-2026";
   const hoy = window.HoraCR.hoy();
   const plazo = R.abierto(hoy, Date.now());
+  // Si se recibe ese clásico hoy: el 23/12/2026 se reabrió solo el A.
+  const recibe = (t) => plazo.clasicos && (!plazo.soloClasicos || plazo.soloClasicos.includes(t));
   // La fecha del pago arranca en hoy (casi siempre se paga el mismo día que se inscribe); se puede cambiar.
   if ($("pago_fecha") && !$("pago_fecha").value) $("pago_fecha").value = hoy;
   const ROJO = "text-red-700 dark:text-red-400";
@@ -49,7 +51,7 @@
     return;
   }
   $("aviso-plazo").textContent = plazo.fueraDePlazo
-    ? "La inscripción de los clásicos cerró ayer, 20 de diciembre. Hoy se reciben solo hasta las 4:00 p. m. (hora de Costa Rica), con el 30 % de recargo, y cada inscripción queda pendiente de aprobación de la organización. El blitz se recibe hasta el 26."
+    ? "Hoy, 23 de diciembre, se recibe de nuevo la inscripción del Metropolitano A, hasta la medianoche (hora de Costa Rica), con el 30 % de recargo, y cada inscripción queda pendiente de aprobación de la organización. El B y el U14 ya cerraron. El blitz se recibe hasta el 26."
     : !plazo.clasicos
     ? "Los torneos clásicos ya cerraron (el 20 de diciembre). Todavía se reciben jugadores para el blitz, hasta el 26 de diciembre."
     : plazo.recargo
@@ -1049,11 +1051,11 @@
       caja.textContent = "";
       const opciones = ["A", "B", "U14", null];
       // Si lo elegido dejó de poder jugarse, queda sin elegir (no en «Ningún clásico»).
-      if (yo.clasico && (!plazo.clasicos || !eleg.si.includes(yo.clasico))) { yo.clasico = null; yo.tocado = false; }
+      if (yo.clasico && (!recibe(yo.clasico) || !eleg.si.includes(yo.clasico))) { yo.clasico = null; yo.tocado = false; }
       opciones.forEach((t) => {
         const T = t ? R.TORNEOS[t] : null;
-        const puede = !t || (plazo.clasicos && eleg.si.includes(t));
-        const porque = !t ? "" : !plazo.clasicos ? "La inscripción de los clásicos cerró el 20 de diciembre." : eleg.no[t] || "";
+        const puede = !t || (recibe(t) && eleg.si.includes(t));
+        const porque = !t ? "" : !recibe(t) ? "La inscripción de los clásicos cerró el 20 de diciembre." : eleg.no[t] || "";
         const l = document.createElement("label"); l.className = "metro-opcion";
         const r = document.createElement("input"); r.type = "radio"; r.name = k + "-clasico"; r.value = t || ""; r.className = "mt-1 h-5 w-5";
         // «Ningún clásico» se marca solo si la persona lo eligió: no arranca marcado (6/12/2026).
@@ -1072,7 +1074,7 @@
       // dato, no porque no le toque, y marcar el B dejaba en el B, sin que
       // nadie lo notara, a niños del U14 (la tarjeta decía «B + Blitz»).
       if (!yo.tocado) {
-        const posibles = opciones.filter((t) => t && plazo.clasicos && eleg.si.includes(t));
+        const posibles = opciones.filter((t) => t && recibe(t) && eleg.si.includes(t));
         yo.clasico = posibles.length === 1 && sabeNacimiento ? posibles[0] : null;
         caja.querySelectorAll("input[type=radio]").forEach((r) => { r.checked = !!yo.clasico && yo.clasico === r.value; });
       }
@@ -2547,7 +2549,7 @@
         + (!algunGafete ? " Quien solo juega el Blitz no lleva gafete."
           : envio.personas.every(conGafete) ? " El gafete ya está listo: revísalo aquí en digital y no tienes que imprimirlo."
           : " El gafete ya está listo: revísalo aquí en digital y no tienes que imprimirlo. Quien solo juega el Blitz no lleva gafete.");
-      // Fuera de plazo (la reapertura del 21/12/2026): la base la deja sin aceptar, y aquí se avisa.
+      // Fuera de plazo (las reaperturas del 21 y del 23/12/2026): la base la deja sin aceptar, y aquí se avisa.
       $("listo-tardia").hidden = !(plazo.fueraDePlazo && envio.personas.some((x) => (x.datos.torneos || []).some((t) => R.TORNEOS[t] && R.TORNEOS[t].clasico)));
       // Quien quedó por aceptar todavía no anuncia que juega.
       $("imagen-redes-boton").hidden = !$("listo-tardia").hidden;
