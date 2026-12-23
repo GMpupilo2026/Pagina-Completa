@@ -173,7 +173,7 @@ async function formulario(ctx) {
   await p.route("**/rest/v1/rpc/metropolitano_descanso_quien", (r) => {
     const c = JSON.parse(r.request().postData()).p_codigo; preguntas.push(c);
     const n = Number(c.replace(/\D/g, ""));
-    json(r, !/^((MET[-\s]*)?\d{1,6}|(FIDE )?\d{5,10})$/.test(c) ? { ok: false, motivo: "forma" } : n === 42 || n === 6400000 ? { ok: true, nombre: "Ana <b>x</b> M. S.", solo_blitz: false } : n === 50 ? { ok: true, nombre: "Luis P.", solo_blitz: true } : n === 77 ? { ok: false, motivo: "freno" } : { ok: false, motivo: "no_hay" });
+    json(r, !/^((MET[-\s]*)?\d{1,6}|(FIDE )?\d{5,10})$/.test(c) ? { ok: false, motivo: "forma" } : n === 42 || n === 6400000 ? { ok: true, nombre: "Ana <b>x</b> M. S.", torneo: "U14", solo_blitz: false } : n === 50 ? { ok: true, nombre: "Luis P.", torneo: null, solo_blitz: true } : n === 77 ? { ok: false, motivo: "freno" } : { ok: false, motivo: "no_hay" });
   });
   await p.route("**/rest/v1/rpc/metropolitano_descanso_salidas", (r) => json(r, [{ torneo: "A", ronda: 4, a_mano: true }]));
   await p.goto(BASE + "/metropolitano-descanso.html");
@@ -188,16 +188,28 @@ async function formulario(ctx) {
     const t = await p.textContent("#codigo-quien");
     cierto("con «" + texto + "»" + (salir ? " al salir del cuadro" : "") + " dice: " + re.source, re.test(t) && await p.locator("#codigo-quien").evaluate((e) => e.checkVisibility()), t);
   };
-  await quien("met-0042", /Es el código de Ana <b>x<\/b> M\. S\. Si no es, revísalo\./);
+  await quien("met-0042", /Es el código de Ana <b>x<\/b> M\. S\. Juega en el Metropolitano U14\. Si no es, revísalo\./);
+  /* Reconocido, su torneo queda puesto y salen solo sus rondas, con su hora. */
+  const torneos = () => p.evaluate(() => ({ puesto: (document.querySelector('input[name="torneo"]:checked') || {}).value || "", opciones: document.getElementById("torneo-opciones").checkVisibility(), suyo: document.getElementById("torneo-suyo").checkVisibility() ? document.getElementById("torneo-suyo").textContent : "", rondas: [...document.querySelectorAll('input[name="ronda"]')].map((x) => x.dataset.torneo + x.value) }));
+  const conU14 = await torneos();
+  igual("reconocido el jugador, su torneo se elige solo, los otros no se ofrecen y salen sus 9 rondas", [conU14.puesto, conU14.opciones, conU14.rondas], ["U14", false, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => "U14" + n)]);
+  cierto("y dice cuál es", /Metropolitano U14, donde está inscrito/.test(conU14.suyo), conU14.suyo);
+  const hora = (iso) => new Date(iso).toLocaleString("es-CR", { timeZone: "America/Costa_Rica", hour: "numeric", minute: "2-digit" }).replace(/\s/g, " ");
+  const filasRonda = await p.$$eval("#rondas label", (l) => l.map((x) => x.textContent.replace(/\s/g, " ")));
+  cierto("cada ronda trae la hora de su torneo (la del U14)", R.rondas("U14").every((r, i) => filasRonda[i].includes("Ronda " + r.numero + " ·") && filasRonda[i].includes(hora(r.inicio))), filasRonda);
   igual("con el código completo pregunta una sola vez, no por cada letra", preguntas, ["MET-0042"]);
   await p.press("#codigo", "Backspace");
   igual("al cambiar el código, el nombre anterior se quita", await p.textContent("#codigo-quien"), "");
+  igual("y el torneo vuelve a quedar sin elegir, con las tres opciones", await torneos(), { puesto: "", opciones: true, suyo: "", rondas: [] });
   await quien("MET-9999", /No hay ningún jugador inscrito con ese código/);
   await quien("50", /Luis P\. está solo en el Blitz/, true);
   await quien("hola", /se escribe así: MET-0012/, true);
   preguntas.length = 0;
-  await quien("6400000", /Es el ID FIDE de Ana <b>x<\/b> M\. S\. Si no es, revísalo\./);
+  /* Un torneo marcado a mano por error, y una ronda: al reconocerlo manda el suyo. */
+  await p.fill("#codigo", ""); await p.check('input[name="torneo"][value="B"]'); await p.check('input[name="ronda"][value="5"]');
+  await quien("6400000", /Es el ID FIDE de Ana <b>x<\/b> M\. S\. Juega en el Metropolitano U14\. Si no es, revísalo\./);
   igual("el ID FIDE se pregunta una sola vez, entero", preguntas, ["6400000"]);
+  igual("si había marcado otro torneo, queda el suyo y sin la ronda del otro", [(await torneos()).puesto, await p.$$eval('input[name="ronda"]:checked', (l) => l.length)], ["U14", 0]);
   await quien("fide 6400000", /Es el ID FIDE de Ana/);
   await quien("9999999", /No hay ningún jugador inscrito con ese ID FIDE.*MET-0012/);
   await quien("MET-0077", /^$/);
@@ -216,22 +228,24 @@ async function formulario(ctx) {
   rs = await rondas();
   await p.check('input[name="ronda"][value="9"]');
   igual("con tres marcadas, las demás siguen abiertas (sin máximo)", (await rondas()).filter((x) => !x.off).map((x) => x.n), [3, 5, 6, 7, 8, 9]);
-  await p.fill("#codigo", "met 0042"); await p.fill("#nacimiento", "2013-05-04"); await p.fill("#motivo", "Viaje");
+  // MET-0077: el nombre no se puede leer (freno), y el torneo elegido a mano vale.
+  await p.fill("#codigo", "met 0077"); await p.fill("#nacimiento", "2013-05-04"); await p.fill("#motivo", "Viaje");
   await p.click("#pedir-boton");
   cierto("sin la casilla de los datos personales no se manda", pedidos.length === 0 && /casilla/.test(await p.textContent("#pedir-msg")));
   await p.check("#acepta");
   await p.click("#pedir-boton");
   await p.waitForSelector(".aviso-dialogo, dialog[open]", { timeout: 5000 }).catch(() => {});
-  igual("se manda lo escrito", pedidos[0], { p_codigo: "met 0042", p_nacimiento: "2013-05-04", p_torneo: "A", p_rondas: [3, 5, 9], p_motivo: "Viaje", p_acepta: true });
+  igual("se manda lo escrito", pedidos[0], { p_codigo: "met 0077", p_nacimiento: "2013-05-04", p_torneo: "A", p_rondas: [3, 5, 9], p_motivo: "Viaje", p_acepta: true });
   const aviso = await p.evaluate(() => { const d = document.querySelector("dialog[open]"); return d ? d.textContent : ""; });
   cierto("el aviso no dice si el código existe, y dice que cuenta solo al confirmar", /Si los datos coinciden/.test(aviso) && /cuenta solo cuando se confirma/.test(aviso), aviso);
   igual("al mandarla, el nombre también se borra", await p.textContent("#codigo-quien"), "");
   await p.keyboard.press("Escape");
   respuesta = { ok: false, error: "La ronda 3 ya no se puede pedir." };
-  await p.check('input[name="torneo"][value="B"]'); await p.check('input[name="ronda"][value="3"]'); await p.check("#acepta");
-  await p.fill("#codigo", "MET-0042"); await p.fill("#nacimiento", "2013-05-04");
+  await quien("MET-0042", /Juega en el Metropolitano U14/);
+  await p.check('input[name="ronda"][value="5"]'); await p.check("#acepta"); await p.fill("#nacimiento", "2013-05-04");
   await p.click("#pedir-boton");
   await p.waitForFunction(() => /ya no se puede pedir/.test(document.getElementById("pedir-msg").textContent), null, { timeout: 5000 }).catch(() => {});
+  igual("reconocido, se manda con su torneo", [pedidos[1].p_torneo, pedidos[1].p_rondas], ["U14", [5]]);
   cierto("si la base dice que no, se ve su motivo", /ya no se puede pedir/.test(await p.textContent("#pedir-msg")));
   igual("sin errores en la página", errores, []);
   await p.close();

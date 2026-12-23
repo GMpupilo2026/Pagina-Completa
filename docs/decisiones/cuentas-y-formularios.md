@@ -7114,8 +7114,9 @@ la sección «🛌 Descansos pedidos» de `metropolitano-inscritos.html` con
 `20261221203548_metropolitano_descanso_pedido.sql`,
 `20261221203656_metropolitano_descanso_codigo_con_espacio.sql` y
 `20261222202202_metropolitano_descanso_cero_y_sin_maximo.sql` (las reglas de
-ahora) y `20261223032826_metropolitano_descanso_quien.sql` (de quién es un código) y
-`20261223152622_metropolitano_descanso_con_id_fide.sql` (el ID FIDE).
+ahora) y `20261223032826_metropolitano_descanso_quien.sql` (de quién es un código),
+`20261223152622_metropolitano_descanso_con_id_fide.sql` (el ID FIDE) y
+`20261223163235_metropolitano_descanso_quien_con_torneo.sql` (su torneo).
 Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
 
 - **El formulario solo empieza la solicitud: cuenta cuando se confirma desde
@@ -7148,6 +7149,13 @@ Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
   «solo el ID FIDE». Lo resuelve `interno.metropolitano_descanso_numero()`:
   cinco cifras o más sin «MET» son un ID FIDE. El tope de cinco solicitudes al
   día se cuenta por jugador, se escriba uno u otro.
+- **Reconocido el jugador, su torneo se elige solo** (pedido del dueño,
+  23/12/2026: «para que no se equivoque seleccionando otro torneo»):
+  `_quien()` da también `torneo`, los otros dos no se ofrecen y salen solo sus
+  rondas con su hora. Antes, con el torneo equivocado la página contestaba «Si
+  los datos coinciden…» y el correo no llegaba nunca. Si no se reconoce a nadie
+  (o no se pudo leer), se elige a mano. Una ronda marcada en un torneo ya no
+  pasa marcada al otro: la misma ronda tiene otra hora.
 - **Abrir el enlace no confirma nada**: muestra la solicitud y confirma con el
   botón. Los antivirus y las vistas previas del correo abren los enlaces solos.
   El enlace vence a las 24 h (después hay que pedirlo otra vez) y sirve
