@@ -81,16 +81,17 @@ const WHATSAPP = "https://chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV";
 // la organización lo entrega en la mesa de acreditación; por eso hay que llegar antes. Y quien
 // trae parqueo, todavía antes: la fila para entrar al Estadio puede atrasarse.
 const LLEGADA = "Llega al menos 30 minutos antes de tu primera ronda: en la mesa de acreditación te entregamos tu credencial.";
-// Quien solo juega el Blitz no lleva gafete (pedido del dueño, 18/12/2026), y tampoco le hace
+// Quien solo juega el Blitz no recibe gafete impreso (pedido del dueño, 18/12/2026; el digital sí, de
+// recuerdo, desde el 23/12/2026), y tampoco le hace
 // falta «El torneo es del 26 al 30… Llega al menos 30 minutos antes…»: el día y la hora del
-// Blitz ya van en su tarjeta. Si nadie del envío lleva gafete, ese párrafo no sale (solo lo
-// del parqueo, si trae). La misma regla que R.llevaGafete en js/metropolitano-reglas.js (la
+// Blitz ya van en su tarjeta. Si nadie del envío lo recibe impreso, ese párrafo no sale (solo lo
+// del parqueo, si trae). La misma regla que R.gafeteImpreso en js/metropolitano-reglas.js (la
 // función no carga los archivos del sitio).
-const llevaGafete = (x: Fila) => x.rol !== "parqueo"
+const llevaCredencial = (x: Fila) => x.rol !== "parqueo"
   && !((x.rol || "jugador") === "jugador" && (x.torneos || []).length > 0 && (x.torneos || []).every((t) => t === "BLITZ"));
-const sinGafete = (filas: Fila[]) => !filas.some(llevaGafete);
-// «El torneo es del 26 al 30… Llega al menos 30 minutos antes…», o vacío si nadie lleva gafete.
-const presentacion = (filas: Fila[], inicio: string) => sinGafete(filas)
+const sinCredencial = (filas: Fila[]) => !filas.some(llevaCredencial);
+// «El torneo es del 26 al 30… Llega al menos 30 minutos antes…», o vacío si nadie lo recibe impreso.
+const presentacion = (filas: Fila[], inicio: string) => sinCredencial(filas)
   ? (filas.some((x) => x.parqueo) ? "Si vienes con parqueo, llega con tiempo: la entrada de vehículos al Estadio puede atrasarse." : "")
   : inicio + LLEGADA + llegadaDe(filas);
 const LLEGADA_PARQUEO = "Si vienes con parqueo, llega todavía más temprano: la entrada de vehículos al Estadio puede atrasarse y así no te afecta.";
@@ -395,12 +396,12 @@ export function correoPrevio(filas: Fila[], token?: string | null): Correo | nul
   const asunto = "Nos vemos en el Metropolitano 2026: lo que necesitas saber" + (p.delegacion ? " (delegación " + p.delegacion + ")" : "");
   const intro = "Hola, " + p.nombre + ": ya casi empieza el XLVII Torneo Internacional Metropolitano 2026, del 26 al 30 de diciembre en el Estadio Nacional (La Sabana, San José). Esto es lo de la inscripción" + (quien ? " " + quien : "") + ":";
   const llevar = [
-    ...(sinGafete(act) ? [] : [LLEGADA]),
+    ...(sinCredencial(act) ? [] : [LLEGADA]),
     "El tiempo de espera es de 30 minutos en los torneos clásicos y de 3 minutos en el blitz; después se pierde la partida.",
     ...(hosp ? ["Hospedaje: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + TRAER_ALBERGUE] : []),
     ...(juegaAlguien(act) ? [CONGRESILLO, FAIR_PLAY_CORTO] : []),
     // «Todavía más temprano» es respecto a los 30 minutos antes; a quien no lleva gafete no se le piden.
-    ...(parq ? ["Parqueo: llega " + (sinGafete(act) ? "con tiempo" : "todavía más temprano") + ", porque la entrada de vehículos al Estadio puede atrasarse. En la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez. " + otraPlaca(act)] : []),
+    ...(parq ? ["Parqueo: llega " + (sinCredencial(act) ? "con tiempo" : "todavía más temprano") + ", porque la entrada de vehículos al Estadio puede atrasarse. En la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez. " + otraPlaca(act)] : []),
   ];
   const ul = (xs: string[]) => '<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">' + xs.map((c) => "<li>" + esc(c).replace(CONGRESILLO_MEET, '<a href="' + CONGRESILLO_MEET + '" style="color:#0b5cad;font-weight:bold">' + CONGRESILLO_MEET + "</a>") + "</li>").join("") + "</ul>";
   const html = marco("Nos vemos en el Metropolitano 2026",
@@ -502,21 +503,26 @@ export function correoListo(filas: Fila[], token?: string | null, gafetes = 0, i
   // Quien compra solo el parqueo no lleva gafete: entra con la placa (igual que en la confirmación).
   const mas = filas.every((x) => x.rol === "parqueo")
     ? "Guarda este correo. El espacio queda apartado esos días. En la entrada del parqueo del Estadio Nacional se busca tu placa. Llega con tiempo: la entrada de vehículos al Estadio puede atrasarse."
-    : sinGafete(filas) ? presentacion(filas, "")
+    : sinCredencial(filas) ? presentacion(filas, "")
     : "Guarda este correo. " + presentacion(filas, "El torneo es del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. ");
   // Quien duerme en el albergue: lo que tiene que traer (pedido del dueño, 20/12/2026).
   const albergueAviso = filas.some((x) => x.hospedaje || (esTitulado(x) && x.acepta_hospedaje))
     ? "Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + TRAER_ALBERGUE : "";
   const placaAviso = conPlaca(filas) ? otraPlaca(filas) : "";
   const conImagen = filas.some((x) => imagenes[x.id]);
-  const adjunto = conImagen
+  // El de quien solo juega el Blitz es solo digital (23/12/2026): que nadie lo pida en la acreditación.
+  const conDigital = filas.filter((x) => x.rol !== "parqueo"), soloDigital = conDigital.filter((x) => !llevaCredencial(x));
+  const recuerdo = !soloDigital.length || (!conImagen && gafetes <= 0) ? ""
+    : soloDigital.length < conDigital.length ? " El de quien solo juega el Blitz es solo digital, de recuerdo: no se entrega impreso."
+    : " Es solo digital, de recuerdo del torneo: no se entrega impreso.";
+  const adjunto = (conImagen
     ? (filas.filter((x) => imagenes[x.id]).length === 1
       ? "Tu gafete digital está en tu tarjeta, aquí arriba: lo ves en el celular sin descargar nada y no hace falta imprimirlo."
       : "El gafete digital de cada persona está en su tarjeta, aquí arriba: se ve en el celular sin descargar nada y no hace falta imprimirlo.")
       + (gafetes > 0 ? " También va adjunto en PDF, por si lo quieres guardar." : "")
     : gafetes <= 0 ? ""
     : gafetes === 1 ? "Va adjunto tu gafete digital, en PDF, para que lo tengas en el celular. No hace falta imprimirlo."
-    : "Van adjuntos los " + gafetes + " gafetes digitales de la inscripción, en PDF (uno por persona), para tenerlos en el celular. No hace falta imprimirlos.";
+    : "Van adjuntos los " + gafetes + " gafetes digitales de la inscripción, en PDF (uno por persona), para tenerlos en el celular. No hace falta imprimirlos.") + recuerdo;
   const html = marco("Todo listo · Metropolitano 2026",
     `<p style="margin:0 0 12px;font-size:15px;color:#243b53">${esc(intro)}</p>`
     + bloques.map((b) => `<div style="border:1px solid #d9e2ec;border-radius:12px;padding:12px 14px;margin:0 0 10px">`

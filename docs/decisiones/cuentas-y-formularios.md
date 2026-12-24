@@ -3555,7 +3555,7 @@ solo marca el envío cuando el correo coincide.
 
 Pedido del dueño el 22/12/2026: la gente publicaba el frente del gafete. «📣 Imagen para compartir en redes» arma una imagen de 1080 × 1350 con la foto, el nombre, el torneo o el rol, las fechas y la marca de Ajedrez Integral en grande (`js/metropolitano-imagen-redes.js`).
 
-- **Está en dos partes**: en «Mi inscripción» (el enlace del correo, un botón por persona), porque casi todos ya estaban inscritos, y al terminar una inscripción. Quien queda por aceptar (fuera de plazo) no la ve, ni quien solo compra parqueo. El que solo juega el Blitz sí, aunque no lleve gafete.
+- **Está en dos partes**: en «Mi inscripción» (el enlace del correo, un botón por persona), porque casi todos ya estaban inscritos, y al terminar una inscripción. Quien queda por aceptar (fuera de plazo) no la ve, ni quien solo compra parqueo. El que solo juega el Blitz sí.
 - **No lleva lo que no se publica**: ni el código, ni el albergue, ni el parqueo, ni el QR.
 - **La foto no se sube a ningún lado.** «Mi inscripción» no recibe la foto del gafete a propósito (el enlace secreto no da fotos ni documentos), así que ahí se elige una; al terminar de inscribirse ya sale puesta la del formulario. Sin foto, la marca ocupa su lugar.
 - **La marca va al lado de la foto y a su altura**, no abajo: así no se va si alguien recorta la imagen.
@@ -4622,6 +4622,20 @@ antes quién no tiene foto (sale con el marco vacío).
   `saturate(1.6)`. La foto de la persona y el QR no se tocan.
 - El gafete que la persona vio y descarga sigue con los colores de las bases:
   lo vivo es solo para la impresión en casa.
+
+#### El gafete de quien solo juega el Blitz: solo digital, de recuerdo
+
+Pedido del dueño (23/12/2026): «al blitz pide foto y solo haremos el gafete
+digital para el recuerdo». Desde el 18/12 quien solo juega el Blitz no tenía
+gafete. La foto ya era obligatoria (el formulario y la base); ahora:
+
+- En `js/metropolitano-reglas.js`, `llevaGafete(x)` es el **digital** (todos
+  menos quien compra solo el parqueo) y `gafeteImpreso(x)` el que se imprime y
+  se entrega en la acreditación (tampoco quien solo juega el Blitz).
+- Lo ve y lo descarga al inscribirse, le llega en «Todo listo» y administración
+  lo baja con «⬇ Gafete (PDF)». «Gafetes para imprimir» lo deja por fuera.
+- El formulario y el correo dicen que no se entrega impreso. El correo sigue sin
+  pedirle pasar por la credencial (`llevaCredencial` en `correo.ts`).
 
 #### El QR del gafete dice si tiene parqueo
 

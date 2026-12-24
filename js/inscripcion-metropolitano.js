@@ -2421,13 +2421,14 @@
         return cv;
       });
       x.error = document.createElement("p"); x.error.className = "hidden text-sm " + ROJO; x.error.setAttribute("role", "alert");
-      // Sin gafete: quien compra solo el parqueo y quien solo juega el Blitz (R.llevaGafete).
-      if (conGafete(x)) cuerpo.append(g, x.error, resumenDe(x.datos, x.p));
-      else if (soloParqueo()) cuerpo.append(x.error, resumenDe(x.datos, x.p));
+      // Sin gafete: quien compra solo el parqueo (R.llevaGafete). El de quien solo juega el Blitz
+      // es solo digital, de recuerdo (R.gafeteImpreso).
+      if (!conGafete(x)) cuerpo.append(x.error, resumenDe(x.datos, x.p));
+      else if (R.gafeteImpreso(x.datos)) cuerpo.append(g, x.error, resumenDe(x.datos, x.p));
       else {
-        const sin = document.createElement("p"); sin.className = "text-sm"; sin.dataset.sinGafete = "";
-        sin.textContent = "Solo juega el Blitz: no lleva gafete.";
-        cuerpo.append(sin, x.error, resumenDe(x.datos, x.p));
+        const dig = document.createElement("p"); dig.className = "text-sm text-center"; dig.dataset.gafeteDigital = "";
+        dig.textContent = "Gafete digital, de recuerdo: quien solo juega el Blitz no lo recibe impreso.";
+        cuerpo.append(g, dig, x.error, resumenDe(x.datos, x.p));
       }
       art.append(h, cuerpo); caja.append(art);
     });
@@ -2458,7 +2459,7 @@
     await pintarGafetes();
   }
 
-  // Quién lleva gafete: nadie que compra solo el parqueo ni quien solo juega el Blitz.
+  // Quién lleva gafete: todos menos quien compra solo el parqueo.
   function conGafete(x) { return R.llevaGafete(x.datos); }
 
   async function pintarGafetes() {
@@ -2568,9 +2569,8 @@
           : "La organización revisa el comprobante de " + (enColonesAhora() && data.monto_crc != null ? R.colones(Number(data.monto_crc)) : R.dinero(Number(data.monto_usd))) + " y te avisa cuando quede verificado. ")
         : "La inscripción no tiene costo. ")
         + "La organización te manda a " + correo + " el correo de confirmación con " + (varios ? "el código de cada persona" : "tu código") + " (si no lo ves, revisa el correo no deseado)."
-        + (!algunGafete ? " Quien solo juega el Blitz no lleva gafete."
-          : envio.personas.every(conGafete) ? " El gafete ya está listo: revísalo aquí en digital y no tienes que imprimirlo."
-          : " El gafete ya está listo: revísalo aquí en digital y no tienes que imprimirlo. Quien solo juega el Blitz no lleva gafete.");
+        + " El gafete ya está listo: revísalo aquí en digital y no tienes que imprimirlo."
+        + (envio.personas.some((x) => R.soloBlitz(x.datos)) ? " El de quien solo juega el Blitz es solo digital, de recuerdo: no se entrega impreso." : "");
       // Fuera de plazo (las reaperturas del 21 y del 23/12/2026): la base la deja sin aceptar, y aquí se avisa.
       $("listo-tardia").hidden = !(plazo.fueraDePlazo && envio.personas.some((x) => (x.datos.torneos || []).some((t) => R.TORNEOS[t] && R.TORNEOS[t].clasico)));
       // Quien quedó por aceptar todavía no anuncia que juega.
