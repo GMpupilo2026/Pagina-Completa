@@ -436,7 +436,13 @@
       // a leer mientras se movía, por ejemplo), guardar la lista de jugadas de
       // una con la posición de la otra dejaba en la base una partida que no se
       // puede rejugar. Entonces no se guarda: se vuelve a leer la sala.
-      const coincide = !rapida || !datos || !!rapida.jugar(sala(), datos);
+      // Y si el motor se cae al rehacerla, tampoco: antes la excepción cortaba
+      // a quien guardaba, que se quedaba «guardando» para siempre y sin volver
+      // a leer la sala. El error se lanza aparte, para que se siga viendo.
+      let coincide = !rapida || !datos;
+      if (!coincide) {
+        try { coincide = !!rapida.jugar(sala(), datos); } catch (e) { setTimeout(() => { throw e; }); }
+      }
       return { alMover: alMover, vistaEn: vistaEn, ok: ok && coincide };
     }
 

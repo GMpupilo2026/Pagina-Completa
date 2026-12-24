@@ -59,7 +59,7 @@
                     "Los volcanes se <strong>anuncian 4 jugadas antes</strong>: las casillas se marcan en rojo con 🌋 y el número de jugadas que faltan, y arriba del tablero se dice cuáles son. Hay tiempo de quitarse… o de llevar al rival hacia ahí.",
                     "Después de la erupción <strong>queda lava</strong> (🔥) en esas casillas por 1 o 2 turnos de cada uno, al azar: mientras tanto <strong>ninguna pieza puede ir ahí ni pasar por encima</strong>: la lava tapa el paso como una pieza (la torre no la cruza, el peón no avanza dos por encima) y tampoco se da jaque a través de ella. Solo el caballo la salta, como siempre. Si tu rey está en jaque y su única salida es la lava, es mate.",
                     "Los primeros hacen erupción al llegar a la jugada 10 (la quinta de cada uno), y después cada 6.",
-                    "Si en un volcán está <strong>un rey, ese bando pierde</strong>. Y si la erupción le quita a tu rey la pieza que lo tapaba de un ataque justo después de tu jugada, tu rey queda indefenso y también pierdes: es como dejarlo en jaque.",
+                    "Si en un volcán está <strong>un rey, ese bando pierde</strong>. Y si la erupción le quita a tu rey la pieza que lo tapaba de un ataque justo después de tu jugada, tu rey queda indefenso y también pierdes: es como dejarlo en jaque. Lo mismo pasa con <strong>la lava que se enfría</strong>: si tapaba a tu rey de un ataque y se enfría justo después de tu jugada, pierdes. El tablero dice cuánto le falta: cúbrelo antes.",
                     "Por lo demás, jaque mate de siempre. En la planilla, «Cf3 🌋d5×A,e4,c6,f3» quiere decir que después de Cf3 hicieron erupción los volcanes de d5, e4, c6 y f3, y el de d5 se llevó un alfil.",
                 ],
             },
@@ -339,6 +339,8 @@
                     resultText = (room.result === "draw" ? "Los dos reyes cayeron en un volcán. " : "El rey cayó en el volcán. ") + resultText;
                 } else if (fin && fin.motivo === "expuesto") {
                     resultText = "El volcán dejó al rey sin protección. " + resultText;
+                } else if (fin && fin.motivo === "lava") {
+                    resultText = "La lava se enfrió y dejó al rey sin protección. " + resultText;
                 }
                 setStatus("Partida terminada — " + resultText);
             } else if (waitingToStart) {
@@ -504,8 +506,8 @@
                 const estado = patch.variant_state || room.variant_state || {};
                 // Volcanes: si la partida la terminó un volcán, queda dicho cómo.
                 if (info.erupcion && info.erupcion.rey) patch.variant_state = Object.assign({}, estado, { fin: { motivo: info.erupcion.rey === "volcan" ? "volcan" : "expuesto" } });
-                // Tablas por repetición o por 50 jugadas: también queda dicho.
-                else if (info.result === "draw" && info.motivo) patch.variant_state = Object.assign({}, estado, { fin: { motivo: info.motivo } });
+                // Tablas por repetición o por 50 jugadas, y la lava que se enfrió: también queda dicho.
+                else if (info.motivo && (info.result === "draw" || info.motivo === "lava")) patch.variant_state = Object.assign({}, estado, { fin: { motivo: info.motivo } });
             }
             /* Misiones: si esta jugada deja la misión cumplida, el rival se
                entera (sin saber cuál es): su próxima jugada es su única
