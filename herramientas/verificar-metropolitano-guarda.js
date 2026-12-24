@@ -19,6 +19,8 @@
  *     nombre y su teléfono; lo escrito por la gente va como texto;
  *   - «Lo que sigue guardado» por número de bolsa y «Devueltas hoy» con
  *     «Deshacer»;
+ *   - las llaves de las habitaciones (js/metropolitano-llaves.js): sin anotar,
+ *     la tenemos nosotros o quién la tiene, y no se pisa lo de otro celular;
  *   - las fichas en PDF: 16 por página, A4, con la marca de agua;
  *   - en el celular, sin barra de desplazamiento de lado.
  *
@@ -213,6 +215,69 @@ const AHORA = () => new Date().toISOString();
     await p.click('dialog[open] button:has-text("Anular la entrega")');
     await p.waitForFunction(() => /Se anuló la entrega de la bolsa 2/.test(document.getElementById("estado").textContent));
     cierto("anular una entrega la saca de lo guardado", llamadas.deshacer.length === 2 && !/Bolsa 2/.test(await p.textContent("#guardadas")));
+
+    // Las llaves de las habitaciones.
+    let mov = 1;
+    const llaves = [{ cuarto: "301", piso: 3, movimientos: [] }, { cuarto: "302", piso: 3, movimientos: [] }, { cuarto: "401", piso: 4, movimientos: [] }];
+    const anotadas = [];
+    const mover = (c, o) => c.movimientos.unshift(Object.assign({ id: mov++, nosotros: false, inscripcion: null, nombre: null, nota: null, anotado: AHORA() }, o));
+    await p.route("**/rest/v1/rpc/metropolitano_llaves_ver", (r) => json(r, llaves));
+    await p.route("**/rest/v1/rpc/metropolitano_llaves_recibir", (r) => {
+      const sin = llaves.filter((c) => !c.movimientos.length); sin.forEach((c) => mover(c, { nosotros: true }));
+      json(r, { ok: true, cuantas: sin.length });
+    });
+    await p.route("**/rest/v1/rpc/metropolitano_llaves_anotar", (r) => {
+      const q = JSON.parse(r.request().postData()); anotadas.push(q);
+      const c = llaves.find((y) => y.cuarto === q.p_cuarto), u = c.movimientos[0];
+      if ((u ? u.id : null) !== q.p_visto) return json(r, { ok: false, cambio: true, error: "La llave de la " + q.p_cuarto + " se acaba de anotar en otro celular: revisa quién la tiene ahora." });
+      const x = PERSONAS.find((y) => y.id === q.p_inscripcion);
+      mover(c, { nosotros: q.p_nosotros, inscripcion: q.p_inscripcion, nombre: q.p_nosotros ? null : x ? x.nombre + " " + x.apellidos : q.p_nombre, nota: q.p_nota });
+      json(r, { ok: true });
+    });
+    const llave = (n) => p.locator('[data-llave="' + n + '"]');
+    const dice = (n, t) => p.waitForFunction(([k, s]) => { const e = document.querySelector('[data-llave="' + k + '"]'); return e && e.textContent.includes(s); }, [n, t], { timeout: 5000 }).then(() => true, () => false);
+    cierto("las llaves empiezan cerradas", !(await p.locator("#llaves").isVisible()) && (await p.getAttribute("#abrir-llaves", "aria-expanded")) === "false");
+    await p.click("#abrir-llaves");
+    cierto("una llave sin movimientos sale «sin anotar», no como nuestra", await dice("301", "sin anotar") && /La tenemos nosotros: 0 · La tiene alguien: 0 · Sin anotar: 3/.test(await p.textContent("#llaves-cuenta")));
+    await p.click('[data-alguien="301"]');
+    await p.fill("#llave-quien", "MET-0040 · Ana Mora Solís");
+    await p.fill("#llave-nota", "dos copias");
+    await p.click('[data-llave="301"] button[type=submit]');
+    cierto("la llave dice quién la tiene, con su código y la nota", await dice("301", "la tiene Ana Mora Solís (MET-0040)") && /dos copias/.test(await llave("301").textContent()));
+    igual("con el código, se manda la inscripción", anotadas[0], { p_cuarto: "301", p_nosotros: false, p_inscripcion: "a1", p_nombre: null, p_nota: "dos copias", p_visto: null });
+    await p.click("#llaves-recibir");
+    await p.click('dialog[open] button:has-text("Sí, las tenemos")');
+    cierto("«las sin anotar las tenemos nosotros» no toca la que tiene alguien", await dice("302", "la tenemos nosotros") && await dice("401", "la tenemos nosotros") && await dice("301", "la tiene Ana") && !(await p.locator("#llaves-recibir").isVisible()));
+    await p.click('[data-alguien="302"]');
+    await p.click('[data-llave="302"] button[type=submit]');
+    await p.waitForTimeout(200);
+    igual("sin nombre no se manda nada", anotadas.length, 1);
+    await p.fill("#llave-quien", "Tío <b>Beto</b>");
+    await p.click('[data-llave="302"] button[type=submit]');
+    cierto("quien no está inscrito va por su nombre, como texto", await dice("302", "la tiene Tío <b>Beto</b>") && anotadas[1].p_inscripcion === null);
+    await p.selectOption("#llaves-filtro", "persona");
+    igual("el filtro deja solo las que tiene alguien", await p.locator("[data-llave]").evaluateAll((xs) => xs.map((x) => x.dataset.llave)), ["301", "302"]);
+    await p.fill("#llaves-buscar", "ana mora");
+    igual("se busca por el nombre", await p.locator("[data-llave]").evaluateAll((xs) => xs.map((x) => x.dataset.llave)), ["301"]);
+    await p.fill("#llaves-buscar", ""); await p.selectOption("#llaves-filtro", "");
+    await p.click('[data-nosotros="301"]');
+    cierto("al devolverla, la tenemos nosotros y queda el historial", await dice("301", "la tenemos nosotros") && /se la llevó Ana Mora Solís/.test(await llave("301").textContent()), await llave("301").textContent());
+    mover(llaves[2], { nombre: "Otro celular" });   // alguien más la anotó sin que esta pantalla lo sepa
+    await p.click('[data-alguien="401"]');
+    await p.fill("#llave-quien", "Rosa Vega");
+    await p.click('[data-llave="401"] button[type=submit]');
+    cierto("si otro celular la anotó antes, no se pisa y se ve lo suyo", await dice("401", "la tiene Otro celular"));
+    igual("el nombre completo también se reconoce como inscrito", anotadas[anotadas.length - 1].p_inscripcion, "a2");
+    if (process.env.CAPTURA) {
+      await p.locator("#llaves").screenshot({ path: process.env.CAPTURA + "/llaves.png" });
+      await p.setViewportSize({ width: 375, height: 800 });
+      await p.click('[data-alguien="302"]');
+      await p.evaluate(() => document.documentElement.classList.add("dark"));
+      await p.locator("#llaves").screenshot({ path: process.env.CAPTURA + "/llaves-cel.png" });
+      await p.evaluate(() => document.documentElement.classList.remove("dark"));
+      await p.click('[data-alguien="302"]');
+      await p.setViewportSize({ width: 1280, height: 900 });
+    }
 
     // Las fichas.
     const dim = await p.evaluate(async () => { const c = await window.MetroGuarda._paginaFichas(Array.from({ length: 16 }, (_, i) => i + 1)); return [c.width, c.height]; });

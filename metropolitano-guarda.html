@@ -54,6 +54,7 @@
                 <div class="flex flex-wrap gap-2">
                     <button type="button" id="escanear" aria-expanded="false" aria-controls="camara" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">📷</span> Escanear el QR del gafete</button>
                     <button type="button" id="abrir-sin-inscripcion" aria-expanded="false" aria-controls="sin-inscripcion" class="metro-boton focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">👤</span> Alguien sin inscripción</button>
+                    <button type="button" id="abrir-llaves" aria-expanded="false" aria-controls="llaves" class="metro-boton focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🔑</span> Llaves de habitaciones</button>
                 </div>
                 <div id="camara" class="hidden space-y-2">
                     <video id="video" class="w-full max-h-80 rounded-xl bg-black object-cover" playsinline muted aria-label="La cámara, para leer el QR del gafete"></video>
@@ -63,6 +64,20 @@
                 <div><label for="buscar" class="block text-sm font-semibold mb-1">Buscar</label><input id="buscar" type="search" autocomplete="off" placeholder="Nombre, MET-0012 o número de bolsa" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
                 <p id="estado" class="text-sm font-semibold text-brand-700 dark:text-brand-200" role="status" aria-live="polite"></p>
             </div>
+
+            <section id="llaves" class="hidden mb-8" aria-labelledby="llaves-titulo">
+                <h2 id="llaves-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1">Llaves de habitaciones</h2>
+                <p class="text-sm text-brand-600 dark:text-brand-300 mb-2">Quién tiene la llave de cada habitación del albergue, o si la tenemos nosotros.</p>
+                <p id="llaves-cuenta" class="font-semibold mb-2"></p>
+                <div class="flex flex-wrap items-end gap-3 mb-2">
+                    <div class="grow"><label for="llaves-buscar" class="block text-sm font-semibold mb-1">Buscar una llave</label><input id="llaves-buscar" type="search" autocomplete="off" placeholder="Habitación o nombre" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                    <div><label for="llaves-filtro" class="block text-sm font-semibold mb-1">Mostrar</label><select id="llaves-filtro" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="">Todas</option><option value="persona">Las que tiene alguien</option><option value="nosotros">Las que tenemos nosotros</option><option value="nada">Sin anotar</option></select></div>
+                </div>
+                <button type="button" id="llaves-recibir" class="hidden metro-boton text-sm font-semibold px-3 py-2 rounded-lg border border-brand-300 dark:border-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></button>
+                <p id="llaves-estado" class="text-sm font-semibold text-brand-700 dark:text-brand-200 mt-2" role="status" aria-live="polite"></p>
+                <datalist id="llaves-personas"></datalist>
+                <div id="llaves-lista"></div>
+            </section>
 
             <ul id="resultados" class="space-y-3" aria-label="Personas y bolsas encontradas"></ul>
 
@@ -104,6 +119,7 @@
     <script src="js/tabla-imagen.js"></script>
     <script src="js/reporte-pdf.js"></script>
     <script src="js/metropolitano-lector-qr.js"></script>
+    <script src="js/metropolitano-llaves.js"></script>
     <script src="js/metropolitano-guarda.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
 </html>

@@ -484,6 +484,7 @@
     $("loading").classList.add("hidden");
     $("app").classList.remove("hidden");
     pintar();
+    window.MetroLlaves.iniciar(() => personas);   // las llaves de las habitaciones (js/metropolitano-llaves.js)
     setInterval(() => { if (!document.hidden) refrescar(); }, 20000);
     $("buscar").focus();
   }
