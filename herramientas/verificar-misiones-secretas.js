@@ -217,6 +217,36 @@ function jugarLava(estado, jugadas) {
   ok(r2 && !e.game.get("a4") && !e.game.get("b3") && e.game.get("d3"), "la jugada se hace y la lava no deja piezas en el tablero de verdad", e.game.fen());
 }
 {
+  /* La lava de e5 tapa al rey negro de la torre de e3 y se enfría después de
+     la próxima jugada. Antes no pasaba nada y las blancas podían «tomar» al
+     rey: chess.js se caía sin rey y la jugada no llegaba a la base (el CI del
+     19/12/2026, en verificar-partidas-modalidades). */
+  const ESTADO = { volcanes: [["a6", "b6", "c6", "d6"], ["e5", "a5", "h3", "d4"]], lava: [2, 2] };
+  const en = (fen, lava) => { const e = Variantes.crear("volcanes"); e.configurar(Object.assign({}, ESTADO, lava ? { lava } : {})); e.load(fen); return e; };
+  const NEGRAS = "rnbqkbn1/1ppp3r/5p2/2P2Ppp/PP6/N3R3/3PP1PP/2BQKBNR b Kq - 4 9";
+  const e = en(NEGRAS);
+  ok(e.lavaActiva() && e.lavaActiva().faltan === 1 && !e.inCheck(), "con la lava en medio el rey no está en jaque, y a la lava le queda una jugada", e.lavaActiva());
+  const r = e.move({ from: "h7", to: "h8" });
+  ok(r.gameOver && r.result === "white" && r.motivo === "lava", "si la lava que tapaba al rey se enfría justo después de su jugada, ese bando pierde", r);
+  const tapa = en(NEGRAS).move({ from: "f8", to: "e7" });
+  ok(tapa && !tapa.gameOver && tapa.motivo === null, "si con esa jugada lo tapa, la partida sigue", tapa);
+  const dura = en(NEGRAS, [2, 4]).move({ from: "h7", to: "h8" });
+  ok(dura && !dura.gameOver, "y si la lava todavía no se enfría, también", dura);
+  // Una partida que ya había quedado así: ninguna jugada revienta.
+  const BLANCAS = "rnbqkbn1/1ppp3r/5p2/2P2Ppp/PP6/N3R3/3PP1PP/2BQKBNR w Kq - 4 10";
+  const caidas = [];
+  let toma = null;
+  for (const f of "abcdefgh") for (let n = 1; n <= 8; n++) {
+    const p = en(BLANCAS).get(f + n);
+    if (!p || p.color !== "w") continue;
+    for (const m of en(BLANCAS).movesFrom(f + n)) {
+      try { const x = en(BLANCAS).move(m); if (m.to === "e8") toma = x; } catch (err) { caidas.push(m.from + m.to + ": " + err.message); }
+    }
+  }
+  ok(!caidas.length, "en una partida que ya quedó así, ninguna jugada hace caer el motor", caidas);
+  ok(toma && toma.gameOver && toma.result === "white", "y tomar al rey la termina", toma);
+}
+{
   const { r } = jugarLava({ volcanes: [["e1", "e8", "c4", "d4"]], lava: [2] }, ["e2e4", "e7e5", "h2h3", "h7h6", "a2a3", "a7a6", "b2b3", "b7b6", "g2g3", "g7g6"]);
   ok(r.gameOver && r.result === "draw" && r.erupcion.rey === "volcan", "si caen los dos reyes en volcanes, tablas", r);
 }
