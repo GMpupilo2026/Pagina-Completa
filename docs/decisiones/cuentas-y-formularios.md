@@ -7190,8 +7190,13 @@ aprobación, con los mismos avisos.
 - En `js/metropolitano-reglas.js`, `REAPERTURA_A` y `REAPERTURA_A_HASTA`;
   `abierto(hoy, ahora)` da `soloClasicos: ["A"]` (null los demás días) y el
   formulario pregunta por cada clásico con `recibe(t)`, no con `plazo.clasicos`.
-- Agregar el A desde «Mi inscripción» (quien ya está en el blitz) sigue cerrado,
-  como el 21.
+- **El B, el mismo día hasta las 10:00 p. m.** (pedido del dueño, esa tarde: «abre
+  el b con el recargo y lo cierras hoy a las 10pm»): migración
+  `20261224000212_metropolitano_reapertura_b_23_dic` y `REAPERTURA_B_HASTA`; hasta esa hora
+  `soloClasicos` es `["A", "B"]`. Con el U14 cerrado, el formulario no marca el B
+  solo a quien también podría jugar el U14: lo elige la persona.
+- Agregar el A o el B desde «Mi inscripción» (quien ya está en el blitz) sigue
+  cerrado, como el 21.
 
 ## El descanso pedido
 
