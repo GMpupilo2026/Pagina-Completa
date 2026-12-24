@@ -2870,6 +2870,36 @@ persona no puede tener dos bolsas, una bolsa ocupada no se vuelve a dar, con
 identificación y sin nota no se devuelve, devolver dos veces no pasa, y
 deshacer una devolución cuyo número ya se reusó no pasa.
 
+#### Las llaves de las habitaciones
+
+Pedido del dueño (24/12/2026): «Agregar al guarda de dispositivos un espacio
+donde pueda anotar quién tiene la llave de habitaciones o si la tenemos
+nosotros». Es el botón «Llaves de habitaciones» de `metropolitano-guarda.html`
+(`js/metropolitano-llaves.js`; migración `20261224143629_metropolitano_llaves`):
+
+- **Las habitaciones salen del albergue** (`metropolitano_albergue_cuartos`),
+  solo las que se nos prestan: sin la 312, la 313 ni los espacios con
+  colchonetas.
+- **Tres estados, no dos**: la tenemos nosotros, la tiene alguien, o **sin
+  anotar**. Dar por nuestra una llave que nadie anotó sería inventar. Para no
+  tocar 56 botones al recibir el juego, uno solo pasa todas las que están sin
+  anotar a «la tenemos nosotros» (`metropolitano_llaves_recibir`).
+- **Cada cambio es una fila nueva** de `metropolitano_llaves`; quién la tiene
+  es la última. Las anteriores salen en «Antes», y un error se corrige
+  anotando de nuevo. Cada fila guarda quién la anotó.
+- Quien se la lleva se elige de los inscritos (por el código MET-… o el nombre
+  completo) o se escribe, si es un acompañante o alguien sin inscripción.
+- **Dos celulares a la vez**: se manda el último movimiento que se vio
+  (`p_visto`) y la base rechaza si ya hay otro.
+- **No muestra quién duerme en cada habitación**: la guarda la atienden
+  voluntarios, y la asignación no se le dice a nadie hasta que el dueño la
+  confirma.
+- El permiso es el de la guarda (`interno.metropolitano_puede('guarda')`). Se
+  probó en la base, en una transacción que se deshizo: alguien de afuera y anon
+  reciben 42501 y no leen filas, y ni administración escribe directo en la tabla.
+
+Lo prueba `verificar-metropolitano-guarda.js`.
+
 #### Los celulares de la organización
 
 Pedido del dueño (8/12/2026): consiguió 17 celulares (Moto G Play 2024, Android

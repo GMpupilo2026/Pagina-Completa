@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261224000212
+# al-dia-con: 20261224143629
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -241,6 +241,7 @@ tabla  metropolitano_fp_enlaces  rls=true
 tabla  metropolitano_guarda  rls=true
 tabla  metropolitano_hospedaje  rls=true
 tabla  metropolitano_inscripciones  rls=true
+tabla  metropolitano_llaves  rls=true
 tabla  metropolitano_materiales  rls=true
 tabla  metropolitano_materiales_ayudantes  rls=true
 tabla  metropolitano_materiales_enlaces  rls=true
@@ -2594,6 +2595,14 @@ columna  metropolitano_inscripciones.validado_en  timestamp with time zone
 columna  metropolitano_inscripciones.viaje  jsonb
 columna  metropolitano_inscripciones.visita  text
 columna  metropolitano_inscripciones.visita_hospeda  boolean
+columna  metropolitano_llaves.anotado  timestamp with time zone
+columna  metropolitano_llaves.anotado_por  uuid
+columna  metropolitano_llaves.cuarto  text
+columna  metropolitano_llaves.id  bigint
+columna  metropolitano_llaves.inscripcion  uuid
+columna  metropolitano_llaves.nombre  text
+columna  metropolitano_llaves.nosotros  boolean
+columna  metropolitano_llaves.nota  text
 columna  metropolitano_materiales.calculo  text
 columna  metropolitano_materiales.cantidad  integer
 columna  metropolitano_materiales.detalle  text
@@ -4598,6 +4607,9 @@ funcion  metropolitano_hospedaje_estado()  definer  anon=false  auth=true
 funcion  metropolitano_hospedaje_ver()  definer  anon=true  auth=true
 funcion  metropolitano_inscribir(p jsonb)  definer  anon=true  auth=true
 funcion  metropolitano_licencia_aviso_tomar()  definer  anon=false  auth=false
+funcion  metropolitano_llaves_anotar(p_cuarto text, p_nosotros boolean, p_inscripcion uuid, p_nombre text, p_nota text, p_visto bigint)  definer  anon=false  auth=true
+funcion  metropolitano_llaves_recibir()  definer  anon=false  auth=true
+funcion  metropolitano_llaves_ver()  definer  anon=false  auth=true
 funcion  metropolitano_logistica()  definer  anon=false  auth=true
 funcion  metropolitano_materiales_ayudante_agregar(p_persona uuid)  definer  anon=false  auth=true
 funcion  metropolitano_materiales_ayudante_quitar(p_persona uuid)  definer  anon=false  auth=true
@@ -5345,6 +5357,7 @@ politica  metropolitano_fp_enlaces  metropolitano_fp_enlaces_ver  SELECT
 politica  metropolitano_guarda  metropolitano_guarda_ver  SELECT
 politica  metropolitano_hospedaje  metropolitano_hospedaje_ver  SELECT
 politica  metropolitano_inscripciones  metropolitano_ver  SELECT
+politica  metropolitano_llaves  metropolitano_llaves_ver  SELECT
 politica  metropolitano_materiales  metropolitano_materiales_agregar  INSERT
 politica  metropolitano_materiales  metropolitano_materiales_cambiar  UPDATE
 politica  metropolitano_materiales  metropolitano_materiales_quitar  DELETE
@@ -6422,6 +6435,10 @@ indice  metropolitano_inscripciones  metropolitano_un_documento_normal
 indice  metropolitano_inscripciones  metropolitano_un_fide
 indice  metropolitano_inscripciones  metropolitano_una_placa
 indice  metropolitano_inscripciones  metropolitano_una_placa2
+indice  metropolitano_llaves  metropolitano_llaves_pkey
+indice  metropolitano_llaves  metropolitano_llaves_por_cuarto
+indice  metropolitano_llaves  metropolitano_llaves_por_inscripcion
+indice  metropolitano_llaves  metropolitano_llaves_por_quien
 indice  metropolitano_materiales  metropolitano_materiales_pkey
 indice  metropolitano_materiales_ayudantes  metropolitano_materiales_ayudantes_pkey
 indice  metropolitano_materiales_enlaces  metropolitano_materiales_enlaces_pkey
@@ -7701,6 +7718,7 @@ grant  metropolitano_inscripciones  authenticated  REFERENCES
 grant  metropolitano_inscripciones  authenticated  SELECT
 grant  metropolitano_inscripciones  authenticated  TRIGGER
 grant  metropolitano_inscripciones  authenticated  TRUNCATE
+grant  metropolitano_llaves  authenticated  SELECT
 grant  metropolitano_materiales  authenticated  DELETE
 grant  metropolitano_materiales  authenticated  INSERT
 grant  metropolitano_materiales  authenticated  SELECT
