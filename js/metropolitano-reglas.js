@@ -57,13 +57,17 @@
     parqueo: { nombre: "Solo parqueo", femenino: "Solo parqueo", color: null },
   };
   const rolDe = (rol, sexo) => (ROLES[rol] ? (sexo === "f" ? ROLES[rol].femenino : ROLES[rol].nombre) : "");
-  // Quién recibe gafete: todos menos quien compra solo el parqueo y el jugador que
-  // solo juega el Blitz (pedido del dueño, 18/12/2026).
-  const llevaGafete = (x) => {
-    if (!x || x.rol === "parqueo") return false;
-    const t = Array.isArray(x.torneos) ? x.torneos : [];
-    return !((x.rol || "jugador") === "jugador" && t.length > 0 && t.every((c) => c === "BLITZ"));
+  // El jugador que solo juega el Blitz.
+  const soloBlitz = (x) => {
+    const t = x && Array.isArray(x.torneos) ? x.torneos : [];
+    return !!x && (x.rol || "jugador") === "jugador" && t.length > 0 && t.every((c) => c === "BLITZ");
   };
+  // Quién tiene gafete digital: todos menos quien compra solo el parqueo.
+  const llevaGafete = (x) => !!x && x.rol !== "parqueo";
+  // A quién se le imprime y se le entrega en la acreditación: no a quien solo juega el
+  // Blitz (pedido del dueño, 18/12/2026), que lo tiene solo en digital, de recuerdo
+  // (pedido del dueño, 23/12/2026).
+  const gafeteImpreso = (x) => llevaGafete(x) && !soloBlitz(x);
   const MAX_GRUPO = 80;
 
   const ELO_A = 1900;
@@ -508,7 +512,7 @@
   }
 
   const api = {
-    TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, llevaGafete, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ, REAPERTURA, REAPERTURA_HASTA, REAPERTURA_A, REAPERTURA_A_HASTA, REAPERTURA_B_HASTA,
+    TORNEOS, METODOS, HORARIOS, CONGRESILLO, PREMIOS, rondas, ROLES, rolDe, soloBlitz, llevaGafete, gafeteImpreso, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ, REAPERTURA, REAPERTURA_HASTA, REAPERTURA_A, REAPERTURA_A_HASTA, REAPERTURA_B_HASTA,
     RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, porcentajesCodigo, soloInscripcion, nombresTorneos, recargoTardia,
     edad, elegibles, abierto, corteDescanso, precio, dinero, colones, ambos, tipoCambioDe, crcDe, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
   };

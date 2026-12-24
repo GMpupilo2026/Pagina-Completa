@@ -41,10 +41,13 @@ const igual = (n, a, b) => cierto(n, JSON.stringify(a) === JSON.stringify(b), "e
 
 /* ============================ 1. Las reglas ============================ */
 console.log("1. Las reglas");
-// Gafete (18/12/2026): no lo llevan quien compra solo el parqueo ni el jugador que solo juega el Blitz.
-igual("gafete: solo Blitz no, Blitz con un clásico sí, parqueo no, el resto sí",
-  [{ rol: "jugador", torneos: ["BLITZ"] }, { rol: "jugador", torneos: ["B", "BLITZ"] }, { rol: "parqueo", torneos: [] }, { rol: "entrenador", torneos: [] }, { rol: "acompanante" }, { rol: "jugador", torneos: ["U14"] }].map(R.llevaGafete),
-  [false, true, false, true, true, true]);
+// Gafete: digital para todos menos quien compra solo el parqueo; impreso, tampoco quien solo juega el Blitz (23/12/2026).
+{
+  const gente = [{ rol: "jugador", torneos: ["BLITZ"] }, { rol: "jugador", torneos: ["B", "BLITZ"] }, { rol: "parqueo", torneos: [] }, { rol: "entrenador", torneos: [] }, { rol: "acompanante" }, { rol: "jugador", torneos: ["U14"] }];
+  igual("gafete digital: solo Blitz sí, parqueo no, el resto sí", gente.map(R.llevaGafete), [true, true, false, true, true, true]);
+  igual("gafete impreso: solo Blitz no, Blitz con un clásico sí, parqueo no, el resto sí", gente.map(R.gafeteImpreso), [false, true, false, true, true, true]);
+  cierto("«Gafetes para imprimir» usa la regla del impreso", /x\.aceptada && R\.gafeteImpreso\(x\)/.test(fs.readFileSync(path.join(RAIZ, "js", "metropolitano-inscritos.js"), "utf8")));
+}
 igual("1950 nacido en 2013: A, U14 y blitz (no B)", R.elegibles(1950, "2013-05-02").si, ["A", "U14", "BLITZ"]);
 igual("1700 adulto: B y blitz", R.elegibles(1700, "1990-01-01").si, ["B", "BLITZ"]);
 igual("sin Elo, nacido el 1/1/2012: B, U14 y blitz", R.elegibles(null, "2012-01-01").si, ["B", "U14", "BLITZ"]);
@@ -165,6 +168,14 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     !!soloBlitzListo && !sobra.test(soloBlitzListo.texto + soloBlitzListo.html) && /30 de diciembre a las 16:00/.test(soloBlitzListo.texto) && /Fair Play/.test(soloBlitzListo.texto) && !/\n\n\n/.test(soloBlitzListo.texto)
     && !!soloBlitzPrev && !/credencial|Llega al menos 30 minutos/.test(soloBlitzPrev.texto),
     [soloBlitzListo && soloBlitzListo.texto, soloBlitzPrev && soloBlitzPrev.texto]);
+  // El gafete del Blitz, solo digital y de recuerdo (23/12/2026): lo dice, para que nadie lo pida impreso.
+  {
+    const uno = C.correoListo([soloBlitz], null, 1), conClasico = C.correoListo([soloBlitz, Object.assign({}, listoOk[0], { id: "otro", rol: "jugador", torneos: ["B"] })], null, 2);
+    cierto("correo «todo listo» de solo Blitz: lleva el gafete digital y dice que no se entrega impreso; a quien juega un clásico no se lo dice",
+      /Va adjunto tu gafete digital/.test(uno.texto) && /Es solo digital, de recuerdo del torneo: no se entrega impreso\./.test(uno.texto) && !sobra.test(uno.texto)
+      && /El de quien solo juega el Blitz es solo digital, de recuerdo: no se entrega impreso\./.test(conClasico.texto)
+      && !/de recuerdo/.test(C.correoListo([Object.assign({}, soloBlitz, { torneos: ["B"] })], null, 1).texto + soloBlitzListo.texto), [uno.texto, conClasico.texto]);
+  }
   // Con parqueo (18/12/2026): «Todo listo» dice con qué placa entra, y al de solo Blitz no se le pide «todavía más temprano».
   const blitzParqueo = Object.assign({}, soloBlitz, { parqueo: true, placa: "ABC123", parqueo_dias: ["2026-12-30"] });
   const bpListo = C.correoListo([blitzParqueo], null), bpPrev = C.correoPrevio([blitzParqueo], null);
@@ -749,6 +760,39 @@ const FILAS_FIDE = [
       igual("y el nombre y los apellidos se llenan solos", [await tF.locator('[data-c="nombre"]').inputValue(), await tF.locator('[data-c="apellidos"]').inputValue()], ["Ana", "Mora Solis"]);
       cierto("y no se le pide el documento", !(await tF.locator('[data-c="documento"]').isVisible()) && await tF.locator("[data-nota-fide-doc]").isVisible());
       await sF.p.close();
+    }
+
+    /* ----- Solo el Blitz: pide la foto, y el gafete es solo digital, de recuerdo (23/12/2026) ----- */
+    {
+      const sB = await abrir(), pB = sB.p, tB = tarjeta(pB, 0);
+      await tB.locator("[data-buscar]").fill("6400000");
+      await tB.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+      await llenar(tB, { nacimiento: "1990-05-02", sexo: "f", correo: "ana@ejemplo.com", telefono: "88881234", emer_nombre: "Luis Mora", emer_telefono: "88880000" });
+      await tB.locator('input[name="p1-clasico"][value=""]').check(); await tB.locator("[data-blitz]").check();
+      await pB.check('input[name="metodo"][value="sinpe"]');
+      await pB.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+      await pB.fill("#pago_fecha", "2026-11-27"); await pB.fill("#pago_hora", "14:30");
+      for (const id of ["#acepta-reglamento", "#acepta-datos", "#acepta-seguro"]) await pB.check(id);
+      await pB.click("#revisar");
+      cierto("solo Blitz: sin la foto no avanza, y lo dice", /foto/.test(await pB.textContent("#msg")) && await pB.isVisible("#formulario"), await pB.textContent("#msg"));
+      await tB.locator("[data-foto]").setInputFiles(FOTO);
+      await pB.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
+      await pB.click("#revisar");
+      const pintadoB = await pB.waitForFunction(() => { const c = document.querySelector("#resumen-personas canvas"); return c && c.width > 100 && c.getContext("2d").getImageData(Math.round(c.width * 0.03), Math.round(c.height * 0.87), 1, 1).data[3] > 0; }, null, { timeout: 15000 }).then(() => true, () => false);
+      cierto("solo Blitz: el resumen muestra su gafete y dice que es digital, de recuerdo", pintadoB && await pB.isVisible("[data-gafete-digital]")
+        && /quien solo juega el Blitz no lo recibe impreso/.test(await pB.textContent("[data-gafete-digital]")), await pB.textContent("#msg"));
+      await pB.check("#confirmo"); await pB.click("#enviar");
+      await pB.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
+      cierto("solo Blitz: al terminar puede descargar el gafete, y dice que no se entrega impreso", await pB.isVisible("#bajar-gafete")
+        && /es solo digital, de recuerdo: no se entrega impreso\./.test(await pB.textContent("#listo-pago")), await pB.textContent("#listo-pago"));
+      const pago = await pB.textContent("#listo-pago");
+      const traducido = [["inscripcion-metropolitano-en.js", "InscripcionMetroEN"], ["inscripcion-metropolitano-fr.js", "InscripcionMetroFR"]].map(([f, v]) => {
+        const w = {}; new Function("window", fs.readFileSync(path.join(RAIZ, "js", f), "utf8"))(w);
+        const par = w[v].patrones.find(([re]) => re.test(pago)); return par ? pago.replace(par[0], par[1].length ? (...a) => par[1](a) : par[1]) : "";
+      });
+      cierto("solo Blitz: y ese aviso sale también en inglés y en francés", /digital only, as a keepsake/.test(traducido[0]) && /uniquement numérique, en souvenir/.test(traducido[1]), traducido);
+      igual("solo Blitz: sin errores en la página", sB.anotado.errores, []);
+      await pB.close();
     }
 
     /* ----- De Costa Rica, la mamá escribe SU nombre y elige el ID de su hija (9/12/2026) -----

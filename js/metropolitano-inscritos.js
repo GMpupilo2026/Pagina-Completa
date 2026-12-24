@@ -1211,7 +1211,7 @@
     try {
       // «Todo listo» lleva adjunto el gafete digital de cada persona del envío (pedido del dueño,
       // 16/12/2026): se arma acá, igual que «🪪 Gafete», y la función lo adjunta. Quien compra
-      // solo el parqueo y quien solo juega el Blitz no llevan gafete (R.llevaGafete).
+      // solo el parqueo no lleva; a quien solo juega el Blitz también le llega, de recuerdo.
       const gafetes = r.tipo === "listo" ? await gafetesDe(delEnvio, (t) => { $("estado").textContent = t; }) : [];
       $("estado").textContent = "";
       const { data, motivo } = await pedirCorreo({ accion: "mandar", id: x.id, tipo: r.tipo, a: r.a, otro: r.otro || "", gafetes });
@@ -1223,7 +1223,7 @@
 
   // Los gafetes digitales de un envío, para «Todo listo»: el PDF para guardarlo y la imagen
   // para verlo dentro del correo, sin descargar nada (20/12/2026). Sin gafete: quien compra
-  // solo el parqueo y quien solo juega el Blitz (R.llevaGafete).
+  // solo el parqueo (R.llevaGafete).
   async function gafetesDe(delEnvio, avance) {
     const gafetes = [];
     const conGafete = delEnvio.filter(R.llevaGafete);
@@ -1818,9 +1818,9 @@
      no tiene foto sale con el marco vacío: se avisa cuántos y quiénes. */
   $("imprimir-gafetes").addEventListener("click", async () => {
     const boton = $("imprimir-gafetes");
-    // Sin gafete: quien compra solo el parqueo y quien solo juega el Blitz (R.llevaGafete).
-    const l = visibles().filter((x) => x.estado === "activa" && x.aceptada && R.llevaGafete(x));
-    if (!l.length) { window.Avisos.avisar("Con estos filtros no hay ninguna inscripción aceptada que lleve gafete.", { tipo: "error" }); return; }
+    // No se imprime el de quien solo juega el Blitz (solo digital, de recuerdo): R.gafeteImpreso.
+    const l = visibles().filter((x) => x.estado === "activa" && x.aceptada && R.gafeteImpreso(x));
+    if (!l.length) { window.Avisos.avisar("Con estos filtros no hay ninguna inscripción aceptada que lleve gafete impreso (el de quien solo juega el Blitz es solo digital).", { tipo: "error" }); return; }
     const sinFoto = l.filter((x) => !x.foto);
     const sinSeguido = l.filter((x) => x.rol === "acompanante" && !window.MetropolitanoGafete.seguidoDe(x, filas));
     if (!(await window.Avisos.confirmar(l.length + (l.length === 1 ? " gafete" : " gafetes") + " de las inscripciones aceptadas que se ven con estos filtros, en hojas carta acostadas de 8, frente y dorso, con los colores vivos."
