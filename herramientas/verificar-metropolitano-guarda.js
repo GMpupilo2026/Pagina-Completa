@@ -272,7 +272,7 @@ const AHORA = () => new Date().toISOString();
       await p.locator("#llaves").screenshot({ path: process.env.CAPTURA + "/llaves.png" });
       await p.setViewportSize({ width: 375, height: 800 });
       await p.click('[data-alguien="302"]');
-      await p.evaluate(() => document.documentElement.classList.add("dark"));
+      await p.evaluate(() => document.documentElement.classList.add("dark")); await p.waitForTimeout(700);
       await p.locator("#llaves").screenshot({ path: process.env.CAPTURA + "/llaves-cel.png" });
       await p.evaluate(() => document.documentElement.classList.remove("dark"));
       await p.click('[data-alguien="302"]');
