@@ -23,8 +23,14 @@
          dentro del navegador en cada visita. -->
     <link rel="stylesheet" href="css/tailwind.css">
     <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/ejercicios-ronda.css">
     <!-- oscuro: inicio --><script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script><!-- oscuro: fin -->
     <script src="js/adaptive-mode.js"></script>
+    <!-- tablero: inicio -->
+    <script src="js/board-color-themes.js"></script>
+    <script src="js/piece-color-themes.js"></script>
+    <script src="js/piece-style-themes.js"></script>
+    <!-- tablero: fin -->
 <!-- fuentes: inicio --><link rel="stylesheet" href="css/fuentes.css"><!-- fuentes: fin --><!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin --><!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
 <body class="font-sans bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-100 transition-colors duration-300">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-accent-500 focus:text-brand-900 focus:font-semibold focus:px-4 focus:py-2 focus:rounded-lg">Saltar al contenido principal</a>
@@ -115,6 +121,8 @@
                 <p id="hoy-principal" class="mt-2 text-lg sm:text-xl font-semibold"></p>
                 <div id="hoy-cifras" class="mt-3 flex justify-center gap-3 sm:gap-5" aria-hidden="true"></div>
                 <p id="hoy-texto" class="sr-only" aria-live="polite"></p>
+                <!-- «Ya están los ejercicios de la ronda N» (js/metropolitano-ejercicios.js). -->
+                <p id="hoy-ejercicios" class="mt-3 font-semibold" data-no-traducir hidden></p>
                 <p class="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm">
                     <a id="hoy-meet" href="https://meet.google.com/bvg-ztii-hmm" target="_blank" rel="noopener" class="underline font-semibold hover:text-accent-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded"><span aria-hidden="true">🎥 </span>Conectarme al congresillo (Google Meet)</a>
                     <a href="#calendario" class="underline font-semibold hover:text-accent-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Ver el calendario completo →</a>
@@ -137,7 +145,8 @@
                 </div>
                 <ul class="grid sm:grid-cols-2 gap-4" aria-labelledby="estelares-titulo">
                     <li id="ficha-partidas"></li>
-                    <li><div class="metro-ficha" data-tono="2" tabindex="0" aria-disabled="true"><span class="metro-ficha-pendiente"><span aria-hidden="true">🔒</span> Muy pronto</span><span class="metro-ficha-emoji" aria-hidden="true">🧩</span><span class="metro-ficha-titulo">Ejercicios de la ronda</span><span class="metro-ficha-texto">Los mejores momentos de cada ronda: posiciones de las partidas del torneo con una sola jugada que gana, para resolver.</span><span class="metro-ficha-accion">Se habilita durante el torneo</span></div></li>
+                    <!-- Se enciende sola con los primeros ejercicios (js/metropolitano-ejercicios.js). -->
+                    <li id="ficha-ejercicios"><div class="metro-ficha" data-tono="2" tabindex="0" aria-disabled="true"><span class="metro-ficha-pendiente"><span aria-hidden="true">🔒</span> Muy pronto</span><span class="metro-ficha-emoji" aria-hidden="true">🧩</span><span class="metro-ficha-titulo">Ejercicios de la ronda</span><span class="metro-ficha-texto">Los mejores momentos de cada ronda: posiciones de las partidas del torneo con una sola jugada que gana, para resolver.</span><span class="metro-ficha-accion">Se habilita durante el torneo</span></div></li>
                 </ul>
             </div>
         </section>
@@ -385,6 +394,13 @@
             </div>
         </dialog>
 
+        <!-- Ejercicios de la ronda: las posiciones de cada ronda para resolver. Lo
+             de adentro lo pinta js/ejercicios-ronda.js en el idioma de la página. -->
+        <dialog id="ejercicios" class="metro-ventana" aria-labelledby="ejercicios-titulo">
+            <div class="metro-ventana-cabeza"><h2 id="ejercicios-titulo"><span aria-hidden="true">🧩 </span>Ejercicios de la ronda</h2><button type="button" data-cerrar class="metro-boton">Cerrar</button></div>
+            <div id="ejercicios-contenido" class="metro-ventana-cuerpo" data-no-traducir></div>
+        </dialog>
+
         <dialog id="contacto" class="metro-ventana" aria-labelledby="contacto-titulo">
             <div class="metro-ventana-cabeza"><h2 id="contacto-titulo"><span aria-hidden="true">📞 </span>Contacto</h2><button type="button" data-cerrar class="metro-boton">Cerrar</button></div>
             <div class="metro-ventana-cuerpo space-y-3 text-sm">
@@ -406,6 +422,13 @@
             <div class="border-t border-brand-700 pt-6 text-center text-sm text-brand-300"><p>&copy; 2026 Ajedrez Integral. Todos los derechos reservados.</p><!-- legal: inicio --><p class="mt-2"><a href="privacidad.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Política de privacidad</a> <span aria-hidden="true">·</span> <a href="terminos.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Términos y condiciones</a></p><!-- legal: fin --></div>
         </div>
     </footer>
+    <!-- tablero-js: inicio -->
+    <script src="js/board-themes.js"></script>
+    <script src="js/chess-piece-svg.js"></script>
+    <script src="js/pieza-preferida.js"></script>
+    <script src="js/coordenadas-tablero.js"></script>
+    <script src="js/coronacion.js"></script>
+    <!-- tablero-js: fin -->
     <script src="js/vendor/supabase.js"></script>
     <script src="js/supabase-client.js"></script>
     <script src="js/main.js"></script>
@@ -426,6 +449,14 @@
     <script src="js/avatar-profe-oscar.js"></script>
     <script src="js/profe-ayuda.js"></script>
     <script src="js/metropolitano-profe.js"></script>
+    <script src="js/vendor/chess.js"></script>
+    <script src="js/blind-notation.js"></script>
+    <script src="js/comandos-tablero.js"></script>
+    <script src="js/tablero-fen.js"></script>
+    <script src="js/tablero-accesible.js"></script>
+    <script src="js/tablero-pregunta.js"></script>
+    <script src="js/ejercicios-ronda.js"></script>
+    <script src="js/metropolitano-ejercicios.js"></script>
     <script src="js/metropolitano-2026.js"></script>
 </body>
 </html>

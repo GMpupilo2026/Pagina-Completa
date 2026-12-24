@@ -1,0 +1,114 @@
+# «Ejercicios de la ronda» del Metropolitano 2026: los busca y los publica
+# solo, como los del Centroamericano.
+#
+# Durante el torneo (26 al 30 de diciembre de 2026, de 11 de la mañana a 11 de
+# la noche de Costa Rica) mira las transmisiones de Lichess del Metropolitano.
+# Cuando terminó una ronda de una categoría, busca en sus partidas las
+# posiciones con UNA sola jugada que gana (herramientas/metropolitano-ejercicios.js)
+# y las deja en data/metropolitano-ejercicios.json. Si cambió algo:
+#
+#   1. revisa cada posición con chess.js (verificar-metropolitano-ejercicios-datos.js);
+#   2. abre un PR desde una rama datos/metropolitano-ejercicios-…;
+#   3. corre «Verificar» sobre esa rama. Como el PR cambia SOLO ese archivo de
+#      datos, «Verificar» corre solo lo que lo lee y las tandas con navegador
+#      terminan en segundos. En el Centroamericano corría todo: 55 minutos, y
+#      un verificador ajeno en rojo dejó rondas enteras sin publicar;
+#   4. con el verde, lo mergea (squash) y Cloudflare publica el sitio.
+#
+# No instala nada: chess.js y Stockfish 19 son los del sitio.
+#
+# GitHub atrasa los flujos programados, a veces horas. Para no esperar: Actions →
+# «Ejercicios del Metropolitano» → Run workflow. Si quedó un PR abierto con el CI
+# en rojo, no abre otro hasta que se cierre.
+name: Ejercicios del Metropolitano
+
+on:
+  schedule:
+    - cron: "11,41 17-23 26-30 12 *"   # de 11:11 a. m. a 5:41 p. m. de Costa Rica
+    - cron: "11,41 0-4 27-31 12 *"     # de 6:11 p. m. a 10:41 p. m.
+  workflow_dispatch:
+    inputs:
+      ronda:
+        description: "Volver a buscar una ronda (el número); vacío = las nuevas"
+        required: false
+      categoria:
+        description: "Solo una categoría (A, B o U14); vacío = todas"
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: metropolitano-ejercicios
+  cancel-in-progress: false
+
+jobs:
+  buscar:
+    name: Buscar los ejercicios
+    # Siempre en las máquinas de GitHub, aunque RUNNER diga «self-hosted»: este
+    # trabajo se queda esperando a «Verificar» y ocuparía el único runner
+    # propio. Ver «El CI en una máquina propia».
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: ¿Quedó un PR de ejercicios sin mergear?
+        id: pendiente
+        run: |
+          n=$(gh pr list --state open --json headRefName --jq '[.[] | select(.headRefName | startswith("datos/metropolitano-ejercicios-"))] | length')
+          echo "abiertos=$n" >> "$GITHUB_OUTPUT"
+          if [ "$n" != "0" ]; then echo "::warning::Hay un PR de ejercicios abierto: se espera a que se cierre."; fi
+
+      - name: Buscar los ejercicios de las rondas terminadas
+        if: steps.pendiente.outputs.abiertos == '0'
+        env:
+          RONDA: ${{ github.event.inputs.ronda }}
+          CATEGORIA: ${{ github.event.inputs.categoria }}
+        run: |
+          set -- --resumen "$RUNNER_TEMP/resumen.md"
+          if [ -n "$RONDA" ]; then
+            if ! [[ "$RONDA" =~ ^[1-9]$ ]]; then echo "::error::La ronda es un número del 1 al 9."; exit 1; fi
+            set -- "$@" --ronda "$RONDA"
+          fi
+          if [ -n "$CATEGORIA" ]; then
+            if ! [[ "$CATEGORIA" =~ ^(A|B|U14)$ ]]; then echo "::error::La categoría es A, B o U14."; exit 1; fi
+            set -- "$@" --categoria "$CATEGORIA"
+          fi
+          node herramientas/metropolitano-ejercicios.js "$@"
+
+      - name: Revisarlos con chess.js
+        if: steps.pendiente.outputs.abiertos == '0'
+        run: node herramientas/verificar-metropolitano-ejercicios-datos.js
+
+      - name: Abrir el PR, verificar y mergear
+        if: steps.pendiente.outputs.abiertos == '0'
+        run: |
+          if git diff --quiet; then echo "Nada nuevo."; exit 0; fi
+          rama="datos/metropolitano-ejercicios-$(date -u +%Y%m%d-%H%M)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$rama"
+          git add data/metropolitano-ejercicios.json
+          git commit -q -m "Metropolitano: los ejercicios de la ronda" -m "$(cat "$RUNNER_TEMP/resumen.md")"
+          git push -q -u origin "$rama"
+          titulo="Metropolitano: los ejercicios de la ronda ($(date -u '+%Y-%m-%d %H:%M') UTC)"
+          gh pr create --base main --head "$rama" --title "$titulo" --body-file "$RUNNER_TEMP/resumen.md"
+          gh workflow run verificar.yml --ref "$rama"
+          id=""
+          for i in $(seq 1 30); do
+            sleep 10
+            id=$(gh run list --workflow verificar.yml --branch "$rama" --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$id" ] && break
+          done
+          if [ -z "$id" ]; then echo "::error::No arrancó «Verificar» sobre $rama."; exit 1; fi
+          gh run watch "$id" --exit-status --interval 20
+          gh pr merge "$rama" --squash --delete-branch

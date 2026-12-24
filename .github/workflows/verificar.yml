@@ -13,7 +13,9 @@
 #     (ready_for_review) y en cada push de ahí en adelante;
 #   · las cuatro tandas con navegador esperan a la rápida: si esa falla, no
 #     arrancan (unos 120 minutos que se iban en algo que igual se repite).
-# A mano (workflow_dispatch, lo que piden los flujos de datos) corre siempre.
+# A mano (workflow_dispatch, lo que piden los flujos de datos) corre siempre,
+# salvo la rama de los ejercicios del Metropolitano: si cambia SOLO su archivo
+# de datos, corre lo que lo lee y las tandas con navegador terminan enseguida.
 #
 # Y para no pagar minutos: si la variable del repositorio RUNNER vale
 # «self-hosted» (Settings → Secrets and variables → Actions → Variables),
@@ -65,6 +67,9 @@ jobs:
     timeout-minutes: 40
     outputs:
       sitio: ${{ steps.sitio.outputs.toca }}
+    env:
+      # Compara contra main los cambios de una rama de datos.
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
       # Lo que cambió el PR contra main: el checkout de un PR es el commit de
@@ -74,8 +79,25 @@ jobs:
         env:
           EVENTO: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RAMA: ${{ github.ref_name }}
         run: |
-          if [ "$EVENTO" != pull_request ]; then echo "toca=si" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$EVENTO" != pull_request ]; then
+            toca=si
+            # Los ejercicios del Metropolitano (metropolitano-ejercicios.yml): lo
+            # que cambia la rama desde que salió de main, según GitHub.
+            if [[ "$RAMA" == datos/metropolitano-ejercicios-* ]]; then
+              cambio=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq '.merge_base_commit.sha, .files[].filename')
+              if [ "$(echo "$cambio" | tail -n +2)" = data/metropolitano-ejercicios.json ]; then
+                git fetch -q --depth=1 origin "$(echo "$cambio" | head -n 1)"
+                git update-ref refs/remotes/base FETCH_HEAD
+                toca=no
+                echo "desde=--cambios-desde=refs/remotes/base" >> "$GITHUB_OUTPUT"
+                echo "::notice::Solo cambia data/metropolitano-ejercicios.json: corre lo que lo lee, sin navegador."
+              fi
+            fi
+            echo "toca=$toca" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git fetch -q --depth=1 origin "$BASE_SHA"
           git update-ref refs/remotes/base FETCH_HEAD
           git diff --name-only FETCH_HEAD HEAD
@@ -98,7 +120,7 @@ jobs:
         if: runner.environment == 'self-hosted'
         run: |
           node -e 'require("net").connect(8777,"127.0.0.1").on("connect",()=>{console.error("::error::Hay algo escuchando en el 8777 de esta máquina: apágalo, o los verificadores probarían ese sitio y no este PR.");process.exit(1)}).on("error",()=>process.exit(0))'
-      - run: node herramientas/verificar-todo.js --sin-navegador --paralelo=2 ${{ github.event_name == 'pull_request' && '--cambios-desde=refs/remotes/base' || '' }}
+      - run: node herramientas/verificar-todo.js --sin-navegador --paralelo=2 ${{ github.event_name == 'pull_request' && '--cambios-desde=refs/remotes/base' || steps.sitio.outputs.desde }}
 
   navegador:
     name: Con navegador (${{ matrix.parte }})

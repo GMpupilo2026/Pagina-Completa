@@ -4126,12 +4126,13 @@ Centroamericano, y lo que todavía no existe a la vista pero bloqueado.
   del 23 al 31 de diciembre (antes, del 26 al 30; lo amplió el dueño el
   23/12/2026; `EVENTOS` de `js/invitado-centroamericano.js`,
   sin la cuenta gratis de 5 días, que es del Centroamericano). Los
-  «Ejercicios de la ronda» no van ahí: todavía no existen.
+  «Ejercicios de la ronda» no van ahí: tienen su ficha en «¡Se viene lo mejor!».
 - **Lo que viene, a la vista y bloqueado** (desde el 23/12/2026, en «¡Se viene
   lo mejor!»; ver «El orden de la página y el profe Oscar»): «Partidas en
   vivo» y «Ejercicios de la ronda», cada una con su candado y «Muy pronto», sin `href` pero alcanzable con Tab. «Partidas en vivo» se
   enciende sola cuando administración agrega la transmisión de Lichess en
-  «Torneos»; los ejercicios se encienden cuando se armen.
+  «Torneos», y los ejercicios, con los primeros que se publiquen (ver «Los del
+  Metropolitano 2026» en `juegos-y-torneos.md`).
 - `herramientas/verificar-metropolitano.js` cambia la página a inglés y a
   francés y falla si queda un solo texto en español fuera de lo que se pinta
   con datos (se rompió a propósito quitando una traducción: salta).

@@ -18057,6 +18057,60 @@ Rompí a propósito dos cosas y saltaron sus comprobaciones:
 El de los datos salta con un nombre entero («Apellido, Nombre»), una jugada
 ilegal, una clave de más o una posición repetida.
 
+#### Los del Metropolitano 2026
+
+Pedido del dueño el 23/12/2026: los ejercicios de la ronda en
+`metropolitano-2026.html`, listos para el 26. Son los mismos, con las mismas dos
+condiciones (se publican solos y sin el nombre de quien jugó).
+
+- **La ventana es una sola** para los dos torneos: `js/ejercicios-ronda.js`, con
+  sus tres idiomas, y `css/ejercicios-ronda.css`. Cada página pone sus datos, su
+  ficha y sus botones (`js/centroamericano-ejercicios.js`,
+  `js/metropolitano-ejercicios.js`). Lo común de los buscadores está en
+  `herramientas/lib/ejercicios-motor.js` y la revisión de los datos en
+  `herramientas/lib/ejercicios-revisar.js`.
+- **La ficha de «¡Se viene lo mejor!» se enciende sola** con los primeros, y
+  «Hoy en el torneo» lo avisa. Mientras tanto sigue con su candado.
+
+**Lo que cambió en el buscador** (`herramientas/metropolitano-ejercicios.js`), por
+lo que falló en noviembre:
+
+- **Publicar corre solo lo que lee el archivo de datos.** El flujo pide
+  «Verificar» sobre su rama, y antes eso corría todos los verificadores: 55
+  minutos por ronda, y dos veces una tanda ajena en rojo dejó el PR abierto y
+  las rondas siguientes sin publicar. Ahora, si la rama es
+  `datos/metropolitano-ejercicios-…` y cambia **solo**
+  `data/metropolitano-ejercicios.json` (lo dice la comparación de GitHub contra
+  `main`, no el nombre de la rama), las tandas con navegador terminan enseguida.
+- **Cada categoría va por su cuenta.** La U14 empieza un día después que el A y
+  el B. Las rondas hechas se anotan por categoría (`hechas`) y los ejercicios
+  que llegan después entran al final de su ronda. Hasta 5 por categoría.
+- **No depende de que Lichess evalúe.** Si una partida no trae evaluación en el
+  80 % de sus jugadas, la pone Stockfish a profundidad 11, que solo sirve para
+  encontrar dónde hubo un error; cada posición se confirma igual a
+  profundidad 18.
+- **No instala nada**: chess.js y Stockfish 19 son los del sitio
+  (`js/vendor/`), corriendo en node. Con partidas reales de Lichess, una ronda de
+  20 a 24 partidas tardó alrededor de un minuto y dio de 3 a 6 ejercicios.
+- **De una partida que se está jugando no sale nada**, ni se analiza. Una ronda
+  se publica cuando todas terminaron o, si alguna quedó sin resultado, dos
+  horas después de lo que dura, y solo con las terminadas.
+- **Un ensayo de la transmisión no se publica**: antes de la hora oficial de la
+  ronda (`rondas()` de `js/metropolitano-reglas.js`) no se busca.
+- **De dónde salen las partidas**: de los enlaces de Lichess de la sala
+  `metropolitano-2026` y de las salas que «Pareo para DGT» crea solas, que se
+  reconocen por el número de chess-results de su pizarra. El blitz queda afuera.
+
+El flujo es `.github/workflows/metropolitano-ejercicios.yml`, cada media hora
+durante el torneo. **GitHub atrasa los flujos programados**: en noviembre corrió
+cada tres o cuatro horas en vez de cada media. Para no esperar, se corre a mano
+en Actions («Run workflow»).
+
+Lo revisan `verificar-metropolitano-ejercicios-datos.js` (sin navegador: los
+datos, de qué torneo son, cuándo se publica y el buscador) y
+`verificar-metropolitano-ejercicios.js` (la página). Roto a propósito: aceptar
+partidas sin terminar y no encender la ficha; saltaron las dos.
+
 ### La cuenta regresiva a la próxima ronda
 
 «Hoy en el torneo» tenía una cuenta regresiva solo antes del festival, y en
