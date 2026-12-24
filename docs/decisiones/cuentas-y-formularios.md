@@ -5528,6 +5528,46 @@ Verificadores: `verificar-metropolitano-porton.js` (la pantalla en 740×320 y
 844×390), `verificar-metropolitano-parqueo.js` (por cobrar) y
 `verificar-metropolitano-dispositivos.js` (los usuarios).
 
+#### El portón, sin internet
+
+Pedido del dueño (24/12/2026): «en el dispositivo de las personas encargadas
+del portón, que se puedan descargar los datos para que lo pueda usar sin
+internet». Antes, sin señal seguía contestando solo mientras la página no se
+cerrara, y no se podía anotar nada. Ahora (`js/metropolitano-porton-sin-red.js`):
+
+- **Se descarga sola** al abrirla con internet: la página entera en
+  `ajedrez-integral-sin-red` (todo o nada, para no mezclar versiones) y la
+  lista en `localStorage`, que se renueva con cada lectura. Arriba dice «✓ sirve
+  sin internet»; en «Más» está cuántas placas hay, de qué hora, y «Descargar
+  los datos ahora».
+- **Abre sin esperar a la sesión.** El token dura una hora: sin señal y ya
+  vencido, `getSession()` tarda medio minuto y contesta «sin sesión», y la
+  página mandaba al login, que sin internet no sirve. Si la sesión guardada
+  sigue ahí, se abre con lo descargado. Quien nunca entró, o cerró la sesión,
+  sí necesita internet: por eso «Más» pide no cerrarla.
+- **Lo que se anota sin señal queda en una cola del celular** y se manda solo,
+  en orden, al volver. Con mala señal tampoco se espera: a los 6 segundos pasa
+  a la cola y sigue la fila. Cuenta de una vez: la otra placa de ese espacio ya
+  sale en rojo. Repetir un envío no repite nada (claves únicas).
+- **Con la hora en que pasó**: las dos funciones que anotan aceptan `p_entro`
+  (migración `metropolitano_porton_sin_internet`). Sin eso, una entrada de las 7
+  enviada a las 11 quedaba de las 11, y una de anoche, en otro día. La base no
+  acepta una hora del futuro ni de hace más de 7 días.
+- **Dos celulares sin señal no se ven entre sí**: podrían dejar pasar las dos
+  placas de un mismo espacio. Al enviarse, la base rechaza la segunda y el
+  portón lo dice («1 por revisar en «Más»», con el motivo) hasta que alguien
+  toque «Ya lo vi». Un carro por cobrar al que le verificaron el pago mientras
+  tanto no queda debiendo: se anota su entrada.
+- **Qué queda en el aparato**: la placa, el nombre, la delegación, los días y si
+  pagó; no el número de inscripción, el sexo ni los celulares. El celular de un
+  carro por cobrar está solo hasta que se envía. La lista se borra al cerrar la
+  sesión, si la base dice que esa cuenta ya no puede, con otra cuenta y al pasar
+  el último día de parqueo. Un celular apagado por la organización **mientras no
+  tiene señal** sigue contestando con lo descargado hasta que se conecte.
+
+Verificador: `verificar-metropolitano-porton.js` (con el service worker de
+verdad, sin red y con el token vencido).
+
 #### El albergue, habitación por habitación
 
 Pedido del dueño (2/12/2026), desde los inscritos: «agrega una página

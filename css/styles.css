@@ -4011,6 +4011,9 @@ html.dark .interruptor[aria-checked="true"]::after { color: #86efac; }
 .porton-mas h3 { margin-top: .75rem; font-weight: 700; }
 .porton-mas p { margin-top: .4rem; }
 .porton-mas .hidden { display: none; }
+.porton-mas ul { margin-top: .4rem; }
+.porton-rechazada { display: flex; align-items: center; gap: .5rem; margin-top: .4rem; color: #b91c1c; font-weight: 600; }
+.porton-rechazada span { flex: 1; min-width: 0; }
 .porton-mas-botones { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .porton-mas-botones button { flex: 1 1 12rem; min-height: 2.75rem; border-radius: .75rem; font-weight: 700; }
 @media (orientation: landscape) {

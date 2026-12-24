@@ -68,6 +68,12 @@
     <dialog id="mas-dialogo" aria-labelledby="mas-titulo" class="porton-mas">
         <h2 id="mas-titulo">Portón del parqueo</h2>
         <p id="mas-quien"></p>
+        <h3>Usarla sin internet</h3>
+        <p id="sin-red-estado" role="status"></p>
+        <ul id="sin-red-cola"></ul>
+        <div class="porton-mas-botones"><button type="button" id="sin-red-bajar" class="porton-otra"><span aria-hidden="true">⬇ </span>Descargar los datos ahora</button></div>
+        <p>Se descarga sola cada vez que se abre con internet, y la lista se pone al día cada 20 segundos. Sin internet contesta con la última lista, y lo que anotes se envía solo al volver la señal. No cierres tu sesión: para volver a entrar hace falta internet.</p>
+        <h3>Ir a</h3>
         <p><a href="metropolitano-parqueo.html">Ver la lista completa o escanear el gafete</a></p>
         <p class="porton-solo-equipo"><a href="metropolitano-parqueo.html#por-cobrar">Los carros por cobrar</a></p>
         <p class="porton-solo-equipo"><a href="metropolitano-dispositivos.html#usuarios">Crear usuarios del portón</a></p>
@@ -93,6 +99,7 @@
     <script src="js/hora-cr.js"></script>
     <script src="js/metropolitano-reglas.js"></script>
     <script src="js/metropolitano-placa.js"></script>
+    <script src="js/metropolitano-porton-sin-red.js"></script>
     <script src="js/metropolitano-porton.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
 </html>
