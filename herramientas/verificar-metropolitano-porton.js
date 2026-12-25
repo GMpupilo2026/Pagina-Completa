@@ -15,6 +15,11 @@
  *   - «Anotar que entró» la manda a la base y deja lista la siguiente;
  *   - sin la lista no dice que no; si el internet se cae después, sigue
  *     contestando y dice de qué hora es la lista;
+ *   - sin internet (js/metropolitano-porton-sin-red.js), con el service worker
+ *     de verdad: se descarga sola, se vuelve a abrir sin red y con el token
+ *     vencido, contesta y anota; lo anotado espera en el celular y al volver la
+ *     señal se manda una vez, con su hora; lo que la base rechaza se dice; al
+ *     cerrar la sesión, sin permiso o pasado el torneo, la lista se borra;
  *   - un «no» vuelve a leer la lista: si el pago se acaba de verificar, pasa a sí;
  *   - un día sin parqueo lo avisa y no deja anotar;
  *   - de forma horizontal ocupa toda la pantalla, sin bajar ni barra de lado, sin
@@ -77,6 +82,7 @@ async function abrir(ctx, m, ahora) {
     let e = m.entradas.find((y) => y.inscripcion === x.id && y.dia === HOY);
     const nueva = !e;
     if (nueva) { e = { inscripcion: x.id, dia: HOY, placa: q.p_placa, entro: HOY + "T15:00:00Z" }; m.entradas.push(e); }
+    if (nueva && q.p_entro) e.entro = q.p_entro;
     const misma = e.placa === q.p_placa;
     json(r, { id: x.id, dia: HOY, ok: misma, estado: nueva ? "entra" : misma ? "misma_placa" : "ya_ingreso", entro: e.entro, entro_placa: e.placa, error: misma ? null : "Ya ingresó ese cupo hoy, con la placa " + e.placa + "." });
   });
@@ -84,7 +90,8 @@ async function abrir(ctx, m, ahora) {
   await p.route("**/rest/v1/rpc/metropolitano_parqueo_manual_anotar", (r) => {
     if (m.caida) return r.abort();
     const q = JSON.parse(r.request().postData()); m.aMano.push(q);
-    const fila = { id: "m" + m.aMano.length, dia: HOY, placa: q.p_placa, nombre: q.p_nombre, entro: HOY + "T15:05:00Z", cobrado: false };
+    if (m.yaPago === q.p_placa) return json(r, { ok: false, estado: "tiene_acceso", error: "Sí tiene acceso." });
+    const fila = { id: "m" + m.aMano.length, dia: HOY, placa: q.p_placa, nombre: q.p_nombre, entro: q.p_entro || HOY + "T15:05:00Z", cobrado: false };
     m.manuales.push(fila);
     json(r, { ok: true, estado: "anotado", fila });
   });
@@ -174,17 +181,27 @@ const contraste = (p) => p.evaluate(() => {
     await p.clock.runFor(21000);
     await p.waitForFunction(() => /Sin conexión/.test(document.getElementById("lista-estado").textContent), null, { timeout: 8000 });
     await prueba(p, "sin internet sigue contestando con la última lista", "123456", "si", "Ada Cruz · Escazú");
+    const antes = m.pedidas.length;
     await p.click("#anotar");
-    await p.waitForFunction(() => /No se pudo anotar la entrada de 123456/.test(document.body.textContent), null, { timeout: 8000 });
-    cierto("si no se pudo anotar lo dice, y la placa sigue ahí", (await p.inputValue("#placa")) === "123456" && await p.locator("#anotar").isEnabled());
+    await p.waitForFunction(() => /Anotada 123456 .*en este celular/.test(document.getElementById("anotado").textContent), null, { timeout: 8000 });
+    cierto("lo anotado sin señal queda en el celular, y arriba dice que falta enviarlo", /1 anotada sin enviar/.test(await p.textContent("#lista-estado")), await p.textContent("#lista-estado"));
+    await prueba(p, "y esa placa ya cuenta como que entró", "123456", "si", "Ya había entrado hoy a las 9:00");
+    m.caida = false;
+    await p.clock.runFor(21000);
+    await p.waitForFunction(() => /Lista al día/.test(document.getElementById("lista-estado").textContent) && !/sin enviar/.test(document.getElementById("lista-estado").textContent), null, { timeout: 8000 });
+    const mandadas = m.pedidas.slice(antes + 1);
+    cierto("al volver la señal se manda sola, una vez y con la hora en que pasó", mandadas.length === 1 && mandadas[0].p_placa === "123456" && new RegExp("^" + HOY + "T15:0").test(mandadas[0].p_entro || ""), mandadas);
+    await p.clock.runFor(21000);
+    igual("y no se vuelve a mandar", m.pedidas.length, antes + 2);
     igual("sin errores en la página", p.errores, []);
     await p.close();
 
     m = Object.assign(mundo(), { caida: true });
-    p = await abrir(ctx, m, AHORA);
+    const limpio = await nav.newContext({ viewport: { width: 360, height: 740 }, serviceWorkers: "block" });
+    p = await abrir(limpio, m, AHORA);
     await p.locator("#placa").waitFor({ state: "visible", timeout: 25000 });
     await prueba(p, "si nunca se pudo leer la lista, no dice que no", "BCD123", "nada", "Todavía no hay lista");
-    await p.close();
+    await limpio.close();
 
     console.log("   Un día sin parqueo, y en oscuro");
     m = mundo();
@@ -257,9 +274,16 @@ const contraste = (p) => p.evaluate(() => {
       igual("el nombre ya viene y el cursor está en el celular", [await p.inputValue("#m-nombre"), await p.evaluate(() => document.activeElement.id)], ["EVA RÍOS", "m-telefono"]);
       m.caida = true;
       await p.fill("#m-telefono", "8888 1111"); await p.check("#m-acepta"); await p.click("#m-guardar");
-      await p.waitForFunction(() => /No se pudo guardar QRS555/.test(document.getElementById("m-error").textContent), null, { timeout: 8000 });
-      igual("sin internet lo dice y no borra lo escrito", await p.inputValue("#m-telefono"), "8888 1111");
-      await p.click("#m-cancelar");
+      await p.waitForFunction(() => /QRS555 puede pasar.*en este celular/.test(document.getElementById("anotado").textContent), null, { timeout: 8000 });
+      cierto("sin internet, el carro por cobrar también queda en el celular", /1 anotada sin enviar/.test(await p.textContent("#lista-estado")));
+      md = await medida();
+      cierto("con eso escrito arriba, todo sigue a la vista", !md.fuera.length && !md.barra, md);
+      m.yaPago = "QRS555"; m.caida = false;
+      await p.clock.runFor(21000);
+      await p.waitForFunction(() => /Lista al día/.test(document.getElementById("lista-estado").textContent) && !/sin enviar/.test(document.getElementById("lista-estado").textContent), null, { timeout: 8000 });
+      cierto("si mientras tanto pagó, no se le cobra: se anota su entrada, con la misma hora", m.aMano.length === 2 && m.pedidas.length === 1 && m.pedidas[0].p_placa === "QRS555" && !!m.pedidas[0].p_entro && m.pedidas[0].p_entro === m.aMano[1].p_entro, [m.aMano, m.pedidas]);
+      await prueba(p, "una placa para cancelar", "ZZZ777", "no", "no está en la lista");
+      await p.click("#dejar"); await p.click("#m-cancelar");
       cierto("cancelar vuelve a la placa", await p.locator("#placa").isVisible() && !(await p.locator("#manual").isVisible()));
       igual("sin errores", p.errores, []);
       await p.close();
@@ -277,6 +301,85 @@ const contraste = (p) => p.evaluate(() => {
     await p.close();
     const man = JSON.parse(require("fs").readFileSync(path.join(__dirname, "../manifest-metropolitano-porton.json"), "utf8"));
     cierto("se instala como su propia app: horizontal y a toda la pantalla", man.orientation === "landscape" && man.display_override[0] === "fullscreen" && man.start_url === "/metropolitano-porton.html", man);
+
+    console.log("   Descargada, sin internet de verdad");
+    {
+      // Con el service worker del sitio y las rutas en el contexto: lo que cuenta es la red.
+      const c2 = await nav.newContext({ viewport: { width: 740, height: 320 } });
+      m = mundo();
+      p = await abrir(c2, m, AHORA);
+      await p.waitForFunction(() => /sirve sin internet/.test(document.getElementById("lista-estado").textContent), null, { timeout: 30000 }).catch(() => {});
+      cierto("al abrirla con internet se descarga sola y lo dice", /sirve sin internet/.test(await p.textContent("#lista-estado")), await p.textContent("#lista-estado"));
+      await captura(p, "sin-red-al-dia");
+      const guardado = await p.evaluate(() => localStorage.getItem("metro_porton_lista_v1"));
+      cierto("la lista queda en el celular sin lo que el portón no usa", /BCD123/.test(guardado) && !/nombre_fide|numero|sexo/.test(guardado), guardado);
+      await p.click("#mas");
+      cierto("«Más» dice cuántas placas hay y tiene el botón", /Descargada en este celular: 8 placas/.test(await p.textContent("#sin-red-estado")), await p.textContent("#sin-red-estado"));
+      const lee = m.lecturas;
+      await p.click("#sin-red-bajar");
+      await p.waitForFunction(() => /✓ Descargada/.test(document.getElementById("sin-red-estado").textContent), null, { timeout: 15000 });
+      cierto("«Descargar los datos ahora» vuelve a leer la lista", m.lecturas > lee);
+      await captura(p, "sin-red-mas");
+      await p.close();
+
+      await c2.setOffline(true); m.caida = true;
+      const vencer = (exp) => c2.addInitScript((e) => { const k = Object.keys(localStorage).find((x) => /-auth-token$/.test(x)); const v = JSON.parse(localStorage.getItem(k)); v.expires_at = e; localStorage.setItem(k, JSON.stringify(v)); }, exp);
+      await vencer(1000);
+      p = await c2.newPage(); p.errores = []; p.on("pageerror", (e) => p.errores.push(e.message));
+      await p.clock.install({ time: new Date(HOY + "T18:00:00Z") });
+      const t0 = Date.now();
+      await p.goto(BASE + "/metropolitano-porton.html");
+      const abre = await p.locator("#placa").waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false);
+      cierto("sin red y con el token vencido, abre enseguida y no manda al login", abre && /metropolitano-porton/.test(p.url()) && Date.now() - t0 < 6000, [p.url(), Date.now() - t0]);
+      cierto("dice que está sin conexión y de qué hora es la lista", /Sin conexión.*las 9:0/.test(await p.textContent("#lista-estado")), await p.textContent("#lista-estado"));
+      await prueba(p, "contesta que sí", "BCD123", "si", "Rosa Vega");
+      await captura(p, "sin-red-si");
+      await p.click("#anotar");
+      await prueba(p, "contesta que no, y por qué", "TUV111", "no", "pago no está verificado");
+      await prueba(p, "la otra placa del espacio anotado sin señal: no", "MOT456", "no", "entró la placa BCD123 a las 12:0");
+      await prueba(p, "otra más, para anotar", "BCD789", "si", "Juan");
+      await p.click("#anotar");
+      cierto("dice cuántas faltan por enviar", /2 anotadas sin enviar/.test(await p.textContent("#lista-estado")), await p.textContent("#lista-estado"));
+      await captura(p, "sin-red-cola");
+      igual("sin errores en la página", p.errores, []);
+      await p.close();
+
+      // Vuelve el internet: BCD123 entra; el espacio de BCD789 lo usó otra placa desde otro celular.
+      await c2.setOffline(false); m.caida = false; m.pedidas = [];
+      m.filas[1].placa2 = "OTRA99"; m.entradas = [{ inscripcion: "p2", dia: HOY, placa: "OTRA99", entro: HOY + "T14:00:00Z" }];
+      await vencer(4102444800);
+      p = await abrir(c2, m, HOY + "T19:00:00Z");
+      await p.waitForFunction(() => /1 por revisar/.test(document.getElementById("lista-estado").textContent), null, { timeout: 15000 }).catch(() => {});
+      igual("con internet se mandan las dos, en orden y con su hora", m.pedidas.map((q) => [q.p_placa, String(q.p_entro).slice(0, 13)]), [["BCD123", HOY + "T18"], ["BCD789", HOY + "T18"]]);
+      cierto("la que la base no aceptó se avisa, no se pierde callada", /1 por revisar en «Más»/.test(await p.textContent("#lista-estado")), await p.textContent("#lista-estado"));
+      await p.click("#mas");
+      cierto("y «Más» dice cuál y por qué", /BCD789.*Ya ingresó ese cupo hoy, con la placa OTRA99/.test(await p.textContent("#sin-red-cola")), await p.textContent("#sin-red-cola"));
+      await captura(p, "sin-red-rechazada");
+      await p.click("#sin-red-cola button");
+      cierto("«Ya lo vi» la quita", !/por revisar/.test(await p.textContent("#lista-estado")) && (await p.evaluate(() => localStorage.getItem("metro_porton_cola_v1"))) === null);
+      await p.click("#mas-cerrar");
+      m.sinPermiso = true; await p.clock.runFor(21000);
+      await p.waitForFunction(() => !localStorage.getItem("metro_porton_lista_v1"), null, { timeout: 8000 }).catch(() => {});
+      igual("si la base dice que ya no puede usarlo, la lista se borra del celular", await p.evaluate(() => localStorage.getItem("metro_porton_lista_v1")), null);
+      m.sinPermiso = false; await p.clock.runFor(21000);
+      await p.waitForFunction(() => localStorage.getItem("metro_porton_lista_v1"), null, { timeout: 8000 });
+      const lista = (dia, cuenta) => p.evaluate(([d, c]) => { const h = window.HoraCR.hoy; window.HoraCR.hoy = () => d; const x = window.PortonSinRed.leerLista(c); window.HoraCR.hoy = h; return !!x; }, [dia, cuenta]);
+      const cuenta = await p.evaluate(() => window.PortonSinRed.cuentaGuardada());
+      igual("vale para esa cuenta hasta el último día", await lista("2026-12-30", cuenta), true);
+      igual("pasado el torneo se borra", [await lista("2026-12-31", cuenta), await p.evaluate(() => localStorage.getItem("metro_porton_lista_v1"))], [false, null]);
+      await p.clock.runFor(21000);
+      await p.waitForFunction(() => localStorage.getItem("metro_porton_lista_v1"), null, { timeout: 8000 });
+      igual("con otra cuenta tampoco se lee, y se borra", [await lista("2026-12-27", "otra"), await p.evaluate(() => localStorage.getItem("metro_porton_lista_v1"))], [false, null]);
+      await p.clock.runFor(21000);
+      await p.waitForFunction(() => localStorage.getItem("metro_porton_lista_v1"), null, { timeout: 8000 });
+      // El doble vuelve a poner la sesión y el login regresa al portón: se mira al pasar por él.
+      await c2.addInitScript(() => { if (/login/.test(location.pathname)) sessionStorage.setItem("en-login", String(localStorage.getItem("metro_porton_lista_v1"))); });
+      await p.click("#mas"); await p.click("#salir");
+      await p.getByRole("button", { name: "Cerrar mi sesión" }).last().click();
+      await p.waitForFunction(() => sessionStorage.getItem("en-login"), null, { timeout: 10000 }).catch(() => {});
+      igual("cerrar la sesión lleva al login, con la lista ya borrada", await p.evaluate(() => sessionStorage.getItem("en-login")), "null");
+      await c2.close();
+    }
 
     console.log("   El celular del portón");
     m = mundo();

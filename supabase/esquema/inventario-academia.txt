@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261225004525
+# al-dia-con: 20261225005017
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -4639,10 +4639,10 @@ funcion  metropolitano_pareo_lista()  definer  anon=false  auth=true
 funcion  metropolitano_pareo_lista_enlace(p_token text)  definer  anon=true  auth=true
 funcion  metropolitano_pareo_nota_poner(p_id uuid, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_configurar(p_precio_crc integer, p_cupos integer, p_activo boolean)  definer  anon=false  auth=true
-funcion  metropolitano_parqueo_entrada(p_placa text, p_dia date)  definer  anon=false  auth=true
+funcion  metropolitano_parqueo_entrada(p_placa text, p_dia date, p_entro timestamp with time zone)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_lista()  definer  anon=false  auth=true
-funcion  metropolitano_parqueo_manual_anotar(p_placa text, p_nombre text, p_telefono text)  definer  anon=false  auth=true
+funcion  metropolitano_parqueo_manual_anotar(p_placa text, p_nombre text, p_telefono text, p_entro timestamp with time zone)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_manual_cobrado(p_id uuid, p_cobrado boolean)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_manual_porton()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_manual_quitar(p_id uuid)  definer  anon=false  auth=true

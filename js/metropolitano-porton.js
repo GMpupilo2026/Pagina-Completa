@@ -23,6 +23,12 @@
  *     (js/metropolitano-por-cobrar.js). Un día sin parqueo se puede practicar:
  *     no se guarda nada y lo dice.
  *
+ * SIN INTERNET (js/metropolitano-porton-sin-red.js): la página y la última
+ * lista quedan en el celular, así que se abre y contesta sin señal. Lo que se
+ * anota queda guardado con su hora y se manda solo al volver la señal; arriba
+ * dice cuántas faltan, y si la base no aceptó alguna, sale en «Más». Con mala
+ * señal no se espera más de unos segundos: queda en la cola y sigue la fila.
+ *
  * LA PANTALLA ocupa todo el celular, pensada de forma horizontal: a la
  * izquierda se escribe y a la derecha sale la respuesta. El teclado es propio
  * (los campos llevan inputmode="none"): de forma horizontal, el del celular
@@ -40,18 +46,24 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const P = window.MetroPlaca;
+  const S = window.PortonSinRed;
   const CADA = 20000;
+  const ESPERA = 6000;       // cuánto se espera a la base antes de guardar en el celular
   const MINIMO = 3;          // desde cuántos caracteres puede decir que no
 
   let filas = null;          // las inscripciones con parqueo; null = todavía no hay lista
   let entradas = new Map();  // id de la inscripción → su entrada del día
+  let crudas = [];           // las entradas como las dio la base (de armar() sale «entradas»)
   let leida = null;          // cuándo se leyó la lista por última vez (ms)
   let fallo = false;         // la última lectura falló
+  let alDia = false;         // ya se leyó de la base en esta visita (si no, es la guardada)
   let vuelta = 0;            // sube al anotar: una lectura que empezó antes ya no vale
   let revisada = "";         // la placa que se pidió revisar aunque esté a medias
   let confirmada = "";       // la placa en rojo por la que ya se volvió a leer la lista
   let anotando = false;
   let manuales = [];         // los carros que se dejaron pasar para cobrarles después
+  let deLaBase = [];         // esos mismos, sin los que esperan en este celular
+  let bajando = false;       // se está guardando la página en el celular
   let manual = null;         // la placa que se está anotando a mano, o null
   let dia = P.diaDeParqueo(window.HoraCR.hoy());
 
@@ -66,38 +78,100 @@
     return e;
   }
 
+  // Sin señal, el pedido puede quedarse colgado: pasado un rato cuenta como falla.
+  function conLimite(pedido, ms) {
+    return new Promise((listo) => {
+      const reloj = setTimeout(() => listo({ error: { message: "sin respuesta" } }), ms);
+      Promise.resolve(pedido).then((r) => { clearTimeout(reloj); listo(r); }, (e) => { clearTimeout(reloj); listo({ error: e || {} }); });
+    });
+  }
+  // Un «no» de la base, y no una falla de la red o del servidor: no se reintenta.
+  const esNo = (error) => /^(42501|P0001|22|23)/.test((error && error.code) || "");
+  const sinSenal = () => navigator.onLine === false;
+  const pendientes = () => S.cola().filter((x) => !x.error);
+
+  // El día, las entradas y los carros por cobrar: lo de la base más lo que
+  // espera en este celular. Si los dos dicen algo, vale lo de la base.
+  function armar() {
+    dia = P.diaDeParqueo(window.HoraCR.hoy());
+    const cola = pendientes();
+    const mias = cola.filter((x) => x.tipo === "entrada").map((x) => ({ inscripcion: x.id, dia: x.dia, placa: x.placa, entro: x.entro }));
+    if (filas) entradas = P.entradas(filas, mias.concat(crudas).filter((e) => e.dia === dia), dia);
+    manuales = deLaBase.concat(cola.filter((x) => x.tipo === "manual" && !deLaBase.some((m) => m.dia === x.dia && m.placa === x.placa))
+      .map((x) => ({ id: x.clave, dia: x.dia, placa: x.placa, nombre: x.nombre, entro: x.entro, cobrado: false })));
+  }
+  let saliendo = false;      // cerrando la sesión: una lectura en camino no la vuelve a guardar
+  function guardar() { if (!saliendo && filas && leida) S.guardarLista(S.cuentaGuardada(), { filas, crudas, manuales: deLaBase, leida }); }
+
   async function cargar() {
+    if (sinSenal()) { fallo = true; armar(); pintar(); return "fallo"; }
+    await enviar();
     const esta = vuelta;
     const d = P.diaDeParqueo(window.HoraCR.hoy());
-    let lista, ent, man;
-    try {
-      [lista, ent, man] = await Promise.all([
-        window.sb.rpc("metropolitano_parqueo_lista"),
-        window.sb.from("metropolitano_parqueo_entradas").select("*").eq("dia", d).range(0, 999),
-        window.sb.rpc("metropolitano_parqueo_manual_porton"),
-      ]);
-    } catch (e) { lista = { error: e }; ent = {}; man = {}; }
-    if (lista.error && lista.error.code === "42501") return "denegado";
-    if (lista.error || ent.error || !Array.isArray(lista.data)) { fallo = true; pintar(); return "fallo"; }
+    const [lista, ent, man] = await conLimite(Promise.all([
+      window.sb.rpc("metropolitano_parqueo_lista"),
+      window.sb.from("metropolitano_parqueo_entradas").select("*").eq("dia", d).range(0, 999),
+      window.sb.rpc("metropolitano_parqueo_manual_porton"),
+    ]), 15000).then((r) => (Array.isArray(r) ? r : [r, {}, {}]));
+    if (lista.error && lista.error.code === "42501") { S.borrarLista(); return "denegado"; }
+    if (lista.error || ent.error || !Array.isArray(lista.data)) { fallo = true; armar(); pintar(); return "fallo"; }
     if (esta !== vuelta) return cargar();   // se anotó una entrada mientras se leía
-    dia = d;
     filas = lista.data;
-    entradas = P.entradas(filas, ent.data, dia);
-    if (!man.error && Array.isArray(man.data)) manuales = man.data;
-    leida = Date.now(); fallo = false;
+    crudas = ent.data || [];
+    if (!man.error && Array.isArray(man.data)) deLaBase = man.data;
+    leida = Date.now(); fallo = false; alDia = true;
+    armar(); guardar();
     pintar();
   }
 
+  /* ---------- lo que se anotó sin señal ---------- */
+
+  // La entrada que contestó la base, para no esperar a la próxima lectura.
+  function ponerEntrada(data) {
+    if (data.entro) crudas = crudas.filter((e) => !(e.inscripcion === data.id && e.dia === data.dia)).concat({ inscripcion: data.id, dia: data.dia, placa: data.entro_placa, entro: data.entro });
+  }
+  function ponerManual(f) { deLaBase = deLaBase.filter((m) => m.id !== f.id).concat(f); }
+
+  let enviando = false;
+  async function enviar() {
+    if (enviando || sinSenal()) return;
+    enviando = true;
+    try {
+      for (const x of pendientes()) {
+        const entrada = () => conLimite(window.sb.rpc("metropolitano_parqueo_entrada", { p_placa: x.placa, p_entro: x.entro }), 15000);
+        let r = x.tipo === "entrada" ? await entrada()
+          : await conLimite(window.sb.rpc("metropolitano_parqueo_manual_anotar", { p_placa: x.placa, p_nombre: x.nombre, p_telefono: x.telefono, p_entro: x.entro }), 15000);
+        let comoEntrada = x.tipo === "entrada";
+        // Mientras no había señal le verificaron el pago: no debe nada, entró.
+        if (!comoEntrada && r.data && r.data.estado === "tiene_acceso") { comoEntrada = true; r = await entrada(); }
+        // Sin permiso (lo apagaron, o es otra cuenta) se guarda: sale cuando se pueda.
+        if (r.error ? !esNo(r.error) || r.error.code === "42501" : !r.data) break;
+        vuelta++;
+        const data = r.data || {};
+        if (r.error || !data.ok) S.rechazar(x.clave, data.error || "La base no la aceptó.");
+        else S.quitar(x.clave);
+        if (comoEntrada) ponerEntrada(data); else if (data.fila) ponerManual(data.fila);
+        armar(); pintar(); pintarMas();
+      }
+    } finally { enviando = false; }
+  }
+
   /* ---------- lo que se pinta ---------- */
+
+  // La hora de la lista, con el día si no es de hoy.
+  const deCuando = () => (window.HoraCR.dia(leida) === window.HoraCR.hoy() ? "las " : P.diaCorto(window.HoraCR.dia(leida)) + " a las ") + hora(leida);
 
   function pintarLista() {
     const p = $("lista-estado");
     const mal = fallo || !filas;
     p.classList.toggle("porton-mal", mal);
-    const texto = !filas ? (fallo ? "⚠ No se pudo leer la lista de placas. Se vuelve a intentar sola." : "Leyendo la lista de placas…")
-      : fallo ? "⚠ Sin conexión: se responde con la lista de las " + hora(leida) + "."
-      : filas.length ? "Lista al día · con acceso " + (esHoy() ? "hoy" : "ese día") + ": " + filas.filter((x) => P.derecho(x, dia)).length
-      : "La lista está vacía: todavía nadie tiene parqueo.";
+    const n = pendientes().length, malas = S.cola().length - n;
+    const cola = (n ? " · " + n + (n === 1 ? " anotada" : " anotadas") + " sin enviar" : "") + (malas ? " · ⚠ " + malas + " por revisar en «Más»" : "");
+    const texto = (!filas ? (fallo ? "⚠ No se pudo leer la lista de placas. Se vuelve a intentar sola." : "Leyendo la lista de placas…")
+      : fallo ? "⚠ Sin conexión: se responde con la lista de " + deCuando()
+      : !alDia ? "Buscando la lista nueva: por ahora, la de " + deCuando()
+      : filas.length ? "Lista al día · con acceso " + (esHoy() ? "hoy" : "ese día") + ": " + filas.filter((x) => P.derecho(x, dia)).length + (S.paginaGuardada() ? " · ✓ sirve sin internet" : "")
+      : "La lista está vacía: todavía nadie tiene parqueo.") + cola;
     if (p.textContent !== texto) p.textContent = texto;
     const aviso = $("otro-dia");
     aviso.classList.toggle("hidden", esHoy());
@@ -194,22 +268,28 @@
   async function anotar() {
     const placa = escrita();
     if (!placa || anotando) return;
+    const r = P.revisar(placa, filas, entradas, dia);
+    const entro = new Date().toISOString();
     anotando = true; pintar();
-    let data, error;
-    try { ({ data, error } = await window.sb.rpc("metropolitano_parqueo_entrada", { p_placa: placa })); } catch (e) { error = e; }
+    const { data, error } = sinSenal() ? { error: {} } : await conLimite(window.sb.rpc("metropolitano_parqueo_entrada", { p_placa: placa }), ESPERA);
     anotando = false; vuelta++;
-    if (error || !data) {
-      pintar();
-      window.Avisos.avisar("No se pudo anotar la entrada de " + placa + ": revisa el internet y toca otra vez.", { tipo: "error" });
-      return;
-    }
-    if (data.entro) entradas.set(data.id, { inscripcion: data.id, dia: data.dia, placa: data.entro_placa, entro: data.entro });
-    if (data.estado === "entra" || data.estado === "misma_placa") {
-      $("anotado").textContent = "✓ Anotada la entrada de " + placa + " a las " + hora(data.entro) + ".";
+    const lista = (texto) => {
+      $("anotado").textContent = texto;
       // Si mientras tanto ya escribieron otra placa, no se borra.
       if (escrita() === placa) siguiente(); else pintar();
+    };
+    if (error || !data) {
+      if (!esNo(error) && r.x && S.agregar({ tipo: "entrada", placa, id: r.x.id, dia: window.HoraCR.hoy(), entro })) {
+        armar();
+        lista("✓ Anotada " + placa + " a las " + hora(entro) + ", en este celular. Se envía sola al volver el internet.");
+        return;
+      }
+      pintar();
+      window.Avisos.avisar(esNo(error) ? "La base no dejó anotar a " + placa + ": " + error.message : "No se pudo anotar la entrada de " + placa + ": revisa el internet y toca otra vez.", { tipo: "error" });
       return;
     }
+    ponerEntrada(data); armar(); guardar();
+    if (data.estado === "entra" || data.estado === "misma_placa") { lista("✓ Anotada la entrada de " + placa + " a las " + hora(data.entro) + "."); return; }
     // La base dijo que no (otra placa del mismo espacio, o cambió algo): se vuelve a leer y se pinta.
     window.Avisos.avisar(data.error || "La entrada no se anotó.", { tipo: "error" });
     pintar();
@@ -265,10 +345,14 @@
     const listo = (texto) => { $("anotado").textContent = texto; manual = null; pintarModo(); siguiente(); };
     if (!esHoy()) return listo("Práctica: " + placa + " habría pasado. No se guardó nada.");
     guardando = true; $("m-guardar").disabled = true;
-    let data, error;
-    try { ({ data, error } = await window.sb.rpc("metropolitano_parqueo_manual_anotar", { p_placa: placa, p_nombre: nombre, p_telefono: telefono })); } catch (e) { error = e; }
+    const entro = new Date().toISOString();
+    const { data, error } = sinSenal() ? { error: {} } : await conLimite(window.sb.rpc("metropolitano_parqueo_manual_anotar", { p_placa: placa, p_nombre: nombre, p_telefono: telefono }), ESPERA);
     guardando = false; $("m-guardar").disabled = false; vuelta++;
     if (error || !data) {
+      if (!esNo(error) && S.agregar({ tipo: "manual", placa, nombre, telefono, dia: window.HoraCR.hoy(), entro })) {
+        armar();
+        return listo("✓ " + placa + " puede pasar. Quedó en este celular y se envía sola al volver el internet.");
+      }
       errorManual("No se pudo guardar " + placa + ": revisa el internet y toca otra vez.");
       return;
     }
@@ -277,7 +361,7 @@
       else errorManual(data.error || "No se guardó.");
       return;
     }
-    manuales = manuales.filter((m) => m.id !== data.fila.id).concat(data.fila);
+    ponerManual(data.fila); armar(); guardar();
     listo(data.estado === "ya_estaba" ? placa + " ya estaba anotada hoy, a las " + hora(data.fila.entro) + "." : "✓ " + placa + " puede pasar. Quedó anotada para cobrarle después.");
   }
 
@@ -373,37 +457,106 @@
     try { await ev.userChoice; } catch (e) { /* lo cerró */ }
   });
 
+  // La parte «Sin internet» de «Más».
+  function pintarMas() {
+    const esperan = pendientes(), n = esperan.length;
+    $("sin-red-estado").textContent = bajando ? "Descargando…"
+      : !leida || !S.paginaGuardada() ? "⚠ Todavía no está descargada en este celular: hace falta internet para bajarla."
+      : "✓ Descargada en este celular: " + filas.flatMap(P.placas).length + " placas, con la lista de " + deCuando();
+    $("sin-red-bajar").disabled = bajando;
+    const ul = $("sin-red-cola"); ul.textContent = "";
+    if (n) ul.append(el("li", "", "Sin enviar: " + esperan.map((x) => x.placa + " (" + hora(x.entro) + ")").join(", ") + ". Salen solas al volver el internet."));
+    S.cola().filter((x) => x.error).forEach((x) => {
+      const li = el("li", "porton-rechazada");
+      const b = el("button", "porton-chico", "Ya lo vi"); b.type = "button";
+      b.setAttribute("aria-label", "Ya lo vi: quitar el aviso de la placa " + x.placa);
+      b.addEventListener("click", () => { S.quitar(x.clave); pintar(); pintarMas(); $("sin-red-bajar").focus(); });
+      li.append(el("span", "", "⚠ " + x.placa + ", " + P.diaCorto(x.dia) + " a las " + hora(x.entro) + ": pasó sin internet y la base no la anotó. " + x.error), b);
+      ul.append(li);
+    });
+  }
+  async function descargar() {
+    if (bajando) return;
+    bajando = true; pintarMas();
+    const [, pagina] = await Promise.all([cargar(), S.guardarPagina()]);
+    bajando = false; pintar(); pintarMas();
+    return pagina && !fallo;
+  }
+  $("sin-red-bajar").addEventListener("click", async () => {
+    const ok = await descargar();
+    if (!ok) $("sin-red-estado").textContent = "⚠ No se pudo descargar ahora: revisa el internet. " + (leida && S.paginaGuardada() ? "Sigue guardada la lista de " + deCuando() : "");
+    $("sin-red-bajar").focus();
+  });
+
   $("mas").addEventListener("click", async () => {
+    pintarMas();
     $("mas-dialogo").showModal();
+    $("mas-quien").textContent = "";
     const { data } = await window.sb.auth.getSession();
     const e = window.MetroDispositivo.ultimo();
     const u = data.session && data.session.user;
     $("mas-quien").textContent = "Entraste como " + (e ? e.nombre : (u && u.email) || "—") + ".";
+    if (!u) { $("mas-quien").textContent = "Sin internet no se puede ver con qué cuenta entraste."; return; }
     // La cuenta del portón no puede abrir lo del equipo organizador.
     $("mas-dialogo").querySelectorAll(".porton-solo-equipo").forEach((x) => x.classList.toggle("hidden", !!e));
   });
   $("mas-cerrar").addEventListener("click", () => $("mas-dialogo").close());
   $("mas-dialogo").addEventListener("close", () => $("placa").focus());
   $("salir").addEventListener("click", async () => {
-    if (!(await window.Avisos.confirmar("Para volver a usar el portón en este celular hay que entrar otra vez.", { titulo: "¿Cerrar tu sesión?", aceptar: "Cerrar mi sesión" }))) return;
+    const n = pendientes().length;
+    if (!(await window.Avisos.confirmar("Para volver a usar el portón en este celular hay que entrar otra vez, con internet. La lista descargada se borra."
+      + (n ? " Hay " + n + (n === 1 ? " anotada" : " anotadas") + " sin enviar: quedan en este celular y salen cuando alguien vuelva a entrar aquí al portón." : ""), { titulo: "¿Cerrar tu sesión?", aceptar: "Cerrar mi sesión" }))) return;
+    saliendo = true;
+    S.borrarLista();
     await window.sb.auth.signOut({ scope: "local" });
     location.href = "login.html?next=metropolitano-porton.html";
   });
 
-  async function iniciar() {
-    const { data } = await window.sb.auth.getSession();
-    if (!data.session) { window.location.href = "login.html?next=metropolitano-porton.html"; return; }
-    const res = await cargar();
+  function mostrar() {
     $("loading").classList.add("hidden");
-    if (res === "denegado") { $("denegado").classList.remove("hidden"); return; }
+    if (!$("app").classList.contains("hidden")) return;
     document.documentElement.classList.add("porton-pantalla");
     $("app").classList.remove("hidden");
     pintarCompleta();
     pintar();
-    setInterval(() => { if (!document.hidden) cargar(); }, CADA);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) cargar(); });
-    window.addEventListener("online", () => cargar());
     $("placa").focus();
+  }
+  function denegar() {
+    $("loading").classList.add("hidden"); $("app").classList.add("hidden");
+    document.documentElement.classList.remove("porton-pantalla");
+    $("denegado").classList.remove("hidden");
+  }
+  // La franja y el apagado del celular arrancan al abrir; sin señal no pudieron.
+  // Y sin esa vigilancia nadie mantiene la pantalla encendida.
+  function despertar() {
+    if (document.hidden) return;
+    if (!sinSenal() && !window.MetroDispositivo.ultimo()) window.MetroDispositivo.vigilar();
+    else if (sinSenal()) window.MetroDispositivo.despertar();
+  }
+
+  async function iniciar() {
+    const alLogin = () => { S.borrarLista(); window.location.href = "login.html?next=metropolitano-porton.html"; };
+    const cuenta = S.cuentaGuardada();
+    // Lo guardado contesta ya, sin esperar a la red ni a la sesión: sin señal y
+    // con el token vencido, supabase-js tarda medio minuto en decir que no puede.
+    const g = S.leerLista(cuenta);
+    if (g) {
+      filas = g.filas; crudas = g.crudas || []; deLaBase = g.manuales || []; leida = g.leida;
+      fallo = sinSenal(); armar(); mostrar();
+    }
+    if (!sinSenal()) {
+      const { data } = await window.sb.auth.getSession();
+      // Sin sesión, pero con la guardada todavía ahí, es que no hubo señal para renovarla.
+      if (!data.session && !S.cuentaGuardada()) return alLogin();
+    } else if (!cuenta) return alLogin();
+    if ((await cargar()) === "denegado") return denegar();
+    mostrar();
+    if (sinSenal()) despertar();
+    else S.guardarPagina().then(() => { pintar(); });
+    setInterval(() => { if (!document.hidden) cargar(); }, CADA);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { cargar(); despertar(); } });
+    window.addEventListener("online", async () => { await cargar(); despertar(); if (!S.paginaGuardada()) S.guardarPagina().then(() => pintar()); });
+    window.addEventListener("offline", () => { fallo = true; pintar(); despertar(); });
   }
   iniciar();
 })();
