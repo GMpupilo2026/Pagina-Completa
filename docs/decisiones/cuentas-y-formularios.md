@@ -7431,6 +7431,13 @@ clasificación y las partidas, con las hojas y los colores de las bases.
   partidas enseña una ronda a la vez (todas juntas eran 95 000 px en el
   celular); el buscador sí busca en todas. Guardar acepta 200 de una vez, y
   las 9 rondas completas pesan unos 71 KB comprimidos.
+- **Pantalla completa** (pedido del 25/12/2026, para proyectar): un botón en la
+  página y otro en la ventana de la partida. La clase `.mp-completa` en `<html>`
+  quita encabezado, portada y pie y pone las mesas en columnas; aparte se le
+  pide la pantalla al navegador para la PÁGINA entera, no para un pedazo. Con
+  una partida abierta, la página entra a la capa de arriba después que la
+  ventana y la taparía: por eso, al cambiar, se vuelve a abrir. El iPhone no da
+  pantalla completa: ahí llena la ventana, y se sale con el botón.
 - La tabla de partidas no la lee el público: `metropolitano_pareos_publico()`
   devuelve solo las visibles.
 - El tablero es `js/visor-linea.js` y lo que dibujan las dos páginas está en

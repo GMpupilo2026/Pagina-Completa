@@ -277,6 +277,7 @@
   }
 
   leerRuta();
+  M.botonCompleta($("mp-pantalla"));
   $("mp-buscar").addEventListener("input", (e) => { busqueda = e.target.value; filtrar(); });
   window.addEventListener("hashchange", () => { leerRuta(); pintar(); abrirDeLaRuta(); });
   actualizar();

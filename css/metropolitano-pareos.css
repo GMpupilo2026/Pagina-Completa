@@ -79,4 +79,44 @@
 .mp-visor-cabeza .mp-res { font-size: 1.5rem; }
 .mp-nota { margin: 0 auto 1rem; max-width: 40rem; text-align: center; font-style: italic; overflow-wrap: anywhere; }
 
+/* Dos botones no caben al lado del título en el celular: van debajo. */
+@media (max-width: 639px) {
+  #mp-ventana .metro-ventana-cabeza { flex-wrap: wrap; padding: .75rem 1rem; gap: .5rem; }
+  #mp-ventana .metro-ventana-cabeza h2 { flex-basis: 100%; }
+}
+
+/* Pantalla completa (la clase la pone js/metropolitano-pareos-dibujo.js): fuera
+   el encabezado y el pie, las hojas en una franja, los mandos en una sola línea
+   y las mesas en columnas que se leen de arriba abajo. */
+.mp-completa body > *:not(main):not(dialog) { display: none; }
+.mp-completa .metro-portada > img { height: 2rem; }
+.mp-completa .metro-portada > div { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.mp-completa .metro-portada + div { max-width: none; padding: .75rem 1rem; }
+.mp-completa .metro-portada + div > p { display: none; }
+.mp-completa #mp-mandos { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
+.mp-completa #mp-mandos > * { margin: 0; }
+.mp-completa #mp-mandos > [hidden] { display: none; }
+.mp-completa #mp-mandos label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mp-completa #mp-pantalla { margin-left: auto; }
+.mp-completa .mp-cabeza { padding: .5rem 1.25rem; }
+@media (min-width: 768px) {
+  .mp-completa .mp-mesas { column-width: 36rem; column-gap: 0; }
+  .mp-completa .mp-mesa { break-inside: avoid; grid-template-columns: 2.6rem minmax(0, 1fr) 5.6rem minmax(0, 1fr); gap: 0 .6rem; padding: .2rem .75rem; min-height: 3rem; }
+  .mp-completa .mp-mesa > .mp-num, .mp-completa .mp-mesa > .mp-lado { grid-row: 1 / span 2; }
+  .mp-completa .mp-mesa > .mp-res { grid-column: 3; grid-row: 1 / span 2; }
+  .mp-completa .mp-mesa:has(.mp-ver) > .mp-res { grid-row: 1; line-height: 1.1; }
+  .mp-completa .mp-mesa > .mp-ver { grid-column: 3; grid-row: 2; justify-self: center; min-height: 1.5rem; padding: .05rem .5rem; font-size: .8rem; white-space: nowrap; }
+  .mp-completa .mp-mesa[hidden] { display: none; }
+}
+.mp-completa #mp-ventana { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; }
+.mp-completa #mp-ventana .visor-marco { container-type: inline-size; max-width: max(17rem, min(100%, calc(100vh - 21rem))); }
+.mp-completa #mp-ventana .visor-sq { font-size: 8.5cqi; }
+@media (min-width: 1024px) {
+  /* El tablero a la izquierda, tan alto como la pantalla, y las jugadas al lado. */
+  .mp-completa #mp-ventana .visor-linea { display: grid; grid-template-columns: auto minmax(0, 28rem); grid-template-rows: repeat(8, auto) 1fr; justify-content: center; column-gap: 2.5rem; }
+  .mp-completa #mp-ventana .visor-linea > * { grid-column: 2; justify-self: center; }
+  .mp-completa #mp-ventana .visor-linea > .visor-marco { grid-column: 1; grid-row: 1 / span 9; width: min(58vw, calc(100vh - 17rem)); max-width: none; }
+  .mp-completa #mp-ventana .visor-jugadas { font-size: 1.1rem; align-content: start; }
+}
+
 /*! rev bfb5bbb0d2d82f9f */
