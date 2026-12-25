@@ -72,7 +72,45 @@ window.MetroPareos = (function () {
     return tags.map(([k, v]) => "[" + k + ' "' + limpio(v) + '"]').join("\n") + "\n\n" + cuerpo + "\n";
   }
 
+  /* Pantalla completa, para proyectar los pareos o ver una partida en grande. La
+     clase .mp-completa quita lo que sobra y usa todo el ancho; aparte se le pide
+     la pantalla al navegador. Donde no la da (el iPhone), queda llenando la
+     ventana. Se sale con el botón o con Escape. */
+  const raiz = document.documentElement;
+  const enCompleta = () => raiz.classList.contains("mp-completa");
+  const botones = new Set();
+  const nativa = () => document.fullscreenElement || document.webkitFullscreenElement;
+
+  function ponerCompleta(si) {
+    raiz.classList.toggle("mp-completa", si);
+    botones.forEach((b) => { if (b.isConnected) b.textContent = si ? "Salir de pantalla completa" : "Pantalla completa"; else botones.delete(b); });
+  }
+  async function completa(si) {
+    ponerCompleta(si);
+    try {
+      if (si && !nativa()) await (raiz.requestFullscreen || raiz.webkitRequestFullscreen).call(raiz);
+      else if (!si && nativa()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } catch (e) { /* sin pantalla del navegador: llena la ventana igual */ }
+  }
+  function alCambiar() {
+    if (!nativa()) { ponerCompleta(false); return; }
+    // La página entra a la capa de arriba DESPUÉS que la ventana y la taparía: se vuelve a abrir encima.
+    const d = document.getElementById("mp-ventana");
+    if (d && d.open) { const foco = document.activeElement; d.close(); d.showModal(); if (foco && d.contains(foco)) foco.focus(); }
+  }
+  document.addEventListener("fullscreenchange", alCambiar);
+  document.addEventListener("webkitfullscreenchange", alCambiar);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && enCompleta() && !nativa() && !document.querySelector("dialog[open]")) completa(false); });
+
+  function botonCompleta(b) {
+    b.addEventListener("click", () => completa(!enCompleta()));
+    botones.add(b);
+    b.textContent = enCompleta() ? "Salir de pantalla completa" : "Pantalla completa";
+    return b;
+  }
+
   function abrirPartida(p, alCerrar) {
+    const yaEstaba = enCompleta();
     const previo = document.activeElement;
     const d = el("dialog", "metro-ventana");
     d.id = "mp-ventana";
@@ -83,7 +121,12 @@ window.MetroPareos = (function () {
     const cerrar = el("button", "metro-boton", "Cerrar");
     cerrar.type = "button";
     cerrar.addEventListener("click", () => d.close());
-    cab.append(h2, cerrar);
+    const grande = el("button", "metro-boton");
+    grande.type = "button";
+    grande.id = "mp-ventana-pantalla";
+    const acciones = el("div", "mp-fila justify-end");
+    acciones.append(grande, cerrar);
+    cab.append(h2, acciones);
     const cuerpo = el("div", "metro-ventana-cuerpo mp");
     pintarTorneo(cuerpo, p.torneo);
     const quienes = el("div", "mp-visor-cabeza");
@@ -105,14 +148,19 @@ window.MetroPareos = (function () {
     cuerpo.append(tablero, pie, dicho);
     d.append(cab, cuerpo);
     document.body.append(d);
-    d.addEventListener("close", () => { d.remove(); if (alCerrar) alCerrar(); if (previo && previo.isConnected) previo.focus(); });
+    botonCompleta(grande);
+    d.addEventListener("close", () => {
+      if (d.open) return;   // se volvió a abrir encima de la pantalla completa
+      d.remove();
+      if (!yaEstaba && enCompleta()) completa(false);   // la abrió la partida: se va con ella
+      if (alCerrar) alCerrar(); if (previo && previo.isConnected) previo.focus(); });
     d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
     d.showModal();
     window.VisorLinea.montar(tablero, { nombre: "Tablero de la partida" }).cargar(String(p.jugadas).split(" "), { en: 0 });
     cerrar.focus();
   }
 
-  return { ORDEN, el, pintarTorneo, resultado, lado, donde, pgn, abrirPartida };
+  return { ORDEN, el, pintarTorneo, resultado, lado, donde, pgn, abrirPartida, botonCompleta };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

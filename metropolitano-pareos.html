@@ -93,6 +93,7 @@
                 <p id="mp-nada-texto" class="font-semibold" role="status">Buscando lo publicado…</p>
             </div>
             <div id="mp-todo" class="mp hidden space-y-4">
+                <div id="mp-mandos" class="space-y-4">
                 <div id="mp-torneos" class="mp-fila" role="group" aria-label="Elige el torneo"></div>
                 <div id="mp-vistas" class="mp-fila" role="group" aria-label="Elige qué ver"></div>
                 <div id="mp-rondas" class="mp-fila" role="group" aria-label="Elige la ronda" hidden></div>
@@ -100,6 +101,8 @@
                     <label for="mp-buscar" class="block font-semibold mb-1">Buscar a un jugador</label>
                     <input id="mp-buscar" type="search" autocomplete="off" placeholder="Nombre o apellido" class="w-full sm:max-w-sm rounded-lg border border-brand-300 dark:border-brand-600 bg-white dark:bg-brand-900 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
                     <p id="mp-buscar-estado" class="text-sm font-semibold mt-1" role="status"></p>
+                </div>
+                <button type="button" id="mp-pantalla" class="mp-boton">Pantalla completa</button>
                 </div>
                 <div id="mp-panel"></div>
                 <p id="mp-leido" class="text-sm"></p>

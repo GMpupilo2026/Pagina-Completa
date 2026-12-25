@@ -159,6 +159,48 @@ const DOBLE = `window.SUPABASE_URL="https://doble.invalid";window.SUPABASE_ANON_
     await llena.fill("#mp-buscar", "blancas7,");
     igual("buscar a un jugador trae sus partidas de todas las rondas", await aLaVista(), ["Ronda 3 · Mesa 7", "Ronda 2 · Mesa 7", "Ronda 1 · Mesa 7"]);
     await llena.close();
+    // Pantalla completa, para proyectar: 55 mesas en un proyector de 1920 × 1080.
+    const sala = await nav.newContext({ viewport: { width: 1920, height: 1080 }, serviceWorkers: "block" });
+    const mesas55 = { ronda: 1, mesas: Array.from({ length: 55 }, (_, k) => ({ ...RONDAS[0].mesas[0], mesa: k + 1 })) };
+    const s = await publica(sala, { pareos: { A: TODO }, partidas: [partida()] }, { A: { rondas: [mesas55], clasificacion: CLAS } });
+    await s.locator(".mp-mesa").first().waitFor();
+    const mira = () => s.evaluate(() => ({ nativa: !!document.fullscreenElement, encabezado: document.getElementById("header").checkVisibility(), pie: document.querySelector("footer").checkVisibility(),
+      columnas: new Set([...document.querySelectorAll(".mp-mesa")].map((x) => Math.round(x.getBoundingClientRect().left))).size, boton: document.getElementById("mp-pantalla").textContent }));
+    await s.click("#mp-pantalla");
+    await s.waitForFunction(() => document.fullscreenElement);
+    igual("a pantalla completa: sin encabezado ni pie, y las mesas en tres columnas", await mira(), { nativa: true, encabezado: false, pie: false, columnas: 3, boton: "Salir de pantalla completa" });
+    cierto("nada se sale de lado", await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    if (FOTOS) await s.screenshot({ path: path.join(FOTOS, "sala.png") });
+    await s.click(".mp-ver >> nth=0");
+    const tablero = () => s.evaluate(() => { const t = document.querySelector("#mp-ventana .visor-tablero").getBoundingClientRect(); const e = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2); const j = document.querySelector("#mp-ventana .visor-jugadas").getBoundingClientRect();
+      return { jugadas: j.top > 0 && j.bottom <= innerHeight, pieza: parseFloat(getComputedStyle(document.querySelector("#mp-ventana .visor-sq")).fontSize) / (t.width / 8), ancho: Math.round(t.width), encima: !!e && !!e.closest("#mp-ventana"), ventana: document.getElementById("mp-ventana").getBoundingClientRect().width }; });
+    const t1 = await tablero();
+    cierto("la partida también llena la pantalla, con el tablero y las piezas grandes y las jugadas a la vista", t1.jugadas && t1.pieza > 0.6 && t1.encima && t1.ventana === 1920 && t1.ancho > 600, t1);
+    if (FOTOS) await s.screenshot({ path: path.join(FOTOS, "sala-partida.png") });
+    await s.click("#mp-ventana button:has-text('Cerrar')");
+    await s.waitForFunction(() => !document.getElementById("mp-ventana"));
+    cierto("al cerrar la partida, los pareos siguen a pantalla completa", (await mira()).nativa);
+    await s.click("#mp-pantalla");
+    await s.waitForFunction(() => !document.fullscreenElement && !document.documentElement.classList.contains("mp-completa"));
+    igual("el botón sale y todo vuelve", await mira(), { nativa: false, encabezado: true, pie: true, columnas: 1, boton: "Pantalla completa" });
+    // Desde la partida: la ventana no queda tapada por la página, y al cerrarla se sale.
+    await s.click(".mp-ver >> nth=0");
+    await s.click("#mp-ventana-pantalla");
+    await s.waitForFunction(() => document.fullscreenElement && document.getElementById("mp-ventana").open);
+    await s.waitForTimeout(200);
+    const t2 = await tablero();
+    cierto("desde la partida, queda encima y con el tablero grande", t2.encima && t2.ancho > 600, t2);
+    await s.click("#mp-ventana button:has-text('Cerrar')");
+    await s.waitForFunction(() => !document.getElementById("mp-ventana") && !document.fullscreenElement);
+    cierto("y al cerrarla se sale de la pantalla completa", !(await s.evaluate(() => document.documentElement.classList.contains("mp-completa"))));
+    // Donde el navegador no la da (el iPhone), llena la ventana y Escape la quita.
+    await s.evaluate(() => { document.documentElement.requestFullscreen = undefined; document.documentElement.webkitRequestFullscreen = undefined; });
+    await s.click("#mp-pantalla");
+    const sin = await mira();
+    await s.keyboard.press("Escape");
+    igual("sin pantalla del navegador, llena la ventana, y Escape la quita", [sin.nativa, sin.encabezado, (await mira()).encabezado], [false, false, true]);
+    igual("sin errores de JavaScript", s.errores, []);
+    await sala.close();
     const f = await publica(ctx, { pareos: { A: TODO }, partidas: [] }, null);
     await f.waitForFunction(() => /No se pudieron leer los pareos/.test(document.body.textContent));
     cierto("si chess-results no contesta, lo dice", true);
@@ -175,6 +217,8 @@ const DOBLE = `window.SUPABASE_URL="https://doble.invalid";window.SUPABASE_ANON_
     await c.click(".mp-ver");
     const visorCabe = await c.evaluate(() => { const v = document.querySelector("#mp-ventana"); return v.scrollWidth <= v.clientWidth + 1; });
     if (FOTOS) await c.screenshot({ path: path.join(FOTOS, "celular-partida.png") });
+    cierto("en el celular, los botones de la partida no tapan su título", await c.evaluate(() => { const v = document.querySelector("#mp-ventana .metro-ventana-cabeza"), t = v.querySelector("h2").getBoundingClientRect();
+      return t.height < 70 && [...v.querySelectorAll("button")].every((b) => b.getBoundingClientRect().top >= t.bottom - 1); }));
     cierto("en el celular, ni el pareo ni la partida se salen de lado", pareosCabe && visorCabe, [pareosCabe, visorCabe]);
     await cel.close();
 
