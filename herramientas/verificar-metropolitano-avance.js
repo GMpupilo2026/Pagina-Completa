@@ -78,8 +78,11 @@ function elCodigo() {
   ok(/aceptar: "Apagar el enlace"/.test(org), "y apagar se confirma con un botón que dice lo que hace");
 }
 
+// El día de la prueba, fijo: con el real, el ritmo cambiaba de texto la víspera de la
+// ronda 1 («en 1 día») y el verificador fallaba el 25/12/2026 sin que nada se rompiera.
+const HOY = new Date("2026-12-10T18:00:00Z");
 const DATOS = () => {
-  const hoy = new Date();
+  const hoy = HOY;
   // Los días de calendario, en hora de Costa Rica (como los cuenta la página).
   const dia = (d) => new Date(hoy.getTime() + d * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
   return {
@@ -118,7 +121,7 @@ async function abrir(browser, o) {
       try { localStorage.setItem("sb-bgtijpimpcokxatxxbki-auth-token", JSON.stringify(s)); } catch (e) {}
     });
   }
-  await page.clock.install();
+  await page.clock.install({ time: HOY });
   await page.goto(BASE + "/metropolitano-avance.html" + (o.hash == null ? "#k=" + TOKEN : o.hash), { waitUntil: "networkidle" });
   return { ctx, page, errores, pedidos, estado };
 }

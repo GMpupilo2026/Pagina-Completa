@@ -236,6 +236,9 @@ function cliente(yo) {
 async function abrir(browser, yo, sufijo, viewport) {
   const ctx = await browser.newContext(viewport ? { serviceWorkers: "block", viewport } : { serviceWorkers: "block" });
   const page = await ctx.newPage();
+  // El día de la prueba, fijo (el reloj sigue corriendo): con el real, el ritmo cambia de
+  // texto desde la víspera de la ronda 1 («en 1 día», «ya empezó el torneo»).
+  await page.clock.install({ time: new Date("2026-12-24T18:00:00Z") });
   const errores = [];
   page.on("pageerror", (e) => errores.push(String(e)));
   await page.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
