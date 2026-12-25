@@ -328,7 +328,12 @@ igual("el 23 a las 10:00 p. m.: el B ya cerró", R.abierto("2026-12-23", Date.pa
 igual("el 23, el B lleva el 30 %", pr({ torneos: ["B"], metodo: "dolares", hoy: "2026-12-23" }).usd, 58.5);
 igual("el 23 a las 11:59 p. m.: se recibe solo el A, con recargo y fuera de plazo", R.abierto("2026-12-23", Date.parse("2026-12-23T23:59:00-06:00")), { clasicos: true, blitz: true, recargo: true, fueraDePlazo: true, soloClasicos: ["A"] });
 igual("el 23 sin la hora (las demás páginas): los clásicos cerrados", R.abierto("2026-12-23").clasicos, false);
-igual("el 24: cerrados y sin recargo", [R.abierto("2026-12-24", Date.parse("2026-12-24T00:00:00-06:00")).clasicos, R.abierto("2026-12-24").recargo], [false, false]);
+// La tercera (pedido del dueño, 24/12/2026): el 24, solo el A, hasta las 11:00 p. m.
+igual("el 24 a las 10:59 p. m.: solo el A, con recargo y fuera de plazo", R.abierto("2026-12-24", Date.parse("2026-12-24T22:59:00-06:00")), { clasicos: true, blitz: true, recargo: true, fueraDePlazo: true, soloClasicos: ["A"] });
+igual("el 24 a las 11:00 p. m.: cerrados", R.abierto("2026-12-24", Date.parse("2026-12-24T23:00:00-06:00")).clasicos, false);
+igual("el 24 sin la hora (las demás páginas): los clásicos cerrados", R.abierto("2026-12-24").clasicos, false);
+igual("el 24, el A lleva el 30 %", pr({ torneos: ["A"], metodo: "dolares", hoy: "2026-12-24" }).usd, 97.5);
+igual("el 25: cerrados y sin recargo", [R.abierto("2026-12-25", Date.parse("2026-12-25T00:00:00-06:00")).clasicos, R.abierto("2026-12-25").recargo], [false, false]);
 igual("el 23, el A lleva el 30 %", pr({ torneos: ["A"], metodo: "dolares", hoy: "2026-12-23" }).usd, 97.5);
 igual("plazos el 27/12: todo cerrado", R.abierto("2026-12-27").blitz, false);
 // El recargo que pagó una inscripción hecha (pedido del dueño, 19/12/2026): lo que pagó de más por el 30 % de los clásicos.
@@ -394,9 +399,9 @@ if (ultimaPersona && ultimaInscribir) {
   tiene("los clásicos cierran el mismo día", new RegExp(`v_clasico is not null and hoy > date '${R.CIERRE_CLASICOS}'`));
   tiene("y se reabren hasta la misma hora", new RegExp(`now\\(\\) >= timestamptz '${R.REAPERTURA} ${R.REAPERTURA_HASTA.slice(11, 19)}${R.REAPERTURA_HASTA.slice(19, 22)}'`));
   tiene("el día de la reapertura lleva recargo", new RegExp(`or hoy = date '${R.REAPERTURA}'`));
-  tiene("el A se reabre el 23 hasta la misma hora", new RegExp(`not \\(v_clasico = 'A' and now\\(\\) < timestamptz '${R.REAPERTURA_A_HASTA.slice(0, 10)} ${R.REAPERTURA_A_HASTA.slice(11, 19)}${R.REAPERTURA_A_HASTA.slice(19, 22)}'\\)`));
+  tiene("el A se reabre el 23 y el 24, hasta la misma hora", new RegExp(`not \\(v_clasico = 'A' and now\\(\\) < timestamptz '${R.REAPERTURA_A2_HASTA.slice(0, 10)} ${R.REAPERTURA_A2_HASTA.slice(11, 19)}${R.REAPERTURA_A2_HASTA.slice(19, 22)}'\\)`));
   tiene("y el B, hasta la misma hora", new RegExp(`not \\(v_clasico = 'B' and now\\(\\) < timestamptz '${R.REAPERTURA_B_HASTA.slice(0, 10)} ${R.REAPERTURA_B_HASTA.slice(11, 19)}${R.REAPERTURA_B_HASTA.slice(19, 22)}'\\)`));
-  tiene("el 23 lleva recargo, menos lo que inscribe administración", new RegExp(`or \\(hoy = date '${R.REAPERTURA_A}' and not coalesce\\(\\(select public\\.soy_admin\\(\\)\\), false\\)\\)`));
+  tiene("el 23 y el 24 llevan recargo, menos lo que inscribe administración", new RegExp(`or \\(hoy in \\(date '${R.REAPERTURA_A}', date '${R.REAPERTURA_A2}'\\) and not coalesce\\(\\(select public\\.soy_admin\\(\\)\\), false\\)\\)`));
   tiene("administración inscribe clásicos con el plazo cerrado", /and not coalesce\(\(select public\.soy_admin\(\)\), false\) then/);
   tiene("el blitz cierra el mismo día", new RegExp(`hoy > date '${R.CIERRE_BLITZ}'`), inscribir);
   tiene("gratis los mismos títulos", new RegExp(`v_titulo in \\(${R.TITULOS_GRATIS.map((t) => `'${t}'`).join(", ")}\\)`));
