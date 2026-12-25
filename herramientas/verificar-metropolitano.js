@@ -2651,6 +2651,30 @@ const FILAS_FIDE = [
       return [q && q.data, window.MetropolitanoGafete.qrDe(x), d.getAttribute("aria-label")];
     });
     cierto("el QR con parqueo también se lee con un lector, y la etiqueta del dorso lo dice", !!leidoPq[0] && leidoPq[0] === leidoPq[1] && /&p=BCD123,MOT456&d=26,27,28,29,30&c=123$/.test(leidoPq[0]) && /tiene parqueo/.test(leidoPq[2]), leidoPq);
+    // El QR limpio (25/12/2026, «no se leía bien al imprimir»): va en los TRAZOS,
+    // en vectores como las letras, y no dentro de la imagen del fondo; cuadritos
+    // de 0,4 mm o más, y sin el logo encima. Ver «El QR del gafete, limpio y en vectores».
+    const limpio = await ins.evaluate(async () => {
+      const D = window.GafetesDibujo, pintarOrig = D.pintar, caras = [];
+      D.pintar = function (lienzo, d, cara, px) { caras.push({ d, cara }); return pintarOrig.apply(this, arguments); };
+      const f = document.createElement("canvas"), dc = document.createElement("canvas");
+      const w = document.createElement("div"); w.style.width = "600px"; w.append(f, dc); document.body.prepend(w);
+      const x = { rol: "jugador", nombre: "José María", apellidos: "Fernández Solís", torneos: ["B", "BLITZ"], sin_fide: true, codigo: "MET-0123" };
+      await window.MetropolitanoGafete.dibujar(x, null, f, dc);
+      D.pintar = pintarOrig; w.remove();
+      const { d, cara } = caras[1];
+      const M = D.medidas(d);
+      // Solo el fondo, a 300 dpi como en el PDF: ahí no tiene que haber ningún QR.
+      const px = 300 / 25.4, c = document.createElement("canvas");
+      c.width = Math.round(M.W * px); c.height = Math.round(M.H * px);
+      const ctx = c.getContext("2d"); ctx.setTransform(px, 0, 0, px, 0, 0); cara.fondo(ctx);
+      const enFondo = window.jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+      const negros = cara.textos.filter((t) => t.color === "#000000");
+      const q = window.qrcode(0, d.dorso.qrNivel); q.addData(window.MetropolitanoGafete.qrDe(x), "Byte"); q.make();
+      return { limpio: !!d.dorso.qrLimpio, nivel: d.dorso.qrNivel, enFondo: enFondo && enFondo.data, trazos: negros.length ? negros[negros.length - 1].comandos.length : 0,
+        cuadrito: Math.round(M.qr.w / (q.getModuleCount() + 8) * 1000) / 1000 };
+    });
+    cierto("el QR del gafete es limpio: en los trazos (vectores), no en el fondo, con cuadritos de 0,4 mm o más", limpio.limpio && limpio.nivel === "M" && !limpio.enFondo && limpio.trazos > 200 && limpio.cuadrito >= 0.4, limpio);
     await ins.close();
 
     // «Todo listo» a todos los completos, con tope de 80 por día (pedido del dueño, 20/12/2026).

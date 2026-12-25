@@ -4638,7 +4638,8 @@ antes quién no tiene foto (sale con el marco vacío).
 
 - **La hoja es la de la Eliminatoria JDN de PZ en 5,5 × 9,5**, ya medida en la
   Brother DCP-T530DW del dueño: carta acostada, 8 por hoja (4 × 2), los dorsos
-  en espejo detrás, volteando por el borde corto; `dorsoX` −2,5, calle de
+  en espejo detrás, volteando por el borde corto; `dorsoX` −2,5 (desde el
+  25/12/2026, 0: ver «El dorso del Metropolitano, sin correr»), calle de
   8 mm con sangrado y líneas de corte de lado a lado (`SALIDA_CASA` en
   `js/metropolitano-gafete.js`). `hojaCarta` se mudó de `js/gafetes.js` a
   `js/gafetes-pdf.js` para que la usen las dos páginas (una sola copia).
@@ -7513,3 +7514,45 @@ magistrales. `metropolitano-conferencias.html` (pública, con `noindex`) y
   cierra el formulario entero con la segunda (`cierra_el`).
 - No manda correo de confirmación, y la pantalla final lo dice; ofrece el
   archivo para el calendario.
+
+#### El QR del gafete, limpio y en vectores
+
+Pedido del dueño el 25/12/2026: el QR del gafete del Metropolitano «no se
+leía bien al imprimir». Era el QR de `gafetes.html`: corrección H, la marca
+blanca al centro, puntos redondeados y unidos, 17 mm de lado, y en el PDF
+iba **dentro del JPEG del fondo, a 300 dpi**. Con direcciones de 109
+caracteres de mediana y hasta 153 (con parqueo), salían 49 a 65 cuadritos:
+cada uno de 0,24 a 0,31 mm, tres píxeles con la compresión JPEG encima, y la
+tinta de casa los juntaba.
+
+- **`dorso.qrLimpio`** (`js/gafetes-dibujo.js`, `trazosQr()`): cuadritos
+  rectos, sin marca ni marco, con el margen blanco de **cuatro cuadritos**
+  que pide el estándar, y en los **trazos**, como las letras: en el PDF va en
+  vectores, nítido en cualquier impresora; en el fondo queda solo su blanco.
+  La pantalla, la imagen del correo y el PDF lo dibujan igual (los trazos se
+  pintan en las tres).
+- **`dorso.qrNivel: "M"`**: 37 a 53 cuadritos. Con L serían 33 a 45, pero M
+  aguanta una mancha o el reflejo del portagafete; en la prueba, L solo
+  ganaba un caso.
+- **`qrEscala` 1,6** (antes 1,25): unos 22 mm de lado; el horario se achica
+  lo justo y se sigue leyendo.
+- **Se midió, no se miró**: el dorso del PDF a 600 dpi, emborronado (0 a
+  0,20 mm, la tinta que se corre) y achicado (8, 5 y 4 píxeles por mm, el
+  celular de lejos), leído con jsQR. El viejo se leyó en 1 de 24 casos; el
+  nuevo, en 20 de 24 (todos los típicos salvo el peor; el de parqueo, el
+  más largo, falla solo con borrón fuerte).
+- Los otros gafetes (`gafetes.html`, PZ) no cambian: sin `qrLimpio` siguen
+  con el de antes.
+- `verificar-metropolitano.js` comprueba que el QR va en los trazos y no en
+  el fondo, y que se sigue leyendo.
+
+#### El dorso del Metropolitano, sin correr
+
+El mismo día el dueño imprimió la hoja del B y la miró a contraluz: el
+dorso caía 2 a 3 mm a la derecha del frente (las líneas de corte del dorso,
+2 mm; la franja del horario, 3 mm), y de alto calzaba. Los −2,5 de
+`dorsoX` eran la medida de la PZ en 5,5 × 9,5; en el del Metropolitano
+sobraban. `SALIDA_CASA` queda con `dorsoX` 0. Si otra impresora lo corre,
+se vuelve a medir con una hoja a contraluz: `dorsoX` positivo corre el
+dorso a la izquierda visto de frente.
+
