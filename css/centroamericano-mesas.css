@@ -212,7 +212,7 @@ body:has(#control-tiempos:not([hidden])) .cam-fab { right: auto; left: 1rem; }
 .dark .cam-resultado { background: rgb(255 255 255 / 0.05); }
 .cam-resultado-actual { font-size: 0.85rem; margin-bottom: 0.4rem; }
 /* Quién puso el resultado (lineaQuien): más chico, debajo del resultado; el mismo color del texto de la tarjeta. */
-.cam-resultado-quien { font-size: 0.8rem; margin: -0.2rem 0 0.4rem; }
+.cam-resultado-quien { font-size: 0.95rem; font-weight: 700; margin: -0.2rem 0 0.4rem; }
 .cam-completas { margin-top: 1rem; }
 .cam-resultado-fila { display: flex; gap: 0.5rem; align-items: stretch; }
 .cam-select, .cam-campo {

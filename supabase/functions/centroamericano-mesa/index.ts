@@ -299,6 +299,13 @@ Deno.serve(async (req) => {
     else await tocar(SUPABASE_URL, SERVICE_ROLE_KEY, "pareo-cola-" + torneoInfo.pareo_id, "cola");
     return !error;
   };
+  // El toque a las tablets que comparten el torneo: alguien puso un resultado (sin decir cuál). Cada una pregunta «avisos» y, si fue
+  // en una de SUS mesas, vuelve a leer. No retrasa la respuesta; si no llega, queda la vuelta de los 20 s. Va DESPUÉS de escribir el registro.
+  const tocarTablets = () => {
+    const t = tocar(SUPABASE_URL, SERVICE_ROLE_KEY, "mesa-resultados-" + a.tnr, "resultado");
+    const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+    if (rt?.waitUntil) rt.waitUntil(t);
+  };
   const leerPareoFresco = () => leerPareo(servicio, torneoInfo?.pareo_id, a.tnr, torneoInfo?.nombre ?? "");
   const ladoPareo = (color: string | null) => (color === "blancas" ? "b" : color === "negras" ? "n" : undefined);
 
@@ -306,7 +313,10 @@ Deno.serve(async (req) => {
   // Lo de OTRO árbitro de la Mesa que comparte esas mesas también (con `de`, su nombre): si uno sube un resultado, al otro le
   // sale «Mandado por …» en vez de la mesa vacía (ver «Lo que manda un árbitro lo ve el que comparte sus mesas»). Solo lo de la
   // Mesa (asignacion_id) y solo las mesas de este enlace; de cada mesa, lo último.
-  async function mandadosPareo(p: LecturaPareo, filas: Fila[]) {
+  // El Pareo del principal borra la cola al tomarla y publica unos segundos después: en ese rato el resultado no está en ninguno de los
+  // dos, y la mesa se vería vacía. Lo cubre el registro (`recientes`): la última línea de la mesa, si es posterior a lo publicado.
+  type LineaResultado = { id: string; mesa: number; arbitro: string; resultado: string | null; asignacion_id: string; ocurrio: string };
+  async function mandadosPareo(p: LecturaPareo, filas: Fila[], recientes: LineaResultado[], publicado: string) {
     const fisica: Record<number, number> = {};
     for (const [f, i] of Object.entries(p.indices)) fisica[i] = Number(f);
     const { data } = await servicio.from("pareo_cola").select("datos, creado, asignacion_id, nombre").eq("publicado_id", torneoInfo?.pareo_id).not("asignacion_id", "is", null).eq("evento", "resultado").eq("ronda", p.ronda).order("id").range(0, 399);
@@ -315,6 +325,13 @@ Deno.serve(async (req) => {
       const mesa = fisica[Number(x.datos.mesa)] ?? 0, valor = DE_PAREO[String(x.datos.r)] ?? "0";
       if (!mesa || valor === "0" || !enRango(mesa)) continue;
       porMesa.set(mesa, x.asignacion_id === a.id ? { mesa, valor, creado: x.creado } : { mesa, valor, creado: x.creado, de: String(x.nombre || "otro árbitro").slice(0, 80) });
+    }
+    const desdeMs = new Date(publicado).getTime() - 5_000;
+    for (const x of recientes) {
+      if (porMesa.has(x.mesa) || !(new Date(x.ocurrio).getTime() > desdeMs)) continue;
+      const valor = Object.keys(A_PAREO).find((v) => NOMBRE_RESULTADO[v] === x.resultado);
+      if (!valor || p.mesas.find((m) => m.mesa === x.mesa)?.valor === valor) continue;
+      porMesa.set(x.mesa, x.asignacion_id === a.id ? { mesa: x.mesa, valor, creado: x.ocurrio } : { mesa: x.mesa, valor, creado: x.ocurrio, de: String(x.arbitro || "otro árbitro").slice(0, 80) });
     }
     const mandados = [...porMesa.values()];
     // «Enviado»: el resultado que se mandó ya está en el torneo publicado. Es la única vez que esta función cambia una línea
@@ -363,6 +380,7 @@ Deno.serve(async (req) => {
     if (registro.length) {
       const { error } = await servicio.from("centroamericano_registro").insert(registro);
       if (error) { registroError = true; console.error("centroamericano-mesa: registro (pareo)", a.tnr, error.code); }
+      else tocarTablets();
     }
     return json({ ok: resultados.every((r) => r.ok), ronda, resultados, diferencias: [], leido_en: new Date().toISOString(), pendiente: true, registro_error: registroError });
   }
@@ -378,10 +396,11 @@ Deno.serve(async (req) => {
   // durante unos segundos en esta instancia de la función, también mientras todavía se está leyendo (si no, cada pedido consultaba la copia por su
   // cuenta y todos esperaban en fila). La copia compartida ya tiene hasta 40 s de antigüedad, así que 5 s más no cambian nada. Solo «leer»; una
   // lectura que falla no se guarda. Las demás acciones (anotar, guardar…) siguen leyendo lo suyo.
-  const leerCompartidaBreve = (tnr: string) => {
+  // `fresca`: la tablet ya sabe que algo cambió (el toque o la hora de publicación), así que no se le da la de hace 5 s: la vería sin el cambio.
+  const leerCompartidaBreve = (tnr: string, fresca = false) => {
     const ahora = Date.now();
     const previa = memoLeer.get(tnr);
-    if (previa && ahora - previa.al < MEMO_LEER_MS) return previa.p;
+    if (!fresca && previa && ahora - previa.al < MEMO_LEER_MS) return previa.p;
     const p = leerCompartida(MAX_LEER_MS);
     memoLeer.set(tnr, { al: ahora, p });
     p.then((l) => { if (!l.ok) memoLeer.delete(tnr); }, () => memoLeer.delete(tnr));
@@ -414,7 +433,7 @@ Deno.serve(async (req) => {
 
   try {
     if (cuerpo.action === "leer") {
-      const lectura = await leerCompartidaBreve(a.tnr);
+      const lectura = await leerCompartidaBreve(a.tnr, cuerpo.fresca === true);
       if (!lectura.ok) return json({ error: lectura.error }, lectura.estado);
       const p = lectura.lectura;
       visto();
@@ -442,20 +461,20 @@ Deno.serve(async (req) => {
         esPareo ? Promise.resolve((p as LecturaPareo).feds ?? new Map<string, string>()) : fedsDe(a.tnr, 3000).catch(() => new Map<string, string>()),
         // Quién anotó el resultado de cada mesa (`porDe`): las líneas de resultado de la ronda en sus mesas, de cualquier enlace.
         // Aparte de `filas` para no mandarle a la tablet el enlace de los demás (`asignacion_id` solo decide «tú»).
-        servicio.from("centroamericano_registro").select("id, mesa, arbitro, resultado, asignacion_id").eq("tnr", a.tnr).eq("ronda", p.ronda)
+        servicio.from("centroamericano_registro").select("id, mesa, arbitro, resultado, asignacion_id, ocurrio").eq("tnr", a.tnr).eq("ronda", p.ronda)
           .gte("mesa", a.mesa_desde).lte("mesa", a.mesa_hasta).in("tipo", ["resultado", "correccion"]).order("ocurrio", { ascending: true }).range(0, 999),
       ]);
-      // Con Pareo, lo que este árbitro mandó y el principal todavía no tiene (sigue en la cola), y el registro al día:
-      // un resultado mandado queda «enviado» cuando ya aparece en el torneo publicado.
-      const mandados = esPareo && p.ronda > 0 ? await mandadosPareo(p as LecturaPareo, filas) : [];
       // Quién puso el resultado que hay en cada mesa: la última línea de resultado de esa mesa, si dice lo mismo que hay ahora
       // (`de`, su nombre; `tuyo`, si es de este enlace). Si no hay línea o dice otra cosa, lo puso el árbitro principal (en su
       // Pareo o en Swiss-Manager): `principal`. Sin resultado, nada. Ver «Quién puso el resultado, en la tablet».
       const anuladasIds = new Set(filas.filter((f) => f.tipo === "anulacion" && f.anula).map((f) => f.anula as string));
-      const ultimaDe = new Map<number, { arbitro: string; resultado: string | null; asignacion_id: string }>();
-      for (const x of (deResultados ?? []) as { id: string; mesa: number; arbitro: string; resultado: string | null; asignacion_id: string }[]) {
+      const ultimaDe = new Map<number, LineaResultado>();
+      for (const x of (deResultados ?? []) as LineaResultado[]) {
         if (!anuladasIds.has(x.id)) ultimaDe.set(x.mesa, x);
       }
+      // Con Pareo, lo que este árbitro mandó y el principal todavía no tiene (sigue en la cola), y el registro al día:
+      // un resultado mandado queda «enviado» cuando ya aparece en el torneo publicado.
+      const mandados = esPareo && p.ronda > 0 ? await mandadosPareo(p as LecturaPareo, filas, [...ultimaDe.values()], lectura.desde) : [];
       const porDe = (mesa: number, valor: string) => {
         if (valor === "0") return null;
         const u = ultimaDe.get(mesa);
@@ -535,6 +554,7 @@ Deno.serve(async (req) => {
       if (filas.length) {
         const { error } = await servicio.from("centroamericano_registro").insert(filas);
         if (error) { registroError = true; console.error("centroamericano-mesa: registro", a.tnr, error.code); }
+        else tocarTablets();
       }
       return json({ ...res.cuerpo, registro_error: registroError });
     }
