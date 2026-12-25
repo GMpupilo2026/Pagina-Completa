@@ -1379,6 +1379,21 @@ de arbitraje).
   bajarla, editarla a ciegas y volver a subirla, sin que quedara rastro de qué
   cambió ni cuándo.
 
+### En pausa hasta el 5 de enero de 2027
+
+A pedido del dueño (24/12/2026), **los informes a la casa no salen solos hasta
+el 5/1/2027**: Resend deja mandar 100 correos por día y esos días los necesita
+el Metropolitano. La migración `20261225054025_informes_casa_en_pausa_hasta_5_enero.sql`
+le puso la fecha a la orden de la tarea `informes-a-encargados`
+(`… where` el día de Costa Rica `>= '2027-01-05'`) en vez de apagarla.
+
+- **Vuelve sola.** Apagada con `active := false` habría que acordarse de
+  encenderla, y una tarea apagada no da ningún error.
+- **No se acumulan**: al volver, cada encargado recibe un solo informe, el de su
+  último período. La bienvenida de quien se apunte en la pausa sale también ahí.
+- **Lo que se aprieta a mano sigue saliendo** («Enviar ahora» en `informes.html`),
+  y gasta el mismo cupo de Resend.
+
 ### Uno solo por destinatario y período
 
 **El 19 y el 20/12/2026 los informes a la casa salieron DOS veces a cada
