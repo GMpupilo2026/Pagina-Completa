@@ -2898,7 +2898,18 @@ nosotros». Es el botón «Llaves de habitaciones» de `metropolitano-guarda.htm
   probó en la base, en una transacción que se deshizo: alguien de afuera y anon
   reciben 42501 y no leen filas, y ni administración escribe directo en la tabla.
 
-Lo prueba `verificar-metropolitano-guarda.js`.
+- **También se ve y se anota en el albergue** (pedido del dueño, 25/12/2026:
+  «Agregar de que ya la llave se entregó»). En `metropolitano-albergue.html`,
+  cada tarjeta y la habitación abierta dicen si la llave se entregó, a quién y
+  cuándo; «Entregar la llave» propone al encargado de esa noche, y se puede
+  elegir a otro de la habitación o escribir un nombre. En el mapa sale 🔑.
+  Son **los mismos movimientos** de la guarda, no otra tabla: lo que se anota
+  en una página sale en la otra. La llave es de **ahora**, no de la noche que
+  se mira. Aquí «sin anotar» y «la tenemos nosotros» se leen igual: «sin
+  entregar». Si las llaves no se pudieron leer, se dice eso y no «sin entregar».
+
+Lo prueban `verificar-metropolitano-guarda.js` y
+`verificar-metropolitano-albergue.js`.
 
 #### Los celulares de la organización
 
