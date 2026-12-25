@@ -189,7 +189,7 @@ window.MetropolitanoGafete = (function () {
         pie: { plantilla: "{Pie}" },
         iconos: [{ columna: "Sala", dibujo: "torre", imagen: null }, { columna: "Hospedaje", dibujo: "cama", imagen: null }],
         colores: { columna: "Color", valores: colores, etiquetas, omision: "#043576" },
-        dorso: { vertical: "{Rol}", repetirLogos: true, qr: INFO, qrMarca: true, qrEscala: 1.25, tablaAncha: true, encabezados: ["Actividad", "Fecha", "Hora"], horario: [] },
+        dorso: { vertical: "{Rol}", repetirLogos: true, qr: INFO, qrLimpio: true, qrNivel: "M", qrEscala: 1.6, tablaAncha: true, encabezados: ["Actividad", "Fecha", "Hora"], horario: [] },
         codigo: { plantilla: "{Código}", sinCodigoSi: "" },
         fuentes: { titulo: { id: "league-spartan" }, texto: { id: "quicksand" } },
         salida: { separarPor: "" },
@@ -346,8 +346,13 @@ window.MetropolitanoGafete = (function () {
      medida en la Brother DCP-T530DW del dueño: con la hoja acostada se
      voltea por el borde corto y el dorso se corre a lo ANCHO (dorsoX −2,5);
      calle de 8 mm con su sangrado y líneas de corte de lado a lado.
+     El dorso del Metropolitano va SIN correr (dorsoX 0): con los −2,5 de la
+     PZ, la hoja del B impresa el 25/12/2026, vista a contraluz, traía el
+     dorso 2 a 3 mm corrido a la derecha del frente (las líneas de corte del
+     dorso, 2 mm; la franja del horario, 3 mm); de alto calzaba. Ver «El
+     dorso del Metropolitano, sin correr».
      `avance(hechos, total)` cuenta los gafetes. → { bytes, hojas, porHoja } */
-  const SALIDA_CASA = { separarPor: "", formato: "carta", horizontal: true, dorsoX: -2.5, dorsoY: 0, cortesCompletos: true, calle: 8 };
+  const SALIDA_CASA = { separarPor: "", formato: "carta", horizontal: true, dorsoX: 0, dorsoY: 0, cortesCompletos: true, calle: 8 };
   async function cartaDe(lista, avance) {
     const base = await disenoDe(["A", "BLITZ"]);
     const H = window.GafetesPdf.hojaCarta(Object.assign({}, base, { salida: SALIDA_CASA }));

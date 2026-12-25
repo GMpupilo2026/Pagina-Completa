@@ -356,15 +356,43 @@
   /* ===================== El código QR ===================== */
 
   // La matriz del QR (qrcode-generator, js/vendor/qrcode.js), con la mayor
-  // corrección de errores: el centro lleva un logo encima.
-  function matrizQr(url) {
-    const q = window.qrcode(0, "H");
+  // corrección de errores: el centro lleva un logo encima. `nivel` (el
+  // `dorso.qrNivel` del diseño) la baja: el QR limpio no lleva logo, y con
+  // menos corrección salen menos cuadritos y cada uno más grande.
+  function matrizQr(url, nivel) {
+    const q = window.qrcode(0, /^[LMQH]$/.test(nivel || "") ? nivel : "H");
     q.addData(url, "Byte");
     q.make();
     const n = q.getModuleCount();
     const m = [];
     for (let r = 0; r < n; r++) { m.push([]); for (let c = 0; c < n; c++) m[r].push(q.isDark(r, c)); }
     return m;
+  }
+
+  /* El QR LIMPIO (`dorso.qrLimpio`, el del Metropolitano; ver «El QR del
+     gafete, limpio y en vectores»): cuadritos rectos, sin logo ni marco, con
+     el margen blanco de cuatro cuadritos que pide el estándar, y en TRAZOS,
+     como las letras: en el PDF va en vectores, no dentro del JPEG del fondo.
+     El de puntos redondeados, de 0,25 mm y en la imagen a 300 dpi, salía
+     corrido en la impresora de casa y el celular no lo leía. Cada tramo de
+     cuadritos negros seguidos de una fila es un rectángulo. */
+  function trazosQr(matriz, c) {
+    const n = matriz.length;
+    const m = c.w / (n + 8);                          // cuatro cuadritos de margen por lado
+    const x0 = c.x + 4 * m, y0 = c.y + 4 * m;
+    const comandos = [];
+    for (let r = 0; r < n; r++) {
+      for (let k = 0; k < n; k++) {
+        if (!matriz[r][k]) continue;
+        let fin = k;
+        while (fin + 1 < n && matriz[r][fin + 1]) fin++;
+        const x = x0 + k * m, y = y0 + r * m, w = (fin - k + 1) * m;
+        // Se pasa un pelito hacia abajo, para que dos filas no dejen raya blanca entre ellas.
+        comandos.push({ type: "M", x, y }, { type: "L", x: x + w, y }, { type: "L", x: x + w, y: y + m * 1.02 }, { type: "L", x, y: y + m * 1.02 }, { type: "Z" });
+        k = fin;
+      }
+    }
+    return comandos;
   }
 
   /* Módulos redondeados y unidos, marco negro de esquinas redondas, y en el
@@ -506,8 +534,8 @@
       tresLogos: tres.every(Boolean) ? tres.map(sinMargen) : null,
       iconos,
       // Una dirección con columnas ({QR}) es de cada persona: va en `g.qr`.
-      qr: diseno.dorso.qr && !esPlantilla(diseno.dorso.qr) ? matrizQr(diseno.dorso.qr) : null,
-      marca: diseno.dorso.qr && diseno.dorso.qrMarca ? await marcaBlanca() : null,
+      qr: diseno.dorso.qr && !esPlantilla(diseno.dorso.qr) ? matrizQr(diseno.dorso.qr, diseno.dorso.qrNivel) : null,
+      marca: diseno.dorso.qr && diseno.dorso.qrMarca && !diseno.dorso.qrLimpio ? await marcaBlanca() : null,
       async bandera(iso) {
         if (!iso) return null;
         if (!banderas.has(iso)) {
@@ -659,7 +687,8 @@
     /* ---------- el dorso ---------- */
     // El QR: el del diseño, o el propio de este gafete (el Metropolitano lleva
     // a cada jugador a su ronda y su mesa).
-    const qr = g.qr ? matrizQr(g.qr) : recursos.qr;
+    const qr = g.qr ? matrizQr(g.qr, diseno.dorso.qrNivel) : recursos.qr;
+    const qrLimpio = !!diseno.dorso.qrLimpio;
     const ilDorso = (g.ilustracionDorso && img[g.ilustracionDorso]) || img.ilustracionDorso;
     const filas = (diseno.dorso.horario || []).filter((r) => r.some((c) => String(c || "").trim()));
     const T = diseno.dorso.horarioCentro ? M.tablaCentro : M.tabla;
@@ -695,7 +724,8 @@
       if (qr) {     // el QR se apoya sobre la cinta con un borde blanco
         ctx.fillStyle = "#fff";
         rectRedondo(ctx, M.qr.x - 0.8 * M.s, M.qr.y - 0.8 * M.s, M.qr.w + 1.6 * M.s, M.qr.h + 1.6 * M.s, M.qr.w * 0.12); ctx.fill();
-        pintarQr(ctx, qr, M.qr, recursos.marca);
+        // El limpio: en el fondo solo su blanco; los cuadritos van en los trazos.
+        if (qrLimpio) { ctx.fillRect(M.qr.x, M.qr.y, M.qr.w, M.qr.h); } else pintarQr(ctx, qr, M.qr, recursos.marca);
       }
     };
 
@@ -752,6 +782,7 @@
         escribir(recursos.texto, l, tam, { x: der - ancho, y: M.qr.y - 2.6 * M.sy - (lineas.length - 1 - i) * paso, color: tinta, max });
       });
     }
+    if (qr && qrLimpio) textos.push({ comandos: trazosQr(qr, M.qr), color: "#000000" });
     if (g.codigo) {
       const c = M.cintaDorso;
       const y = c.y + c.h / 2 + altoMayus(recursos.titulo) * M.codigo.tam * PT / 2;
