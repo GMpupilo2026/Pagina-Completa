@@ -7405,6 +7405,39 @@ Verificador: `node herramientas/verificar-todo.js metropolitano-descanso`.
   (`20261221211856_metropolitano_descanso_claves_al_borrar.sql`): la primera
   migración las dejó sin `on delete` y lo atajó `verificar-borrar-cuenta.js`.
 
+## Pareos y partidas del Metropolitano
+
+`metropolitano-pareos.html` (pública) enseña los pareos por ronda, la
+clasificación y las partidas, con las hojas y los colores de las bases.
+`metropolitano-publicar.html` (solo administración) decide qué se ve ahí.
+
+- **Nada sale hasta que administración lo elige.** Por torneo: todas las rondas
+  (las nuevas salen solas), solo las marcadas o ninguna; y aparte resultados,
+  Elo, federación y clasificación. Vive en `metropolitano_pareos.publico`,
+  separado de `metropolitano_transmision.publico`, que es lo que se ve debajo de
+  las cámaras: son dos decisiones distintas.
+- **Lo apagado no sale del servidor.** La página pide `accion: "pareos"` a
+  `metropolitano-chess-results`, y la función lee de la base qué está publicado
+  (no hace caso a lo que diga el navegador) y omite el dato. El ID FIDE nunca
+  sale. Los pareos se leen de chess-results: no se copian a mano, y si
+  chess-results no contesta, la página lo dice y las partidas siguen.
+- **Las partidas** (`metropolitano_partidas`) se pegan en PGN, se abren de un
+  archivo o se traen, terminadas, de la transmisión de Lichess. Se comprueban
+  con chess.js en la página y la base vuelve a revisar su forma. Se
+  guardan **ocultas** y se muestran una por una o todas las del filtro. Hay una
+  sola por torneo, ronda y mesa (índice único): volver a guardarla la corrige y
+  conserva si estaba a la vista.
+- La tabla de partidas no la lee el público: `metropolitano_pareos_publico()`
+  devuelve solo las visibles.
+- El tablero es `js/visor-linea.js` y lo que dibujan las dos páginas está en
+  `js/metropolitano-pareos-dibujo.js`. La ficha de arriba de la partida usa las
+  piezas de una mesa: en el celular hay que quitarle las columnas de la lista, o
+  el resultado se sale (pasó).
+- Están solo en español; las fichas en inglés y francés de
+  `metropolitano-2026.html` lo avisan.
+
+Verificador: `verificar-metropolitano-pareos.js`.
+
 ## Las conferencias del Metropolitano
 
 Pedido del dueño (22/12/2026), con los afiches: una página con su ficha en la

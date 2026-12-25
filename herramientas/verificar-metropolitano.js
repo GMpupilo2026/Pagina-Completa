@@ -2360,7 +2360,7 @@ const FILAS_FIDE = [
     igual("los grupos de fichas, por importancia, y ninguna ficha vacía ni repetida", await i1.pg.evaluate(() => {
       const t = [...document.querySelectorAll("#fichas .metro-ficha-titulo")].map((e) => e.textContent);
       return [[...document.querySelectorAll("#fichas .metro-grupo")].map((e) => e.textContent), t[0], t.length, new Set(t).size];
-    }), [["Para jugar tu ronda", "Inscripción, reglas y premios", "Comida, hospedaje y viaje", "Actividades y más"], "Mi ronda y mi mesa", 21, 21]);
+    }), [["Para jugar tu ronda", "Inscripción, reglas y premios", "Comida, hospedaje y viaje", "Actividades y más"], "Mi ronda y mi mesa", 22, 22]);
     const conMiRonda = async (abrir) => {
       await abrir();
       const abierta = await i1.pg.evaluate(() => { const d = document.getElementById("mi-ronda"); return !!d && d.open; });

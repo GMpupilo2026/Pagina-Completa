@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261225005017
+# al-dia-con: 20261225030505
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -250,11 +250,13 @@ tabla  metropolitano_menu_cocinas  rls=true
 tabla  metropolitano_movimientos  rls=true
 tabla  metropolitano_org_enlaces  rls=true
 tabla  metropolitano_pareo_enlaces  rls=true
+tabla  metropolitano_pareos  rls=true
 tabla  metropolitano_parqueo  rls=true
 tabla  metropolitano_parqueo_entradas  rls=true
 tabla  metropolitano_parqueo_libre  rls=true
 tabla  metropolitano_parqueo_libre_entradas  rls=true
 tabla  metropolitano_parqueo_manual  rls=true
+tabla  metropolitano_partidas  rls=true
 tabla  metropolitano_plantillas  rls=true
 tabla  metropolitano_proveedores  rls=true
 tabla  metropolitano_redes  rls=true
@@ -2665,6 +2667,10 @@ columna  metropolitano_pareo_enlaces.creado_por  uuid
 columna  metropolitano_pareo_enlaces.id  smallint
 columna  metropolitano_pareo_enlaces.token  text
 columna  metropolitano_pareo_enlaces.visto_at  timestamp with time zone
+columna  metropolitano_pareos.cambiado_en  timestamp with time zone
+columna  metropolitano_pareos.cambiado_por  uuid
+columna  metropolitano_pareos.id  boolean
+columna  metropolitano_pareos.publico  jsonb
 columna  metropolitano_parqueo.activo  boolean
 columna  metropolitano_parqueo.actualizado  timestamp with time zone
 columna  metropolitano_parqueo.actualizado_por  uuid
@@ -2696,6 +2702,22 @@ columna  metropolitano_parqueo_manual.nombre  text
 columna  metropolitano_parqueo_manual.placa  text
 columna  metropolitano_parqueo_manual.por  uuid
 columna  metropolitano_parqueo_manual.telefono  text
+columna  metropolitano_partidas.blancas  text
+columna  metropolitano_partidas.cambiada_en  timestamp with time zone
+columna  metropolitano_partidas.cambiada_por  uuid
+columna  metropolitano_partidas.creada_en  timestamp with time zone
+columna  metropolitano_partidas.destacada  boolean
+columna  metropolitano_partidas.elo_blancas  smallint
+columna  metropolitano_partidas.elo_negras  smallint
+columna  metropolitano_partidas.id  uuid
+columna  metropolitano_partidas.jugadas  text
+columna  metropolitano_partidas.mesa  smallint
+columna  metropolitano_partidas.negras  text
+columna  metropolitano_partidas.nota  text
+columna  metropolitano_partidas.resultado  text
+columna  metropolitano_partidas.ronda  smallint
+columna  metropolitano_partidas.torneo  text
+columna  metropolitano_partidas.visible  boolean
 columna  metropolitano_plantillas.contenido  jsonb
 columna  metropolitano_plantillas.creada_en  timestamp with time zone
 columna  metropolitano_plantillas.creada_por  uuid
@@ -4638,6 +4660,8 @@ funcion  metropolitano_pareo_enlace_estado()  definer  anon=false  auth=true
 funcion  metropolitano_pareo_lista()  definer  anon=false  auth=true
 funcion  metropolitano_pareo_lista_enlace(p_token text)  definer  anon=true  auth=true
 funcion  metropolitano_pareo_nota_poner(p_id uuid, p_nota text)  definer  anon=false  auth=true
+funcion  metropolitano_pareos_poner(p jsonb)  definer  anon=false  auth=true
+funcion  metropolitano_pareos_publico()  definer  anon=true  auth=true
 funcion  metropolitano_parqueo_configurar(p_precio_crc integer, p_cupos integer, p_activo boolean)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_entrada(p_placa text, p_dia date, p_entro timestamp with time zone)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
@@ -4648,6 +4672,9 @@ funcion  metropolitano_parqueo_manual_porton()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_manual_quitar(p_id uuid)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_por_cobrar()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_ver()  definer  anon=true  auth=true
+funcion  metropolitano_partida_borrar(p_id uuid)  definer  anon=false  auth=true
+funcion  metropolitano_partidas_guardar(p jsonb)  definer  anon=false  auth=true
+funcion  metropolitano_partidas_marcar(p_ids uuid[], p_visible boolean, p_destacada boolean)  definer  anon=false  auth=true
 funcion  metropolitano_pedir_enlace(p_codigo text, p_correo text)  definer  anon=true  auth=true
 funcion  metropolitano_pendientes_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_plantilla_guardar(p_nombre text)  definer  anon=false  auth=true
@@ -5369,8 +5396,10 @@ politica  metropolitano_movimientos  metropolitano_movimientos_agregar  INSERT
 politica  metropolitano_movimientos  metropolitano_movimientos_borrar  DELETE
 politica  metropolitano_movimientos  metropolitano_movimientos_cambiar  UPDATE
 politica  metropolitano_movimientos  metropolitano_movimientos_ver  SELECT
+politica  metropolitano_pareos  administración lee  SELECT
 politica  metropolitano_parqueo  metropolitano_parqueo_ver  SELECT
 politica  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_ver  SELECT
+politica  metropolitano_partidas  administración lee  SELECT
 politica  metropolitano_plantillas  metropolitano_plantillas_ver  SELECT
 politica  metropolitano_proveedores  metropolitano_proveedores_agregar  INSERT
 politica  metropolitano_proveedores  metropolitano_proveedores_borrar  DELETE
@@ -5805,6 +5834,7 @@ trigger  metropolitano_menu_cocinas  auditar
 trigger  metropolitano_movimientos  auditar
 trigger  metropolitano_org_enlaces  auditar
 trigger  metropolitano_pareo_enlaces  auditar
+trigger  metropolitano_pareos  auditar
 trigger  metropolitano_parqueo  auditar
 trigger  metropolitano_parqueo_libre  auditar
 trigger  metropolitano_parqueo_manual  auditar
@@ -6449,6 +6479,8 @@ indice  metropolitano_movimientos  metropolitano_movimientos_pkey
 indice  metropolitano_org_enlaces  metropolitano_org_enlaces_pkey
 indice  metropolitano_pareo_enlaces  metropolitano_pareo_enlaces_pkey
 indice  metropolitano_pareo_enlaces  metropolitano_pareo_enlaces_token_key
+indice  metropolitano_pareos  metropolitano_pareos_cambiado_por
+indice  metropolitano_pareos  metropolitano_pareos_pkey
 indice  metropolitano_parqueo  metropolitano_parqueo_pkey
 indice  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_pkey
 indice  metropolitano_parqueo_libre  metropolitano_parqueo_libre_pkey
@@ -6457,6 +6489,9 @@ indice  metropolitano_parqueo_libre_entradas  metropolitano_parqueo_libre_entrad
 indice  metropolitano_parqueo_manual  metropolitano_parqueo_manual_inscripcion
 indice  metropolitano_parqueo_manual  metropolitano_parqueo_manual_pkey
 indice  metropolitano_parqueo_manual  metropolitano_parqueo_manual_una_por_dia
+indice  metropolitano_partidas  metropolitano_partidas_cambiada_por
+indice  metropolitano_partidas  metropolitano_partidas_pkey
+indice  metropolitano_partidas  metropolitano_partidas_una_por_mesa
 indice  metropolitano_plantillas  metropolitano_plantillas_pkey
 indice  metropolitano_proveedores  metropolitano_proveedores_pkey
 indice  metropolitano_redes  metropolitano_redes_pkey
@@ -7732,8 +7767,10 @@ grant  metropolitano_movimientos  authenticated  SELECT
 grant  metropolitano_movimientos  authenticated  TRIGGER
 grant  metropolitano_movimientos  authenticated  TRUNCATE
 grant  metropolitano_movimientos  authenticated  UPDATE
+grant  metropolitano_pareos  authenticated  SELECT
 grant  metropolitano_parqueo  authenticated  SELECT
 grant  metropolitano_parqueo_entradas  authenticated  SELECT
+grant  metropolitano_partidas  authenticated  SELECT
 grant  metropolitano_plantillas  authenticated  SELECT
 grant  metropolitano_proveedores  authenticated  DELETE
 grant  metropolitano_proveedores  authenticated  INSERT
