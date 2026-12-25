@@ -824,9 +824,12 @@ async function pruebaMateriales(browser) {
    con el disco lo cuida verificar-archivos-catalogo.js. */
 /* Un clic como el de una persona, con el botón en el medio de la pantalla:
    en el borde lo pueden tapar el encabezado fijo o la burbuja de conectados, y
-   Playwright reintenta hasta que se le acaba el tiempo. */
+   Playwright reintenta hasta que se le acaba el tiempo.
+   De golpe ("instant"): el sitio se desplaza suave (styles.css), y con la
+   máquina cargada el clic caía con la lista todavía en movimiento, entre dos
+   carpetas. En el CI faltaron así las 12 imágenes de img/ (25/12/2026). */
 async function clic(page, selector) {
-  await page.locator(selector).first().evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await page.locator(selector).first().evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.click(selector);
 }
 
