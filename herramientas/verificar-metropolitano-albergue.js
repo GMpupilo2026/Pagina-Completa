@@ -57,6 +57,10 @@
  *     con las habitaciones de ropa de cama primero;
  *   - buscar una persona arriba: sin tildes y en cualquier orden, dice su
  *     habitación (o que no tiene), y desde ahí se abre o se le asigna;
+ *   - la llave de cada habitación (las mismas de la guarda): se entrega al
+ *     encargado, a otro de la habitación o a un nombre escrito; sale en la
+ *     tarjeta, en el mapa y en la cifra; se devuelve; si otro celular la anotó
+ *     antes, se ve quién la tiene; y si no se pudieron leer, se dice;
  *   - lo escrito por la gente va como texto; en el celular, sin barra de lado.
  *
  * Ver «El albergue, habitación por habitación» en docs/decisiones/cuentas-y-formularios.md.
@@ -146,6 +150,19 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
       json(r, { ok: true });
     });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_especial_poner", (r) => { llamadas.push(["especial", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
+    // Las llaves: el doble guarda los movimientos y rechaza un p_visto viejo, como la base.
+    const movs = {}; let idMov = 0, llavesRotas = false;
+    const mover = (cuarto, m) => { (movs[cuarto] = movs[cuarto] || []).unshift(Object.assign({ id: ++idMov, nosotros: false, inscripcion: null, nombre: null, nota: null, anotado: "2026-12-26T20:05:00Z" }, m)); };
+    await p.route("**/rest/v1/rpc/metropolitano_llaves_ver", (r) => llavesRotas ? r.fulfill({ status: 500, contentType: "application/json", body: '{"message":"falla"}' })
+      : json(r, CUARTOS.filter((c) => c.tipo === "habitacion" && c.se_presta).map((c) => ({ cuarto: c.numero, piso: c.piso, movimientos: movs[c.numero] || [] }))));
+    await p.route("**/rest/v1/rpc/metropolitano_llaves_anotar", (r) => {
+      const b = JSON.parse(r.request().postData()); llamadas.push(["llave", b]);
+      const u = (movs[b.p_cuarto] || [])[0];
+      if ((u ? u.id : null) !== b.p_visto) return json(r, { ok: false, cambio: true, error: "La llave se acaba de anotar en otro celular." });
+      const x = b.p_inscripcion && PERSONAS.find((y) => y.inscripcion === b.p_inscripcion && y.persona === 0);
+      mover(b.p_cuarto, { nosotros: b.p_nosotros, inscripcion: b.p_inscripcion, nombre: b.p_nosotros ? null : x ? x.nombre : b.p_nombre, nota: b.p_nota });
+      json(r, { ok: true });
+    });
     // La foto de la inscripción de Beto (la del gafete), para el encargado de la 315.
     const pedidasFotos = [];
     await p.route("**/rest/v1/metropolitano_inscripciones*", (r) => { pedidasFotos.push(r.request().url()); json(r, [{ id: "i2", foto: "fotos/beto.jpg" }, { id: "i3", foto: null }]); });
@@ -192,6 +209,38 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
       await p.check('#pendientes [data-especial="i4:0"]');
       await p.waitForFunction(() => /Dani Solano quedó como invitado especial/.test(document.getElementById("estado").textContent));
       igual("la casilla de invitado especial manda la persona a la base", llamadas, [["especial", { p_inscripcion: "i4", p_persona: 0, p_si: true }]]);
+    }
+    // La llave: ya se entregó.
+    {
+      const ll = (n) => p.locator(`[data-llave="${n}"][data-donde="tarjeta"]`);
+      const dice = (n, re) => p.waitForFunction(([k, x]) => { const e = document.querySelector(`[data-llave="${k}"][data-donde="tarjeta"]`); return e && new RegExp(x).test(e.textContent); }, [n, re], { timeout: 5000 }).then(() => true, () => false);
+      cierto("sin entregar ninguna: lo dice la tarjeta, la cifra en 0 y el mapa sin 🔑", /Llave sin entregar/.test(await ll("315").textContent()) && (await cifra("llaves")) === "0" && (await p.locator("[data-llave-entregada]").count()) === 0);
+      llamadas.length = 0;
+      await ll("315").locator("button").click();
+      cierto("se entrega al encargado: a quién y cuándo, en hora de Costa Rica", await dice("315", "Llave entregada a Beto Rojas · 26 dic.*2:05"), await ll("315").textContent());
+      igual("manda su inscripción y que no había movimientos", llamadas, [["llave", { p_cuarto: "315", p_nosotros: false, p_inscripcion: "i2", p_nombre: null, p_nota: null, p_visto: null }]]);
+      igual("la cifra y la 🔑 del mapa, solo en la 315", [await cifra("llaves"), await p.locator("[data-llave-entregada]").evaluateAll((xs) => xs.map((x) => x.dataset.llaveEntregada))], ["1", ["315"]]);
+      cierto("y lo oye el lector de pantalla", /llave entregada a Beto Rojas/.test(await p.locator('#mapas [data-cuarto="315"]').getAttribute("aria-label")));
+      if (process.env.CAPTURA) await p.locator("#mapas > div").first().screenshot({ path: process.env.CAPTURA + "/albergue-llaves.png" });
+      await ll("316").locator("select").selectOption("");
+      await ll("316").locator("button").click();
+      cierto("otra persona sin nombre: no se anota", llamadas.length === 1 && /sin entregar/.test(await ll("316").textContent()));
+      await ll("316").locator("input").fill("Rosa <b>Vega</b>");
+      await ll("316").locator("button").click();
+      cierto("otra persona, escrita, va como texto", await dice("316", "entregada a Rosa <b>Vega</b>") && (await ll("316").locator("b").count()) === 0);
+      await ll("315").locator("button").click();
+      cierto("al devolverla, vuelve a estar sin entregar", await dice("315", "sin entregar") && (await cifra("llaves")) === "1");
+      mover("315", { nombre: "Otro celular" });
+      await ll("315").locator("button").click();
+      cierto("si otro celular la anotó antes, no se pisa y se ve quién la tiene", await dice("315", "entregada a Otro celular"));
+      llavesRotas = true;
+      await p.reload();
+      await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+      cierto("si no se pudieron leer, lo dice y no «sin entregar»; el albergue sigue", /No se pudo leer/.test(await ll("315").textContent()) && (await cifra("llaves")) === "—");
+      llavesRotas = false;
+      await p.reload();
+      await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+      pedidasFotos.length = 0;
     }
     const zona = p.locator('#espacios [data-cuarto="C1"]');
     cierto("el espacio con colchonetas sale aparte, con su cuenta y su nombre como texto", /Salón de <i>prensa<\/i>/.test(await zona.textContent()) && /0\/3 esta noche/.test(await zona.textContent()) && (await zona.locator("i").count()) === 0,
@@ -618,6 +667,7 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.setViewportSize({ width: 375, height: 800 });
     await p.reload();
     await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+    if (process.env.CAPTURA) await p.locator("[data-ocupantes-cuarto]").first().screenshot({ path: process.env.CAPTURA + "/albergue-cel.png" });
     cierto("en el celular, sin barra de desplazamiento de lado", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     await p.close();
   } finally {

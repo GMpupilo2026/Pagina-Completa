@@ -48,6 +48,10 @@
   // inscribió (persona 0); sus acompañantes, no.
   const BUCKET = "metropolitano-2026";
   const fotos = new Map();
+  // Las llaves (metropolitano_llaves, las mismas de la guarda de dispositivos):
+  // número de habitación → sus movimientos, del último al primero. null: no se
+  // pudieron leer (no es lo mismo que «sin entregar»).
+  let llaves = null;
 
   const nochesDe = (p) => NOCHES.filter((n) => n >= p.desde && n < p.hasta);
   const duerme = (p, n) => n >= p.desde && n < p.hasta;
@@ -163,7 +167,7 @@
 
   // ---------------------------------------------------------------- leer
   async function cargar() {
-    const { data, error } = await window.sb.rpc("metropolitano_albergue_ver");
+    const [{ data, error }, deLlaves] = await Promise.all([window.sb.rpc("metropolitano_albergue_ver"), window.sb.rpc("metropolitano_llaves_ver")]);
     if (error) {
       if (error.code === "42501") return "denegado";
       $("estado").textContent = "No se pudo leer el albergue: " + error.message;
@@ -172,6 +176,7 @@
     cuartos = (data && data.cuartos) || [];
     personas = (data && data.personas) || [];
     sueltas = (data && data.sueltas) || [];
+    llaves = deLlaves.error || !Array.isArray(deLlaves.data) ? null : new Map(deLlaves.data.map((x) => [x.cuarto, x.movimientos]));
     // Una propuesta a la vista se vuelve a armar con lo nuevo (alguien se asignó, se corrigió un sexo…).
     if (propuesta) propuesta = proponer();
     pintar();
@@ -323,6 +328,7 @@
       cifra("Por asignar", sinCuarto.length, sinCuarto.length ? "Sin habitación todavía" : "Todas tienen habitación", "", { cifra: "pendientes" }),
       cifra("Asignadas", asignadas.length, "", "", { cifra: "asignadas" }),
       cifra("Sin confirmar", sinConf.length, sinConf.length ? "No saben todavía su habitación" : "", sinConf.length ? "ring-2 ring-accent-500" : "", { cifra: "sin-confirmar" }),
+      cifra("Llaves entregadas", llaves ? [...llaves.keys()].filter(entregada).length : "—", llaves ? "De " + llaves.size + " habitaciones" : "No se pudieron leer", "", { cifra: "llaves" }),
       cifra("Faltan lugares", Math.max(0, maxCama - camas - colch), maxCama > camas + colch ? "La noche más llena: agrega espacios con colchonetas o gente de más en las habitaciones" : maxCama > camas ? "Las que no caben en habitaciones van en colchonetas" : "Alcanzan las habitaciones",
         maxCama > camas + colch ? "ring-2 ring-red-700" : "", { cifra: "faltan" }));
     $("confirmar-todas").textContent = sinConf.length === 1 ? "Confirmar la que falta" : sinConf.length ? "Confirmar las " + sinConf.length + " sin confirmar" : "Confirmar todas";
@@ -425,7 +431,8 @@
       const grupo = nodo("g", { role: "button", tabindex: "0", class: "albergue-cuarto", "data-cuarto": c.numero, "data-nivel": nivel(c), "aria-pressed": abierto === c.numero ? "true" : "false",
         "aria-label": "Habitación " + c.numero + ": " + (c.reservada_para ? "reservada para " + c.reservada_para : c.se_presta ? n + " de " + c.capacidad + " esta noche" + (extrasLaNoche(c.numero, noche).length ? ", más " + extrasLaNoche(c.numero, noche).length + " de más (colchón o compartiendo cama)" : "") + (sx ? ", " + sx : "") + (gente.length ? (todasConf ? ", todas confirmadas" : ", con asignaciones sin confirmar") : "") : "no se presta")
           + (conBano(c.numero) ? ", comparte baño con la " + conBano(c.numero) + (banoMixto(c.numero) ? ": esa noche lo usan hombres y mujeres" : "") : "")
-          + (especialesLaNoche(c.numero, noche).length ? ", con invitados especiales: lleva ropa de cama" : "") });
+          + (especialesLaNoche(c.numero, noche).length ? ", con invitados especiales: lleva ropa de cama" : "")
+          + (entregada(c.numero) ? ", llave entregada a " + llaveDe(c.numero).nombre : "") });
       grupo.append(nodo("polygon", { points: sector(cx, cy, RR - GROSOR, RR, a, a + g), fill: COLOR[nivel(c)], stroke: abierto === c.numero ? "#b45309" : "#333333", "stroke-width": abierto === c.numero ? 12 : 3 }));
       const am = (a + g / 2) * Math.PI / 180;
       const ancho = RR * g * Math.PI / 180;
@@ -436,6 +443,10 @@
       // ★ dentro de la habitación, del lado del pasillo: hay un invitado especial esa noche.
       if (especialesLaNoche(c.numero, noche).length) {
         grupo.append(nodo("text", { x: (cx + (RR - GROSOR * 0.92) * Math.cos(am)).toFixed(1), y: (cy + (RR - GROSOR * 0.92) * Math.sin(am)).toFixed(1), "font-size": 30, "font-weight": 700, fill: "#7a3e00", "text-anchor": "middle", "dominant-baseline": "middle", "data-especial": c.numero }, "★"));
+      }
+      // 🔑 dentro de la habitación, del lado de la fachada: la llave ya se entregó.
+      if (entregada(c.numero)) {
+        grupo.append(nodo("text", { x: (cx + (RR - GROSOR * 0.13) * Math.cos(am)).toFixed(1), y: (cy + (RR - GROSOR * 0.13) * Math.sin(am)).toFixed(1), "font-size": 32, "text-anchor": "middle", "dominant-baseline": "middle", "data-llave-entregada": c.numero }, "🔑"));
       }
       if (sx) {
         const t3 = nodo("text", { x: (cx + (RR + 40) * Math.cos(am)).toFixed(1), y: (cy + (RR + 40) * Math.sin(am)).toFixed(1), "font-size": 28, "font-weight": 700, fill: sx === "mixta" ? "#6b21a8" : sx === "mujeres" ? "#9d174d" : "#1e40af", "text-anchor": "middle", "dominant-baseline": "middle" }, sx === "mixta" ? "X" : sx === "mujeres" ? "M" : "H");
@@ -574,12 +585,82 @@
           card.append(ul);
         }
       }
+      card.append(bloqueLlave(c.numero, "tarjeta"));
       card.append(boton(abierto === c.numero ? "Cerrar la habitación " + c.numero : "Abrir la habitación " + c.numero, BOTON_SUAVE + " mt-2 text-sm",
         () => { abierto = abierto === c.numero ? null : c.numero; pintar(); if (abierto) $("cuarto").focus(); }, { abrirCuarto: c.numero }));
       g.append(card);
     });
     sec.append(g);
     return sec;
+  }
+
+  // ---------------------------------------------------------------- la llave de cada habitación
+  // Pedido del dueño (25/12/2026): ver y anotar aquí que la llave ya se entregó.
+  // Quién la tiene es el último movimiento. Ver «Las llaves de las habitaciones».
+  const llaveDe = (num) => (llaves && llaves.get(num) && llaves.get(num)[0]) || null;
+  const entregada = (num) => { const m = llaveDe(num); return !!m && !m.nosotros; };
+  async function anotarLlave(num, datos) {
+    const m = llaveDe(num);
+    const { data, error } = await window.sb.rpc("metropolitano_llaves_anotar", {
+      p_cuarto: num, p_nosotros: datos.nosotros, p_inscripcion: datos.inscripcion || null,
+      p_nombre: datos.nombre || null, p_nota: datos.nota || null, p_visto: m ? m.id : null });
+    if (error || !data || !data.ok) {
+      window.Avisos.avisar(data && data.error ? data.error : "No se pudo anotar la llave: " + ((error && error.message) || "sin respuesta"), { tipo: "error" });
+      if (data && data.cambio) await cargar(); // otro celular la anotó: se ve quién la tiene ahora
+      return false;
+    }
+    await cargar();
+    const a = llaveDe(num);
+    $("estado").textContent = "Llave de la " + num + ": " + (a && !a.nosotros ? "entregada a " + a.nombre : "la tenemos nosotros") + ".";
+    return true;
+  }
+  // `donde`: «tarjeta» o «panel»; la misma habitación puede salir en los dos a la vez.
+  function bloqueLlave(num, donde) {
+    const d = el("div", "mt-2 pt-2 border-t border-brand-200 dark:border-brand-700 flex flex-wrap items-center gap-2 text-sm");
+    d.dataset.llave = num; d.dataset.donde = donde;
+    if (!llaves) { d.append(el("p", "", "🔑 No se pudo leer si la llave se entregó.")); return d; }
+    const m = llaveDe(num);
+    d.dataset.entregada = entregada(num) ? "si" : "no";
+    const enfocar = () => { const b = document.querySelector('[data-llave="' + num + '"][data-donde="' + donde + '"] button'); if (b) b.focus(); };
+    const cuando = (t) => window.HoraCR.fecha(t, { day: "numeric", month: "short" }) + ", " + window.HoraCR.hora(t);
+    if (entregada(num)) {
+      d.append(el("p", "flex-1 min-w-[12rem] break-words font-semibold text-green-800 dark:text-green-300", "🔑 ✓ Llave entregada a " + m.nombre + " · " + cuando(m.anotado) + (m.nota ? " · " + m.nota : "")));
+      const b = boton("La devolvió", BOTON_SUAVE + " text-sm", async () => {
+        b.disabled = true;
+        const ok = await anotarLlave(num, { nosotros: true });
+        b.disabled = false; enfocar();
+        if (ok) window.Avisos.avisar("La llave de la " + num + " la tenemos nosotros.", { deshacer: () => anotarLlave(num, { nosotros: false, inscripcion: m.inscripcion, nombre: m.nombre, nota: m.nota }) });
+      });
+      b.setAttribute("aria-label", "La devolvió: llave de la habitación " + num);
+      d.append(b);
+      return d;
+    }
+    d.append(el("p", "w-full font-semibold", "🔑 Llave sin entregar"));
+    // A quién: el encargado de esa noche de primero, y los demás de la habitación.
+    const enc = encargadoDe(num, noche);
+    const gente = enCuarto(num).sort((a, b) => (b === enc) - (a === enc) || a.nombre.localeCompare(b.nombre));
+    const sel = el("select", "min-w-0 max-w-full flex-1 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-1.5 text-sm");
+    sel.setAttribute("aria-label", "A quién se le entrega la llave de la habitación " + num);
+    gente.forEach((p) => { const o = el("option", "", p.nombre); o.value = clave(p); sel.append(o); });
+    const otra = el("option", "", "Otra persona…"); otra.value = ""; sel.append(otra);
+    const nombre = el("input", "w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-1.5 text-sm");
+    nombre.type = "text"; nombre.maxLength = 120; nombre.autocomplete = "off"; nombre.placeholder = "Nombre de quien se la lleva";
+    nombre.setAttribute("aria-label", "Nombre de quien se lleva la llave de la habitación " + num);
+    const ver = () => nombre.classList.toggle("hidden", !!sel.value);
+    sel.addEventListener("change", () => { ver(); if (!sel.value) nombre.focus(); });
+    ver();
+    const b = boton("Entregar la llave", BOTON, async () => {
+      const p = gente.find((x) => clave(x) === sel.value);
+      const escrito = nombre.value.trim();
+      if (!p && escrito.length < 2) { window.Avisos.avisar("Escribe el nombre de quien se lleva la llave.", { tipo: "error" }); nombre.focus(); return; }
+      b.disabled = true;
+      // Un acompañante no tiene inscripción propia: va por su nombre.
+      await anotarLlave(num, { nosotros: false, inscripcion: p && p.persona === 0 ? p.inscripcion : null, nombre: p ? (p.persona === 0 ? null : p.nombre) : escrito });
+      b.disabled = false; enfocar();
+    });
+    b.setAttribute("aria-label", "Entregar la llave de la habitación " + num);
+    d.append(sel, b, nombre);
+    return d;
   }
 
   function pintarMapas() {
@@ -593,6 +674,7 @@
     });
     ley.append(el("span", "", "M mujeres · H hombres · X mixta (esa noche)"));
     ley.append(el("span", "", "★ invitado especial: lleva ropa de cama"));
+    ley.append(el("span", "", "🔑 la llave ya se entregó (ahora, no por noche)"));
     const raya = (color, punteada, texto) => {
       const s = el("span", "inline-flex items-center gap-1");
       const m = el("span", "inline-block w-8 rounded"); m.style.height = "5px";
@@ -779,6 +861,7 @@
       pr.id = "cuarto-reservada";
       caja.append(pr);
     }
+    if (!zona && c.se_presta) { const ll = bloqueLlave(c.numero, "panel"); ll.classList.add("mb-3"); caja.append(ll); }
     if (!zona) caja.append(fotosDelTipo(c));
 
     // Capacidad y si se presta.
