@@ -35,7 +35,7 @@
   const BUCKET = "metropolitano-2026";
   const hoy = window.HoraCR.hoy();
   const plazo = R.abierto(hoy, Date.now());
-  // Si se recibe ese clásico hoy: el 23/12/2026 se reabrieron solo el A y, hasta las 10:00 p. m., el B.
+  // Si se recibe ese clásico hoy: el 23/12/2026 se reabrieron solo el A y, hasta las 10:00 p. m., el B; el 24, solo el A, hasta las 11:00 p. m.
   const recibe = (t) => plazo.clasicos && (!plazo.soloClasicos || plazo.soloClasicos.includes(t));
   // Administración inscribe también después del cierre y sin el 30 % (pedido del
   // dueño, 23/12/2026; js/admin-siempre.js). La base decide lo mismo por su cuenta;
@@ -68,7 +68,9 @@
   $("aviso-plazo").textContent = admin === true ? AVISO_ADMIN : plazo.fueraDePlazo
     ? plazo.soloClasicos && plazo.soloClasicos.includes("B")
       ? "Hoy, 23 de diciembre, se recibe de nuevo la inscripción del Metropolitano A, hasta la medianoche, y la del B, hasta las 10:00 p. m. (hora de Costa Rica), con el 30 % de recargo, y cada inscripción queda pendiente de aprobación de la organización. El U14 ya cerró. El blitz se recibe hasta el 26."
-      : "Hoy, 23 de diciembre, se recibe de nuevo la inscripción del Metropolitano A, hasta la medianoche (hora de Costa Rica), con el 30 % de recargo, y cada inscripción queda pendiente de aprobación de la organización. El B y el U14 ya cerraron. El blitz se recibe hasta el 26."
+      : hoy === R.REAPERTURA_A2
+        ? "Hoy, 24 de diciembre, se recibe de nuevo la inscripción del Metropolitano A, hasta las 11:00 p. m. (hora de Costa Rica), con el 30 % de recargo, y cada inscripción queda pendiente de aprobación de la organización. El B y el U14 ya cerraron. El blitz se recibe hasta el 26."
+        : "Hoy, 23 de diciembre, se recibe de nuevo la inscripción del Metropolitano A, hasta la medianoche (hora de Costa Rica), con el 30 % de recargo, y cada inscripción queda pendiente de aprobación de la organización. El B y el U14 ya cerraron. El blitz se recibe hasta el 26."
     : !plazo.clasicos
     ? "Los torneos clásicos ya cerraron (el 20 de diciembre). Todavía se reciben jugadores para el blitz, hasta el 26 de diciembre."
     : plazo.recargo

@@ -33,7 +33,7 @@ const SOFIA = { fideId: "6400777", nombre: "Vargas Mena, Sofia", titulo: "", fed
   console.log("2. La página");
   const nav = await chromium.launch();
   try {
-    async function abrir(dia, quien, q = "?todo=1") {
+    async function abrir(dia, quien, q = "?todo=1", elo = SOFIA.estandar) {
       const ctx = await nav.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block" });
       const p = await ctx.newPage(), errores = [];
       p.on("pageerror", (e) => errores.push(e.message));
@@ -46,7 +46,7 @@ const SOFIA = { fideId: "6400777", nombre: "Vargas Mena, Sofia", titulo: "", fed
       // Lo que no tiene su doble contesta vacío: ningún pedido llega a la base real.
       await p.route(/supabase\.co\//, (r) => json(r, null));
       await p.route("**/rest/v1/rpc/soy_admin", (r) => json(r, quien === "admin"));
-      await p.route("**/rest/v1/rpc/fide_buscar", (r) => json(r, { periodo: "2026-12", filas: [SOFIA], hayMas: false }));
+      await p.route("**/rest/v1/rpc/fide_buscar", (r) => json(r, { periodo: "2026-12", filas: [{ ...SOFIA, estandar: elo }], hayMas: false }));
       await p.route("**/rest/v1/rpc/metropolitano_menu_ver", (r) => json(r, []));
       // El servidor de prueba rechaza conexiones si se le llena la cola: sin un script, se vuelve a cargar.
       let sinScript = false;
@@ -76,9 +76,20 @@ const SOFIA = { fideId: "6400777", nombre: "Vargas Mena, Sofia", titulo: "", fed
         cierto("el 27, con una cuenta que no administra: cerrado", await p.isVisible("#cerrado") && !(await p.isVisible("#formulario"))); await ctx.close();
       },
       async () => {
-        const { p, ctx } = await abrir("2026-12-24", "alumno");
+        const { p, ctx } = await abrir("2026-12-25", "alumno");
         await elegirSofia(p);
-        cierto("el 24, sin administrar: solo el blitz", (await clasicos(p)) === "A× B× U14× -" && await p.isChecked("[data-blitz]"), await clasicos(p)); await ctx.close();
+        cierto("el 25, sin administrar: solo el blitz", (await clasicos(p)) === "A× B× U14× -" && await p.isChecked("[data-blitz]"), await clasicos(p)); await ctx.close();
+      },
+      async () => {
+        const { p, ctx } = await abrir("2026-12-24", "alumno", "?todo=1", 2000);
+        const aviso = await p.textContent("#aviso-plazo");
+        cierto("el 24, sin administrar: el aviso dice que solo el A, hasta las 11:00 p. m.", /24 de diciembre.*Metropolitano A, hasta las 11:00 p\. m\..*El B y el U14 ya cerraron/.test(aviso), aviso);
+        await elegirSofia(p);
+        cierto("y con 2000 de Elo se puede elegir el A, y nada más", (await clasicos(p)) === "A B× U14× -", await clasicos(p));
+        await p.locator('[name="p1-clasico"][value="A"]').check();
+        const texto = await p.locator("#total").innerText();
+        cierto("con el 30 %: $97.50", /\$97\.50/.test(texto), texto);
+        await ctx.close();
       },
       ...["2026-12-23", "2026-12-27"].map((dia) => async () => {
         const { p, ctx, errores } = await abrir(dia, "admin");
