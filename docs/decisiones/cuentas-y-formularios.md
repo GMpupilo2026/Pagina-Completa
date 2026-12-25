@@ -7239,6 +7239,11 @@ aprobación, con los mismos avisos.
   `20261224000212_metropolitano_reapertura_b_23_dic` y `REAPERTURA_B_HASTA`; hasta esa hora
   `soloClasicos` es `["A", "B"]`. Con el U14 cerrado, el formulario no marca el B
   solo a quien también podría jugar el U14: lo elige la persona.
+- **El 24, otra vez solo el A, hasta las 11:00 p. m.** (pedido del dueño,
+  24/12/2026: «habilitar únicamente el torneo metropolitano categoría A […] hasta
+  las 11 de la noche»), con las mismas reglas: migración
+  `20261225004525_metropolitano_reapertura_a_24_dic` y `REAPERTURA_A2` /
+  `REAPERTURA_A2_HASTA`. El blitz no cambia: se recibe hasta el 26.
 - Agregar el A o el B desde «Mi inscripción» (quien ya está en el blitz) sigue
   cerrado, como el 21.
 
