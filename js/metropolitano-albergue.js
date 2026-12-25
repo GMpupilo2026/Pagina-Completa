@@ -229,7 +229,7 @@
 
   function pintar() {
     if (!NOCHES.includes(noche)) noche = NOCHES[0];
-    pintarSueltas(); pintarCifras(); pintarNoches(); pintarMapas(); pintarEspacios(); pintarLimpieza(); pintarCuarto(); pintarPropuesta(); pintarPendientes(); pintarAsignadas();
+    pintarSueltas(); pintarHalladas(); pintarCifras(); pintarNoches(); pintarMapas(); pintarEspacios(); pintarLimpieza(); pintarCuarto(); pintarPropuesta(); pintarPendientes(); pintarAsignadas();
   }
 
   function pintarSueltas() {
@@ -246,6 +246,55 @@
       ul.append(li);
     });
     caja.append(ul);
+  }
+
+  // ---------------------------------------------------------------- buscar una persona y ver su habitación
+  // Sin tildes ni mayúsculas, y cada palabra por su lado: «valverde ronaldo»
+  // encuentra a «Ronaldo Valverde Marín». Ver «Buscar una persona y ver su habitación».
+  const llano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  function coincide(p, texto) {
+    const donde = llano([p.nombre, p.codigo, p.delegacion, p.acompanante_de].filter(Boolean).join(" "));
+    return llano(texto).split(/\s+/).every((x) => donde.includes(x));
+  }
+  const habitacionTexto = (p) => {
+    const c = cuartoDe(p.cuarto);
+    return "🛏️ " + (esZona(c) ? "Colchoneta: " + c.nombre : "Habitación " + p.cuarto + (c && c.piso ? " · " + (c.piso === 3 ? "3.er" : "4.º") + " piso" : ""));
+  };
+  const MAX_HALLADAS = 20;
+  function pintarHalladas() {
+    const ul = $("buscar-persona-lista"), cuenta = $("buscar-persona-cuenta"); ul.textContent = "";
+    const q = $("buscar-persona").value.trim();
+    if (q.length < 2) { cuenta.textContent = ""; return; }
+    const lista = personas.filter((p) => coincide(p, q)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    cuenta.textContent = !lista.length ? "Nadie de los que se hospedan coincide con esa búsqueda."
+      : lista.length === 1 ? "1 persona:"
+        : lista.length + " personas" + (lista.length > MAX_HALLADAS ? "; se ven las primeras " + MAX_HALLADAS + ": escribe algo más para afinar." : ":");
+    lista.slice(0, MAX_HALLADAS).forEach((p) => {
+      const li = el("li", "border border-brand-200 dark:border-brand-700 rounded-lg p-2 flex flex-wrap items-center gap-2");
+      li.dataset.hallada = clave(p);
+      const info = el("div", "flex-1 min-w-[14rem]");
+      info.append(el("p", "font-semibold", p.nombre + " · " + p.codigo));
+      const donde = el("p", "text-lg font-bold", p.cuarto ? habitacionTexto(p) : "Sin habitación todavía");
+      donde.dataset.donde = p.cuarto || "";
+      info.append(donde);
+      info.append(el("p", "text-xs text-brand-600 dark:text-brand-300",
+        [rolTexto(p), p.delegacion, "del " + diaCorto(p.desde) + " al " + diaCorto(p.hasta), p.cama ? "cama de " + p.cama : "", p.extra ? EXTRA[p.extra] : "",
+          p.cuarto ? (p.confirmada_en ? "✓ confirmada" : "sin confirmar") : ""].filter(Boolean).join(" · ")));
+      li.append(info, p.cuarto
+        ? boton(esZona(cuartoDe(p.cuarto)) ? "Abrir " + lugar(p.cuarto) : "Abrir la habitación " + p.cuarto, BOTON, () => {
+          abierto = p.cuarto;
+          // Si no duerme ahí la noche que se mira, se pasa a su primera noche: si no, se abriría sin esa persona en el mapa.
+          if (!duerme(p, noche)) noche = nochesDe(p)[0] || noche;
+          pintar(); $("cuarto").focus();
+        })
+        : boton("Asignarle habitación", BOTON, () => {
+          $("buscar").value = p.nombre; $("f-sexo").value = "";
+          pintarPendientes();
+          const sel = document.querySelector('#pendientes [data-persona="' + clave(p) + '"] select[aria-label]');
+          (sel || $("buscar")).focus();
+        }));
+      ul.append(li);
+    });
   }
 
   function cifra(titulo, valor, detalle, clase, datos) {
@@ -592,9 +641,8 @@
     const nom = el("p", "font-semibold", p.nombre + " · " + p.codigo);
     // La habitación que tiene, a la vista en su fila (pedido del dueño, 16/12/2026).
     if (conHabitacion && p.cuarto) {
-      const c = cuartoDe(p.cuarto);
       const chip = el("span", "ml-2 inline-block align-middle rounded-full border border-brand-700 px-2 py-0.5 text-xs font-bold",
-        "🛏️ " + (esZona(c) ? "Colchoneta: " + c.nombre : "Habitación " + p.cuarto + (c && c.piso ? " · " + (c.piso === 3 ? "3.er" : "4.º") + " piso" : "")));
+        habitacionTexto(p));
       chip.style.background = "#fff1d6"; chip.style.color = "#1a1a1a";
       chip.dataset.habitacion = p.cuarto;
       nom.append(chip);
@@ -1100,10 +1148,10 @@
 
   function pintarPendientes() {
     const ul = $("pendientes"); ul.textContent = "";
-    const q = $("buscar").value.trim().toLowerCase();
+    const q = $("buscar").value.trim();
     const fs = $("f-sexo").value;
     const lista = personas.filter((p) => !p.cuarto)
-      .filter((p) => !q || [p.nombre, p.codigo, p.delegacion, p.acompanante_de].some((t) => String(t || "").toLowerCase().includes(q)))
+      .filter((p) => !q || coincide(p, q))
       .filter((p) => !fs || (fs === "-" ? !sexoEf(p) : sexoEf(p) === fs));
     if (!lista.length) { ul.append(el("li", "text-sm text-brand-600 dark:text-brand-300", personas.some((p) => !p.cuarto) ? "Nadie con ese filtro." : "Todas las personas tienen habitación.")); return; }
     lista.forEach((p) => ul.append(filaPersona(p, (li) => {
@@ -1166,6 +1214,7 @@
     const n = await confirmar(lista, true);
     if (n != null) $("estado").textContent = n === 1 ? "Se confirmó 1 persona." : "Se confirmaron " + n + " personas.";
   });
+  $("buscar-persona").addEventListener("input", pintarHalladas);
   $("buscar").addEventListener("input", pintarPendientes);
   $("f-sexo").addEventListener("change", pintarPendientes);
 

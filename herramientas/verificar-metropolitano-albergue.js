@@ -55,6 +55,8 @@
  *     metropolitano_albergue_especial_poner, los titulados lo son sin casilla,
  *     la ★ en el mapa y en la tarjeta, y la lista para limpieza de la noche
  *     con las habitaciones de ropa de cama primero;
+ *   - buscar una persona arriba: sin tildes y en cualquier orden, dice su
+ *     habitación (o que no tiene), y desde ahí se abre o se le asigna;
  *   - lo escrito por la gente va como texto; en el celular, sin barra de lado.
  *
  * Ver «El albergue, habitación por habitación» en docs/decisiones/cuentas-y-formularios.md.
@@ -219,6 +221,31 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
       const piso3 = p.locator("#mapas svg").nth(0);
       const asc3 = await centro(piso3.locator("text", { hasText: "ascensores" }));
       cierto("en el 3.er piso, los ascensores entre la 311 y la 312", asc3 > await cuarto("310") && asc3 < await cuarto("313"), asc3);
+    }
+
+    // Buscar una persona y ver en qué habitación está.
+    {
+      const halladas = () => p.locator("#buscar-persona-lista [data-hallada]").evaluateAll((xs) => xs.map((x) => x.dataset.hallada + "=" + x.querySelector("[data-donde]").textContent));
+      igual("sin buscar, no sale nadie", await halladas(), []);
+      await p.fill("#buscar-persona", "rojas BÉTO");
+      igual("Beto, sin importar tildes, mayúsculas ni el orden: en la 315", await halladas(), ["i2:0=🛏️ Habitación 315 · 3.er piso"]);
+      cierto("la habitación se ve y dice que está confirmada", await p.locator("#buscar-persona-lista [data-donde]").evaluate((x) => x.checkVisibility()) && /✓ confirmada/.test(await p.textContent("#buscar-persona-lista")));
+      await p.fill("#buscar-persona", "solis");
+      igual("«solis» encuentra a Ana y a su acompañante, sin habitación, con el nombre como texto", [await halladas(), await p.locator("#buscar-persona-lista b").count()], [["i1:0=Sin habitación todavía", "i1:1=Sin habitación todavía"], 0]);
+      await p.fill("#buscar-persona", "nadie así");
+      igual("si nadie coincide, lo dice", [await halladas(), await p.textContent("#buscar-persona-cuenta")], [[], "Nadie de los que se hospedan coincide con esa búsqueda."]);
+      await p.fill("#buscar-persona", "MET-0004");
+      await p.click("#buscar-persona-lista button");
+      igual("«Asignarle habitación» lleva a su fila en «Por asignar»", [await p.locator("#pendientes [data-persona]").evaluateAll((xs) => xs.map((x) => x.dataset.persona)), await p.evaluate(() => document.activeElement.getAttribute("aria-label"))], [["i4:0"], "Habitación para Dani Solano"]);
+      await p.fill("#buscar", "");
+      // Caro solo duerme el 27: desde el 29, abrir su habitación pasa a su noche.
+      await p.click('[data-noche="2026-12-29"]');
+      await p.fill("#buscar-persona", "caro");
+      await p.click("#buscar-persona-lista button");
+      igual("abrir la habitación desde la búsqueda: la 315, en una noche que ella duerme ahí, con el foco puesto",
+        [await p.textContent("#cuarto-titulo"), await p.locator('[data-noche][aria-pressed="true"]').getAttribute("data-noche"), await p.evaluate(() => document.activeElement.id)], ["Habitación 315", "2026-12-27", "cuarto"]);
+      await p.click("#cuarto button:has-text('Cerrar')");
+      await p.fill("#buscar-persona", "");
     }
 
     // Otra noche: el 29 la 315 tiene solo a Beto.
