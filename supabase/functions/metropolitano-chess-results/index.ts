@@ -56,6 +56,14 @@
 // páginas y la misma caché que lo público. Ver «La sala de control como un
 // OBS: escenas» en docs/decisiones/cuentas-y-formularios.md.
 //
+// LA PÁGINA «PAREOS Y PARTIDAS» (body.accion = "pareos"): metropolitano-pareos.html
+// pide los pareos, los resultados y la clasificación que administración eligió
+// en metropolitano-publicar.html. Como lo público de las cámaras, qué se lee lo
+// dice SOLO la base (metropolitano_pareos_publico()), y lo que está apagado
+// —una ronda, los resultados, el Elo, la federación— no sale de acá. El Elo y la
+// federación de cada mesa salen de la lista inicial (art=0), por número inicial.
+// Ver «Pareos y partidas del Metropolitano» en docs/decisiones/cuentas-y-formularios.md.
+//
 // verify_jwt en true: la clave anónima del enlace sin cuenta también es un JWT.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -176,6 +184,52 @@ async function lopublico(comoQuienLlama: ReturnType<typeof createClient>) {
   return json({ ok: true, torneos, leido: new Date().toISOString() });
 }
 
+type Elegido = { chess?: number; rondas?: "todas" | number[]; resultados?: boolean; elo?: boolean; federacion?: boolean; clasificacion?: boolean };
+
+async function losPareos(comoQuienLlama: ReturnType<typeof createClient>) {
+  const { data, error } = await comoQuienLlama.rpc("metropolitano_pareos_publico");
+  if (error) return json({ ok: false, error: "No se pudo leer qué está publicado." }, 503);
+  const elegido = ((data as { pareos?: unknown } | null)?.pareos ?? {}) as Record<string, Elegido>;
+  const torneos: Record<string, unknown> = {};
+  await Promise.all(TORNEOS_PUBLICOS.map(async (t) => {
+    const o = elegido[t];
+    const tnr = Number(o && o.chess);
+    if (!o || !Number.isInteger(tnr) || tnr <= 0 || tnr >= 1e9) return;
+    const seVe = (n: number) => o.rondas === "todas" || (Array.isArray(o.rondas) && o.rondas.includes(n));
+    const hayRondas = o.rondas === "todas" || (Array.isArray(o.rondas) && o.rondas.length > 0);
+    if (!hayRondas && o.clasificacion !== true) return;
+    const [r, c, inicial] = await Promise.all([
+      hayRondas ? pagina(tnr, 2) : null,
+      o.clasificacion === true ? pagina(tnr, 1) : null,
+      hayRondas && (o.elo === true || o.federacion === true) ? leer(tnr) : null,
+    ]);
+    const datos = new Map((inicial && inicial.ok ? inicial.jugadores : []).map((j) => [j.no, j]));
+    const lado = (j: MesaCR["blancas"] | null) => {
+      if (!j) return null;
+      const d = datos.get(j.no);
+      return { ...j, elo: o.elo === true && d?.elo ? d.elo : undefined, fed: o.federacion === true && d?.fed ? d.fed : undefined };
+    };
+    const salida: { rondas?: unknown[]; clasificacion?: unknown; error?: string } = {};
+    if (r?.html) {
+      salida.rondas = leerRondas(r.html).filter((x) => seVe(x.ronda)).map((x) => ({
+        ronda: x.ronda,
+        mesas: x.mesas.map((m) => ({
+          mesa: m.mesa, blancas: lado(m.blancas), negras: lado(m.negras),
+          resultado: o.resultados === true || m.resultado === "bye" ? m.resultado : "",
+        })),
+      }));
+    }
+    if (c?.html) {
+      const cl = clasificacionDe(c.html);
+      salida.clasificacion = { ronda: cl.ronda, jugadores: cl.jugadores.map((j) => ({
+        ...j, elo: o.elo === true ? j.elo : undefined, fed: o.federacion === true ? j.fed : undefined })) };
+    }
+    if ((r && !r.html) || (c && !c.html)) salida.error = (r && r.error) || (c && c.error) || "sin respuesta";
+    torneos[t] = salida;
+  }));
+  return json({ ok: true, torneos, leido: new Date().toISOString() });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ ok: false, error: "Solo POST." }, 405);
@@ -184,11 +238,12 @@ Deno.serve(async (req) => {
 
   let cuerpo: { tnrs?: unknown; token?: unknown; accion?: unknown; torneos?: unknown } = {};
   try { cuerpo = await req.json(); } catch { /* abajo */ }
-  if (cuerpo.accion === "publico") {
-    return lopublico(createClient(SUPABASE_URL, ANON_KEY, {
+  if (cuerpo.accion === "publico" || cuerpo.accion === "pareos") {
+    const cliente = createClient(SUPABASE_URL, ANON_KEY, {
       auth: { persistSession: false },
       global: { headers: { Authorization: autorizacion } },
-    }));
+    });
+    return cuerpo.accion === "pareos" ? losPareos(cliente) : lopublico(cliente);
   }
   if (cuerpo.accion === "escenas") {
     const pedidos = cuerpo.torneos && typeof cuerpo.torneos === "object" ? cuerpo.torneos as Record<string, unknown> : {};

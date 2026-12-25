@@ -45,10 +45,12 @@
       ["metropolitano-camaras.html", "🎛️", "Sala de control de las cámaras"],
       ["metropolitano-grabacion.html", "🎞️", "Revisar la grabación"],
       ["metropolitano-materiales.html", "📦", "Materiales"],
+      ["metropolitano-publicar.html", "📰", "Publicar pareos y partidas"],
     ]],
     ["Páginas públicas", [
       ["metropolitano-2026.html", "🏆", "Página del torneo"],
       ["inscripcion-metropolitano.html", "📝", "Formulario de inscripción"],
+      ["metropolitano-pareos.html", "♟️", "Pareos y partidas"],
       ["metropolitano-en-vivo.html", "📺", "Transmisión en vivo"],
       ["metropolitano-avance.html", "📈", "Avance de la organización"],
       ["metropolitano-alimentacion.html", "🍽️", "Alimentación"],
