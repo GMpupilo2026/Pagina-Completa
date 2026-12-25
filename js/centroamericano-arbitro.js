@@ -302,6 +302,7 @@
 
     function textoEstado(m, est) {
         if (est === "sin-guardar") return "Sin guardar";
+        if (mandadoDe(m)) return "Mandado";
         if (est === "con-resultado") return "Con resultado";
         if (est === "pierde") return "Falta el resultado";
         return "Sin resultado";
@@ -402,7 +403,7 @@
         const sel = el("select", {
             id: "res-" + m.mesa, class: "cam-select", "data-mesa": String(m.mesa), "aria-label": "Resultado de la mesa " + m.mesa, disabled: ocupada,
             onchange: (e) => { elegido[m.mesa] = e.target.value; delete mensajes[m.mesa]; pintar(); const n = $("res-" + m.mesa); if (n) n.focus(); },
-        }, el("option", { value: "", texto: "— elige el resultado —" }),
+        }, el("option", { value: "", texto: puesto(m) === "0" ? "— elige el resultado —" : "Ya está: " + M.textoResultado(puesto(m)) + quienCorto(m) }),
             M.RESULTADOS.filter((r) => r.valor !== "0" && !(r.valor === "D" && (m.valor === "0" || esPareo()))).map((r) => el("option", { value: r.valor, texto: r.texto })));
         sel.value = elegido[m.mesa] || "";
         const pendiente = elegido[m.mesa] != null && elegido[m.mesa] !== "" && elegido[m.mesa] !== m.valor;
@@ -457,13 +458,14 @@
         const confirmar = !rapido();   // clásico: elegir y confirmar
         const bloqueado = ocupada || !listaCompleta();
         const hayElegido = elegido[m.mesa] != null && elegido[m.mesa] !== "";
-        const marcado = (r) => (confirmar && hayElegido ? elegido[m.mesa] === r.valor : m.valor === r.valor);
+        const marcado = (r) => (confirmar && hayElegido ? elegido[m.mesa] === r.valor : puesto(m) === r.valor);
         const botones = RAPIDOS.map((r) => el("button", {
             type: "button", class: "cam-rapido-btn", "data-accion": "rapido", "data-valor": r.valor, "aria-pressed": String(marcado(r)),
             disabled: bloqueado, title: listaCompleta() ? null : "Primero la revisión previa de la ronda",
             "aria-label": confirmar
-                ? (marcado(r) ? "Elegido: " : "Elegir ") + r.texto + " (" + r.ayuda + ") en la mesa " + m.mesa + ". Falta confirmar con Guardar"
-                : (m.valor === r.valor ? "Guardado: " : "Guardar ") + r.texto + " (" + r.ayuda + ") en la mesa " + m.mesa,
+                ? (marcado(r) && !pendiente ? "Ya está puesto: " + r.texto + " (" + r.ayuda + ") en la mesa " + m.mesa
+                    : (marcado(r) ? "Elegido: " : "Elegir ") + r.texto + " (" + r.ayuda + ") en la mesa " + m.mesa + ". Falta confirmar con Guardar")
+                : (m.valor === r.valor ? "Guardado: " : marcado(r) ? "Mandado: " : "Guardar ") + r.texto + " (" + r.ayuda + ") en la mesa " + m.mesa,
             onclick: () => {
                 elegido[m.mesa] = r.valor;
                 if (!confirmar) { guardar(m); return; }
@@ -1710,10 +1712,47 @@
         }
     }
 
-    function pintar() {
-        if (!estado) return;
+    // Pone `viejo` como `nuevo` sin mover ni rehacer `fijo` (en `nuevo` es `suplente`): baja nivel por nivel cambiando lo que lo rodea.
+    function cambiarAlrededor(viejo, nuevo, fijo, suplente) {
+        Array.from(nuevo.attributes).forEach((x) => viejo.setAttribute(x.name, x.value));
+        Array.from(viejo.attributes).forEach((x) => { if (!nuevo.hasAttribute(x.name) && x.name !== "open") viejo.removeAttribute(x.name); });
+        const rama = Array.from(viejo.childNodes).find((n) => n.contains(fijo)), otra = Array.from(nuevo.childNodes).find((n) => n.contains(suplente));
+        const hijos = Array.from(nuevo.childNodes), i = hijos.indexOf(otra);
+        Array.from(viejo.childNodes).forEach((n) => { if (n !== rama) n.remove(); });
+        rama.before(...hijos.slice(0, i));
+        rama.after(...hijos.slice(i + 1));
+        if (rama !== fijo) cambiarAlrededor(rama, otra, fijo, suplente);
+    }
+
+    // `cuidando`: se pinta porque llegó algo de afuera, no porque el árbitro tocó. No le quita el foco, y si tiene abierto un
+    // desplegable de resultado ese no se rehace (se le cerraría en la mano): se pone al día todo lo que lo rodea.
+    function pintarMesas(cuidando) {
+        const lista = $("lista"), a = document.activeElement;
+        const quieta = cuidando && a && lista.contains(a) ? a.closest(".cam-mesa") : null;
+        const mesa = quieta ? Number(quieta.dataset.mesa) : null;
         const visibles = mesasVisibles();
-        $("lista").replaceChildren(...visibles.map(tarjeta));
+        const suya = quieta && a.tagName === "SELECT" && a.value === "" && estado.mesas.find((m) => m.mesa === mesa);
+        if (suya) {
+            const nueva = tarjeta(suya), sel = nueva.querySelector("select.cam-select");
+            Array.from(lista.children).forEach((n) => { if (n !== quieta) n.remove(); });
+            quieta.before(...visibles.filter((m) => m.mesa < mesa).map(tarjeta));
+            quieta.after(...visibles.filter((m) => m.mesa > mesa).map(tarjeta));
+            a.options[0].textContent = sel.options[0].textContent;
+            cambiarAlrededor(quieta, nueva, a, sel);
+            return;
+        }
+        lista.replaceChildren(...visibles.map(tarjeta));
+        if (!quieta) return;
+        const nueva = $("mesa-" + mesa);
+        if (!nueva) return;
+        const d = a.dataset;
+        const n = a.id ? $(a.id) : a === quieta ? nueva : d.accion ? Array.from(nueva.querySelectorAll('[data-accion="' + d.accion + '"]')).find((x) => x.dataset.valor === d.valor && x.getAttribute("aria-label") === a.getAttribute("aria-label")) || nueva.querySelector('[data-accion="' + d.accion + '"]' + (d.valor ? '[data-valor="' + d.valor + '"]' : "")) : null;
+        if (n) n.focus({ preventScroll: true });
+    }
+
+    function pintar(cuidando) {
+        if (!estado) return;
+        pintarMesas(cuidando === true);
         pintarCompletas();
         $("sin-mesas").hidden = estado.mesas.length > 0;
         // Con Pareo Integral, antes de emparejar la ronda 1 (ronda 0): las mesas aparecen solas al emparejar.
@@ -2152,14 +2191,24 @@
     const esPareo = () => !!estado && estado.fuente === "pareo";
     const DONDE = () => (esPareo() ? "Pareo Integral" : "chess-results");
     const mandadoDe = (m) => (esPareo() && (estado.mandados || []).find((x) => x.mesa === m.mesa && x.valor !== m.valor)) || null;
-    const lineaMandado = (m) => { const x = mandadoDe(m); return x ? el("p", { class: "cam-resultado-actual", "data-mandado": x.valor, role: "status", "data-mandado-de": x.de || null, texto: "⏳ Mandado (" + M.textoResultado(x.valor) + ")" + (x.de ? " por " + x.de : "") + ": espera al árbitro principal." }) : null; };
+    // Lo que ya se puso en la mesa, por quien sea: lo mandado que espera al principal o lo que hay en el torneo.
+    const puesto = (m) => { const x = mandadoDe(m); return x ? x.valor : m.valor; };
+    const lineaMandado = (m) => { const x = mandadoDe(m); return x ? el("p", { class: "cam-resultado-actual", "data-mandado": x.valor, role: "status", "data-mandado-de": x.de || null, texto: "⏳ Mandado (" + M.textoResultado(x.valor) + ")" + " por " + (x.de || "ti") + ": espera al árbitro principal." }) : null; };
     // Quién puso el resultado que hay en la mesa (`por`, de «leer»): un árbitro con su tablet, tú, o el árbitro principal en
     // su Pareo o en Swiss-Manager. Sin resultado (o con una función que todavía no lo manda), nada. Ver «Quién puso el
     // resultado, en la tablet».
+    // Lo mismo, corto, para el desplegable: « · Ana», « · tú».
+    function quienCorto(m) {
+        const x = mandadoDe(m), p = m.por;
+        const de = x ? x.de || "tú" : p ? (p.tuyo ? "tú" : p.de || "árbitro principal") : "";
+        return de ? " · " + de : "";
+    }
     function lineaQuien(m) {
         const p = m.valor !== "0" && m.por;
         if (!p) return null;
-        const texto = p.tuyo ? "Lo anotaste tú." : p.de ? "Lo anotó " + p.de + "." : esPareo() ? "Lo puso el árbitro principal en su Pareo Integral." : "Lo puso el árbitro principal (no se anotó desde una tablet).";
+        // Con otro resultado elegido aquí y sin guardar, se dice cuál puso el otro: los botones muestran lo elegido.
+        const choca = !p.tuyo && p.de && elegido[m.mesa] && elegido[m.mesa] !== m.valor;
+        const texto = choca ? p.de + " ya anotó " + M.textoResultado(m.valor) + " en esta mesa." : p.tuyo ? "Lo anotaste tú." : p.de ? "Lo anotó " + p.de + "." : esPareo() ? "Lo puso el árbitro principal en su Pareo Integral." : "Lo puso el árbitro principal (no se anotó desde una tablet).";
         return el("p", { class: "cam-resultado-quien", "data-quien": p.tuyo ? "tuyo" : p.de ? "otro" : "principal", texto });
     }
     function ponerMarca(d) {
@@ -2190,6 +2239,8 @@
         if (primera || cambioRonda) cargarFairPlay();
         anuladas = new Set(d.anuladas || []);
         if (cambioRonda) { elegido = {}; mensajes = {}; revisadas = {}; }
+        // Lo elegido aquí que otro ya puso igual no queda «sin guardar».
+        for (const m of d.mesas || []) if (elegido[m.mesa] && elegido[m.mesa] === puesto(m) && !ocupadas.has(m.mesa)) delete elegido[m.mesa];
         if (primera || cambioRonda) { completaDesde = {}; mostrarAunque = new Set(); for (const m of d.mesas || []) if (completa(m)) completaDesde[m.mesa] = 0; }
         $("problema").hidden = true;
         $("cargando").hidden = true;
@@ -2198,17 +2249,18 @@
         const cambioAvisos = aplicarAvisos(d, true);
         // «Todas las mesas» se adelanta a bajar en una tablet nueva; en el modo liviano, solo cuando se abre.
         if (!precargado && !liviano()) { precargado = true; setTimeout(() => window.CentroamericanoEmparejamientos.precargar(dondeJuega()), 1500); }
-        if (!igual || cambioAvisos) pintar();
+        if (!igual || cambioAvisos) pintar(true);
         pintarConexion();
+        escucharResultados();
     }
 
-    async function leer(silencioso) {
+    async function leer(silencioso, fresca) {
         if (leyendo) return;
         leyendo = true;
         const boton = $("actualizar");
         boton.disabled = true;
         try {
-            const d = await leerAhorrando();
+            const d = await leerAhorrando(fresca);
             mostrar(d);
             if (dueno) Cola.guardarEstado(dueno, d);
             $("actualizado").textContent = "Actualizado a las " + hora(d.leido_en);
@@ -2240,12 +2292,13 @@
     // se usa entonces es una copia de la ÚLTIMA RESPUESTA COMPLETA (no de `estado`, que la página va tocando), así que
     // la pantalla queda exactamente como la dejaría la respuesta entera.
     let ultimaCompleta = null, firmaCompleta = null;
-    async function leerAhorrando() {
-        const d = await invocar("leer", ultimaCompleta && firmaCompleta ? { firma: firmaCompleta } : null);
+    async function leerAhorrando(fresca) {
+        const pedido = Object.assign({}, ultimaCompleta && firmaCompleta ? { firma: firmaCompleta } : null, fresca ? { fresca: true } : null);
+        const d = await invocar("leer", Object.keys(pedido).length ? pedido : null);
         if (d.igual) {
             if (ultimaCompleta && d.firma === firmaCompleta) return Object.assign(JSON.parse(ultimaCompleta), { leido_en: d.leido_en, datos: d.datos });
             ultimaCompleta = firmaCompleta = null;   // no debería pasar: se pide entera
-            return leerAhorrando();
+            return leerAhorrando(fresca);
         }
         if (d.firma) { ultimaCompleta = JSON.stringify(d); firmaCompleta = d.firma; }
         return d;
@@ -2259,7 +2312,7 @@
     const PAREO_MS = 8000;
     const uuidDePareo = (tnr) => { const h = /^p([0-9a-f]{32})$/.exec(String(tnr || "")); return h ? h[1].replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5") : null; };
     let pareoVisto = null, pareoPreguntando = false;
-    async function revisarPareo() {
+    async function revisarPareo(porToque) {
         if (!esPareo() || pareoPreguntando || leyendo || !window.sb || !window.sb.from) return;
         const id = uuidDePareo(estado.tnr);
         if (!id) return;
@@ -2268,19 +2321,53 @@
             const { data, error } = await window.sb.from("pareo_publicados").select("actualizado").eq("id", id).maybeSingle();
             if (error || !data || !data.actualizado) return;
             const visto = id + "|" + data.actualizado;
-            if (pareoVisto === null) { pareoVisto = visto; return; }
+            if (pareoVisto === null && !porToque) { pareoVisto = visto; return; }
             // Con algo a medio anotar no se lee (pisaría lo elegido): queda para la próxima vuelta.
-            if (pareoVisto !== visto && sinNadaPendiente()) { pareoVisto = visto; leer(true); }
+            if (pareoVisto !== visto && sinNadaPendiente()) { pareoVisto = visto; leer(true, true); }
         } catch (e) { /* sin red: la próxima vuelta */ } finally { pareoPreguntando = false; }
     }
 
-    // Lo que otro árbitro guardó en otra tablet en una de estas mesas (chess-results): «avisos» trae `ajeno`, la última línea
-    // de resultado de otro enlace; si cambió, se vuelven a leer las mesas. Con algo a medio anotar, en la vuelta siguiente.
+    // Lo que otro árbitro puso en otra tablet en una de estas mesas: «avisos» trae `ajeno`, la última línea de resultado de otro
+    // enlace; si cambió, se vuelven a leer las mesas. También con algo a medio elegir: `elegido` se conserva y pintar(true) no quita
+    // el foco. Solo espera si se está guardando o leyendo. Devuelve si quedó pendiente.
     let ajenoVisto;
-    function revisarAjeno(d) {
-        if (!d || !("ajeno" in d) || !estado) return;
-        if (ajenoVisto === undefined) { ajenoVisto = d.ajeno; return; }
-        if (d.ajeno !== ajenoVisto && sinNadaPendiente() && !leyendo) { ajenoVisto = d.ajeno; leer(true); }
+    function revisarAjeno(d, porToque) {
+        if (!d || !("ajeno" in d) || !estado) return false;
+        if (ajenoVisto === undefined && !porToque) { ajenoVisto = d.ajeno; return false; }
+        if (d.ajeno === ajenoVisto) return false;
+        if (ocupadas.size || leyendo) return true;
+        ajenoVisto = d.ajeno;
+        leer(true, true);
+        return false;
+    }
+
+    // En el momento: al guardar un resultado, la función toca el canal `mesa-resultados-<torneo>` (sin el dato) y cada tablet del
+    // torneo pregunta «avisos»; solo vuelve a leer la que tiene esa mesa. Con Pareo, además, el toque de lo publicado. Los toques se
+    // juntan (uno cada TOQUE_MS). Sin Realtime quedan las vueltas de siempre. Ver «El resultado de otro árbitro, en el momento».
+    const TOQUE_MS = 1500;
+    let canales = [], canalDe = null, esperaToque = null, ultimoToque = 0;
+    function alToque() {
+        if (esperaToque || document.hidden) return;   // escondida: al volver a la vista se lee todo
+        esperaToque = setTimeout(async () => {
+            esperaToque = null; ultimoToque = Date.now();
+            if (!avisosVivo || !estado) return;
+            try {
+                const d = await invocar("avisos", null, { intentos: 1 });
+                aplicarAvisos(d);
+                if (revisarAjeno(d, true)) alToque();
+            } catch (e) { /* sin red: la vuelta de siempre */ }
+        }, Math.max(0, ultimoToque + TOQUE_MS - Date.now()));
+    }
+    function escucharResultados() {
+        if (!estado || canalDe === estado.tnr || !window.sb || !window.sb.channel) return;
+        canales.forEach((c) => { try { window.sb.removeChannel(c); } catch (e) { /* ya estaba cerrado */ } });
+        canales = []; canalDe = estado.tnr; ajenoVisto = undefined;
+        const abrir = (nombre, evento, fn) => { const c = window.sb.channel(nombre); c.on("broadcast", { event: evento }, fn); c.subscribe(); canales.push(c); };
+        try {
+            abrir("mesa-resultados-" + estado.tnr, "resultado", alToque);
+            const id = esPareo() && uuidDePareo(estado.tnr);
+            if (id) abrir("pareo-publico-" + id, "actualizado", () => { if (!document.hidden) revisarPareo(true); });
+        } catch (e) { /* sin Realtime: quedan las vueltas */ }
     }
 
     // Lo que sale de la cola cuando vuelve la señal.
@@ -2347,12 +2434,23 @@
     }
 
     async function guardar(m) {
+        // La mesa de AHORA: la tarjeta pudo quedar dibujada con la lectura de antes, y otro árbitro ya haber puesto su resultado.
+        const deAhora = () => (estado && estado.mesas.find((x) => x.mesa === m.mesa && x.blancas === m.blancas && x.negras === m.negras)) || null;
+        m = deAhora() || m;
         const valor = elegido[m.mesa];
         if (!valor || valor === m.valor) return;
+        const ajeno = mandadoDe(m);
+        if (ajeno && ajeno.de) {
+            if (ajeno.valor === valor) { delete elegido[m.mesa]; pintar(); return; }   // el otro árbitro ya mandó lo mismo
+            const sigue = await Avisos.confirmar(ajeno.de + " ya mandó «" + M.textoResultado(ajeno.valor) + "» en la mesa " + m.mesa + ". ¿Mandar «" + M.textoResultado(valor) + "»? Lo decide el árbitro principal.", { titulo: "Otro árbitro ya puso un resultado", aceptar: "Sí, mandarlo" });
+            if (!sigue) { delete elegido[m.mesa]; pintar(); return; }
+        }
         if (m.valor !== "0") {
             const sigue = await Avisos.confirmar("La mesa " + m.mesa + " ya tiene «" + M.textoResultado(m.valor) + "» en " + DONDE() + ". ¿Cambiarlo a «" + M.textoResultado(valor) + "»?", { titulo: "Cambiar un resultado", aceptar: "Sí, cambiarlo" });
             if (!sigue) { if (rapido()) { delete elegido[m.mesa]; pintar(); } return; }
         }
+        if (!deAhora()) { delete elegido[m.mesa]; pintar(); avisar("La ronda cambió mientras confirmabas: no se guardó nada.", true); return; }
+        m = deAhora();
         const antes = m.valor;
         ocupadas.add(m.mesa);
         delete mensajes[m.mesa];
@@ -2698,7 +2796,7 @@
         $("nombre-campo").addEventListener("keydown", (e) => { if (e.key === "Enter") guardarNombre(); });
         $("ir-mesa").addEventListener("change", irAMesa);
         $("ir-mesa").addEventListener("keydown", (e) => { if (e.key === "Enter") irAMesa(); });
-        $("solo-faltan").addEventListener("change", pintar);
+        $("solo-faltan").addEventListener("change", () => pintar());
         $("completas-ver").addEventListener("click", () => { verCompletas = !verCompletas; if (!verCompletas) mostrarAunque = new Set(); if (estado) pintar(); $("completas-ver").focus(); });
         $("anotado-mesa").addEventListener("change", () => { filtroAnotado.mesa = $("anotado-mesa").value; if (estado) pintarAnotado(); });
         $("anotado-quitar").addEventListener("click", () => { filtroAnotado = { grupo: "", mesa: "" }; if (estado) pintarAnotado(); });

@@ -23870,6 +23870,29 @@ y `verificar-arbitro-pareo-al-dia.js` (otro `ajeno` con Pareo hace leer, y sale 
 función trae lo de todos los enlaces de la Mesa en las mesas del enlace). Rotos a propósito el candado y el nombre
 del otro árbitro, saltan.
 
+### El resultado de otro árbitro, en el momento
+
+Pedido del dueño el 25/12/2026: cuando un árbitro pone un resultado, que al otro que tiene las mismas mesas ya le salga
+puesto ahí donde se meten los resultados, y que indique quién lo puso. Llegaba con «avisos», hasta 20 s después, y a veces mucho más tarde.
+
+- **Un toque de Realtime** (`tocar`, sin el dato): al anotar un resultado, `centroamericano-mesa` toca `mesa-resultados-<tnr>`
+  (`tocarTablets`, después de escribir el registro). La tablet (`escucharResultados`) pregunta «avisos» y solo si cambió `ajeno`
+  (fue en una de sus mesas) vuelve a leer. Los toques se juntan, uno cada 1,5 s (`TOQUE_MS`). Con Pareo escucha también
+  `pareo-publico-<id>`. Sin Realtime (tablets viejas, sin red) siguen las vueltas de siempre.
+- **La lectura que sigue va con `fresca: true`**: «leer» comparte la lectura 5 s entre tablets (`memoLeer`), y la que
+  seguía a un toque podía recibir la de antes del cambio y quedarse así hasta los 45 s.
+- **Tener algo a medio elegir ya no lo frena**: un resultado elegido o el foco en cualquier mesa detenían la lectura de lo ajeno. Ahora solo
+  espera si se está guardando. `pintar(true)` conserva lo elegido y el foco; un desplegable abierto no se rehace, se cambia lo que lo rodea
+  (`cambiarAlrededor`).
+- **Con Pareo, el rato entre que el principal toma la cola y publica** dejaba la mesa vacía: `mandadosPareo` lo cubre con
+  la última línea del registro, si es posterior a lo publicado.
+- **Se ve en los botones y en el desplegable** («Ya está: 1-0 · Ana»), también lo «Mandado» que espera al principal, y la
+  línea de quién lo puso va más grande.
+- **Si chocan**: lo elegido igual a lo que ya puso el otro se limpia; si es distinto, dice «Ana ya anotó 1-0 en esta mesa» y guardar
+  pregunta antes. `guardar` toma la mesa de la última lectura, no la de cuando se dibujó la tarjeta.
+
+Lo prueba `verificar-arbitro-pareo-al-dia.js`.
+
 ## Los filtros de lo anotado en la tablet del árbitro
 
 El dueño lo pidió desde la sala (22/11/2026), con una foto de «Lo que se ha anotado en tus mesas»: con siete u ocho

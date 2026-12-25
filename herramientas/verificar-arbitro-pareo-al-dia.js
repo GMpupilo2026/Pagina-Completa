@@ -11,6 +11,8 @@
    - del lado de Pareo, un torneo de un evento de la Mesa publica a los pocos segundos de cada cambio
      (ESPERA_PUBLICAR_MESA), no a los 30 s de siempre, y lee la cola de las tablets cada 5 s (ESPERA_COLA_MESA), así lo
      que guarda un árbitro llega pronto a las demás tablets;
+   - con el toque de Realtime (`mesa-resultados-<torneo>`) lo de otro árbitro sale en segundos, en los propios botones, también con
+     algo a medio elegir y sin quitar el foco; y si chocan, se pregunta antes de mandar;
    - la función `centroamericano-mesa` arma `ajeno` en «avisos» solo con chess-results, sin las líneas propias y solo en
      las mesas del enlace.
 
@@ -55,6 +57,12 @@ function doble(pareo) {
     { mesa: 2, blancas: "Harvey Ian", negras: "Acuña Porras Fabio", valor: "0" },
     { mesa: 3, blancas: "Hopkins John", negras: "Baquero Graterol", valor: "2" },
   ];
+  // Realtime: los canales abiertos y window.__tocar(nombre), el toque que manda la función.
+  const canales = {};
+  window.__canales = canales;
+  window.sb.channel = (nombre) => { const c = { on: (t, f, fn) => { canales[nombre] = { evento: f.event, fn }; return c; }, subscribe: () => c }; return c; };
+  window.sb.removeChannel = () => {};
+  window.__tocar = (nombre) => canales[nombre].fn({ payload: {} });
   window.sb.from = (tabla) => {
     const pedido = { tabla, select: null, eq: [] };
     window.__desde.push(pedido);
@@ -129,6 +137,24 @@ const correr = async (p, ms) => { await p.clock.runFor(ms); await p.waitForTimeo
             igual("y sale escrito «Mandado … por» con su nombre",
                 await p.evaluate(() => { const n = document.querySelector('[data-mandado-de="PRUEBA OTRO ARBITRO"]'); return n && n.checkVisibility() ? n.textContent : null; }),
                 "⏳ Mandado (½-½ (tablas)) por PRUEBA OTRO ARBITRO: espera al árbitro principal.");
+            igual("el desplegable de la mesa ya dice el resultado y quién lo puso", await p.evaluate(() => document.getElementById("res-1").options[0].textContent), "Ya está: ½-½ (tablas) · PRUEBA OTRO ARBITRO");
+
+            // El principal publica: el toque de lo publicado hace leer ya, sin la vuelta de los 8 s.
+            await p.evaluate((c) => { window.__mandadosPareo = []; window.__mesasPareo[0].valor = "2"; window.__actualizado = "2026-11-14T15:01:30.000Z"; window.__tocar(c); }, "pareo-publico-" + UUID);
+            await correr(p, 500);
+            igual("con el toque de lo publicado, el resultado del principal sale en el momento", await enPareo(p, 1), "En Pareo Integral: ½-½ (tablas)");
+
+            // Los dos eligen distinto en la mesa 1: se pregunta antes de mandar.
+            await p.evaluate((t) => { window.__mandadosPareo = [{ mesa: 2, valor: "1", creado: "2026-11-14T15:02:00Z", de: "PRUEBA OTRO ARBITRO" }]; window.__mesasPareo[1].valor = "0"; window.__avisos.ajeno = "2026-11-14T15:02:00Z|l10"; window.__tocar("mesa-resultados-" + t); }, TNR);
+            await correr(p, 2500);
+            await p.selectOption("#res-2", "3");
+            await p.evaluate(() => { const b = document.querySelector('[data-accion="aprobar-paso"]'); if (b) b.click(); }); await correr(p, 300);
+            await p.evaluate(() => { const b = document.querySelector('[data-accion="aprobar-paso"], #aprobar-paso'); if (b) b.click(); }); await correr(p, 300);
+            await p.evaluate(() => { const b = document.querySelector('#aprobar-paso'); if (b) b.click(); }); await correr(p, 300);
+            await p.click('#mesa-2 [data-accion="guardar"]');
+            await correr(p, 300);
+            igual("si otro ya mandó un resultado distinto, se pregunta con su nombre y no se manda nada todavía",
+                await p.evaluate(() => [document.body.textContent.includes("PRUEBA OTRO ARBITRO ya mandó «1-0"), window.__llamadas.filter((x) => x.body.action === "guardar").length]), [true, 0]);
             igual("sin errores de la página", errores, []);
             await ctx.close();
         }
@@ -146,6 +172,39 @@ const correr = async (p, ms) => { await p.clock.runFor(ms); await p.waitForTimeo
             igual("lo que guardó otro árbitro se ve sin tocar nada (antes de los 45 s de la lectura entera)",
                 [await lecturas(p), await p.evaluate(() => { const x = document.querySelector("#mesa-2 .cam-resultado-actual:not([data-mandado])"); return x && x.textContent.trim(); })],
                 [l0 + 1, "En chess-results: 0-1 (ganan negras)"]);
+
+            // El toque: mientras este árbitro tiene la mesa 1 a medio elegir (y el foco ahí), otro guarda la 2.
+            const canal = await p.evaluate(() => Object.keys(window.__canales));
+            igual("escucha solo el canal de resultados de su torneo", canal, ["mesa-resultados-1529737"]);
+            await p.selectOption("#res-1", "1");
+            await p.evaluate((c) => { document.getElementById("res-1").focus(); window.__mesasPareo[1].valor = "2"; window.__porOtro = { 2: "PRUEBA OTRO" }; window.__avisos.ajeno = "2026-11-14T15:01:00Z|l3"; window.__tocar(c); }, canal[0]);
+            await correr(p, 2000);
+            const dos = (mesa) => p.evaluate((n) => { const c = document.getElementById("mesa-" + n); return c.querySelector(".cam-resultado-actual").textContent.trim() + " / " + (c.querySelector(".cam-resultado-quien") || {}).textContent; }, mesa);
+            igual("con el toque, la mesa de otro árbitro cambia en unos 2 s aunque aquí haya algo a medio elegir", await dos(2), "En chess-results: ½-½ (tablas) / Lo anotó PRUEBA OTRO.");
+            igual("y no se pierde ni lo elegido ni el foco", await p.evaluate(() => [document.getElementById("res-1").value, document.activeElement.id]), ["1", "res-1"]);
+            // Otro guarda en la misma mesa 1 algo distinto de lo elegido aquí.
+            await p.evaluate((c) => { window.__mesasPareo[0].valor = "3"; window.__porOtro[1] = "PRUEBA OTRO"; window.__avisos.ajeno = "2026-11-14T15:01:10Z|l4"; window.__tocar(c); }, canal[0]);
+            await correr(p, 2000);
+            igual("en la misma mesa, dice cuál puso el otro", await dos(1), "En chess-results: 0-1 (ganan negras) / PRUEBA OTRO ya anotó 0-1 (ganan negras) en esta mesa.");
+            // Y uno igual a lo elegido: deja de estar «sin guardar».
+            await p.evaluate((c) => { window.__mesasPareo[0].valor = "1"; window.__avisos.ajeno = "2026-11-14T15:01:20Z|l5"; window.__tocar(c); }, canal[0]);
+            await correr(p, 2000);
+            igual("si el otro puso lo mismo, la mesa queda con resultado", await p.evaluate(() => [document.getElementById("mesa-1").dataset.estado, document.getElementById("res-1").value]), ["con-resultado", ""]);
+            // Con un desplegable abierto (el foco, sin nada elegido), su tarjeta no se rehace; las demás sí.
+            await p.evaluate((c) => { window.__nodo = document.getElementById("res-3"); window.__nodo.focus(); window.__mesasPareo[1].valor = "1"; window.__avisos.ajeno = "2026-11-14T15:01:30Z|l6"; window.__tocar(c); }, canal[0]);
+            await correr(p, 2000);
+            igual("un desplegable abierto no se cierra, y las otras mesas igual se ponen al día",
+                await p.evaluate(() => [document.getElementById("res-3") === window.__nodo && document.activeElement === window.__nodo, document.querySelector("#mesa-2 .cam-resultado-actual").textContent.trim(), Array.from(document.querySelectorAll("#lista > .cam-mesa")).map((x) => x.dataset.mesa).join()]),
+                [true, "En chess-results: 1-0 (ganan blancas)", "1,2,3"]);
+            await p.evaluate((c) => { window.__mesasPareo[2].valor = "3"; window.__porOtro[3] = "PRUEBA OTRO"; window.__avisos.ajeno = "2026-11-14T15:01:40Z|l7"; window.__tocar(c); }, canal[0]);
+            await correr(p, 2000);
+            igual("y en su propia mesa, sin cerrarlo, sale el resultado y quién lo puso",
+                [await p.evaluate(() => document.getElementById("res-3") === window.__nodo && document.activeElement === window.__nodo && document.querySelectorAll("#mesa-3 select").length === 1), await dos(3), await p.evaluate(() => window.__nodo.options[0].textContent)],
+                [true, "En chess-results: 0-1 (ganan negras) / Lo anotó PRUEBA OTRO.", "Ya está: 0-1 (ganan negras) · PRUEBA OTRO"]);
+            const la = await lecturas(p), av = () => p.evaluate(() => window.__llamadas.filter((x) => x.body.action === "avisos").length), a0 = await av();
+            await p.evaluate((c) => { for (let i = 0; i < 20; i++) window.__tocar(c); }, canal[0]);
+            await correr(p, 1600);
+            igual("veinte toques seguidos son una sola pregunta, y si no es de sus mesas no vuelve a leer", [(await av()) - a0 <= 2, await lecturas(p)], [true, la]);
             igual("sin errores de la página", errores, []);
             await ctx.close();
         }
@@ -169,6 +228,10 @@ const correr = async (p, ms) => { await p.clock.runFor(ms); await p.waitForTimeo
         ['.eq("publicado_id", torneoInfo?.pareo_id)', '.not("asignacion_id", "is", null)', "enRango(mesa)", "x.asignacion_id === a.id", "de:"].every((x) => mand.includes(x)) && !mand.includes('.eq("asignacion_id", a.id).eq("evento"'), true);
     igual("«avisos» trae `ajeno` (también con Pareo: lo de otra tablet sale «Mandado por …»), de otros enlaces, en las mesas del enlace",
         ["const ajeno = servicio.from", '.neq("asignacion_id", a.id)', '.gte("mesa", a.mesa_desde).lte("mesa", a.mesa_hasta)', "ajeno:"].every((x) => avisos.includes(x)), true);
+
+    igual("al guardar un resultado toca a las tablets, después de anotarlo (con Pareo y con chess-results)", (fn.match(/else tocarTablets\(\);/g) || []).length === 2 && fn.includes('"mesa-resultados-" + a.tnr'), true);
+    igual("la lectura que sigue a un toque no sale de la copia de hace 5 s", fn.includes("leerCompartidaBreve(a.tnr, cuerpo.fresca === true)") && fn.includes("!fresca && previa"), true);
+    igual("lo que el Pareo ya tomó y todavía no publicó sigue saliendo como mandado (del registro)", mand.includes("recientes") && mand.includes("new Date(publicado)") && fn.includes("[...ultimaDe.values()], lectura.desde)"), true);
 
     console.log(fallos ? `\n✗ ${fallos} comprobación(es) fallaron.` : "\n✓ Todo bien.");
     process.exit(fallos ? 1 : 0);
