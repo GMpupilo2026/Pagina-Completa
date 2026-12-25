@@ -38,6 +38,13 @@
 
             <p id="estado" class="text-sm font-semibold text-brand-700 dark:text-brand-200 mb-3" role="status" aria-live="polite"></p>
             <div id="sueltas" class="hidden mb-4"></div>
+            <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4" aria-labelledby="buscar-persona-titulo">
+                <h2 id="buscar-persona-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-2">¿En qué habitación está?</h2>
+                <label for="buscar-persona" class="block text-sm font-semibold mb-1">Buscar una persona</label>
+                <input id="buscar-persona" type="search" autocomplete="off" placeholder="Nombre, MET-0012 o delegación" class="w-full max-w-md bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                <p id="buscar-persona-cuenta" class="text-sm font-semibold mt-2" role="status" aria-live="polite"></p>
+                <ul id="buscar-persona-lista" class="space-y-2"></ul>
+            </section>
             <div id="cifras" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mb-4"></div>
 
             <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4" aria-labelledby="mapa-titulo">

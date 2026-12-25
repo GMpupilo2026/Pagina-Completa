@@ -5822,6 +5822,21 @@ lista de los que están en cada habitación, la persona encargada con una foto»
   `metropolitano-2026` (`createSignedUrls`); no detiene la página y, sin foto,
   sale la inicial (texto #1a1a1a sobre #e5e7eb).
 
+#### Buscar una persona y ver su habitación
+
+Pedido del dueño (25/12/2026): «poder buscar una persona y saber cuál
+habitación está». El «Buscar» que había solo filtraba «Por asignar», o sea a
+quienes justamente no tienen habitación.
+
+- Arriba de la página del albergue, «¿En qué habitación está?»: por nombre,
+  código, delegación o a quién acompaña, sin tildes y con las palabras en
+  cualquier orden (`coincide()` en `js/metropolitano-albergue.js`, la misma
+  que usa ahora «Por asignar»). Salen hasta 20, con la habitación en grande, las
+  fechas, la cama y si está confirmada.
+- «Abrir la habitación» pasa a la primera noche de esa persona si no duerme
+  ahí la noche que se está mirando. A quien no tiene, «Asignarle habitación»
+  lleva a su fila en «Por asignar».
+
 #### Los invitados especiales y la lista para limpieza
 
 Pedido del dueño (16/12/2026): «poder también marcar si son invitados
