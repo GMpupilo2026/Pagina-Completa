@@ -7427,6 +7427,10 @@ clasificación y las partidas, con las hojas y los colores de las bases.
   guardan **ocultas** y se muestran una por una o todas las del filtro. Hay una
   sola por torneo, ronda y mesa (índice único): volver a guardarla la corrige y
   conserva si estaba a la vista.
+- **Son 55 tableros en transmisión** (dato del dueño, 25/12/2026). La vista de
+  partidas enseña una ronda a la vez (todas juntas eran 95 000 px en el
+  celular); el buscador sí busca en todas. Guardar acepta 200 de una vez, y
+  las 9 rondas completas pesan unos 71 KB comprimidos.
 - La tabla de partidas no la lee el público: `metropolitano_pareos_publico()`
   devuelve solo las visibles.
 - El tablero es `js/visor-linea.js` y lo que dibujan las dos páginas está en

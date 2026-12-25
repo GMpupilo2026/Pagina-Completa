@@ -286,6 +286,8 @@
     limpiarRevision();
     $("pgn-texto").value = "";
     $("pgn-archivo").value = "";
+    // Vale para esta tanda: la siguiente vuelve a guardarse oculta.
+    $("pgn-visible").checked = false;
     $("pgn-estado").textContent = (corrige ? "Corrección guardada." : data === 1 ? "1 partida guardada." : data + " partidas guardadas.") + (!corrige && !visible ? " Las nuevas están ocultas: muéstralas abajo." : "") + aviso;
     pintarGuardadas();
     $("pub-guardadas").focus();

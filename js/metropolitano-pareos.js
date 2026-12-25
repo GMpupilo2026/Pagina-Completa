@@ -92,12 +92,27 @@
     M.abrirPartida(p, () => { ver.p = ""; escribirRuta(); });
   }
 
-  // El buscador filtra lo que ya está pintado: cada fila lleva sus nombres.
+  // Los botones de ronda, de los pareos y de las partidas. Deja puesta la
+  // última si la que estaba no tiene nada aquí.
+  function elegirRonda(numeros) {
+    if (!numeros.includes(ver.r)) ver.r = numeros[numeros.length - 1];
+    const caja = $("mp-rondas");
+    caja.hidden = numeros.length < 2;
+    numeros.forEach((n) => {
+      const b = boton("mp-r-" + n, String(n), n === ver.r, () => { ver.r = n; pintar(); }, "mp-ronda");
+      b.setAttribute("aria-label", "Ronda " + n);
+      caja.append(b);
+    });
+  }
+
+  // El buscador filtra lo que ya está pintado: cada fila lleva sus nombres. Las
+  // partidas llevan además su ronda: sin buscar se ve la elegida, y buscando,
+  // las de todas (con 55 por ronda, juntas eran 95 000 px en el celular).
   function filtrar() {
     const q = clave(busqueda).trim();
     const filas = [...$("mp-panel").querySelectorAll("[data-nombres]")];
     let n = 0;
-    filas.forEach((f) => { f.hidden = !!q && !f.dataset.nombres.includes(q); if (!f.hidden) n++; });
+    filas.forEach((f) => { f.hidden = q ? !f.dataset.nombres.includes(q) : !!f.dataset.ronda && Number(f.dataset.ronda) !== ver.r; if (!f.hidden) n++; });
     $("mp-buscar-estado").textContent = q && filas.length ? (n ? (n === 1 ? "1 resultado" : n + " resultados") : "Nadie con ese nombre aquí.") : "";
   }
 
@@ -110,15 +125,8 @@
           : "El pareo todavía no sale. Aparece aquí en cuanto se publique."));
       return;
     }
-    if (!rondas.some((r) => r.ronda === ver.r)) ver.r = rondas[rondas.length - 1].ronda;
+    elegirRonda(rondas.map((x) => x.ronda));
     const r = rondas.find((x) => x.ronda === ver.r);
-    const caja = $("mp-rondas");
-    caja.hidden = rondas.length < 2;
-    rondas.forEach((x) => {
-      const b = boton("mp-r-" + x.ronda, String(x.ronda), x.ronda === ver.r, () => { ver.r = x.ronda; pintar(); }, "mp-ronda");
-      b.setAttribute("aria-label", "Ronda " + x.ronda);
-      caja.append(b);
-    });
     hoja.append(cabeza("Ronda " + r.ronda, cuando(t, r.ronda)));
     const lista = el("ul", "mp-mesas");
     r.mesas.forEach((m) => {
@@ -181,12 +189,15 @@
 
   function pintarPartidas(t, hoja) {
     const todas = partidasDe(t);
-    hoja.append(cabeza("Partidas", todas.length === 1 ? "1 partida" : todas.length + " partidas"));
+    elegirRonda([...new Set(todas.map((p) => p.ronda))].sort((a, b) => a - b));
+    const n = todas.filter((p) => p.ronda === ver.r).length;
+    hoja.append(cabeza("Partidas de la ronda " + ver.r, n === 1 ? "1 partida" : n + " partidas"));
     const lista = el("ul", "mp-partidas");
     // Primero las destacadas; después, de la ronda más nueva a la primera, por mesa.
     todas.slice().sort((a, b) => (b.destacada - a.destacada) || (b.ronda - a.ronda) || ((a.mesa || 999) - (b.mesa || 999))).forEach((p) => {
       const li = el("li");
       li.dataset.nombres = clave(p.blancas + " " + p.negras);
+      li.dataset.ronda = p.ronda;
       const b = el("button", "mp-partida");
       b.type = "button";
       b.id = "mp-partida-" + p.id;

@@ -145,6 +145,20 @@ const DOBLE = `window.SUPABASE_URL="https://doble.invalid";window.SUPABASE_ANON_
     await d.locator("#mp-ventana .visor-tablero").waitFor();
     cierto("el enlace directo abre la partida, aunque chess-results no esté", true);
     await d.close();
+    // Una ronda llena del torneo son 55 tableros (25/12/2026).
+    const muchas = [1, 2, 3].flatMap((ronda) => Array.from({ length: 55 }, (_, k) => partida({ id: "33333333-3333-4333-8333-" + String(ronda * 1000 + k).padStart(12, "0"),
+      ronda, mesa: k + 1, blancas: "Blancas" + (k + 1) + ", Ana", negras: "Negras" + (k + 1) + ", Juan", destacada: ronda === 2 && k === 54 })));
+    const llena = await publica(ctx, { pareos: {}, partidas: muchas }, null);
+    await llena.locator(".mp-partidas > li:not([hidden])").first().waitFor();
+    const aLaVista = () => llena.locator(".mp-partidas > li").evaluateAll((e) => e.filter((x) => x.checkVisibility()).map((x) => x.querySelector(".mp-chico").textContent));
+    const tercera = await aLaVista();
+    igual("con 55 partidas por ronda, se ve una ronda a la vez, y empieza por la última", [tercera.length, tercera[0], tercera[54]], [55, "Ronda 3 · Mesa 1", "Ronda 3 · Mesa 55"]);
+    await llena.click("#mp-r-2");
+    const segunda = await aLaVista();
+    igual("al tocar otra ronda salen las suyas, la destacada primero", [segunda.length, segunda[0], segunda[1], await llena.textContent(".mp-cabeza h2")], [55, "Ronda 2 · Mesa 55", "Ronda 2 · Mesa 1", "Partidas de la ronda 2"]);
+    await llena.fill("#mp-buscar", "blancas7,");
+    igual("buscar a un jugador trae sus partidas de todas las rondas", await aLaVista(), ["Ronda 3 · Mesa 7", "Ronda 2 · Mesa 7", "Ronda 1 · Mesa 7"]);
+    await llena.close();
     const f = await publica(ctx, { pareos: { A: TODO }, partidas: [] }, null);
     await f.waitForFunction(() => /No se pudieron leer los pareos/.test(document.body.textContent));
     cierto("si chess-results no contesta, lo dice", true);
@@ -155,6 +169,9 @@ const DOBLE = `window.SUPABASE_URL="https://doble.invalid";window.SUPABASE_ANON_
     const cabe = () => c.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
     const pareosCabe = await cabe();
     if (FOTOS) await c.screenshot({ path: path.join(FOTOS, "celular.png"), fullPage: true });
+    await c.click("#mp-v-partidas");
+    igual("en el celular, los nombres de una partida empiezan donde empieza su tarjeta", await c.evaluate(() => { const t = document.querySelector(".mp-partida"); return Math.round(t.querySelector(".mp-lado").getBoundingClientRect().left - t.querySelector(".mp-chico").getBoundingClientRect().left); }), 0);
+    await c.click("#mp-v-pareos");
     await c.click(".mp-ver");
     const visorCabe = await c.evaluate(() => { const v = document.querySelector("#mp-ventana"); return v.scrollWidth <= v.clientWidth + 1; });
     if (FOTOS) await c.screenshot({ path: path.join(FOTOS, "celular-partida.png") });
@@ -241,6 +258,13 @@ const DOBLE = `window.SUPABASE_URL="https://doble.invalid";window.SUPABASE_ANON_
     await a.locator("dialog button:has-text('Borrar la partida')").click();
     await a.waitForFunction(() => window.__S.partidas.length === 1 && document.querySelectorAll("#lis > li").length === 1);
     cierto("borrar pregunta antes y borra una", true);
+    // Una ronda entera de una vez: los 55 tableros de la transmisión.
+    await a.fill("#pgn-texto", Array.from({ length: 55 }, (_, k) => '[White "Blancas' + (k + 1) + ', Ana"]\n[Black "Negras' + (k + 1) + ', Juan"]\n[Round "3.' + (k + 1) + '"]\n[Result "1-0"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0').join("\n\n"));
+    await a.click("#pgn-revisar");
+    igual("lee las 55 partidas de una ronda sin errores", (await a.textContent("#pgn-estado")).trim(), "55 partidas. Todas se leen bien.");
+    await a.click("#pgn-guardar");
+    await a.waitForFunction(() => window.__S.partidas.filter((x) => x.ronda === 3).length === 55, null, { timeout: 10000 });
+    igual("y las guarda todas juntas, cada una en su mesa y ocultas aunque la tanda anterior se mostrara", await a.evaluate(() => { const r = window.__S.partidas.filter((x) => x.ronda === 3); return [new Set(r.map((x) => x.mesa)).size, r.some((x) => x.visible)]; }), [55, false]);
     igual("sin errores de JavaScript", a.errores, []);
     await a.close();
 
