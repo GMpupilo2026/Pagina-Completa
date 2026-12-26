@@ -176,10 +176,10 @@ const DOBLE = `window.SUPABASE_URL="https://doble.invalid";window.SUPABASE_ANON_
     // El pareo entero cabe: todas las mesas dentro de la pantalla, sin bajar y sin nombres cortados.
     const entero = (q) => q.evaluate(() => { const m = [...document.querySelectorAll(".mp-mesa")].filter((x) => x.checkVisibility());
       return { mesas: m.length, baja: document.documentElement.scrollHeight > innerHeight, fuera: m.filter((x) => { const r = x.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1; }).length,
-        cortados: [...document.querySelectorAll(".mp-nombre")].filter((x) => x.scrollWidth > x.clientWidth).length, letra: parseFloat(getComputedStyle(document.querySelector(".mp-nombre")).fontSize) }; });
+        altos: new Set(m.map((x) => Math.round(x.getBoundingClientRect().height / 2))).size, partidos: [...document.querySelectorAll(".mp-nombre")].filter((x) => x.getBoundingClientRect().height > parseFloat(getComputedStyle(x).fontSize) * 1.9).length, cortados: [...document.querySelectorAll(".mp-nombre")].filter((x) => x.scrollWidth > x.clientWidth).length, letra: parseFloat(getComputedStyle(document.querySelector(".mp-nombre")).fontSize) }; });
     const e55 = await entero(s);
-    cierto("las 55 mesas caben enteras en la pantalla, con letra legible", e55.mesas === 55 && !e55.baja && !e55.fuera && !e55.cortados && e55.letra >= 14, e55);
-    await Promise.all([[1366, 768, 55, 10], [1280, 720, 55, 9], [3840, 2160, 55, 24], [1920, 1080, 80, 11], [1366, 768, 12, 18]].map(async ([ancho, alto, n, minimo]) => {
+    cierto("las 55 mesas caben enteras en la pantalla, con letra legible", e55.mesas === 55 && !e55.baja && !e55.fuera && !e55.cortados && !e55.partidos && e55.letra >= 14, e55);
+    await Promise.all([[1366, 768, 55, 10], [1280, 720, 55, 9], [3840, 2160, 55, 24], [1920, 1080, 80, 11], [1366, 768, 23, 16], [1366, 768, 12, 18]].map(async ([ancho, alto, n, minimo]) => {
       const cx = await nav.newContext({ viewport: { width: ancho, height: alto }, serviceWorkers: "block" });
       const q = await publica(cx, { pareos: { A: TODO }, partidas: [] }, { A: { rondas: [mesasDe(n)], clasificacion: CLAS } });
       await q.locator(".mp-mesa").first().waitFor();
@@ -187,7 +187,7 @@ const DOBLE = `window.SUPABASE_URL="https://doble.invalid";window.SUPABASE_ANON_
       await q.waitForFunction(() => document.fullscreenElement);
       await q.waitForTimeout(200);
       const e = await entero(q);
-      cierto(`${n} mesas caben enteras en ${ancho} × ${alto} (letra de ${e.letra} px)`, e.mesas === n && !e.baja && !e.fuera && !e.cortados && e.letra >= minimo, e);
+      cierto(`${n} mesas caben enteras en ${ancho} × ${alto} (letra de ${e.letra} px)`, e.mesas === n && !e.baja && !e.fuera && !e.cortados && !e.partidos && e.altos <= 2 && e.letra >= minimo, e);
       if (FOTOS) await q.screenshot({ path: path.join(FOTOS, `sala-${ancho}-${n}.png`) });
       await cx.close();
     }));
