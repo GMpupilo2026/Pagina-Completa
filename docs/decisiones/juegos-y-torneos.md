@@ -22349,6 +22349,13 @@ piezas; cinco van juntas, sin tocar la base. La sexta, «Avísame cuando
 termine» (un aviso al celular de la familia cuando termina la partida de su
 jugador), necesita tablas nuevas y va aparte, con su migración autorizada.
 
+- **La lista de tableros se acomoda sola** por categoría y mesa (`ordenDe()` usa
+  `porMesa()`), con los que no tienen mesa al final. Antes iba por número de
+  tablero y las mesas salían salteadas (9, 14, 10, 15…). ↑ y ↓ la acomodan a
+  mano (`ordenMano`) hasta que cambie la mesa de algún tablero; el `orden`
+  guardado de antes ya no se lee. Y al elegir la categoría de un tablero sin
+  mesa toma la **siguiente libre** (`mesaLibre()`): antes tomaba siempre la 1 y
+  se la quitaba, sin decirlo, al tablero que la tenía.
 - **Mapa del salón** (`js/pareo-dgt-mapa.js`). Un aviso dice «Tablero 37» y
   había que buscar dónde estaba esa mesa. El mapa dibuja las mesas como están
   en el salón, cada una con su estado (el mismo de la lista, con las mismas
