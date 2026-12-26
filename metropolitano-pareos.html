@@ -102,6 +102,7 @@
                     <input id="mp-buscar" type="search" autocomplete="off" placeholder="Nombre o apellido" class="w-full sm:max-w-sm rounded-lg border border-brand-300 dark:border-brand-600 bg-white dark:bg-brand-900 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
                     <p id="mp-buscar-estado" class="text-sm font-semibold mt-1" role="status"></p>
                 </div>
+                <button type="button" id="mp-ver-reloj" class="mp-boton">Reloj gigante</button>
                 <button type="button" id="mp-pantalla" class="mp-boton">Pantalla completa</button>
                 </div>
                 <div id="mp-panel"></div>
@@ -109,6 +110,16 @@
             </div>
             <p class="mt-6 text-sm"><a href="metropolitano-2026.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">← Todo sobre el Torneo Metropolitano 2026</a></p>
         </div>
+        <section id="mp-reloj" class="mp" aria-labelledby="mp-reloj-titulo" hidden>
+            <h2 id="mp-reloj-titulo" class="sr-only">Hora de Costa Rica</h2>
+            <p id="mp-reloj-fecha"></p>
+            <p id="mp-reloj-hora" role="timer" aria-live="off"></p>
+            <p id="mp-reloj-ronda"></p>
+            <div class="mp-fila justify-center">
+                <button type="button" id="mp-reloj-volver" class="mp-boton">Volver a los pareos</button>
+                <button type="button" id="mp-reloj-salir" class="mp-boton">Salir de pantalla completa</button>
+            </div>
+        </section>
     </main>
 
 <footer class="bg-brand-900 text-brand-300 pt-16 pb-8">
