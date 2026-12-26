@@ -44,6 +44,9 @@
     // Sin coincidir tanto tiempo, se buscan jugadas que el tablero no vio (un
     // corte de luz o de señal): una vez por cada cosa distinta que tenga encima.
     const REHACER_MS = window.PAREO_DGT_REHACER_MS || 5000;
+    // Si ni así, y el reloj corre: se busca la partida en la memoria del tablero y, si no está, se sigue desde lo que tiene encima.
+    const RECUPERAR_MS = Number(window.PAREO_DGT_RECUPERAR_MS) || 12000;
+    const QUIETA_MS = Math.min(4000, RECUPERAR_MS);     // sin que nadie mueva una pieza, para no tomar una jugada a medio hacer
     // Tableros que dejan de contestar con menos de esto entre uno y otro: un corte de la cadena.
     const CORTE_JUNTOS_MS = window.PAREO_DGT_CORTE_MS || 20000;
     const alertasDeAfuera = [];   // PareoDGTDirecto.agregarAlertas
@@ -391,6 +394,7 @@
             }
         }
         rehacerSiHaceFalta(t);
+        await recuperarSiHaceFalta(p, t);
         despues(t);
         // También si salió la ronda nueva y este tablero todavía termina la anterior.
         if (t.juego.partida.cambios !== t.vistos || rondaObjetivo(t).ronda !== t.objetivoVisto) pintarFila(t);
@@ -490,6 +494,53 @@
         API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): se rehicieron " + r.jugadas.length + " jugadas que el tablero no vio (" + r.jugadas.map(espanol).join(", ") + ")" + (r.dudoso ? "; hay otro orden posible: revísalo con la planilla" : "") + ".");
         anotarJuego(t);
         pintarFila(t);
+    }
+
+    // La partida que perdió demasiadas jugadas para rehacerlas (la página estuvo
+    // cerrada o sin leer con las partidas andando): el 26/12/2026, en la ronda 1
+    // del Metropolitano, nueve mesas quedaron en «Lista para empezar» toda la
+    // partida. Solo con el reloj corriendo: antes de empezar, unas piezas mal
+    // puestas no son una partida. Corre dentro del turno del puerto (leerUno).
+    async function recuperarSiHaceFalta(p, t) {
+        const j = t.juego, pa = j && j.partida, desde = pa && pa.trabadaDesde(), rl = pa && pa.ultimoReloj();
+        if (desde == null) { t.quieta = null; return; }
+        const pos = DgtLector.colocacion(pa.casillas());
+        if (!t.quieta || t.quieta.pos !== pos) t.quieta = { pos, desde: Date.now() };
+        if (!j.tnr || !j.ronda || t.reyMostrado || !rl || !rl.corriendo || Date.now() - desde < RECUPERAR_MS) return;
+        const n = pa.jugadas().length;
+        if (!pa.desde() && pa.diferencias().length <= 4) return;   // una pieza en la mano o mal puesta
+        if (!pa.desde() && (j.memoriaVeces || 0) < 2) {            // dos veces por partida: una memoria llena tarda unos 9 s
+            if (Date.now() - (j.memoriaHora || 0) < RECUPERAR_MS) return;
+            j.memoriaVeces = (j.memoriaVeces || 0) + 1;
+            await deLaMemoria(p, t);
+            j.memoriaHora = Date.now();
+            return;
+        }
+        // Con jugadas ya subidas, Lichess no deja cambiar la posición inicial: esa se completa a mano con la planilla.
+        if (n || Date.now() - t.quieta.desde < QUIETA_MS) return;
+        const primera = !pa.desde();
+        if (!pa.seguirDesdeAqui()) return;
+        if (primera) API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): faltan las primeras jugadas y no están en su memoria. La partida sigue desde la posición que tiene encima.");
+    }
+    async function deLaMemoria(p, t) {
+        const pa = t.juego.partida;
+        const r = await p.cadena.memoria(t.dir);
+        // Por si pedir la memoria mueve el puntero de los cambios: se tira lo
+        // pendiente y se lee el tablero entero, que es lo que vale.
+        await p.cadena.cambios(t.dir);
+        const c = await p.cadena.tablero(t.dir);
+        if (!c.error) { t.fisico = c.casillas.slice(); t.desdeInicio = []; t.inicio = null; pa.tablero(c.casillas); refrescarVista(t); }
+        if (r.error) return false;
+        return ponerDeMemoria(t, DgtLector.partidasDeMemoria(Chess, r.eventos, { pasos: 5000, ms: 2500 }));
+    }
+    // La más nueva de las partidas de la memoria que termine en lo que el tablero tiene encima.
+    function ponerDeMemoria(t, partidas) {
+        const pa = t.juego.partida, x = partidas.slice(-3).reverse().find((y) => pa.ponerDeMemoria(y));
+        if (!x) return false;
+        API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): la partida se recuperó de la memoria del tablero, con " + x.jugadas.length + " jugadas" + (x.dudoso ? "; hay otro orden posible: revísalo con la planilla" : "") + ".");
+        anotarJuego(t);
+        pintarFila(t);
+        return true;
     }
 
     async function vuelta(p, n) {
@@ -650,8 +701,8 @@
         const jugadas = {};
         for (const g of Object.values(estado.juegos[k] || {})) {
             const res = resultadoDeMesa(r, g.mesa) || g.resultado;
-            if (!g.jugadas.length && res === "*") continue;
-            jugadas[g.mesa] = { texto: DgtLector.textoPgn(g.jugadas, g.tiempos, res, g.comentarios), resultado: res };
+            if (!g.jugadas.length && res === "*" && !g.desde) continue;
+            jugadas[g.mesa] = { texto: DgtLector.textoPgn(g.jugadas, g.tiempos, res, g.comentarios), resultado: res, desde: g.desde };
         }
         // Las mesas sin tablero (o que no se transmiten) también llevan el
         // resultado de chess-results.
@@ -838,7 +889,7 @@
         for (const x of mesasDeRonda(tnr, n)) {
             const res = x.oficial || x.puesto || x.propio || (x.g && x.g.resultado !== "*" ? x.g.resultado : null);
             if (!x.g || !x.g.jugadas.length || !x.terminada || !res) { pendientes.push(x.mesa); continue; }
-            const ch = new Chess();
+            const ch = x.g.desde ? new Chess(x.g.desde) : new Chess();
             let ultima = null;
             for (const san of x.g.jugadas) { const m = ch.move(san); if (!m) break; ultima = m.from + m.to; }
             const [eloB, eloN] = elos.get(x.mesa) || [0, 0];
@@ -1193,9 +1244,9 @@
     // La triple repetición y las 50 jugadas de la partida de un tablero, una vez por jugada (rehacerla es caro).
     function tablasDe(t) {
         const p = t.juego.partida, h = p.jugadas();
-        const firma = h.length + "|" + (h[h.length - 1] || "");
+        const firma = h.length + "|" + (h[h.length - 1] || "") + "|" + (p.desde() || "");
         if (t.tablas && t.tablas.firma === firma && t.tablas.juego === t.juego) return t.tablas.r;
-        const r = DgtLector.reglasDeTablas(Chess, h);
+        const r = DgtLector.reglasDeTablas(Chess, h, p.desde());
         t.tablas = { firma, juego: t.juego, r };
         return r;
     }
@@ -1498,7 +1549,7 @@
         }
         const c = t.salaRetraso;
         if (c && c.k === k && c.n === linea.length && c.cambios === p.cambios) return c;
-        const ch = new Chess();
+        const ch = p.desde() ? new Chess(p.desde()) : new Chess();
         let ultima = null, fenAntes = null;
         for (const x of linea.slice(0, k)) { fenAntes = ch.fen(); const m = ch.move(x.san); if (!m) break; ultima = m.from + m.to; }
         // El reloj de cada uno: lo que le quedó en su última jugada de entonces.
@@ -2110,7 +2161,7 @@
         if (p && (p.resultado() !== "*" || p.cerrada())) return "terminada";
         // «En juego» solo cuando ya hay jugadas: con las piezas armadas y sin
         // jugar, la partida todavía no empezó.
-        if (!p || p.rotado() === null || !p.jugadas().length) return "esperando";
+        if (!p || p.rotado() === null || (!p.jugadas().length && !p.desde())) return "esperando";
         return "en-juego";
     }
     function chip(el, clave) {
@@ -2234,7 +2285,7 @@
         acc.hidden = !conBotones;
         const h = p ? p.jugadas() : [];
         const fin = (p && p.cerrada() ? " (terminó aquí: lo que se mueva después no cuenta)" : "") + (p && p.resultado() !== "*" ? " " + p.resultado().replace("1/2-1/2", "½-½") : "");
-        $("directo-detalle-jugadas").textContent = h.length ? h.map((s, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + espanol(s)).join(" ") + fin : fin.trim() || "Todavía ninguna.";
+        $("directo-detalle-jugadas").textContent = (p && p.desde() ? "Faltan las primeras jugadas: se cuenta desde la posición que se leyó a media partida. " : "") + (h.length ? h.map((s, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + espanol(s)).join(" ") + fin : fin.trim() || "Todavía ninguna.");
         if (document.activeElement !== $("directo-detalle-nota")) $("directo-detalle-nota").value = notaDe(t);
         // A mano: solo con una partida que se pueda seguir.
         const am = $("directo-amano");
@@ -2301,8 +2352,9 @@
         if (r.error) { msg.textContent = "El tablero " + t.dir + " no mandó su memoria (" + r.error + "). Prueba otra vez."; $("directo-memoria-bajar").hidden = true; return; }
         const partidas = DgtLector.partidasDeMemoria(Chess, r.eventos);
         memoriaLeida = { dir: t.dir, partidas };
+        const puesta = !!(t.juego && t.juego.partida.trabadaDesde() !== null && ponerDeMemoria(t, partidas));
         msg.textContent = partidas.length
-            ? "En la memoria hay " + partidas.length + " partida" + (partidas.length === 1 ? "" : "s") + ", de la más vieja a la más nueva."
+            ? "En la memoria hay " + partidas.length + " partida" + (partidas.length === 1 ? "" : "s") + ", de la más vieja a la más nueva." + (puesta ? " La última ya se está transmitiendo." : "")
             : "En la memoria no hay ninguna partida (solo se armaron las piezas, o se borró al poner una marca de comienzo).";
         for (const x of partidas) {
             const li = document.createElement("li");
@@ -2890,7 +2942,7 @@
         td.textContent = reloj(iz) + " · " + reloj(de);
         td.title = "Izquierda · derecha del reloj";
         const esp = esperadoDe(t);
-        if (esp != null && !p.jugadas().length && (iz !== esp || de !== esp)) {
+        if (esp != null && !p.jugadas().length && !p.desde() && (iz !== esp || de !== esp)) {
             td.classList.add("text-red-700", "dark:text-red-300", "font-semibold");
             td.textContent += " · debería estar en " + reloj(esp);
             td.title = "No coincide con el control de la categoría (" + reloj(esp) + " por lado). Ajústalo en el reloj.";
@@ -2929,7 +2981,7 @@
         t.celdas.partida.textContent = !a ? "—" : !r ? "Esperando la ronda" : (m ? m.blancas.nombre + " – " + m.negras.nombre : "La mesa " + a.mesa + " no se transmite") +
             " (ronda " + r.ronda + (actual.ronda !== t.juego.ronda ? "; termina y pasa a la " + actual.ronda : "") + ")";
         const h = partida.jugadas();
-        t.celdas.jugadas.textContent = t.fallas >= 3 ? "Sin respuesta del tablero" : partida.rotado() === null ? "Esperando la posición inicial" : h.length ? h.length + " · " + Math.ceil(h.length / 2) + (h.length % 2 ? ". " : "… ") + espanol(h[h.length - 1]) : "Lista para empezar";
+        t.celdas.jugadas.textContent = t.fallas >= 3 ? "Sin respuesta del tablero" : partida.rotado() === null ? "Esperando la posición inicial" : h.length ? h.length + " · " + Math.ceil(h.length / 2) + (h.length % 2 ? ". " : "… ") + espanol(h[h.length - 1]) : partida.desde() ? "Sigue desde la posición de ahora" : "Lista para empezar";
         pintarRelojDeFila(t);
         if (document.activeElement !== t.celdas.resultado) t.celdas.resultado.value = partida.resultado();
         // El reloj va en el panel de la mesa: en la lista, el estado.
@@ -3201,7 +3253,7 @@
     window.PareoDGTDirecto = {
         puertos: () => puertos.length,
         // Para «Ensayar la sala sin tableros» (js/pareo-dgt-simulador.js).
-        partidasDe: (tnr) => Object.entries(estado.juegos).filter(([k]) => k.startsWith(tnr + "|")).flatMap(([, js]) => Object.values(js)).filter((g) => g && Array.isArray(g.jugadas)).map((g) => ({ jugadas: g.jugadas.slice() })),
+        partidasDe: (tnr) => Object.entries(estado.juegos).filter(([k]) => k.startsWith(tnr + "|")).flatMap(([, js]) => Object.values(js)).filter((g) => g && Array.isArray(g.jugadas) && !g.desde).map((g) => ({ jugadas: g.jugadas.slice() })),
         conocidos: () => estado.conocidos.concat([...tableros.keys()]),
         dirs: () => [...tableros.keys()],
         // La mesa que está en el panel, para «Llamar al árbitro de esta mesa» (js/pareo-dgt-llamar.js).
@@ -3312,6 +3364,7 @@
                     reloj: p.ultimoReloj(), blancasA: p.blancasA(), hora: t.relojHora || Date.now(),   // la hora de la lectura: quien lo ve lo hace correr desde ahí
                     sinSenal: t.fallas >= 3, trabada, trabadaJugada: jp ? jp.texto : null,
                 }));
+                if (p.desde()) out[out.length - 1].partida.desde = p.desde();
             }
             return out;
         },
@@ -3335,6 +3388,7 @@
                 if (!ronda || !mesa) continue;
                 const pa = f.partida || {};
                 const ch = new Chess(), jugadas = [], tiempos = [];
+                const desde = typeof pa.desde === "string" && ch.load(pa.desde) ? pa.desde : null;
                 for (const x of Array.isArray(pa.jugadas) ? pa.jugadas : []) {
                     const [san, seg] = String(x).split(" ");
                     const mv = ch.move(san);
@@ -3348,7 +3402,7 @@
                 estado.juegos[k] = estado.juegos[k] || {};
                 for (const [otro, g] of Object.entries(estado.juegos[k])) if (Number(otro) !== dir && g.mesa === mesa) delete estado.juegos[k][otro];
                 // Sin la hora de cada jugada: la de la última publicación (la sala con retraso las muestra pasado el retraso).
-                estado.juegos[k][dir] = { jugadas, tiempos, horas: jugadas.map(() => cuando), resultado: pa.resultado || "*", mesa };
+                estado.juegos[k][dir] = { jugadas, tiempos, horas: jugadas.map(() => cuando), resultado: pa.resultado || "*", mesa, ...(desde ? { desde } : {}) };
                 sucias.add(k);
                 cambiados.add(dir);
                 nPartidas += 1;

@@ -114,6 +114,8 @@
       if (m.negras.elo) tags.push(["BlackElo", String(m.negras.elo)]);
       if (m.blancas.fide) tags.push(["WhiteFideId", m.blancas.fide]);
       if (m.negras.fide) tags.push(["BlackFideId", m.negras.fide]);
+      // Una partida que se empezó a leer ya andando: desde qué posición.
+      if (j && j.desde) tags.push(["SetUp", "1"], ["FEN", j.desde]);
       return tags.map(([k, v]) => "[" + k + ' "' + valor(v) + '"]').join("\n") + "\n\n" + (j && j.texto ? j.texto : "*") + "\n";
     });
     return bloques.join("\n");
