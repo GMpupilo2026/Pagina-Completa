@@ -518,13 +518,14 @@
     // cerrada o sin leer con las partidas andando): el 26/12/2026, en la ronda 1
     // del Metropolitano, nueve mesas quedaron en «Lista para empezar» toda la
     // partida. Solo con el reloj corriendo: antes de empezar, unas piezas mal
-    // puestas no son una partida. Corre dentro del turno del puerto (leerUno).
+    // puestas no son una partida (la memoria sí se mira siempre: solo entra una
+    // partida con jugadas que termine en lo que hay encima). Corre dentro del turno del puerto (leerUno).
     async function recuperarSiHaceFalta(p, t) {
         const j = t.juego, pa = j && j.partida, desde = pa && pa.trabadaDesde(), rl = pa && pa.ultimoReloj();
         if (desde == null) { t.quieta = null; return; }
         const pos = DgtLector.colocacion(pa.casillas());
         if (!t.quieta || t.quieta.pos !== pos) t.quieta = { pos, desde: Date.now() };
-        if (!j.tnr || !j.ronda || t.reyMostrado || !rl || !rl.corriendo || Date.now() - desde < RECUPERAR_MS) return;
+        if (!j.tnr || !j.ronda || t.reyMostrado || Date.now() - desde < RECUPERAR_MS) return;
         const n = pa.jugadas().length;
         if (!pa.desde() && pa.diferencias().length <= 4) return;   // una pieza en la mano o mal puesta
         if (!pa.desde() && (j.memoriaVeces || 0) < 2) {            // dos veces por partida: una memoria llena tarda unos 9 s
@@ -535,7 +536,8 @@
             return;
         }
         // Con jugadas ya subidas, Lichess no deja cambiar la posición inicial: esa se completa a mano con la planilla.
-        if (n || Date.now() - t.quieta.desde < QUIETA_MS) return;
+        // Sin ver correr el reloj (sin cable, o antes de empezar) no se cambia sola: lo ofrece el panel.
+        if (n || !rl || !rl.corriendo || Date.now() - t.quieta.desde < QUIETA_MS) return;
         const primera = !pa.desde();
         if (!pa.seguirDesdeAqui()) return;
         if (primera) API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): faltan las primeras jugadas y no están en su memoria. La partida sigue desde la posición que tiene encima.");
@@ -551,11 +553,11 @@
     // Lo pide una persona: la partida tiene jugadas, se trabó y no está en la memoria.
     async function seguirDesdeAhora(t) {
         const j = t.juego, h = j.partida.jugadas();
-        const ok = await Avisos.confirmar("Se quitan las " + h.length + " jugadas anotadas y la partida sigue desde las piezas que hay ahora en el tablero. En Lichess, borra antes esa partida de la ronda: así vuelve a entrar desde esta posición.",
+        const ok = await Avisos.confirmar((h.length ? "Se quita" + (h.length === 1 ? " la jugada anotada" : "n las " + h.length + " jugadas anotadas") + " y la partida sigue" : "La partida sigue") + " desde las piezas que hay ahora en el tablero." + (h.length > 1 ? " En Lichess, borra antes esa partida de la ronda: así vuelve a entrar desde esta posición." : ""),
             { titulo: "¿Seguir desde la posición de ahora?", aceptar: "Seguir desde aquí" });
         if (!ok || t.juego !== j) return;
         const listo = j.partida.seguirDesdeAqui(true);
-        API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): " + (listo ? "sigue desde la posición que tiene encima. Las jugadas que tenía: " + h.map(espanol).join(" ") + "." : "no se pudo seguir desde esa posición: tiene que haber un rey de cada color, y ningún peón en la primera ni en la última fila."), listo ? {} : { error: true });
+        API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): " + (listo ? "sigue desde la posición que tiene encima." + (h.length ? " Las jugadas que tenía: " + h.map(espanol).join(" ") + "." : "") : "no se pudo seguir desde esa posición: tiene que haber un rey de cada color, y ningún peón en la primera ni en la última fila."), listo ? {} : { error: true });
         if (!listo) return;
         if (j.comentarios) j.comentarios = null;
         anotarJuego(t);
@@ -2311,7 +2313,7 @@
         // Los botones del reloj detenido, o «Volver a abrir» si ya se cerró.
         const acc = $("directo-detalle-acciones");
         const conBotones = accionesDe.get(t.dir) || (p && p.cerrada() ? { dir: t.dir, acciones: [{ accion: "reabrir", texto: "Volver a abrir la partida" }] } :
-            p && t.fisico && p.resultado() === "*" && !p.aMano() && p.jugadas().length && t.juego.memoriaVeces >= 2 && p.trabadaDesde() !== null && dif.length > 4 ?
+            p && t.fisico && p.resultado() === "*" && !p.aMano() && t.juego.memoriaVeces >= 2 && p.trabadaDesde() !== null && dif.length > 4 ?
                 { dir: t.dir, acciones: [{ accion: "desde-aqui", texto: "Seguir desde la posición de ahora" }] } : null);
         const firmaAcc = conBotones ? t.dir + "|" + conBotones.acciones.map((x) => x.accion + x.texto).join("|") : "";
         if (acc.dataset.firma !== firmaAcc) { acc.dataset.firma = firmaAcc; acc.textContent = ""; if (conBotones) acc.append(botonesDe(conBotones)); }
@@ -2385,6 +2387,7 @@
         if (r.error) { msg.textContent = "El tablero " + t.dir + " no mandó su memoria (" + r.error + "). Prueba otra vez."; $("directo-memoria-bajar").hidden = true; return; }
         const partidas = DgtLector.partidasDeMemoria(Chess, r.eventos);
         memoriaLeida = { dir: t.dir, partidas };
+        if (t.juego) t.juego.memoriaVeces = 2;   // ya se miró: si no sirve, el panel ofrece seguir desde la posición
         const puesta = !!(t.juego && (t.juego.partida.trabadaDesde() !== null || (t.juego.partida.desde() && !t.juego.partida.jugadas().length)) && ponerDeMemoria(t, partidas));
         msg.textContent = partidas.length
             ? "En la memoria hay " + partidas.length + " partida" + (partidas.length === 1 ? "" : "s") + ", de la más vieja a la más nueva." + (puesta ? " La última ya se está transmitiendo." : "")

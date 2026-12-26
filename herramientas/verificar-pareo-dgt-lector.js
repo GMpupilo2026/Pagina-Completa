@@ -1331,6 +1331,10 @@ async function pruebaRecuperar(browser) {
     cierto("y al confirmar sigue desde ahí", await celda("10002", "Sigue desde la posición de ahora"), await p.textContent("#directo-tableros"));
     cierto("las jugadas que tenía quedan en la bitácora", /10002 .*sigue desde la posición que tiene encima[.] Las jugadas que tenía: e4 e5 Cf3/.test(await p.textContent("#bitacora")), "");
   }
+  // Sin reloj corriendo y sin jugadas: no se cambia sola, y el botón también está.
+  await p.evaluate(() => { __tabs[2].reloj.corriendo = false; __tabs[2].ponerFen("r3k2r/ppp2ppp/8/3q4/3P4/8/PP3PPP/R2QK2R w KQkq - 0 15"); });
+  await p.click("#directo-tableros tr:has(th:has-text('10003')) th button");
+  cierto("sin ver correr el reloj, ofrece el botón y no cambia sola", await boton.waitFor({ timeout: 30000 }).then(() => true, () => false) && await celda("10003", "Lista para empezar"), await p.textContent("#directo-tableros"));
   cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
   await ctx.close();
 }

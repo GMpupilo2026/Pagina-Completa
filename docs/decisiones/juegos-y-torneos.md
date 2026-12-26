@@ -23140,12 +23140,13 @@ la computadora apagada o sin mesa asignada. Las reglas:
 Metropolitano).** La página estuvo sin leer con las partidas andando y
 varias mesas quedaron en «Lista para empezar», con el reloj corriendo: les
 faltaban más jugadas de las que `rehacer` busca (6). Ahora, a los 12 s sin
-coincidir (`PAREO_DGT_RECUPERAR_MS`) y **solo con el reloj corriendo**:
+coincidir (`PAREO_DGT_RECUPERAR_MS`):
 
 - `deLaMemoria` pide 0x86 (hasta dos veces por partida: tarda unos 9 s) y
   `ponerDeMemoria` pone la partida entera si trae más jugadas y termina en lo
   que el tablero tiene encima, o a una o dos jugadas.
-- Si no está y la partida no tiene ninguna jugada, `seguirDesdeAqui`: sigue
+- Si no está, la partida no tiene ninguna jugada y **el reloj corre** (sin
+  reloj, lo ofrece el panel con un botón), `seguirDesdeAqui`: sigue
   desde la posición, con `SetUp` y `FEN` en el PGN. La base va siempre con las
   blancas por jugar, porque todo cuenta de a pares desde las blancas; si les
   tocaba a las negras, esa jugada pasa a la base. Con jugadas ya subidas no se
@@ -23155,7 +23156,7 @@ coincidir (`PAREO_DGT_RECUPERAR_MS`) y **solo con el reloj corriendo**:
 - Si un tablero no contestó su posición (0x82) al conectar, se vuelve a pedir
   (`leerPosicion`): sin ella parecía que casi no se había movido nada y no se
   recuperaba (cuatro mesas, ese mismo día).
-- Con jugadas y sin memoria que sirva, el panel ofrece «Seguir desde la
+- Con jugadas (o sin reloj) y sin memoria que sirva, el panel ofrece «Seguir desde la
   posición de ahora»: suelta las jugadas (quedan en la bitácora). Hay que
   borrar antes la partida en Lichess, para que se cree otra vez con su FEN.
 - Falta: la pantalla del encargado (`centroamericano-transmision.js`) dibuja
