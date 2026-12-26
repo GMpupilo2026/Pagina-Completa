@@ -95,6 +95,9 @@ function pruebaPiezas() {
   const rel = L.leerReloj(T.bwtime({ izquierda: 4 * 60 + 58, derecha: 3600 + 65, turno: "derecha", corriendo: true }));
   igual("el reloj: horas, minutos y segundos en BCD de cada lado, y de quién es el turno",
     [rel.izquierda.segundos, rel.derecha.segundos, rel.turno, rel.corriendo, rel.sinReloj], [298, 3665, "derecha", true, false]);
+  // Contra los relojes de verdad (26/12/2026), no contra el simulador: con 0x10 baja el de la derecha y con 0x08 el de la izquierda.
+  const cruda = (bit) => { const m = T.bwtime({ izquierda: 298, derecha: 300, turno: null, corriendo: true }); const i = m.length - 1; m[i] = (m[i] & ~0x18) | bit; return L.leerReloj(m).turno; };
+  igual("los bits del turno, como los manda el reloj de verdad", [cruda(0x10), cruda(0x08)], ["derecha", "izquierda"]);
   igual("sin reloj conectado, se dice", L.leerReloj(T.bwtime(null)).sinReloj, true);
   igual("un acuse del reloj (0x0a) no son tiempos", L.leerReloj([0x0a, 0x10, 0x01, 0, 0, 0, 0]), null);
   igual("la memoria: una pieza, el tiempo del reloj que se paró (0x70 la izquierda) y las marcas",
@@ -247,6 +250,15 @@ function pruebaSeguirDesde() {
   igual("con jugadas ya anotadas no se cambia la posición inicial", [u.seguirDesdeAqui(), u.jugadas()], [false, ["e4", "e5"]]);
   const w = L.crearPartida(Chess, { guardada: u.guardar() }); w.tablero(cas(uch.fen()));
   igual("salvo que lo pida una persona: se sueltan y sigue desde ahí", [w.seguirDesdeAqui(true), w.jugadas(), w.diferencias(), w.desde().split(" ")[0]], [true, [], [], uch.fen().split(" ")[0]]);
+  // ¿Puede ser la misma partida más adelante, o están armando la siguiente?
+  const m1 = (fen) => { const x = L.crearPartida(Chess), c = new Chess(); x.tablero(cas(INI)); ["e4", "d5", "exd5", "Qxd5", "Nc3", "Qd8", "Bc4", "Bg4", "f3", "Bxf3", "Qxf3"].forEach((j) => { c.move(j); x.tablero(cas(c.fen())); }); x.tablero(cas(fen)); return x.puedeSerMasAdelante(); };
+  igual("más adelante sí; las piezas armadas otra vez, los reyes juntos o sin un rey, no",
+    [m1("r3k2r/ppp2ppp/8/3q4/3P4/8/PP3PPP/R2QK2R w - - 0 1"), m1(INI), m1("8/8/8/3kK3/8/8/8/8 w - - 0 1"), m1("4k3/8/8/8/8/8/8/8 w - - 0 1")], [true, false, false, false]);
+  // Los relojes cruzados (una partida guardada con las blancas del otro lado) se corrigen solos a la tercera jugada.
+  const cz = L.crearPartida(Chess, { guardada: { jugadas: ["e4"], tiempos: [500], horas: [1], resultado: "*", rotado: false, blancasA: "derecha" } }), cch = new Chess(); cch.move("e4");
+  const jugada = (m, lado, s) => { cch.move(m); cz.tablero(cas(cch.fen())); cz.relojParado(lado, s); cz.relojParado(lado, s); return cz.blancasA(); };
+  igual("relojes cruzados: a la tercera jugada seguida se dan vuelta y los tiempos ajenos se sueltan",
+    [jugada("e5", "derecha", 490), jugada("Nf3", "izquierda", 480), jugada("Nc6", "derecha", 470), cz.tiempos()], ["derecha", "derecha", "izquierda", [null, null, null, 470]]);
   igual("una partida de la memoria que no termina en lo que hay encima no entra", [u.ponerDeMemoria({ jugadas: ["d4", "d5", "c4", "e6"], tiempos: [] }), u.jugadas()], [false, ["e4", "e5"]]);
   igual("la que sí, entra entera", [u.ponerDeMemoria({ jugadas: apertura, tiempos: apertura.map((_, i) => 100 - i), blancasA: "derecha" }), u.jugadas(), u.diferencias(), u.tiempos()[11], u.blancasA()], [true, apertura, [], 89, "derecha"]);
   const v = L.crearPartida(Chess); v.tablero(cas(INI)); v.tablero(cas(uch.fen()));
@@ -1278,14 +1290,22 @@ async function pruebaRecuperar(browser) {
   console.log("\n=== pareo-dgt.html: las primeras jugadas se perdieron ===");
   const ctx = await browser.newContext({ serviceWorkers: "block" });
   const p = await ctx.newPage();
-  const errores = [], subidas = [];
+  const errores = [], subidas = [], borradas = [], orden = [];
+  let noBorra = true;
   p.on("pageerror", (e) => errores.push(String(e)));
   await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
   await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
   await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
   await p.route("https://lichess.org/**", (r) => {
     if (/[/]api[/]account$/.test(r.request().url())) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "oscar", username: "Oscar" }) });
-    if (/[/]push$/.test(r.request().url())) subidas.push(r.request().postData());
+    const u = r.request().url();
+    if (/[/]push$/.test(u)) { subidas.push(r.request().postData()); orden.push("sube"); }
+    if (r.request().method() === "DELETE") { if (noBorra) return r.fulfill({ status: 500, contentType: "application/json", body: "{}" }); borradas.push(u.split("/api/")[1]); orden.push("borra"); return r.fulfill({ status: 204 }); }
+    // La lista de la ronda: el mismo jugador de blancas con otro rival (otra partida) y la buena.
+    if (/[/]broadcast[/]-[/]-[/]/.test(u)) {
+      const q = [...(subidas[subidas.length - 1] || "").matchAll(/\[White "([^"]*)"\]\n\[Black "([^"]*)"\]/g)].map((x) => [x[1], x[2]]);
+      return r.fulfill({ contentType: "application/json", body: JSON.stringify({ games: q.flatMap(([w, b], i) => [{ id: "otra000" + i, players: [{ name: w }, { name: "Otro Rival" }] }, { id: "partida" + (i + 1), players: [{ name: w }, { name: b }] }]) }) });
+    }
     return r.fulfill({ contentType: "application/json", body: "{}" });
   });
   await p.addInitScript(() => {
@@ -1319,18 +1339,25 @@ async function pruebaRecuperar(browser) {
   const ult = subidas[subidas.length - 1] || "";
   cierto("a Lichess van las dos: una con su posición y la otra con todas sus jugadas",
     /\[SetUp "1"\]\n\[FEN "r1bqk1nr[/][^"]+ w KQkq - 0 1"\]\n\n1[.] O-O/.test(ult) && /\n\n1[.] e4 .*5[.] c3 .*Ba5 .*6[.] d4/.test(ult), ult);
-  // Una con jugadas que se traba y no está en la memoria: el botón la sigue desde ahí, y las jugadas quedan en la bitácora.
-  await p.click("#directo-tableros tr:has(th:has-text('10002')) th button");
-  await p.evaluate(() => { __tabs[1].ponerFen("r3k2r/ppp2ppp/8/3q4/3P4/8/PP3PPP/R2QK2R w KQkq - 0 15"); });
+  // Una con jugadas que se traba y no está en la memoria: sigue sola desde lo que hay encima (lo pidió el dueño el 26/12/2026).
   const boton = p.locator("#directo-detalle-acciones button:has-text('Seguir desde la posición de ahora')");
-  const salio = await boton.waitFor({ timeout: 30000 }).then(() => true, () => false);
-  cierto("con jugadas no cambia sola: ofrece «Seguir desde la posición de ahora»", salio && await celda("10002", "11 · 6[.] d4"), await p.textContent("#directo-tableros"));
-  if (salio) {
-    await boton.click();
-    await p.click("dialog[open] button:has-text('Seguir desde aquí')");
-    cierto("y al confirmar sigue desde ahí", await celda("10002", "Sigue desde la posición de ahora"), await p.textContent("#directo-tableros"));
-    cierto("las jugadas que tenía quedan en la bitácora", /10002 .*sigue desde la posición que tiene encima[.] Las jugadas que tenía: e4 e5 Cf3/.test(await p.textContent("#bitacora")), "");
-  }
+  await p.evaluate(() => { __tabs[1].reloj.turno = "izquierda"; __tabs[1].reloj.corriendo = false; __tabs[1].ponerFen("r3k2r/ppp2ppp/8/3q4/3P4/8/PP3PPP/R2QK2R w KQkq - 0 15"); });
+  await p.waitForTimeout(12000);
+  cierto("con el reloj parado, las jugadas no se sueltan solas", await celda("10002", "11 · 6[.] d4"), await p.textContent("#directo-tableros"));
+  await p.evaluate(() => { __tabs[1].reloj.corriendo = true; });
+  cierto("con el reloj corriendo, sigue sola desde lo que hay en el tablero", await celda("10002", "Sigue desde la posición de ahora"), await p.textContent("#directo-tableros"));
+  cierto("las jugadas que tenía quedan en la bitácora", /10002 .*sigue desde la posición que tiene encima[.] Las jugadas que tenía: e4 e5 Cf3/.test(await p.textContent("#bitacora")), "");
+  await p.click("#directo-tableros tr:has(th:has-text('10002')) th button");
+  cierto("y en el panel", /Antes: 1[.] e4 e5 2[.] Cf3/.test(await p.textContent("#directo-detalle-jugadas")), await p.textContent("#directo-detalle-jugadas"));
+  // Lichess no deja borrar: allá sigue lo de antes y las demás mesas no se quedan sin subir.
+  await p.evaluate(() => __jugar(0, "Nf6", 2));
+  const espera = async (f) => { for (let i = 0; i < 150 && !f(); i++) await p.waitForTimeout(200); return f(); };
+  cierto("si Lichess no la borra, las demás mesas se siguen subiendo y esa queda como estaba",
+    await espera(() => /1[.] O-O .*Nf6/.test(subidas[subidas.length - 1]) && /6[.] d4/.test(subidas[subidas.length - 1])), subidas[subidas.length - 1]);
+  cierto("y se avisa en la bitácora", /no se pudo reemplazar la partida en Lichess/.test(await p.textContent("#bitacora")), "");
+  noBorra = false;
+  cierto("al borrarse, vuelve a entrar desde su posición", await espera(() => /\[FEN "r3k2r[/]ppp2ppp[/]8[/]3q4/.test(subidas[subidas.length - 1])), subidas[subidas.length - 1]);
+  igual("se borró solo esa partida, una vez, y antes de subirla", [borradas.length, /^study[/]\w+[/]partida2$/.test(borradas[0]), orden.slice(orden.indexOf("borra"), orden.indexOf("borra") + 2)], [1, true, ["borra", "sube"]]);
   // Sin reloj corriendo y sin jugadas: no se cambia sola, y el botón también está.
   await p.evaluate(() => { __tabs[2].reloj.corriendo = false; __tabs[2].ponerFen("r3k2r/ppp2ppp/8/3q4/3P4/8/PP3PPP/R2QK2R w KQkq - 0 15"); });
   await p.click("#directo-tableros tr:has(th:has-text('10003')) th button");

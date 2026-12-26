@@ -986,6 +986,8 @@
         lichessListo: () => !!(token && usuarioLichess),
         // Una consulta a Lichess (lo que está bajo /api/): las partidas de una ronda para los códigos QR.
         lichessGet: (ruta) => { if (!/^\/api\//.test(ruta)) return Promise.reject(new Error("solo /api/")); return lichess(ruta); },
+        // Una partida de la ronda (para Lichess, la ronda es un estudio y la partida un capítulo). Es definitivo.
+        borrarPartida: (idRonda, idPartida) => lichess("/api/study/" + idRonda + "/" + idPartida, { method: "DELETE" }),
         empujar: (idRonda, pgn) => lichess("/api/broadcast/round/" + idRonda + "/push", { texto: pgn }),
         retraso: () => estado.retraso,   // minutos del público de Lichess (la sala con retraso usa el mismo)
         opcionesPgn: () => ({ sinTildes: estado.sinTildes, sitio: estado.lugar || undefined }),

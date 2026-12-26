@@ -23149,18 +23149,39 @@ coincidir (`PAREO_DGT_RECUPERAR_MS`):
   reloj, lo ofrece el panel con un botón), `seguirDesdeAqui`: sigue
   desde la posición, con `SetUp` y `FEN` en el PGN. La base va siempre con las
   blancas por jugar, porque todo cuenta de a pares desde las blancas; si les
-  tocaba a las negras, esa jugada pasa a la base. Con jugadas ya subidas no se
-  hace: Lichess solo cambia la posición inicial de una partida con una jugada
-  o menos (`updateInitialPosition` en RelaySync.scala). Esa se completa a mano.
+  tocaba a las negras, esa jugada pasa a la base. Lichess solo cambia la
+  posición inicial de una partida con una jugada o menos
+  (`updateInitialPosition` en RelaySync.scala).
 - «Leer la memoria del tablero» también la pone, si la partida está trabada.
 - Si un tablero no contestó su posición (0x82) al conectar, se vuelve a pedir
   (`leerPosicion`): sin ella parecía que casi no se había movido nada y no se
   recuperaba (cuatro mesas, ese mismo día).
-- Con jugadas (o sin reloj) y sin memoria que sirva, el panel ofrece «Seguir desde la
-  posición de ahora»: suelta las jugadas (quedan en la bitácora). Hay que
-  borrar antes la partida en Lichess, para que se cree otra vez con su FEN.
-- Falta: la pantalla del encargado (`centroamericano-transmision.js`) dibuja
-  desde la posición inicial y no conoce `partida.desde`.
+- **Con jugadas y sin memoria que sirva, también sigue sola** (`soltarYSeguir`;
+  lo pidió el dueño ese día: «si algo no coincide, igual leer el tablero, que
+  siga publicando lo que se vea»). Con más de cuatro casillas distintas, el
+  reloj corriendo, el tablero quieto y `puedeSerMasAdelante` (no hay más piezas
+  que antes ni los reyes juntos: así no se suelta una partida al rearmar), y
+  una vez por minuto como mucho. Las jugadas de antes quedan en `tramos`, en la
+  bitácora y en el panel. Sin reloj, lo ofrece el botón.
+- **En Lichess la partida se reemplaza sola** (`sacarDeLichess`): se borra su
+  capítulo (`DELETE /api/study/{ronda}/{partida}`, el mismo permiso
+  `study:write`), en la ronda pública y en la privada, y vuelve a entrar con su
+  FEN. Mientras no se pueda borrar, `subida` guarda lo que Lichess ya tiene y se
+  sigue mandando eso: mandar otra posición sin borrar mezclaría las dos
+  partidas, y las demás mesas no se quedan sin subir. La partida se busca por
+  los dos nombres, nunca por su lugar en la lista. El borrado sale de la
+  documentación de la API; no se probó contra Lichess de verdad.
+- La pantalla del encargado y «Sigue a tu jugador» dibujan desde esa posición
+  (`partida.desde`, `inicio`).
+
+**Los bits del turno del reloj estaban al revés** (26/12/2026). En las catorce
+partidas en juego del Metropolitano A bajaba el reloj contrario al que decía
+la página: 0x10 es el de la derecha y 0x08 el de la izquierda. El simulador
+repetía el error, así que las pruebas pasaban. Por eso salía «el reloj corre
+para quien ya jugó», se descontaba al jugador equivocado y `rehacer` descartaba
+las soluciones buenas. Los relojes que ya se habían deducido cruzados se dan
+vuelta a la tercera jugada seguida en que aprieta el lado contrario
+(`relojParado`), y se sueltan los tiempos anotados, que eran del rival.
 
 Ese día un tablero de verdad (el 6661) contestó 0x86 con su partida. Lo que
 sigue es lo que se sabía antes:

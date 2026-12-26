@@ -46,6 +46,7 @@
     const REHACER_MS = window.PAREO_DGT_REHACER_MS || 5000;
     // Si ni así, y el reloj corre: se busca la partida en la memoria del tablero y, si no está, se sigue desde lo que tiene encima.
     const RECUPERAR_MS = Number(window.PAREO_DGT_RECUPERAR_MS) || 12000;
+    const SOLTAR_MS = 5 * RECUPERAR_MS;                 // entre una vez y otra que se sueltan las jugadas de un tablero
     const QUIETA_MS = Math.min(4000, RECUPERAR_MS);     // sin que nadie mueva una pieza, para no tomar una jugada a medio hacer
     // Tableros que dejan de contestar con menos de esto entre uno y otro: un corte de la cadena.
     const CORTE_JUNTOS_MS = window.PAREO_DGT_CORTE_MS || 20000;
@@ -193,6 +194,7 @@
         t.juego = { tnr, ronda, partida: DgtLector.crearPartida(Chess, guardada ? { guardada } : {}),
             propio: (guardada && guardada.propio) || null, bandera: (guardada && guardada.bandera) || null, oficial: (guardada && guardada.oficial) || null,
             puesto: (guardada && guardada.puesto) || null,   // puesto: el que se eligió a mano en la lista
+            tramos: (guardada && guardada.tramos) || null, subida: (guardada && guardada.subida) || null,   // ver soltarYSeguir
             comentarios: (guardada && guardada.comentarios) || null };   // los del comentarista: { jugada (0 = la primera): texto }
         t.rehechas = null;
         t.vistos = -1;
@@ -245,7 +247,7 @@
             return;
         }
         const k = clave(j.tnr, j.ronda);
-        const g = Object.assign(j.partida.guardar(), { mesa: a.mesa }, j.propio ? { propio: j.propio } : {}, j.bandera ? { bandera: j.bandera } : {}, j.oficial ? { oficial: j.oficial } : {}, j.puesto ? { puesto: j.puesto } : {}, j.comentarios && Object.keys(j.comentarios).length ? { comentarios: j.comentarios } : {});
+        const g = Object.assign(j.partida.guardar(), { mesa: a.mesa }, j.propio ? { propio: j.propio } : {}, j.bandera ? { bandera: j.bandera } : {}, j.oficial ? { oficial: j.oficial } : {}, j.puesto ? { puesto: j.puesto } : {}, j.tramos ? { tramos: j.tramos } : {}, j.subida ? { subida: j.subida } : {}, j.comentarios && Object.keys(j.comentarios).length ? { comentarios: j.comentarios } : {});
         estado.juegos[k] = estado.juegos[k] || {};
         if (JSON.stringify(estado.juegos[k][t.dir]) === JSON.stringify(g)) return;
         // Una mesa, un tablero: si la tenía otro en esta ronda sin jugadas, la suelta.
@@ -527,7 +529,7 @@
         if (!t.quieta || t.quieta.pos !== pos) t.quieta = { pos, desde: Date.now() };
         if (!j.tnr || !j.ronda || t.reyMostrado || Date.now() - desde < RECUPERAR_MS) return;
         const n = pa.jugadas().length;
-        if (!pa.desde() && pa.diferencias().length <= 4) return;   // una pieza en la mano o mal puesta
+        if ((n || !pa.desde()) && pa.diferencias().length <= 4) return;   // una pieza en la mano o mal puesta
         if (!pa.desde() && (j.memoriaVeces || 0) < 2) {            // dos veces por partida: una memoria llena tarda unos 9 s
             if (Date.now() - (j.memoriaHora || 0) < RECUPERAR_MS) return;
             j.memoriaVeces = (j.memoriaVeces || 0) + 1;
@@ -535,9 +537,15 @@
             j.memoriaHora = Date.now();
             return;
         }
-        // Con jugadas ya subidas, Lichess no deja cambiar la posición inicial: esa se completa a mano con la planilla.
         // Sin ver correr el reloj (sin cable, o antes de empezar) no se cambia sola: lo ofrece el panel.
-        if (n || !rl || !rl.corriendo || Date.now() - t.quieta.desde < QUIETA_MS) return;
+        if (!rl || !rl.corriendo || Date.now() - t.quieta.desde < QUIETA_MS) return;
+        // Con jugadas: se sigue publicando lo que se ve en el tablero (lo pidió el dueño el 26/12/2026).
+        if (n) {
+            if (Date.now() - (t.soltada || 0) < SOLTAR_MS || !pa.puedeSerMasAdelante()) return;
+            t.soltada = Date.now();
+            soltarYSeguir(t);
+            return;
+        }
         const primera = !pa.desde();
         if (!pa.seguirDesdeAqui()) return;
         if (primera) API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): faltan las primeras jugadas y no están en su memoria. La partida sigue desde la posición que tiene encima.");
@@ -550,19 +558,35 @@
         if (r.error) return false;
         return ponerDeMemoria(t, DgtLector.partidasDeMemoria(Chess, r.eventos, t.juego.memoriaVeces > 1 ? { pasos: 20000, ms: 8000 } : { pasos: 5000, ms: 2500 }));
     }
-    // Lo pide una persona: la partida tiene jugadas, se trabó y no está en la memoria.
-    async function seguirDesdeAhora(t) {
-        const j = t.juego, h = j.partida.jugadas();
-        const ok = await Avisos.confirmar((h.length ? "Se quita" + (h.length === 1 ? " la jugada anotada" : "n las " + h.length + " jugadas anotadas") + " y la partida sigue" : "La partida sigue") + " desde las piezas que hay ahora en el tablero." + (h.length > 1 ? " En Lichess, borra antes esa partida de la ronda: así vuelve a entrar desde esta posición." : ""),
-            { titulo: "¿Seguir desde la posición de ahora?", aceptar: "Seguir desde aquí" });
-        if (!ok || t.juego !== j) return;
-        const listo = j.partida.seguirDesdeAqui(true);
-        API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): " + (listo ? "sigue desde la posición que tiene encima." + (h.length ? " Las jugadas que tenía: " + h.map(espanol).join(" ") + "." : "") : "no se pudo seguir desde esa posición: tiene que haber un rey de cada color, y ningún peón en la primera ni en la última fila."), listo ? {} : { error: true });
-        if (!listo) return;
-        if (j.comentarios) j.comentarios = null;
+    // La partida tiene jugadas, se trabó y no está en la memoria: sigue desde lo
+    // que hay encima. Las jugadas de antes quedan en `tramos`. Lichess no cambia
+    // la posición inicial de una partida con jugadas, así que hay que borrarla de
+    // la ronda para que entre otra vez: mientras no se borre, `subida` es lo que
+    // Lichess ya tiene y se le sigue mandando igual (ver sacarDeLichess).
+    function soltarYSeguir(t) {
+        const j = t.juego, pa = j.partida, h = pa.jugadas();
+        const tramo = { jugadas: h, tiempos: pa.tiempos(), ...(pa.desde() ? { desde: pa.desde() } : {}) };
+        const listo = pa.seguirDesdeAqui(true);
+        API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): " + (listo ? "sigue desde la posición que tiene encima." + (h.length ? " Las jugadas que tenía: " + h.map(espanol).join(" ") + ". Complétala con la planilla." : "") : "no se pudo seguir desde esa posición: tiene que haber un rey de cada color, y ningún peón en la primera ni en la última fila."), listo ? {} : { error: true });
+        if (!listo) return false;
+        if (h.length) {
+            j.tramos = (j.tramos || []).concat([tramo]);
+            if (!j.subida) j.subida = tramo;
+        }
+        j.comentarios = null;
+        t.rehechas = null;
         anotarJuego(t);
         pintarFila(t);
         pintarAlertas();
+        return true;
+    }
+    // Lo pide una persona, desde el panel.
+    async function seguirDesdeAhora(t) {
+        const j = t.juego, h = j.partida.jugadas();
+        const ok = await Avisos.confirmar((h.length ? "Se quita" + (h.length === 1 ? " la jugada anotada" : "n las " + h.length + " jugadas anotadas") + " y la partida sigue" : "La partida sigue") + " desde las piezas que hay ahora en el tablero." + (h.length ? " En Lichess la partida se reemplaza sola, y las jugadas de antes quedan en la bitácora." : ""),
+            { titulo: "¿Seguir desde la posición de ahora?", aceptar: "Seguir desde aquí" });
+        if (!ok || t.juego !== j) return;
+        soltarYSeguir(t);
     }
     // La más nueva de las partidas de la memoria que termine en lo que el tablero tiene encima.
     function ponerDeMemoria(t, partidas) {
@@ -728,12 +752,13 @@
     // El PGN de una ronda entera: el pareo de todas sus mesas, con las
     // jugadas de cada tablero que jugó en ella (también los que ya pasaron a la
     // ronda siguiente).
-    function pgnDe(k, r) {
+    function pgnDe(k, r, paraLichess) {
         const jugadas = {};
         for (const g of Object.values(estado.juegos[k] || {})) {
             const res = resultadoDeMesa(r, g.mesa) || g.resultado;
             if (!g.jugadas.length && res === "*" && !g.desde) continue;
-            jugadas[g.mesa] = { texto: DgtLector.textoPgn(g.jugadas, g.tiempos, res, g.comentarios), resultado: res, desde: g.desde };
+            const x = (paraLichess && g.subida) || g;
+            jugadas[g.mesa] = { texto: DgtLector.textoPgn(x.jugadas, x.tiempos, res, x.comentarios), resultado: res, desde: x.desde };
         }
         // Las mesas sin tablero (o que no se transmiten) también llevan el
         // resultado de chess-results.
@@ -746,6 +771,47 @@
 
     // Mientras dura el ensayo de la sala (tableros simulados) nada va a Lichess.
     const ensayando = () => !!(window.PareoDGTSimulador && window.PareoDGTSimulador.activo());
+    // Saca de la ronda de Lichess (y de la copia privada) las partidas que se
+    // reemplazan (`subida`). Si una no se puede, se queda como está allá, las
+    // demás mesas se siguen subiendo, y se vuelve a intentar.
+    async function sacarDeLichess(k, r) {
+        const js = Object.entries(estado.juegos[k] || {}).filter(([, g]) => g.subida);
+        const listas = {};
+        for (const [dir, g] of js) {
+            const mesa = PareoDGT.partidas(r.pareo, { mesas: r.mesas }).find((m) => m.mesa === g.mesa);
+            if (!mesa) continue;
+            const subida = g.subida, avisar = "error-sacar-" + k + "-" + dir;
+            try {
+                for (const ronda of [r.lichess, r.privada]) {
+                    if (!ronda) continue;
+                    if (!listas[ronda.id]) {
+                        const d = await API().lichessGet("/api/broadcast/-/-/" + ronda.id);
+                        if (!d || !Array.isArray(d.games)) throw new Error("Lichess no dio la lista de partidas");
+                        listas[ronda.id] = d.games;
+                    }
+                    const x = listas[ronda.id].find((y) => y && y.id && Array.isArray(y.players) && [mesa.blancas, mesa.negras].every((q, i) => y.players[i] && mismoNombre(y.players[i].name, q.nombre)));
+                    if (!x) continue;
+                    await API().borrarPartida(ronda.id, x.id);
+                    listas[ronda.id] = listas[ronda.id].filter((y) => y !== x);
+                }
+            } catch (err) {
+                if (esDeRed(err)) throw err;
+                if (!sacarConError.has(avisar)) API().anotar("Mesa " + g.mesa + ": no se pudo reemplazar la partida en Lichess. " + err.message + ". Se vuelve a intentar; si sigue, bórrala a mano en la ronda.", { error: true });
+                sacarConError.add(avisar);
+                continue;
+            }
+            sacarConError.delete(avisar);
+            // Mientras se borraba pudo entrar otra jugada: la partida guardada de ahora.
+            const ahora = estado.juegos[k] && estado.juegos[k][dir], t = tableros.get(Number(dir));
+            if (ahora) delete ahora.subida;
+            if (t && t.juego && t.juego.subida && clave(t.juego.tnr, t.juego.ronda) === k && JSON.stringify(t.juego.subida) === JSON.stringify(subida)) t.juego.subida = null;
+            guardar();
+        }
+        return Object.values(estado.juegos[k] || {}).some((g) => g.subida);
+    }
+    const sacarConError = new Set();
+    const mismoNombre = (a, b) => { const n = (s) => PareoDGT.quitarTildes(String(s || "")).toLowerCase().replace(/[^a-z0-9]/g, ""); return !!n(a) && n(a) === n(b); };
+
     async function empujar() {
         if (ensayando()) return;
         if (!API() || !API().lichessListo()) { pintarEstado(); return; }
@@ -755,11 +821,13 @@
             if (!r || !r.lichess) continue;                 // todavía no está en Lichess: se espera
             const e = empujadas[k] = empujadas[k] || {};
             if (e.ocupado || Date.now() - (e.cuando || 0) < EMPUJAR_MS) continue;
-            const pgn = pgnDe(k, r);
-            if (pgn === e.pgn) { sucias.delete(k); continue; }
+            const porSacar = Object.values(estado.juegos[k] || {}).some((g) => g.subida);
+            if (!porSacar && pgnDe(k, r, true) === e.pgn) { sucias.delete(k); continue; }
             e.ocupado = true;
             e.cuando = Date.now();
             try {
+                const falta = porSacar && await sacarDeLichess(k, r);
+                const pgn = pgnDe(k, r, true);
                 await API().empujar(r.lichess.id, pgn);
                 // La copia privada sin atraso para los árbitros (si existe): la misma jugada, al mismo tiempo. Si falla,
                 // no frena la pública: se anota y va en el próximo envío.
@@ -768,7 +836,7 @@
                 e.error = "";
                 volverRed();
                 e.hora = HoraCR.hora(new Date(), { hour: "numeric", minute: "2-digit", second: "2-digit" }).replace(/\.$/, "");
-                sucias.delete(k);
+                if (!falta) sucias.delete(k);
             } catch (err) {
                 if (esDeRed(err)) perderRed();
                 if (e.error !== err.message) API().anotar("«" + r.nombre + "», ronda " + n + ": no se pudo subir a Lichess. " + err.message + ". Se vuelve a intentar.", { error: true });
@@ -2320,7 +2388,7 @@
         acc.hidden = !conBotones;
         const h = p ? p.jugadas() : [];
         const fin = (p && p.cerrada() ? " (terminó aquí: lo que se mueva después no cuenta)" : "") + (p && p.resultado() !== "*" ? " " + p.resultado().replace("1/2-1/2", "½-½") : "");
-        $("directo-detalle-jugadas").textContent = (p && p.desde() ? "Faltan las primeras jugadas: se cuenta desde la posición que se leyó a media partida. " : "") + (h.length ? h.map((s, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + espanol(s)).join(" ") + fin : fin.trim() || "Todavía ninguna.");
+        $("directo-detalle-jugadas").textContent = (p && p.desde() ? "Faltan jugadas: se cuenta desde la posición que se leyó a media partida. " + (t.juego.tramos || []).map((x) => "Antes: " + x.jugadas.map((s, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + espanol(s)).join(" ") + ". ").join("") + "Ahora: " : "") + (h.length ? h.map((s, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + espanol(s)).join(" ") + fin : fin.trim() || "Todavía ninguna.");
         if (document.activeElement !== $("directo-detalle-nota")) $("directo-detalle-nota").value = notaDe(t);
         // A mano: solo con una partida que se pueda seguir.
         const am = $("directo-amano");
@@ -3336,7 +3404,7 @@
                 // El reloj de la última jugada que ve el público y desde cuándo (en la hora del público) piensa el que está en turno:
                 // cada pantalla descuenta sola (PareoDGTEntrada.relojesAhora) y lo publicado solo cambia con una jugada.
                 const corre = res === "*" && v.k > 0 && v.horaUltima != null;
-                out.push({ tnr: a.tnr, ronda: t.juego.ronda, mesa: a.mesa, jugadas: lin.slice(0, v.k).map((x) => x.san), resultado: res,
+                out.push({ tnr: a.tnr, ronda: t.juego.ronda, mesa: a.mesa, jugadas: lin.slice(0, v.k).map((x) => x.san), ...(p.desde() ? { inicio: p.desde() } : {}), resultado: res,
                     reloj: { w: v.quedanS.w, b: v.quedanS.b }, turno, corre, desde: corre ? v.horaUltima + ret : null });
             }
             return { retrasoMin: minutosRetraso(), mesas: out };
