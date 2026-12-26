@@ -970,7 +970,7 @@
         if (ya.some((n) => n.de === padre)) return null;
         // Repetir una posición propia es legal; solo se evita llenar la lista con variantes de lo mismo.
         if (ya.length >= 4 && ya[ya.length - 1].conf >= padre.conf) return null;
-        const n = { a: a || NUM(piezasDe(fen)), fen, de: padre, san, ply: padre.ply + 1, conf: padre.conf, visto: false, reloj: null, reh: padre.reh + (reh ? 1 : 0) };
+        const n = { a: a || NUM(piezasDe(fen)), fen, de: padre, san, ply: padre.ply + 1, conf: padre.conf, visto: false, reloj: null, reh: padre.reh + (reh ? 1 : 0), duda: padre.duda };
         nodos.push(n); ya.push(n); claves.set(k, ya);
         return n;
       }
@@ -997,12 +997,13 @@
           .sort((x, y) => y[0].conf - x[0].conf || x[1].length - y[1].length).slice(0, cuantos);
         for (const [n] of cerca) {
           let pasos = 0;
-          const cam = [];
+          const cam = [], sols = [];
           const dfs = (resta) => {
             if (pasos > 4000 || Date.now() > tope) return false;
             const act = NUM(piezasDe(ch.fen())), d = [];
             for (let i = 0; i < 64; i++) if (act[i] !== P[i]) d.push(i);
-            if (!d.length) return cam.length > 1;
+            // Hasta dos órdenes: con otro que también llega, el orden es dudoso.
+            if (!d.length) { if (cam.length > 1) sols.push(cam.slice()); return sols.length > 1; }
             if (!resta || d.length > 4 * resta) return false;
             const llega = new Set(d);
             for (const i of d) for (const m of ch.moves({ square: nombre(i), verbose: true })) {
@@ -1015,7 +1016,11 @@
           };
           for (let k = 2; k <= max; k++) {
             ch.load(n.fen); cam.length = 0; pasos = 0;
-            if (dfs(k)) { let de = n; for (const [san, fen] of cam) { const h = sumar(de, fen, san, null, true); if (!h) { de = null; break; } de = h; } break; }
+            dfs(k);
+            if (!sols.length) continue;
+            let de = n;
+            for (const [san, fen] of sols[0]) { const h = sumar(de, fen, san, null, true); if (!h) break; h.duda = h.duda || sols.length > 1; de = h; }
+            break;
           }
         }
       }
@@ -1052,7 +1057,7 @@
       const blancasA = votos > 0 ? "izquierda" : votos < 0 ? "derecha" : null;
       ch.load(fin.fen);
       const resultado = ch.in_checkmate() ? (ch.turn() === "w" ? "0-1" : "1-0") : ch.in_stalemate() || ch.insufficient_material() ? "1/2-1/2" : "*";
-      return { jugadas: cadena.map((n) => n.san), resultado, blancasA, llega, rehechas: fin.reh, dudoso: fin.reh > 0,
+      return { jugadas: cadena.map((n) => n.san), resultado, blancasA, llega, rehechas: fin.reh, dudoso: !!fin.duda,
         tiempos: cadena.map((n, i) => (n.reloj && blancasA && (n.reloj.lado === blancasA) === (i % 2 === 0) ? n.reloj.segundos : null)) };
     }
   }
