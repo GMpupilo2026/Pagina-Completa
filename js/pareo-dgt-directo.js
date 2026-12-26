@@ -363,8 +363,26 @@
         refrescarVista(t);
     }
 
+    async function leerPosicion(p, t) {
+        await p.cadena.cambios(t.dir);          // lo pendiente ya está en la posición que sigue
+        const c = await p.cadena.tablero(t.dir);
+        if (c.error) return false;
+        t.casillas = c.casillas;
+        t.fisico = c.casillas.slice();
+        t.desdeInicio = [];
+        t.inicio = armadoInicial(t.fisico) ? t.fisico.slice() : null;
+        t.inicioTrasJugadas = false;
+        if (t.juego) t.juego.partida.tablero(c.casillas);
+        refrescarVista(t);
+        return true;
+    }
+
     async function leerUno(p, t, n) {
         alDia(t);
+        // Al conectar no contestó su posición: hasta tenerla, lo que hay encima
+        // no se sabe. El 26/12/2026 cuatro mesas a media partida se quedaron así,
+        // como si casi no se hubiera movido nada, y no se recuperaban.
+        if (!t.fisico && n % 5 === 0) await leerPosicion(p, t);
         const t0 = performance.now();
         const c = await p.cadena.cambios(t.dir);
         anotarSalud(t, c.error ? null : performance.now() - t0);
@@ -523,15 +541,26 @@
         if (primera) API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): faltan las primeras jugadas y no están en su memoria. La partida sigue desde la posición que tiene encima.");
     }
     async function deLaMemoria(p, t) {
-        const pa = t.juego.partida;
         const r = await p.cadena.memoria(t.dir);
         // Por si pedir la memoria mueve el puntero de los cambios: se tira lo
         // pendiente y se lee el tablero entero, que es lo que vale.
-        await p.cadena.cambios(t.dir);
-        const c = await p.cadena.tablero(t.dir);
-        if (!c.error) { t.fisico = c.casillas.slice(); t.desdeInicio = []; t.inicio = null; pa.tablero(c.casillas); refrescarVista(t); }
+        await leerPosicion(p, t);
         if (r.error) return false;
-        return ponerDeMemoria(t, DgtLector.partidasDeMemoria(Chess, r.eventos, { pasos: 5000, ms: 2500 }));
+        return ponerDeMemoria(t, DgtLector.partidasDeMemoria(Chess, r.eventos, t.juego.memoriaVeces > 1 ? { pasos: 20000, ms: 8000 } : { pasos: 5000, ms: 2500 }));
+    }
+    // Lo pide una persona: la partida tiene jugadas, se trabó y no está en la memoria.
+    async function seguirDesdeAhora(t) {
+        const j = t.juego, h = j.partida.jugadas();
+        const ok = await Avisos.confirmar("Se quitan las " + h.length + " jugadas anotadas y la partida sigue desde las piezas que hay ahora en el tablero. En Lichess, borra antes esa partida de la ronda: así vuelve a entrar desde esta posición.",
+            { titulo: "¿Seguir desde la posición de ahora?", aceptar: "Seguir desde aquí" });
+        if (!ok || t.juego !== j) return;
+        const listo = j.partida.seguirDesdeAqui(true);
+        API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): " + (listo ? "sigue desde la posición que tiene encima. Las jugadas que tenía: " + h.map(espanol).join(" ") + "." : "no se pudo seguir desde esa posición: tiene que haber un rey de cada color, y ningún peón en la primera ni en la última fila."), listo ? {} : { error: true });
+        if (!listo) return;
+        if (j.comentarios) j.comentarios = null;
+        anotarJuego(t);
+        pintarFila(t);
+        pintarAlertas();
     }
     // La más nueva de las partidas de la memoria que termine en lo que el tablero tiene encima.
     function ponerDeMemoria(t, partidas) {
@@ -1361,6 +1390,8 @@
             p.seguir();
         } else if (b.dataset.accion === "visto") {
             t.rehechas = null;
+        } else if (b.dataset.accion === "desde-aqui") {
+            seguirDesdeAhora(t);
         } else if (b.dataset.accion === "reabrir") {
             p.reabrir();
             API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): la partida se volvió a abrir.");
@@ -2279,7 +2310,9 @@
         if (aviso) { av.className = "mt-3 rounded-lg px-3 py-2 text-sm " + CLASE_ALERTA[aviso.tipo]; av.textContent = PREFIJO[aviso.tipo] + aviso.texto.replace(/^Tablero \d+ \([^)]*\): /, ""); }
         // Los botones del reloj detenido, o «Volver a abrir» si ya se cerró.
         const acc = $("directo-detalle-acciones");
-        const conBotones = accionesDe.get(t.dir) || (p && p.cerrada() ? { dir: t.dir, acciones: [{ accion: "reabrir", texto: "Volver a abrir la partida" }] } : null);
+        const conBotones = accionesDe.get(t.dir) || (p && p.cerrada() ? { dir: t.dir, acciones: [{ accion: "reabrir", texto: "Volver a abrir la partida" }] } :
+            p && t.fisico && p.resultado() === "*" && !p.aMano() && p.jugadas().length && t.juego.memoriaVeces >= 2 && p.trabadaDesde() !== null && dif.length > 4 ?
+                { dir: t.dir, acciones: [{ accion: "desde-aqui", texto: "Seguir desde la posición de ahora" }] } : null);
         const firmaAcc = conBotones ? t.dir + "|" + conBotones.acciones.map((x) => x.accion + x.texto).join("|") : "";
         if (acc.dataset.firma !== firmaAcc) { acc.dataset.firma = firmaAcc; acc.textContent = ""; if (conBotones) acc.append(botonesDe(conBotones)); }
         acc.hidden = !conBotones;
@@ -2345,14 +2378,14 @@
         boton.disabled = true;
         msg.textContent = "Leyendo la memoria del tablero " + t.dir + "… (una memoria llena tarda unos segundos)";
         const p = t.puerto;
-        const r = await enTurno(p, async () => { if (t.juego) await leerUno(p, t, 1); return p.cadena.memoria(t.dir); }).catch((e) => ({ error: String(e && e.message || e) }));
+        const r = await enTurno(p, async () => { if (t.juego) await leerUno(p, t, 1); const m = await p.cadena.memoria(t.dir); if (!m.error) await leerPosicion(p, t); return m; }).catch((e) => ({ error: String(e && e.message || e) }));
         boton.disabled = false;
         if (elegido !== t.dir) return;
         lista.textContent = "";
         if (r.error) { msg.textContent = "El tablero " + t.dir + " no mandó su memoria (" + r.error + "). Prueba otra vez."; $("directo-memoria-bajar").hidden = true; return; }
         const partidas = DgtLector.partidasDeMemoria(Chess, r.eventos);
         memoriaLeida = { dir: t.dir, partidas };
-        const puesta = !!(t.juego && t.juego.partida.trabadaDesde() !== null && ponerDeMemoria(t, partidas));
+        const puesta = !!(t.juego && (t.juego.partida.trabadaDesde() !== null || (t.juego.partida.desde() && !t.juego.partida.jugadas().length)) && ponerDeMemoria(t, partidas));
         msg.textContent = partidas.length
             ? "En la memoria hay " + partidas.length + " partida" + (partidas.length === 1 ? "" : "s") + ", de la más vieja a la más nueva." + (puesta ? " La última ya se está transmitiendo." : "")
             : "En la memoria no hay ninguna partida (solo se armaron las piezas, o se borró al poner una marca de comienzo).";

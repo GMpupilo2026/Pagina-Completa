@@ -451,12 +451,19 @@
     // Solo sin jugadas: Lichess no cambia la posición inicial de una partida
     // que ya tiene más de una. Devuelve si se pudo (un rey de cada color y
     // ningún peón en la primera ni en la última fila).
-    p.seguirDesdeAqui = function () {
-      if (rotado === null || sans.length || resultado !== "*" || cerrada || aMano) return false;
+    // Con `soltar`, también con jugadas: se sueltan (lo pide una persona, que
+    // tiene que borrar esa partida en Lichess para que entre de nuevo).
+    p.seguirDesdeAqui = function (soltar) {
+      if (rotado === null || (sans.length && !soltar) || resultado !== "*" || cerrada || aMano) return false;
       const piezas = colocacion(fisico()), filas = piezas.split("/");
       if (piezas === INICIAL || (piezas.match(/K/g) || []).length !== 1 || (piezas.match(/k/g) || []).length !== 1 || /p/i.test(filas[0] + filas[7])) return false;
       const antes = chess.fen();
-      if (!ponerBase(piezas)) { chess.load(antes); return false; }
+      if (!sans.length && !ponerBase(piezas)) { chess.load(antes); return false; }
+      if (sans.length) {
+        if (!new Chess().load(piezas + " w - - 0 1")) return false;
+        sans.length = 0; relojes.length = 0; horas.length = 0; origenes.length = 0; parado = null;
+        ponerBase(piezas);
+      }
       blancasA = null; blancasAntes = null; trabadaDesde = null;
       p.cambios += 1;
       return true;

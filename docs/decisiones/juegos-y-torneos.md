@@ -23152,6 +23152,12 @@ coincidir (`PAREO_DGT_RECUPERAR_MS`) y **solo con el reloj corriendo**:
   hace: Lichess solo cambia la posición inicial de una partida con una jugada
   o menos (`updateInitialPosition` en RelaySync.scala). Esa se completa a mano.
 - «Leer la memoria del tablero» también la pone, si la partida está trabada.
+- Si un tablero no contestó su posición (0x82) al conectar, se vuelve a pedir
+  (`leerPosicion`): sin ella parecía que casi no se había movido nada y no se
+  recuperaba (cuatro mesas, ese mismo día).
+- Con jugadas y sin memoria que sirva, el panel ofrece «Seguir desde la
+  posición de ahora»: suelta las jugadas (quedan en la bitácora). Hay que
+  borrar antes la partida en Lichess, para que se cree otra vez con su FEN.
 - Falta: la pantalla del encargado (`centroamericano-transmision.js`) dibuja
   desde la posición inicial y no conoce `partida.desde`.
 

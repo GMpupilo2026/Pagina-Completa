@@ -245,6 +245,8 @@ function pruebaSeguirDesde() {
   const u = L.crearPartida(Chess), uch = new Chess(); u.tablero(cas(INI)); ["e4", "e5"].forEach((m) => { uch.move(m); u.tablero(cas(uch.fen())); });
   apertura.slice(2).forEach((m) => uch.move(m)); u.tablero(cas(uch.fen()));
   igual("con jugadas ya anotadas no se cambia la posición inicial", [u.seguirDesdeAqui(), u.jugadas()], [false, ["e4", "e5"]]);
+  const w = L.crearPartida(Chess, { guardada: u.guardar() }); w.tablero(cas(uch.fen()));
+  igual("salvo que lo pida una persona: se sueltan y sigue desde ahí", [w.seguirDesdeAqui(true), w.jugadas(), w.diferencias(), w.desde().split(" ")[0]], [true, [], [], uch.fen().split(" ")[0]]);
   igual("una partida de la memoria que no termina en lo que hay encima no entra", [u.ponerDeMemoria({ jugadas: ["d4", "d5", "c4", "e6"], tiempos: [] }), u.jugadas()], [false, ["e4", "e5"]]);
   igual("la que sí, entra entera", [u.ponerDeMemoria({ jugadas: apertura, tiempos: apertura.map((_, i) => 100 - i), blancasA: "derecha" }), u.jugadas(), u.diferencias(), u.tiempos()[11], u.blancasA()], [true, apertura, [], 89, "derecha"]);
   const v = L.crearPartida(Chess); v.tablero(cas(INI)); v.tablero(cas(uch.fen()));
@@ -1299,6 +1301,8 @@ async function pruebaRecuperar(browser) {
   await p.waitForFunction(() => /Conectado a Lichess/.test(document.getElementById("lichess-estado").textContent));
   await p.evaluate(() => {
     __tabs[0].reloj.turno = "izquierda"; __tabs[0].reloj.corriendo = true;
+    // Al conectar, ninguno contesta su posición (0x82) las primeras cuatro veces: pasó con cuatro mesas de verdad.
+    for (const t of __tabs) { const recibir = t.recibir.bind(t); let n = 0; t.recibir = (b) => (b[0] === 0x82 && ((b[1] << 7) | b[2]) === Number(t.serie) && n++ < 4 ? [] : recibir(b)); }
     ["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "b4", "Bxb4", "c3", "Ba5"].forEach((m) => __jugar(1, m, 2));
   });
   await p.click("#btn-directo-puerto");
@@ -1315,6 +1319,18 @@ async function pruebaRecuperar(browser) {
   const ult = subidas[subidas.length - 1] || "";
   cierto("a Lichess van las dos: una con su posición y la otra con todas sus jugadas",
     /\[SetUp "1"\]\n\[FEN "r1bqk1nr[/][^"]+ w KQkq - 0 1"\]\n\n1[.] O-O/.test(ult) && /\n\n1[.] e4 .*5[.] c3 .*Ba5 .*6[.] d4/.test(ult), ult);
+  // Una con jugadas que se traba y no está en la memoria: el botón la sigue desde ahí, y las jugadas quedan en la bitácora.
+  await p.click("#directo-tableros tr:has(th:has-text('10002')) th button");
+  await p.evaluate(() => { __tabs[1].ponerFen("r3k2r/ppp2ppp/8/3q4/3P4/8/PP3PPP/R2QK2R w KQkq - 0 15"); });
+  const boton = p.locator("#directo-detalle-acciones button:has-text('Seguir desde la posición de ahora')");
+  const salio = await boton.waitFor({ timeout: 30000 }).then(() => true, () => false);
+  cierto("con jugadas no cambia sola: ofrece «Seguir desde la posición de ahora»", salio && await celda("10002", "11 · 6[.] d4"), await p.textContent("#directo-tableros"));
+  if (salio) {
+    await boton.click();
+    await p.click("dialog[open] button:has-text('Seguir desde aquí')");
+    cierto("y al confirmar sigue desde ahí", await celda("10002", "Sigue desde la posición de ahora"), await p.textContent("#directo-tableros"));
+    cierto("las jugadas que tenía quedan en la bitácora", /10002 .*sigue desde la posición que tiene encima[.] Las jugadas que tenía: e4 e5 Cf3/.test(await p.textContent("#bitacora")), "");
+  }
   cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
   await ctx.close();
 }
