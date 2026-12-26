@@ -161,16 +161,36 @@ const DOBLE = `window.SUPABASE_URL="https://doble.invalid";window.SUPABASE_ANON_
     await llena.close();
     // Pantalla completa, para proyectar: 55 mesas en un proyector de 1920 × 1080.
     const sala = await nav.newContext({ viewport: { width: 1920, height: 1080 }, serviceWorkers: "block" });
-    const mesas55 = { ronda: 1, mesas: Array.from({ length: 55 }, (_, k) => ({ ...RONDAS[0].mesas[0], mesa: k + 1 })) };
+    const LARGOS = ["Zuniga Vargas, Maria de los Angeles", "Mora Solis, Ana", "Hernandez Montenegro, Jose Francisco", "Rojas, Luis", "Fernandez-Castro Villalobos, Sebastian"];
+    const mesasDe = (n) => ({ ronda: 1, mesas: Array.from({ length: n }, (_, k) => ({ mesa: k + 1, blancas: J(k + 1, LARGOS[k % 5], k % 4 ? "" : "WFM", 2300 - k, "CRC"), negras: J(k + 99, LARGOS[(k + 2) % 5], "", 1900 - k, "GUA"), resultado: k % 3 ? "½ - ½" : "" })) });
+    const mesas55 = mesasDe(55);
     const s = await publica(sala, { pareos: { A: TODO }, partidas: [partida()] }, { A: { rondas: [mesas55], clasificacion: CLAS } });
     await s.locator(".mp-mesa").first().waitFor();
     const mira = () => s.evaluate(() => ({ nativa: !!document.fullscreenElement, encabezado: document.getElementById("header").checkVisibility(), pie: document.querySelector("footer").checkVisibility(),
       columnas: new Set([...document.querySelectorAll(".mp-mesa")].map((x) => Math.round(x.getBoundingClientRect().left))).size, boton: document.getElementById("mp-pantalla").textContent }));
     await s.click("#mp-pantalla");
     await s.waitForFunction(() => document.fullscreenElement);
-    igual("a pantalla completa: sin encabezado ni pie, y las mesas en tres columnas", await mira(), { nativa: true, encabezado: false, pie: false, columnas: 3, boton: "Salir de pantalla completa" });
+    igual("a pantalla completa: sin encabezado ni pie, y las mesas en columnas", await mira(), { nativa: true, encabezado: false, pie: false, columnas: 2, boton: "Salir de pantalla completa" });
     cierto("nada se sale de lado", await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     if (FOTOS) await s.screenshot({ path: path.join(FOTOS, "sala.png") });
+    // El pareo entero cabe: todas las mesas dentro de la pantalla, sin bajar y sin nombres cortados.
+    const entero = (q) => q.evaluate(() => { const m = [...document.querySelectorAll(".mp-mesa")].filter((x) => x.checkVisibility());
+      return { mesas: m.length, baja: document.documentElement.scrollHeight > innerHeight, fuera: m.filter((x) => { const r = x.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1; }).length,
+        cortados: [...document.querySelectorAll(".mp-nombre")].filter((x) => x.scrollWidth > x.clientWidth).length, letra: parseFloat(getComputedStyle(document.querySelector(".mp-nombre")).fontSize) }; });
+    const e55 = await entero(s);
+    cierto("las 55 mesas caben enteras en la pantalla, con letra legible", e55.mesas === 55 && !e55.baja && !e55.fuera && !e55.cortados && e55.letra >= 14, e55);
+    await Promise.all([[1366, 768, 55, 10], [1280, 720, 55, 9], [3840, 2160, 55, 24], [1920, 1080, 80, 11], [1366, 768, 12, 18]].map(async ([ancho, alto, n, minimo]) => {
+      const cx = await nav.newContext({ viewport: { width: ancho, height: alto }, serviceWorkers: "block" });
+      const q = await publica(cx, { pareos: { A: TODO }, partidas: [] }, { A: { rondas: [mesasDe(n)], clasificacion: CLAS } });
+      await q.locator(".mp-mesa").first().waitFor();
+      await q.click("#mp-pantalla");
+      await q.waitForFunction(() => document.fullscreenElement);
+      await q.waitForTimeout(200);
+      const e = await entero(q);
+      cierto(`${n} mesas caben enteras en ${ancho} × ${alto} (letra de ${e.letra} px)`, e.mesas === n && !e.baja && !e.fuera && !e.cortados && e.letra >= minimo, e);
+      if (FOTOS) await q.screenshot({ path: path.join(FOTOS, `sala-${ancho}-${n}.png`) });
+      await cx.close();
+    }));
     await s.click(".mp-ver >> nth=0");
     const tablero = () => s.evaluate(() => { const t = document.querySelector("#mp-ventana .visor-tablero").getBoundingClientRect(); const e = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2); const j = document.querySelector("#mp-ventana .visor-jugadas").getBoundingClientRect();
       return { jugadas: j.top > 0 && j.bottom <= innerHeight, pieza: parseFloat(getComputedStyle(document.querySelector("#mp-ventana .visor-sq")).fontSize) / (t.width / 8), ancho: Math.round(t.width), encima: !!e && !!e.closest("#mp-ventana"), ventana: document.getElementById("mp-ventana").getBoundingClientRect().width }; });

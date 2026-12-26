@@ -7465,6 +7465,12 @@ clasificación y las partidas, con las hojas y los colores de las bases.
   una partida abierta, la página entra a la capa de arriba después que la
   ventana y la taparía: por eso, al cambiar, se vuelve a abrir. El iPhone no da
   pantalla completa: ahí llena la ventana, y se sale con el botón.
+- **En pantalla completa el pareo entero cabe sin bajar** (pedido del
+  26/12/2026). `ajustar()` prueba de 1 a 5 columnas y deja la letra más grande
+  con la que todo entra, midiendo la página de verdad; se repite al cambiar de
+  ronda, al buscar, al llegar datos nuevos y al cambiar el tamaño. Si la letra
+  baja de 15 px, quita la federación y el Elo para que el nombre se lea. En una
+  pantalla donde ni a 9 px cabe (un celular), queda la lista que se baja.
 - La tabla de partidas no la lee el público: `metropolitano_pareos_publico()`
   devuelve solo las visibles.
 - El tablero es `js/visor-linea.js` y lo que dibujan las dos páginas está en
