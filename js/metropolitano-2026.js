@@ -67,7 +67,7 @@
       vivo: { resultados: "Resultados en vivo", textoRes: "Emparejamientos, resultados y clasificación de cada ronda en chess-results.",
         textoResPronto: "Los emparejamientos y la clasificación de cada ronda, en chess-results.", abrirRes: "Abrir chess-results →", elegir: "Elegir la categoría →",
         pronto: "Pronto: se publican cuando la FCA cree los torneos",
-        partidas: "Partidas en vivo", textoPartidas: "La transmisión de los tableros en directo, jugada a jugada, en Lichess.", verPartidas: "Ver las partidas →",
+        partidas: "Partidas en vivo", textoPartidas: "La transmisión de los tableros en directo, jugada a jugada: míralas aquí mismo.", verPartidas: "Ver las partidas →",
         textoPartidasPendiente: "La transmisión de los tableros en directo, jugada a jugada, para seguir las partidas desde aquí.",
         pendiente: "Muy pronto", todavia: "Se habilita durante el torneo", cerrar: "Cerrar" },
     },
@@ -321,9 +321,9 @@
      para ensayar: no se muestran hasta la hora de la ronda 1 de su categoría. */
   function transmisiones() {
     const out = [], ids = new Set();
-    const poner = (url, texto) => {
+    const poner = (url, texto, categoria) => {
       const l = window.SalasTorneo.idDeLichess(url), id = l ? l.id : url;
-      if (!ids.has(id)) { ids.add(id); out.push({ url, texto }); }
+      if (!ids.has(id)) { ids.add(id); out.push({ url, texto, categoria: categoria || "" }); }
     };
     enlaces.filter((e) => /lichess\.org\/broadcast/i.test(e.url)).forEach((e) => poner(e.url, e.texto));
     Object.keys(R.TORNEOS).forEach((c) => {
@@ -334,12 +334,12 @@
         && (Array.isArray(s.pizarras) ? s.pizarras : []).some((p) => suya.test(String((p && p.url) || ""))))
         .forEach((s) => {
           const directo = (Array.isArray(s.enlaces) ? s.enlaces : []).find((e) => e && /lichess\.org\/broadcast/i.test(e.url));
-          poner(directo ? directo.url : "https://lichess.org/broadcast/-/" + s.lichess_id, R.TORNEOS[c].nombre);
+          poner(directo ? directo.url : "https://lichess.org/broadcast/-/" + s.lichess_id, R.TORNEOS[c].nombre, c);
         });
     });
     return out;
   }
-  // Varias categorías: una ventana para elegir (#resultados, #partidas).
+  // Varias categorías: una ventana para elegir (#resultados).
   function ventanaElegir(id, titulo, lista, visor) {
     let d = $(id);
     if (!d) {
@@ -370,11 +370,11 @@
         texto: V.textoRes, accion: res.length === 1 ? V.abrirRes : V.elegir }
       : { titulo: V.resultados, emoji: "📊", tono: 3, texto: V.textoResPronto, accion: V.pronto });
     ficha($("ficha-partidas"), vivo.length
-      ? { href: vivo.length === 1 ? vivo[0].url : "#partidas", visor: vivo.length === 1 ? V.partidas : "", titulo: V.partidas, emoji: "📺", tono: 5,
-        texto: V.textoPartidas, accion: vivo.length === 1 ? V.verPartidas : V.elegir }
+      ? { href: "#partidas", titulo: V.partidas, emoji: "📺", tono: 5,
+        texto: V.textoPartidas, accion: V.verPartidas }
       : { titulo: V.partidas, emoji: "📺", tono: 5, texto: V.textoPartidasPendiente, accion: V.todavia, pendiente: true });
     if (res.length > 1) ventanaElegir("resultados", "📊 " + V.resultados, res, V.resultados);
-    if (vivo.length > 1) ventanaElegir("partidas", "📺 " + V.partidas, vivo, V.partidas);
+    if (window.PaginaPartidas) window.PaginaPartidas.poner(vivo, idioma);
   }
 
   /* ===================== Todo, en el idioma de la página ===================== */

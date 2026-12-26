@@ -17618,6 +17618,39 @@ jugadas y con una barra que diga cómo va la partida.
   revés y el botón sin mirar la categoría, y saltaron.
 
 
+### Las partidas del Metropolitano, en su propio visor
+
+La ficha «Partidas en vivo» de `metropolitano-2026.html` abría la página de
+Lichess en un marco. El 26/12/2026, con la ronda en juego, el dueño pidió «que
+se vea bonito y que no se vea tanto que sea de lichess sino que sea algo más
+propio». Ahora abre la ventana `#partidas` con el visor que ya tenía el
+Centroamericano, vestido con los colores y el logo del Metropolitano.
+
+- **El visor sigue siendo una sola copia** (`js/centroamericano-partidas.js`).
+  Lo que cambia entre páginas se lo dice `window.PaginaPartidas`
+  (`js/metropolitano-partidas.js`, que se carga ANTES); sin eso usa
+  `CentroamericanoVivo`, como siempre. Los textos en francés pasaron de
+  `js/centroamericano-fr.js` a `js/partidas-fr.js`, para que los tengan las dos
+  páginas (aparte del visor porque `verificar-voseo.py` lee el francés como
+  voseo).
+- **Las transmisiones no se vuelven a leer**: las da `transmisiones()` de
+  `js/metropolitano-2026.js` (una sala por torneo, desde su ronda 1) y el visor
+  las junta. Los torneos se eligen con botones arriba, no con una lista.
+- **Los tableros van primero** y «Lo mejor de la ronda» después
+  (`tablerosPrimero`): quien entra quiere ver qué se está jugando, y con los
+  momentos arriba no se veía ningún tablero sin bajar.
+- **Nada a la vista nombra a Lichess**: ni marco, ni enlace, ni «Abrir aparte»,
+  y la evaluación dice «de la computadora». Los datos sí salen de ahí, desde el
+  navegador de quien mira, igual que en el Centroamericano.
+- La página carga `css/centroamericano.css`: todo lo suyo cuelga de clases
+  `.cac…`, que ahí solo usa esta ventana. Los colores del Metropolitano van en
+  `css/metropolitano-partidas.css`, adentro de `.metro-partidas`.
+- `metropolitano-en-vivo.html` (la página de cámaras y tableros) sigue con los
+  marcos de Lichess: no se tocó.
+
+Verificador: `verificar-metropolitano-partidas.js`, con la misma ronda guardada
+del Centroamericano. Romper a propósito y ver que salte.
+
 ### El Blitz, directo de LiveChess y sin atraso
 
 El 7/11 (la víspera del Blitz) el dueño pasó los enlaces de LiveChess del Blitz

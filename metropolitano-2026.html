@@ -24,6 +24,8 @@
     <link rel="stylesheet" href="css/tailwind.css">
     <link rel="stylesheet" href="css/styles.css">
     <link rel="stylesheet" href="css/ejercicios-ronda.css">
+    <link rel="stylesheet" href="css/centroamericano.css">
+    <link rel="stylesheet" href="css/metropolitano-partidas.css">
     <!-- oscuro: inicio --><script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script><!-- oscuro: fin -->
     <script src="js/adaptive-mode.js"></script>
     <!-- tablero: inicio -->
@@ -398,6 +400,15 @@
 
         <!-- Ejercicios de la ronda: las posiciones de cada ronda para resolver. Lo
              de adentro lo pinta js/ejercicios-ronda.js en el idioma de la página. -->
+        <!-- Las partidas que se transmiten, en el visor del sitio y no en el de
+             Lichess: js/centroamericano-partidas.js, con lo que le dice
+             js/metropolitano-partidas.js. -->
+        <dialog id="partidas" class="metro-ventana metro-partidas" aria-labelledby="partidas-titulo">
+            <div class="metro-ventana-cabeza"><img src="img/metropolitano-2026/logo-blanco.png" alt="" class="metro-partidas-logo"><h2 id="partidas-titulo">Partidas en vivo</h2><button type="button" class="metro-boton" data-cerrar>Cerrar</button></div>
+            <div id="partidas-contenido" class="metro-ventana-cuerpo" data-no-traducir></div>
+            <p id="partidas-aviso" class="sr-only" role="status" data-no-traducir></p>
+        </dialog>
+
         <dialog id="ejercicios" class="metro-ventana" aria-labelledby="ejercicios-titulo">
             <div class="metro-ventana-cabeza"><h2 id="ejercicios-titulo"><span aria-hidden="true">🧩 </span>Ejercicios de la ronda</h2><button type="button" data-cerrar class="metro-boton">Cerrar</button></div>
             <div id="ejercicios-contenido" class="metro-ventana-cuerpo" data-no-traducir></div>
@@ -459,6 +470,10 @@
     <script src="js/tablero-pregunta.js"></script>
     <script src="js/ejercicios-ronda.js"></script>
     <script src="js/metropolitano-ejercicios.js"></script>
+    <script src="js/lichess-transmision.js"></script>
+    <script src="js/metropolitano-partidas.js"></script>
+    <script src="js/partidas-fr.js"></script>
+    <script src="js/centroamericano-partidas.js"></script>
     <script src="js/metropolitano-2026.js"></script>
 </body>
 </html>
