@@ -230,6 +230,7 @@ def archivos():
             # en ese archivo («vos», «été», «trié» no son voseo). Lo mismo con las frases
             # del arbitraje en inglés y francés (verificar-centroamericano-idioma.js revisa su español).
             and f != os.path.join("js", "centroamericano-fr.js")
+            and f != os.path.join("js", "partidas-fr.js")
             and f != os.path.join("js", "centroamericano-frases.js")
             # Y la del Metropolitano, por lo mismo.
             and f != os.path.join("js", "metropolitano-fr.js")

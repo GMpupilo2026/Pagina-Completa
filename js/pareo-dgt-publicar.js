@@ -41,7 +41,7 @@
             const v = deVivo.get(tnr + "|" + n + "|" + m.mesa);
             if (!v || !m.negras) return m;
             const seg = (x) => x == null ? null : Math.max(0, Math.round(Number(x)) || 0);
-            return Object.assign(m, { jugadas: (v.jugadas || []).slice(0, JUGADAS_MAX).map((x) => String(x).slice(0, 10)), reloj: v.reloj ? { w: seg(v.reloj.w), b: seg(v.reloj.b) } : null,
+            return Object.assign(m, v.inicio ? { inicio: String(v.inicio).slice(0, 100) } : {}, { jugadas: (v.jugadas || []).slice(0, JUGADAS_MAX).map((x) => String(x).slice(0, 10)), reloj: v.reloj ? { w: seg(v.reloj.w), b: seg(v.reloj.b) } : null,
                 turno: v.turno === "b" ? "b" : "w", corre: !!v.corre, desde: v.corre && Number(v.desde) ? Math.round(Number(v.desde)) : null, final: ["1-0", "0-1", "1/2-1/2"].includes(v.resultado) ? v.resultado : "*" });
         };
         for (const c of torneos || []) {

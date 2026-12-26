@@ -74,10 +74,10 @@
     // Las jugadas legales (en SAN), la primera que no lo es, la posición, la última jugada (UCI) y cómo quedó.
     // Se recuerda por partida (cada segundo se vuelven a pedir las mismas: chess.js no tiene por qué repetirlo).
     const memo = new Map();
-    function analizar(jugadas, primera) {
-        const llave = (primera || "") + "|" + (jugadas || []).join(",");
+    function analizar(jugadas, primera, desde) {
+        const llave = (primera || "") + "|" + (desde || "") + "|" + (jugadas || []).join(",");
         if (memo.has(llave)) return memo.get(llave);
-        const r = analizarSinMemo(jugadas, primera);
+        const r = analizarSinMemo(jugadas, primera, desde);
         if (memo.size > 400) memo.clear();
         memo.set(llave, r);
         return r;
@@ -88,13 +88,19 @@
         if (!memoTablas.has(llave)) { if (memoTablas.size > 400) memoTablas.clear(); memoTablas.set(llave, Vivo().tablas(legales)); }
         return memoTablas.get(llave);
     }
-    function analizarSinMemo(jugadas, primera) {
+    // Una partida que perdió jugadas se cuenta desde la posición que se leyó (partida.desde, un FEN).
+    function nuevaDesde(C, desde) {
+        const c = new C();
+        if (desde) { try { if (c.load(desde) === false) c.reset(); } catch (e) { c.reset(); } }
+        return c;
+    }
+    function analizarSinMemo(jugadas, primera, desde) {
         const V = Vivo();
         const { sans, relojes } = V.leerJugadas(jugadas || [], primera);
         const C = ChessCtor();
         const out = { sans, relojes, legales: [], ilegal: null, fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", ultima: "", turno: "blancas", fin: null };
         if (!C) { out.legales = sans.slice(); return out; }
-        const c = new C();
+        const c = nuevaDesde(C, desde);
         for (let i = 0; i < sans.length; i++) {
             let h = null;
             try { h = c.move(sans[i], { sloppy: true }); } catch (e) { h = null; }
@@ -151,7 +157,7 @@
         }
         if (!p) return ordenar(out);
 
-        const a = analizar(p.jugadas, p.primera);
+        const a = analizar(p.jugadas, p.primera, p.desde);
         const n = a.sans.length;
         const resLc = resultadoNormal(p.resultado) || resultadoNormal(t.lc.resultado);
         const resArb = t.cr ? resultadoNormal(t.cr.resultado) : null;
@@ -505,7 +511,7 @@
     function tarjeta(c, t, av, ahora) {
         const V = Vivo();
         const p = t.partida;
-        const a = p ? analizar(p.jugadas, p.primera) : null;
+        const a = p ? analizar(p.jugadas, p.primera, p.desde) : null;
         const pend = av.filter(pendiente);
         const nivel = pend.some((x) => x.nivel === "urgente") ? "urgente" : pend.length ? "revisar" : null;
         const resLc = p ? resultadoNormal(p.resultado) || resultadoNormal(t.lc && t.lc.resultado) : null;
@@ -692,9 +698,9 @@
         return c && t ? { c, t } : null;
     }
     // La posición después de `ply` jugadas (0: la inicial), con la última marcada.
-    function posicionEn(legales, ply) {
+    function posicionEn(legales, ply, desde) {
         const C = ChessCtor();
-        const ch = new C();
+        const ch = nuevaDesde(C, desde);
         let ultima = "";
         for (let i = 0; i < ply && i < legales.length; i++) { const h = ch.move(legales[i], { sloppy: true }); if (h) ultima = h.from + h.to; }
         return { fen: ch.fen(), ultima };
@@ -703,7 +709,7 @@
     function abrirGrande(tnr, n) {
         const x = buscarTablero(tnr, n);
         if (!x) return;
-        const a = analizar(x.t.partida.jugadas, x.t.partida.primera);
+        const a = analizar(x.t.partida.jugadas, x.t.partida.primera, x.t.partida.desde);
         grande = { tnr, tablero: n, ply: a.legales.length, siguiendo: true };
         if (!dialogoGrande) {
             dialogoGrande = el("dialog", { id: "tx-grande", class: "cam-dialogo tx-dialogo-grande", "aria-labelledby": "tx-g-titulo" },
@@ -728,7 +734,7 @@
         if (!grande) return;
         const x = buscarTablero(grande.tnr, grande.tablero);
         if (!x) return;
-        const total = analizar(x.t.partida.jugadas, x.t.partida.primera).legales.length;
+        const total = analizar(x.t.partida.jugadas, x.t.partida.primera, x.t.partida.desde).legales.length;
         grande.ply = Math.max(0, Math.min(total, grande.ply + paso));
         grande.siguiendo = grande.ply === total;
         pintarGrande(Date.now());
@@ -740,9 +746,9 @@
         if (!x || !x.t.partida) { cuerpo.replaceChildren(el("p", { texto: "Este tablero ya no está en la transmisión." })); return; }
         const V = Vivo();
         const { c, t } = x;
-        const a = analizar(t.partida.jugadas, t.partida.primera);
+        const a = analizar(t.partida.jugadas, t.partida.primera, t.partida.desde);
         if (grande.siguiendo) grande.ply = a.legales.length;   // en la última, sigue sola con las jugadas nuevas
-        const pos = posicionEn(a.legales, grande.ply);
+        const pos = posicionEn(a.legales, grande.ply, t.partida.desde);
         $("tx-g-titulo").textContent = c.nombre + " · tablero " + t.tablero + (t.cr ? " · mesa " + t.cr.mesa : "");
         const tab = el("div", { class: "cine-tablero tx-g-tablero", "aria-hidden": "true" });
         if (raiz.TableroFen) raiz.TableroFen.dibujar(tab, pos.fen, pos.ultima, {});

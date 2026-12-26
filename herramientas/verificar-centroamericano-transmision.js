@@ -44,6 +44,12 @@ function partida(sans, { inc = 30, base = 5400, pensar = 20, desde } = {}) {
   });
   return { jug, relojes, primera, ultima: t };
 }
+// Una partida que perdió jugadas (tableros USB): se cuenta desde la posición que se leyó, y no es la misma que sin ella.
+{
+  const DESDE = "r1bqk1nr/pppp1ppp/2n5/b7/2BpP3/2P2N2/P4PPP/RNBQK2R w KQkq - 0 1";
+  const sin = TX.analizar(["O-O 5000"], null), con = TX.analizar(["O-O 5000"], null, DESDE);
+  ok("sin la posición, el enroque no es legal; con ella sí", sin.ilegal && !con.ilegal && con.legales.length === 1 && con.fen.includes("/RNBQ1RK1 b"), con.fen);
+}
 const CAT = { tnr: "100", nombre: "Sub-12 Absoluto", ronda: 5, ritmo: { texto: "90 min + 30 seg add", base: 5400, inc: 30 } };
 function tablero(p, extra) {
   const turnoCorre = p.jug.length % 2 === 0 ? "blancas" : "negras";

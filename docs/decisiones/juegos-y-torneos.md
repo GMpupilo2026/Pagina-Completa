@@ -17618,6 +17618,39 @@ jugadas y con una barra que diga cómo va la partida.
   revés y el botón sin mirar la categoría, y saltaron.
 
 
+### Las partidas del Metropolitano, en su propio visor
+
+La ficha «Partidas en vivo» de `metropolitano-2026.html` abría la página de
+Lichess en un marco. El 26/12/2026, con la ronda en juego, el dueño pidió «que
+se vea bonito y que no se vea tanto que sea de lichess sino que sea algo más
+propio». Ahora abre la ventana `#partidas` con el visor que ya tenía el
+Centroamericano, vestido con los colores y el logo del Metropolitano.
+
+- **El visor sigue siendo una sola copia** (`js/centroamericano-partidas.js`).
+  Lo que cambia entre páginas se lo dice `window.PaginaPartidas`
+  (`js/metropolitano-partidas.js`, que se carga ANTES); sin eso usa
+  `CentroamericanoVivo`, como siempre. Los textos en francés pasaron de
+  `js/centroamericano-fr.js` a `js/partidas-fr.js`, para que los tengan las dos
+  páginas (aparte del visor porque `verificar-voseo.py` lee el francés como
+  voseo).
+- **Las transmisiones no se vuelven a leer**: las da `transmisiones()` de
+  `js/metropolitano-2026.js` (una sala por torneo, desde su ronda 1) y el visor
+  las junta. Los torneos se eligen con botones arriba, no con una lista.
+- **Los tableros van primero** y «Lo mejor de la ronda» después
+  (`tablerosPrimero`): quien entra quiere ver qué se está jugando, y con los
+  momentos arriba no se veía ningún tablero sin bajar.
+- **Nada a la vista nombra a Lichess**: ni marco, ni enlace, ni «Abrir aparte»,
+  y la evaluación dice «de la computadora». Los datos sí salen de ahí, desde el
+  navegador de quien mira, igual que en el Centroamericano.
+- La página carga `css/centroamericano.css`: todo lo suyo cuelga de clases
+  `.cac…`, que ahí solo usa esta ventana. Los colores del Metropolitano van en
+  `css/metropolitano-partidas.css`, adentro de `.metro-partidas`.
+- `metropolitano-en-vivo.html` (la página de cámaras y tableros) sigue con los
+  marcos de Lichess: no se tocó.
+
+Verificador: `verificar-metropolitano-partidas.js`, con la misma ronda guardada
+del Centroamericano. Romper a propósito y ver que salte.
+
 ### El Blitz, directo de LiveChess y sin atraso
 
 El 7/11 (la víspera del Blitz) el dueño pasó los enlaces de LiveChess del Blitz
@@ -23149,18 +23182,39 @@ coincidir (`PAREO_DGT_RECUPERAR_MS`):
   reloj, lo ofrece el panel con un botón), `seguirDesdeAqui`: sigue
   desde la posición, con `SetUp` y `FEN` en el PGN. La base va siempre con las
   blancas por jugar, porque todo cuenta de a pares desde las blancas; si les
-  tocaba a las negras, esa jugada pasa a la base. Con jugadas ya subidas no se
-  hace: Lichess solo cambia la posición inicial de una partida con una jugada
-  o menos (`updateInitialPosition` en RelaySync.scala). Esa se completa a mano.
+  tocaba a las negras, esa jugada pasa a la base. Lichess solo cambia la
+  posición inicial de una partida con una jugada o menos
+  (`updateInitialPosition` en RelaySync.scala).
 - «Leer la memoria del tablero» también la pone, si la partida está trabada.
 - Si un tablero no contestó su posición (0x82) al conectar, se vuelve a pedir
   (`leerPosicion`): sin ella parecía que casi no se había movido nada y no se
   recuperaba (cuatro mesas, ese mismo día).
-- Con jugadas (o sin reloj) y sin memoria que sirva, el panel ofrece «Seguir desde la
-  posición de ahora»: suelta las jugadas (quedan en la bitácora). Hay que
-  borrar antes la partida en Lichess, para que se cree otra vez con su FEN.
-- Falta: la pantalla del encargado (`centroamericano-transmision.js`) dibuja
-  desde la posición inicial y no conoce `partida.desde`.
+- **Con jugadas y sin memoria que sirva, también sigue sola** (`soltarYSeguir`;
+  lo pidió el dueño ese día: «si algo no coincide, igual leer el tablero, que
+  siga publicando lo que se vea»). Con más de cuatro casillas distintas, el
+  reloj corriendo, el tablero quieto y `puedeSerMasAdelante` (no hay más piezas
+  que antes ni los reyes juntos: así no se suelta una partida al rearmar), y
+  una vez por minuto como mucho. Las jugadas de antes quedan en `tramos`, en la
+  bitácora y en el panel. Sin reloj, lo ofrece el botón.
+- **En Lichess la partida se reemplaza sola** (`sacarDeLichess`): se borra su
+  capítulo (`DELETE /api/study/{ronda}/{partida}`, el mismo permiso
+  `study:write`), en la ronda pública y en la privada, y vuelve a entrar con su
+  FEN. Mientras no se pueda borrar, `subida` guarda lo que Lichess ya tiene y se
+  sigue mandando eso: mandar otra posición sin borrar mezclaría las dos
+  partidas, y las demás mesas no se quedan sin subir. La partida se busca por
+  los dos nombres, nunca por su lugar en la lista. El borrado sale de la
+  documentación de la API; no se probó contra Lichess de verdad.
+- La pantalla del encargado y «Sigue a tu jugador» dibujan desde esa posición
+  (`partida.desde`, `inicio`).
+
+**Los bits del turno del reloj estaban al revés** (26/12/2026). En las catorce
+partidas en juego del Metropolitano A bajaba el reloj contrario al que decía
+la página: 0x10 es el de la derecha y 0x08 el de la izquierda. El simulador
+repetía el error, así que las pruebas pasaban. Por eso salía «el reloj corre
+para quien ya jugó», se descontaba al jugador equivocado y `rehacer` descartaba
+las soluciones buenas. Los relojes que ya se habían deducido cruzados se dan
+vuelta a la tercera jugada seguida en que aprieta el lado contrario
+(`relojParado`), y se sueltan los tiempos anotados, que eran del rival.
 
 **La memoria se lee por caminos** (`partidasPorCaminos`, el mismo 26/12).
 `partidasDeMemoria` anota cada jugada apenas cuadra: una pieza que pasa por

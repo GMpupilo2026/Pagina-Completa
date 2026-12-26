@@ -18,6 +18,11 @@
  * torneo se publica lo dice la base. Ver «El Blitz, directo de LiveChess y sin
  * atraso».
  *
+ * Es también el visor de la página del Metropolitano 2026: cada página dice en
+ * window.PaginaPartidas (js/metropolitano-partidas.js) qué transmite, cómo se
+ * llaman sus torneos y en qué idioma está; sin eso, CentroamericanoVivo. Ver
+ * «Las partidas del Metropolitano, en su propio visor».
+ *
  * Los datos los lee js/lichess-transmision.js, desde el navegador. Lo que
  * Lichess no trae (la evaluación de la última jugada, mientras se juega) lo
  * calcula Stockfish en este aparato, solo si se pide.
@@ -25,7 +30,7 @@
 (function () {
   "use strict";
 
-  const V = window.CentroamericanoVivo;
+  const V = window.PaginaPartidas || window.CentroamericanoVivo;
   const L = window.LichessTransmision;
   // El Blitz, directo de LiveChess y SIN atraso (lo pidió el dueño el 7/11):
   // js/livechess-transmision.js da lo mismo que Lichess, con los mismos datos.
@@ -161,10 +166,10 @@
       verMomentoDe: (tipo, cat) => tipo + ": see the moment in the game" + (cat ? " (" + cat + ")" : ""),
       loLogro: (a) => "by " + a,
     },
-    // El francés está en js/centroamericano-fr.js (sin él, esta página va en español).
-    fr: window.CentroamericanoFR ? window.CentroamericanoFR.partidas : null,
+    // El francés, para las dos páginas, está en js/partidas-fr.js (sin él, el visor va en español).
+    fr: window.PartidasFR || null,
   };
-  const T = () => TEXTOS[V.idioma()] || TEXTOS.es;
+  const T = () => Object.assign({}, TEXTOS[V.idioma()] || TEXTOS.es, V.textosPartidas ? V.textosPartidas() : null);
 
   // La categoría y la modalidad que dice el nombre de un torneo de Lichess
   // («Open U15», «Girls U15», «Blitz Sub-10 Absoluto»). La MISMA regla que
@@ -191,6 +196,7 @@
   let evento = null, leidoEvento = 0, pidiendoEvento = null, errorEvento = false;
 
   async function enlacesDeLaSala() {
+    if (V.transmisiones) return V.transmisiones().map((e) => ({ texto: e.texto, lichess: L.idDeEnlace(e.url), categoria: e.categoria })).filter((e) => e.lichess);
     if (!window.sb || !window.sb.from) return [];
     const { data, error } = await window.sb.from("salas_torneo").select("enlaces").eq("clave", V.sala()).maybeSingle();
     if (error) throw error;
@@ -232,7 +238,7 @@
           // si su nombre no la dice.
           ev.torneos.forEach((t) => {
             if (vistos.has(t.id)) return;
-            const categoria = codigoCategoria(t.nombre) || (ev.torneos.length === 1 ? codigoCategoria(e.texto) : "");
+            const categoria = (V.categoriaDeTorneo && V.categoriaDeTorneo(t, e)) || codigoCategoria(t.nombre) || (ev.torneos.length === 1 ? codigoCategoria(e.texto) : "");
             const modalidad = modalidadDe(t.nombre + " " + (ev.torneos.length === 1 ? e.texto : ""));
             if (deLcCat.has(modalidad + "|" + categoria)) return;
             const viejo = evento && evento.torneos.find((x) => x.id === t.id);
@@ -256,7 +262,7 @@
   const ordenCat = (g) => (V.ordenGrupo ? V.ordenGrupo(g) : 0);
 
   // Los torneos de la modalidad que se está viendo (el selector de la página).
-  const torneosVisibles = () => (evento ? evento.torneos.filter((t) => t.modalidad === V.modalidad()) : []);
+  const torneosVisibles = () => (evento ? evento.torneos.filter((t) => !V.modalidad || t.modalidad === V.modalidad()) : []);
 
   async function cargarRondas(t) {
     if (t.rondas && Date.now() - t.leidoRondas < RONDAS_MS) return t.rondas;
@@ -405,7 +411,7 @@
   // transmisión: pasa a ser un enlace que abre la ventana.
   function encenderFicha() {
     const f = $("ficha-partidas");
-    if (!f || f.tagName === "A" || !evento || !evento.torneos.length) return;
+    if (V.transmisiones || !f || f.tagName === "A" || !evento || !evento.torneos.length) return;
     const a = document.createElement("a");
     a.id = "ficha-partidas";
     a.href = "#partidas";
@@ -476,6 +482,15 @@
       inp.addEventListener("input", () => { filtros.buscar = inp.value; armarLista(ultimaLista); });
       lb.appendChild(inp);
       fila.appendChild(lb);
+      // La página con pocas categorías las pone en botones, a la vista.
+      if (V.categoriasEnBotones) {
+        const g = el("div", "cac-partidas-categorias");
+        g.dataset.categorias = "";
+        g.setAttribute("role", "group");
+        g.setAttribute("aria-label", tx.categoria);
+        fila.firstChild.hidden = true;
+        caja.appendChild(g);
+      }
       const marcas = el("div", "cac-partidas-marcas");
       [["vivo", tx.soloVivo], ["mios", tx.soloMios]].forEach(([clave, texto]) => {
         const l = el("label", "cac-partidas-marca");
@@ -491,7 +506,8 @@
       momentos.hidden = true;
       const ul = el("ul", "cac-partidas-lista");
       ul.dataset.partidas = "";
-      caja.append(estado, fila, marcas, momentos, ul);
+      if (V.tablerosPrimero) caja.append(estado, fila, marcas, ul, momentos);
+      else caja.append(estado, fila, marcas, momentos, ul);
       contenido.replaceChildren(caja);
     }
     ultimaLista = todas;
@@ -514,6 +530,22 @@
     const ahora = todas.length ? Math.max(...todas.map((x) => x.r.numero)) : 0;
     const deAhora = Math.max(0, ...torneosVisibles().map((t) => (rondaDe(t, 0) || {}).numero || 0));
     opciones("categoria", cats, (g) => V.categoria(g), tx.todas);
+    const enBotones = caja.querySelector("[data-categorias]");
+    if (enBotones) {
+      const lista = cats.length > 1 ? [["", tx.todas]].concat(cats.map((c) => [c, V.categoria(c)])) : [];
+      const firma = JSON.stringify(lista);
+      if (enBotones.dataset.firma !== firma) {
+        enBotones.dataset.firma = firma;
+        enBotones.replaceChildren(...lista.map(([c, texto]) => {
+          const b = el("button", "cac-partidas-categoria", texto);
+          b.type = "button"; b.dataset.categoria = c;
+          b.addEventListener("click", () => { filtros.categoria = c; armarLista(ultimaLista); });
+          return b;
+        }));
+      }
+      enBotones.hidden = !lista.length;
+      [...enBotones.children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.categoria === filtros.categoria)));
+    }
     opciones("pais", feds, (f) => V.pais(f) + " (" + f + ")", tx.todos);
     opciones("ronda", numeros, (n) => tx.ronda + " " + n, tx.rondaAhora(deAhora));
     const mios = seguidosPlanos();

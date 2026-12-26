@@ -165,10 +165,11 @@ ok("y la ruta en Waze, una vez", /href="https:\/\/waze\.com\/ul\?q=Gimnasio%20Na
   // El francés trae las mismas claves que el inglés, y cada módulo de la
   // página sus textos en los tres idiomas (si falta una, la página muestra
   // «undefined» en francés sin dar ningún error). El francés de los módulos
-  // vive en js/centroamericano-fr.js.
+  // vive en js/centroamericano-fr.js, y el del visor de partidas en js/partidas-fr.js.
   global.window = global.window || {};
   require(path.join(RAIZ, "js/centroamericano-en.js"));
   require(path.join(RAIZ, "js/centroamericano-fr.js"));
+  require(path.join(RAIZ, "js/partidas-fr.js"));
   const kEn = Object.keys(window.CentroamericanoEN.textos), kFr = Object.keys(window.CentroamericanoFR.textos);
   ok("el francés trae las mismas claves que el inglés", kEn.length === kFr.length && kEn.every((k) => kFr.includes(k)), JSON.stringify(kEn.filter((k) => !kFr.includes(k)).slice(0, 5)));
   const faltan = [];

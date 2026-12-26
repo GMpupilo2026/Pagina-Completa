@@ -2431,7 +2431,7 @@ const FILAS_FIDE = [
       { url: "https://s1.chess-results.com/tnr1.aspx", texto: "Metropolitano A" }, { url: "https://s1.chess-results.com/tnr2.aspx", texto: "Metropolitano B" },
       { url: "https://lichess.org/broadcast/metropolitano-2026/AbCdEf12", texto: "En vivo" }] });
     await i2.pg.waitForFunction(() => document.querySelector("#ficha-partidas a"));
-    igual("con los enlaces en «Torneos», las partidas llevan a Lichess", await i2.pg.getAttribute("#ficha-partidas a", "href"), "https://lichess.org/broadcast/metropolitano-2026/AbCdEf12");
+    igual("con los enlaces en «Torneos», las partidas se abren en la ventana de la página", await i2.pg.getAttribute("#ficha-partidas a", "href"), "#partidas");
     await i2.pg.keyboard.press("Escape");
     await i2.pg.click("#ficha-resultados a");
     cierto("y con dos torneos en chess-results, se elige la categoría", await i2.pg.evaluate(() => document.getElementById("resultados").open) && (await i2.pg.locator("#resultados-lista a").count()) === 2);
@@ -2443,7 +2443,6 @@ const FILAS_FIDE = [
     await i2.pg.click("dialog.visor-doc .visor-doc-cerrar");
     await i2.pg.waitForFunction(() => !document.querySelector("dialog.visor-doc").open && document.getElementById("resultados").open);
     cierto("«Cerrar» vuelve a la lista de categorías", true);
-    cierto("las partidas de Lichess también se abren encima", await i2.pg.getAttribute("#ficha-partidas a", "data-visor") === "Partidas en vivo");
     // Las salas que crea «Pareo para DGT» (una por categoría): encienden la
     // ficha solas, desde la ronda 1 de cada una y no antes (se crean para ensayar).
     const deDgt = (cat, id, tnr) => ({ clave: "international-tournament-" + cat, nombre: "XLVII Metropolitano International Tournament " + cat, tipo: "lichess", lichess_id: id, visible: true,
@@ -2457,19 +2456,17 @@ const FILAS_FIDE = [
     await i3.pg.clock.setFixedTime(new Date("2026-12-26T09:00:00-06:00"));
     await i3.pg.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await i3.pg.waitForFunction(() => document.querySelector("#ficha-partidas a"), null, { timeout: 5000 }).catch(() => {});
-    igual("al empezar la del A se enciende sin recargar, y lleva a su transmisión", await fichaPartidas(i3.pg), ["https://lichess.org/broadcast/metropolitano-a/AAAAaaaa", null]);
+    igual("al empezar la del A se enciende sin recargar, con su transmisión y ninguna otra", [await fichaPartidas(i3.pg), await i3.pg.evaluate(() => window.PaginaPartidas.transmisiones())],
+      [["#partidas", null], [{ url: "https://lichess.org/broadcast/metropolitano-a/AAAAaaaa", texto: "Metropolitano A", categoria: "A" }]]);
     await i3.pg.context().close();
     const i4 = await info(salasDgt, "2026-12-27T10:30:00-06:00");
     await i4.pg.waitForFunction(() => document.querySelector("#ficha-partidas a"), null, { timeout: 5000 }).catch(() => {});
     await i4.pg.keyboard.press("Escape");
     await i4.pg.click("#ficha-partidas a");
-    igual("con las tres categorías se elige en una ventana, sin el torneo ajeno", await i4.pg.evaluate(() => [document.getElementById("partidas").open, [...document.querySelectorAll("#partidas-lista a")].map((a) => a.textContent)]),
+    // Lo de adentro de la ventana lo mira verificar-metropolitano-partidas.js.
+    igual("con las tres categorías, la ventana las muestra juntas, sin el torneo ajeno", await i4.pg.evaluate(() => [document.getElementById("partidas").open, window.PaginaPartidas.transmisiones().map((x) => x.texto)]),
       [true, ["Metropolitano A", "Metropolitano B", "Metropolitano U14"]]);
-    await i4.pg.screenshot({ path: (process.env.CAPTURAS || require("os").tmpdir()) + "/metro-partidas.png" });
-    await i4.pg.route("https://lichess.org/**", (r) => r.fulfill({ contentType: "text/html", body: "<p>Lichess</p>" }));
-    await i4.pg.click("#partidas-lista a >> nth=1");
-    await i4.pg.waitForFunction(() => { const f = document.querySelector("dialog.visor-doc[open] iframe"); return f && /embed\/broadcast\/metropolitano-b\/BBBBbbbb/.test(f.src); });
-    igual("y la elegida se abre encima, sin errores", i4.errs, []);
+    igual("sin errores al abrirla", i4.errs, []);
     await i4.pg.context().close();
     // La tarjeta de «Torneos», con el diseño de las bases, y lo que abre.
     const tv = await ctx.newPage();

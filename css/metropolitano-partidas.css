@@ -1,0 +1,87 @@
+/* Las partidas en vivo del Metropolitano 2026 (#partidas en
+   metropolitano-2026.html): el visor de js/centroamericano-partidas.js con los
+   colores del torneo, el morado #1D134D y el dorado #F0B429, y los tableros
+   grandes. Las clases .cac-… son de css/centroamericano.css; acá solo se
+   cambian adentro de .metro-partidas.
+   Contrastes (WCAG AA): blanco sobre #1D134D 16,6; #1D134D sobre #F0B429 8,9;
+   blanco sobre #1F774C 5,6. */
+.metro-partidas { width: min(80rem, calc(100vw - 1rem)); height: calc(100vh - 2rem); background: #f5f4fb; }
+#partidas.metro-partidas { --esc-pantalla-borde: #1d134d; }
+.dark .metro-partidas { background: #0b1f33; }
+.dark #partidas.metro-partidas { --esc-pantalla-borde: #f0b429; }
+.metro-partidas .metro-ventana-cabeza { border-bottom: 4px solid #f0b429; z-index: 5; }
+.metro-partidas-logo { height: 2.5rem; width: auto; }
+
+/* Los torneos, en botones */
+.cac-partidas-categorias { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.cac-partidas-categorias[hidden], .cac-partidas-filtro[hidden] { display: none; }
+.cac-partidas-categoria { min-height: 2.75rem; padding: .5rem 1.25rem; border-radius: 999px; border: 2px solid #1d134d; background: #fff; color: #1d134d; font-weight: 700; }
+.cac-partidas-categoria:hover { background: #ebe9f7; }
+.cac-partidas-categoria[aria-pressed="true"] { background: #1d134d; color: #fff; }
+.cac-partidas-categoria:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+.dark .cac-partidas-categoria { background: transparent; color: #fff; border-color: #9fb3c8; }
+.dark .cac-partidas-categoria:hover { background: #243b53; }
+.dark .cac-partidas-categoria[aria-pressed="true"] { background: #f0b429; color: #1d134d; border-color: #f0b429; }
+
+/* Los filtros, los campos y los botones */
+.metro-partidas .cac-buscador-campo { width: 100%; min-height: 2.75rem; padding: .45rem .75rem; border: 1px solid #8a84ad; border-radius: .6rem; background: #fff; color: #1d134d; font-weight: 500; font-size: 1rem; }
+.metro-partidas .cac-buscador-campo:focus { outline: 3px solid #f0b429; outline-offset: 1px; }
+.dark .metro-partidas .cac-buscador-campo { background: #102a43; color: #fff; border-color: #9fb3c8; }
+.metro-partidas .cac-partidas-marca input { accent-color: #1d134d; }
+.metro-partidas .cac-jugador-boton { min-height: 2.75rem; padding: .5rem 1.1rem; border: 2px solid #1d134d; border-radius: 999px; background: #fff; color: #1d134d; font-weight: 700; font-size: .9rem; }
+.metro-partidas .cac-jugador-boton:hover { background: #ebe9f7; }
+.metro-partidas .cac-jugador-boton:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+.dark .metro-partidas .cac-jugador-boton { background: transparent; color: #fff; border-color: #f0b429; }
+.dark .metro-partidas .cac-jugador-boton:hover { background: #243b53; }
+.metro-partidas .cac-fed { background: #ebe9f7; color: #1d134d; border-radius: .35rem; padding: 0 .35rem; font-size: .7rem; font-weight: 800; }
+.dark .metro-partidas .cac-fed { background: #243b53; color: #fff; }
+
+/* Cada mesa: la franja con el torneo, las negras, el tablero y las blancas */
+.metro-partidas .cac-partidas-lista { gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr)); }
+.metro-partidas .cac-partida { padding: 0; overflow: hidden; border: 1px solid #d9d6ea; border-radius: 1rem; box-shadow: 0 2px 8px rgba(29, 19, 77, .1); transition: transform .2s ease, box-shadow .2s ease; }
+.metro-partidas .cac-partida:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(29, 19, 77, .2); }
+.metro-partidas .cac-partida:hover, .metro-partidas .cac-partida:focus-within { border-color: #f0b429; }
+.dark .metro-partidas .cac-partida { background: #102a43; border-color: #334e68; }
+.metro-partidas .cac-partida-cabeza, .dark .metro-partidas .cac-partida-cabeza { margin: 0; padding: .6rem 6.2rem .6rem .9rem; min-height: 3.4rem; display: flex; align-items: center; background: #1d134d; color: #fff; font-size: .8rem; line-height: 1.3; }
+.metro-partidas .cac-partida-fila { flex-direction: column; align-items: stretch; gap: .5rem; padding: .75rem .9rem .9rem; }
+.metro-partidas .cac-partida-datos { display: contents; }
+.metro-partidas .cac-partida-datos > .cac-partida-jugador:first-child { order: 1; }
+.metro-partidas .cac-partida-tablero { order: 2; width: 100%; border-radius: .4rem; overflow: hidden; }
+.metro-partidas .cac-partida-datos > .cac-partida-jugador:nth-child(2) { order: 3; }
+.metro-partidas .cac-partida-reloj { margin-left: auto; font-size: .85rem; background: #ebe9f7; color: #1d134d; }
+.dark .metro-partidas .cac-partida-reloj { background: #243b53; color: #fff; }
+.metro-partidas .cac-partida-fila .cac-partida-resultado { position: absolute; top: .85rem; right: .8rem; background: #f0b429; color: #1d134d; }
+.metro-partidas .cac-partida-fila .cac-partida-envivo { background: #1f774c; color: #fff; }
+.metro-partidas .cac-partida-abrir:focus-visible { outline: 3px solid #f0b429; outline-offset: -3px; }
+
+/* Lo mejor de la ronda */
+.metro-partidas .cac-momentos { --esc-pantalla-borde: #1d134d; margin: 1.5rem 0 0; background: #fff8e6; border: 1px solid #f0b429; }
+.dark .metro-partidas .cac-momentos { --esc-pantalla-borde: #f0b429; background: #102a43; }
+.dark .metro-partidas .cac-momento { background: #0b1f33; }
+.metro-partidas .cac-momento-tipo { color: #1d134d; }
+.dark .metro-partidas .cac-momento-tipo { color: #f0b429; }
+
+/* La partida abierta */
+.metro-partidas .cac-visor-cabeza { font-size: 1.15rem; }
+.metro-partidas .cac-visor-boton { border-color: #1d134d; color: #1d134d; }
+.metro-partidas .cac-visor-boton[aria-pressed="true"], .metro-partidas .cac-visor-jugada[aria-current="true"] { background: #1d134d; color: #fff; }
+.metro-partidas .cac-visor-boton:focus-visible, .metro-partidas .cac-visor-jugada:focus-visible { outline-color: #f0b429; }
+.dark .metro-partidas .cac-visor-boton { background: transparent; border-color: #f0b429; color: #fff; }
+.dark .metro-partidas .cac-visor-boton[aria-pressed="true"], .dark .metro-partidas .cac-visor-jugada[aria-current="true"] { background: #f0b429; color: #1d134d; }
+.metro-partidas .cac-visor-num { color: #4f4a78; }
+.dark .metro-partidas .cac-visor-num { color: #9fb3c8; }
+/* En el celular, la ventana ocupa toda la pantalla y el tablero todo el ancho. */
+@media (max-width: 640px) {
+  .metro-partidas { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .metro-partidas .metro-ventana-cabeza { padding: .6rem .9rem; }
+  .metro-partidas .metro-ventana-cabeza h2 { font-size: 1.05rem; }
+  .metro-partidas-logo { height: 2rem; }
+  .metro-partidas .metro-ventana-cuerpo { padding: .9rem; }
+  .cac-partidas-categoria { padding: .4rem .9rem; font-size: .9rem; }
+  .metro-partidas .cac-partidas-filtro:last-child { grid-column: 1 / -1; }
+  .metro-partidas .cac-momento { grid-template-columns: 4.5rem minmax(0, 1fr); }
+  .metro-partidas .cac-momento-ver { padding: .4rem .8rem; }
+}
+@media (prefers-reduced-motion: reduce) { .metro-partidas .cac-partida { transition: none; } .metro-partidas .cac-partida:hover { transform: none; } }
+
+/*! rev bfb5bbb0d2d82f9f */

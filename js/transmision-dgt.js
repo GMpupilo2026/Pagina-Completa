@@ -72,7 +72,7 @@
                 else { gane = (res === "1-0") === !!blancas ? 1 : 0; texto = (gane ? "Ganó" : "Perdió") + " (" + res.replace("-", " – ") + ")"; }
                 partidas.push({ ronda: r.ronda, mesa: m.mesa, color: rival ? (blancas ? "Blancas" : "Negras") : "—", rival: rival ? rival.nombre + (rival.elo ? " (" + rival.elo + ")" : "") : "—",
                     resultado: texto, jugada: !!res, inicio: r.inicio, lichess: r.lichess, puntosAntes: yo.puntos, gane,
-                    vivo: Array.isArray(m.jugadas) ? { jugadas: m.jugadas, reloj: m.reloj || null, turno: m.turno || "w", corre: !!m.corre, desde: m.desde || null, final: m.final || "*" } : null,
+                    vivo: Array.isArray(m.jugadas) ? { jugadas: m.jugadas, inicio: m.inicio || null, reloj: m.reloj || null, turno: m.turno || "w", corre: !!m.corre, desde: m.desde || null, final: m.final || "*" } : null,
                     blancas: m.blancas ? m.blancas.nombre : "", negras: m.negras ? m.negras.nombre : "" });
                 if (yo.puntos != null) puntos = yo.puntos + (gane || 0);
             }
@@ -194,6 +194,7 @@
         const min = Number(datos.retrasoMin) || 0;
         $("td-vivo-retraso").textContent = min ? "Con " + min + " minuto" + (min === 1 ? "" : "s") + " de retraso, como en Lichess." : "En vivo.";
         const ch = new Chess();
+        if (v.inicio) ch.load(v.inicio);   // le faltan las primeras jugadas: desde la posición que se leyó
         for (const x of v.jugadas) if (!ch.move(x, { sloppy: true })) break;
         const n = v.jugadas.length;
         $("td-vivo-ultima").textContent = v.final !== "*" ? "Terminó: " + v.final.replace("1/2-1/2", "½ – ½").replace(/^(\d)-(\d)$/, "$1 – $2") + (n ? ", después de " + ultimaTexto(v.jugadas) + "." : ".") :

@@ -135,7 +135,10 @@
       derecha: lado(d[0], d[1], d[2]),
       izquierda: lado(d[3], d[4], d[5]),
       corriendo: !!(st & 0x01),
-      turno: st & 0x08 ? "derecha" : st & 0x10 ? "izquierda" : null,
+      // De quién es el reloj que baja. Medido con relojes de verdad (26/12/2026,
+      // las 14 partidas en juego del Metropolitano A): con 0x10 baja el de la
+      // derecha y con 0x08 el de la izquierda, al revés de como se leía.
+      turno: st & 0x08 ? "izquierda" : st & 0x10 ? "derecha" : null,
       bateriaBaja: !!(st & 0x04),
       sinReloj: !!(st & 0x20),
     };
@@ -358,6 +361,8 @@
     // transmitir el reloj desde que lo ponen a correr). Es provisional: si
     // tocaron el reloj antes de empezar, la primera jugada lo corrige.
     let blancasAntes = null;
+    let alRevesEn = -1;             // la última que se contó
+    let alReves = 0;                // jugadas seguidas en que apretó el reloj del otro lado (ver relojParado)
     let desde = null;               // el FEN desde el que se sigue, si faltan las jugadas del comienzo (ver seguirDesdeAqui)
     const relojes = [];             // segundos que le quedaban a quien hizo cada jugada
     const sans = [];                // las jugadas en SAN: chess.history() las vuelve a armar todas cada vez (caro)
@@ -470,6 +475,18 @@
       return true;
     };
     p.desde = () => desde;
+    // Trabada y con jugadas: ¿lo que hay encima puede ser la misma partida, más
+    // adelante? Las piezas no vuelven: si hay más que antes (se tolera una mal
+    // puesta) están armando la siguiente, y los reyes juntos son la marca de que
+    // terminó. Así una partida entera no se suelta sola al recoger las piezas.
+    p.puedeSerMasAdelante = function () {
+      if (rotado === null) return false;
+      const a = expandir(piezasDe(chess.fen())), b = expandir(colocacion(fisico()));
+      const cuantas = (x, re) => x.filter((l) => re.test(l)).length;
+      for (const re of [/[A-Z]/, /[a-z]/, /P/, /p/]) if (cuantas(b, re) > cuantas(a, re) + 1) return false;
+      const K = b.indexOf("K"), k = b.indexOf("k");
+      return K >= 0 && k >= 0 && Math.max(Math.abs((K >> 3) - (k >> 3)), Math.abs((K & 7) - (k & 7))) > 1;
+    };
     // La partida entera, como quedó en la memoria del tablero (una de
     // partidasDeMemoria). Entra solo si trae más jugadas que la de ahora y
     // termina en lo que el tablero tiene encima, o a una o dos jugadas (leer la
@@ -612,6 +629,18 @@
       if (!n || cerrada) return;
       const quien = n % 2 ? "w" : "b";
       if (!blancasA) blancasA = quien === "w" ? lado : lado === "izquierda" ? "derecha" : "izquierda";
+      // Tres jugadas seguidas en que aprieta el reloj del otro lado: los relojes
+      // estaban cruzados. Se dan vuelta, y los tiempos anotados (del rival) se sueltan.
+      if (trabadaDesde === null) {
+        if (ladoDe(quien) === lado) alReves = 0;
+        else if (alRevesEn !== n) { alReves += 1; alRevesEn = n; }   // una vez por jugada
+        if (alReves >= 3) {
+          alReves = 0;
+          blancasA = blancasA === "izquierda" ? "derecha" : "izquierda";
+          relojes.fill(null);
+          p.cambios += 1;
+        }
+      }
       if (ladoDe(quien) === lado && relojes[n - 1] == null) { relojes[n - 1] = segundos; p.cambios += 1; }
     };
 
