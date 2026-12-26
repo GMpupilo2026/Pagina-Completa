@@ -23162,6 +23162,15 @@ coincidir (`PAREO_DGT_RECUPERAR_MS`):
 - Falta: la pantalla del encargado (`centroamericano-transmision.js`) dibuja
   desde la posición inicial y no conoce `partida.desde`.
 
+**La memoria se lee por caminos** (`partidasPorCaminos`, el mismo 26/12).
+`partidasDeMemoria` anota cada jugada apenas cuadra: una pieza que pasa por
+otra casilla, o que el tablero lee como otra, deja una jugada falsa y la
+partida se traba (cinco mesas). Ahora se guardan todas las posiciones legales
+que el tablero mostró y la partida es el camino con más posiciones vistas al
+apretar el reloj. Con 40 partidas y ruido simulado: 40 de 40, contra 23 a 27
+de la anterior. En la lista de la memoria, «Usar en esta mesa» pone la partida
+elegida aunque ya tenga resultado o se hayan movido las piezas.
+
 Ese día un tablero de verdad (el 6661) contestó 0x86 con su partida. Lo que
 sigue es lo que se sabía antes:
 

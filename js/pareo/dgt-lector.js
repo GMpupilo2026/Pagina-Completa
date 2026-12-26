@@ -56,6 +56,7 @@
  *   DgtLector.textoArmado(armado)        → [«falta un caballo blanco en g1», …]: qué arreglar
  *   DgtLector.partidasDeMemoria(Chess, eventos) → [{ jugadas, tiempos, resultado, rehechas, dudoso }]: las partidas
  *                                           que quedaron en la memoria del tablero (lo que trae 0x86)
+ *   DgtLector.partidasPorCaminos(Chess, eventos) → lo mismo, sin que una jugada mal leída la trabe (ver abajo)
  *   DgtLector.crearCadena(puerto, opc)    → encontrar y leer los tableros de un puerto
  *
  * Lógica pura (recibe la clase Chess y el puerto), para el navegador y Node:
@@ -473,17 +474,20 @@
     // partidasDeMemoria). Entra solo si trae más jugadas que la de ahora y
     // termina en lo que el tablero tiene encima, o a una o dos jugadas (leer la
     // memoria tarda, y mientras tanto siguen jugando), o a una pieza en la mano.
-    p.ponerDeMemoria = function (x) {
-      if (!x || desde && sans.length || resultado !== "*" || cerrada || aMano || x.jugadas.length <= sans.length) return false;
+    // Con `elegida`, la eligió una persona de la lista: entra aunque la partida
+    // ya tenga resultado (se respeta) o las piezas ya se hayan movido.
+    p.ponerDeMemoria = function (x, elegida) {
+      if (!x || !x.jugadas.length || aMano) return false;
+      if (!elegida && (desde && sans.length || resultado !== "*" || cerrada || x.jugadas.length <= sans.length)) return false;
       const ch = new Chess();
       for (const san of x.jugadas) if (!ch.move(san)) return false;
       const final = expandir(piezasDe(ch.fen()));
       const lejos = (cs) => expandir(colocacion(cs)).filter((l, i) => l !== final[i]).length;
-      const giro = lejos(girar(casillas)) < lejos(casillas);
-      if (lejos(giro ? girar(casillas) : casillas) > 10) return false;
+      const giro = elegida && rotado !== null ? rotado : lejos(girar(casillas)) < lejos(casillas);
+      if (!elegida && lejos(giro ? girar(casillas) : casillas) > 10) return false;
       const prueba = crearPartida(Chess, { guardada: { jugadas: x.jugadas, rotado: giro } });
       prueba.tablero(casillas);
-      if (prueba.jugadas().length < x.jugadas.length || prueba.diferencias().length > 2) return false;
+      if (!elegida && (prueba.jugadas().length < x.jugadas.length || prueba.diferencias().length > 2)) return false;
       const viejas = horas.slice(), iguales = sans.findIndex((san, i) => san !== x.jugadas[i]);
       const k = iguales < 0 ? sans.length : iguales;
       chess.reset(); desde = null; rotado = giro;
@@ -496,7 +500,7 @@
       });
       if (x.blancasA) blancasA = x.blancasA;
       trabadaDesde = null;
-      ponerResultado();
+      if (resultado === "*") ponerResultado();
       p.cambios += 1;
       p.revisar();
       anotarTrabada();
@@ -921,6 +925,143 @@
     return salida;
   }
 
+  // La misma memoria, leída sin comprometerse: partidasDeMemoria anota cada
+  // jugada apenas cuadra, y una pieza que pasó por otra casilla (o que el
+  // tablero leyó como otra) deja una jugada falsa de la que ya no se sale. Acá
+  // se guardan TODAS las posiciones legales que el tablero llegó a mostrar,
+  // cada una colgada de las que la pudieron traer; la partida es el camino con
+  // más posiciones vistas al apretar el reloj, que llega a lo último que se
+  // vio encima. Con toda la partida a la vista, las falsas quedan sin salida.
+  //   → como partidasDeMemoria: [{ jugadas, tiempos, resultado, rehechas, dudoso, blancasA, llega }]
+  //     llega: ¿termina en lo último que el tablero tuvo encima en esa partida?
+  function partidasPorCaminos(Chess, eventos, opc) {
+    const q = opc || {}, tope = Date.now() + (q.ms || 20000);
+    const NUM = (piezas) => expandir(piezas).map((l) => Math.max(0, LETRA.indexOf(l)));
+    const ini = NUM(INICIAL), iniG = girar(ini);
+    const es = (a, b) => { for (let i = 0; i < 64; i++) if (a[i] !== b[i]) return false; return true; };
+    // Los tramos: de una posición inicial a la siguiente.
+    const tramos = [], tab = new Array(64).fill(0);
+    let tr = null;
+    const abrir = (giro) => { if (!tr || tr.evs.some((e) => e.tipo === "pieza")) { tr = { giro, evs: [] }; tramos.push(tr); } else tr.giro = giro; };
+    for (const e of eventos || []) {
+      if (e.tipo === "marca") {
+        if (e.marca === "encendido" || e.marca === "comienzo" || e.marca === "reinicio") { tab.fill(0); if (tr) tr.evs.push({ tipo: "vaciar" }); }
+        else if (e.marca === "inicio" || e.marca === "inicio-rotado") { const g = e.marca !== "inicio"; for (let i = 0; i < 64; i++) tab[i] = (g ? iniG : ini)[i]; abrir(g); }
+        continue;
+      }
+      if (e.tipo === "pieza") {
+        tab[e.casilla] = e.pieza;
+        if (e.pieza && (es(tab, ini) || es(tab, iniG))) { abrir(es(tab, iniG)); continue; }
+      }
+      if (tr) tr.evs.push(e);
+    }
+    return tramos.map((x) => caminoDe(x)).filter((x) => x && x.jugadas.length);
+
+    function caminoDe(tramo) {
+      const P = ini.slice();                                              // visto desde las blancas
+      const ch = new Chess();
+      const raizN = { a: ini.slice(), fen: ch.fen(), de: null, san: null, ply: 0, conf: 0, visto: false, reloj: null, reh: 0 };
+      const nodos = [raizN], claves = new Map([[clave(raizN.fen), [raizN]]]);
+      const VENTANA = 160;
+      let prensas = 0;
+      function clave(fen) { return fen.split(" ").slice(0, 3).join(" "); }
+      function sumar(padre, fen, san, a, reh) {
+        const k = clave(fen), ya = claves.get(k) || [];
+        if (ya.some((n) => n.de === padre)) return null;
+        // Repetir una posición propia es legal; solo se evita llenar la lista con variantes de lo mismo.
+        if (ya.length >= 4 && ya[ya.length - 1].conf >= padre.conf) return null;
+        const n = { a: a || NUM(piezasDe(fen)), fen, de: padre, san, ply: padre.ply + 1, conf: padre.conf, visto: false, reloj: null, reh: padre.reh + (reh ? 1 : 0), duda: padre.duda };
+        nodos.push(n); ya.push(n); claves.set(k, ya);
+        return n;
+      }
+      const distintas = (a, max) => { const d = []; for (let i = 0; i < 64; i++) if (a[i] !== P[i]) { d.push(i); if (d.length > max) return null; } return d; };
+      const color = (p) => (p < 7 ? "w" : "b");
+      function unaJugada(n) {
+        const d = distintas(n.a, 4);
+        if (!d || d.length < 2) return;
+        const turno = n.fen.split(" ")[1];
+        const desde = d.filter((i) => n.a[i] && color(n.a[i]) === turno && !P[i]);
+        if (!desde.length || !d.some((i) => P[i] && color(P[i]) === turno)) return;
+        ch.load(n.fen);
+        for (const i of desde) for (const m of ch.moves({ square: nombre(i), verbose: true })) {
+          if (!P[idx(m.to)]) continue;
+          ch.move(m);
+          const fen = ch.fen();
+          if (es(NUM(piezasDe(fen)), P)) sumar(n, fen, m.san, P.slice());
+          ch.undo();
+        }
+      }
+      // Lo que pasó de golpe: de una posición de hace poco a la de ahora en 2 o más jugadas.
+      function deGolpe(max, cuantos) {
+        const cerca = nodos.slice(-VENTANA).map((n) => [n, distintas(n.a, 4 * max)]).filter((x) => x[1] && x[1].length)
+          .sort((x, y) => y[0].conf - x[0].conf || x[1].length - y[1].length).slice(0, cuantos);
+        for (const [n] of cerca) {
+          let pasos = 0;
+          const cam = [], sols = [];
+          const dfs = (resta) => {
+            if (pasos > 4000 || Date.now() > tope) return false;
+            const act = NUM(piezasDe(ch.fen())), d = [];
+            for (let i = 0; i < 64; i++) if (act[i] !== P[i]) d.push(i);
+            // Hasta dos órdenes: con otro que también llega, el orden es dudoso.
+            if (!d.length) { if (cam.length > 1) sols.push(cam.slice()); return sols.length > 1; }
+            if (!resta || d.length > 4 * resta) return false;
+            const llega = new Set(d);
+            for (const i of d) for (const m of ch.moves({ square: nombre(i), verbose: true })) {
+              if (!llega.has(idx(m.to))) continue;
+              pasos += 1; ch.move(m); cam.push([m.san, ch.fen()]);
+              if (dfs(resta - 1)) return true;
+              cam.pop(); ch.undo();
+            }
+            return false;
+          };
+          for (let k = 2; k <= max; k++) {
+            ch.load(n.fen); cam.length = 0; pasos = 0;
+            dfs(k);
+            if (!sols.length) continue;
+            let de = n;
+            for (const [san, fen] of sols[0]) { const h = sumar(de, fen, san, null, true); if (!h) break; h.duda = h.duda || sols.length > 1; de = h; }
+            break;
+          }
+        }
+      }
+      const aqui = () => nodos.filter((n) => es(n.a, P));
+      for (const e of tramo.evs) {
+        if (Date.now() > tope) break;
+        if (e.tipo === "vaciar") { P.fill(0); continue; }
+        if (e.tipo === "pieza") {
+          const c = tramo.giro ? 63 - e.casilla : e.casilla;
+          P[c] = e.pieza;
+          unaVez();
+          continue;
+        }
+        prensas += 1;
+        let xs = aqui();
+        if (!xs.length) { deGolpe(3, 12); xs = aqui(); }
+        for (const n of xs) if (!n.visto) { n.visto = true; n.conf += 1; n.reloj = { lado: e.lado, segundos: e.segundos }; }
+      }
+      function unaVez() { const desde = Math.max(0, nodos.length - VENTANA), hasta = nodos.length; for (let i = desde; i < hasta; i++) unaJugada(nodos[i]); }
+      let fines = aqui();
+      if (!fines.length) { deGolpe(5, 20); fines = aqui(); }
+      const conReloj = prensas >= 6;
+      const mejor = (xs, largo) => xs.reduce((m, n) => (!m || (conReloj ? n.conf - m.conf || (largo ? n.ply - m.ply : m.ply - n.ply) : n.ply - m.ply || m.reh - n.reh) > 0 ? n : m), null);
+      const todo = mejor(nodos, false);
+      let fin = mejor(fines, true);
+      // Se llega a lo de ahora, pero perdiendo buena parte de la partida: no es ese el camino.
+      const llega = !!fin && (conReloj ? fin.conf >= todo.conf * 0.8 : fin.ply >= todo.ply * 0.8);
+      if (!llega) fin = todo;
+      const cadena = [];
+      for (let n = fin; n && n.de; n = n.de) cadena.unshift(n);
+      // De qué lado está el reloj de las blancas: lo que diga la mayoría.
+      let votos = 0;
+      cadena.forEach((n, i) => { if (n.reloj) votos += (n.reloj.lado === "izquierda") === (i % 2 === 0) ? 1 : -1; });
+      const blancasA = votos > 0 ? "izquierda" : votos < 0 ? "derecha" : null;
+      ch.load(fin.fen);
+      const resultado = ch.in_checkmate() ? (ch.turn() === "w" ? "0-1" : "1-0") : ch.in_stalemate() || ch.insufficient_material() ? "1/2-1/2" : "*";
+      return { jugadas: cadena.map((n) => n.san), resultado, blancasA, llega, rehechas: fin.reh, dudoso: !!fin.duda,
+        tiempos: cadena.map((n, i) => (n.reloj && blancasA && (n.reloj.lado === blancasA) === (i % 2 === 0) ? n.reloj.segundos : null)) };
+    }
+  }
+
   // Las jugadas en PGN, con el reloj de cada una ({ [%clk 0:04:58] }).
   // Un comentario escrito por una persona, sin nada que rompa el PGN: sin
   // llaves, sin saltos de línea y sin «[%», que Lichess leería como una orden.
@@ -1165,7 +1306,7 @@
     return out;
   }
 
-  const api = { CMD, MSG, INICIAL, LETRA, suma, direccion, pedido, crearFlujo, leerBus, leerReloj, leerMemoria, colocacion, jugadaProbable, crearPartida, textoPgn, limpiarComentario, partidasDeMemoria, reglasDeTablas, armadoInicial, textoArmado, crearCadena };
+  const api = { CMD, MSG, INICIAL, LETRA, suma, direccion, pedido, crearFlujo, leerBus, leerReloj, leerMemoria, colocacion, jugadaProbable, crearPartida, textoPgn, limpiarComentario, partidasDeMemoria, partidasPorCaminos, reglasDeTablas, armadoInicial, textoArmado, crearCadena };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.DgtLector = api;
 })(typeof self !== "undefined" ? self : this);

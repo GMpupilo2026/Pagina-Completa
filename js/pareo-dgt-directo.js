@@ -548,7 +548,7 @@
         // pendiente y se lee el tablero entero, que es lo que vale.
         await leerPosicion(p, t);
         if (r.error) return false;
-        return ponerDeMemoria(t, DgtLector.partidasDeMemoria(Chess, r.eventos, t.juego.memoriaVeces > 1 ? { pasos: 20000, ms: 8000 } : { pasos: 5000, ms: 2500 }));
+        return ponerDeMemoria(t, DgtLector.partidasPorCaminos(Chess, r.eventos, { ms: 6000 }));
     }
     // Lo pide una persona: la partida tiene jugadas, se trabó y no está en la memoria.
     async function seguirDesdeAhora(t) {
@@ -2385,7 +2385,7 @@
         if (elegido !== t.dir) return;
         lista.textContent = "";
         if (r.error) { msg.textContent = "El tablero " + t.dir + " no mandó su memoria (" + r.error + "). Prueba otra vez."; $("directo-memoria-bajar").hidden = true; return; }
-        const partidas = DgtLector.partidasDeMemoria(Chess, r.eventos);
+        const partidas = DgtLector.partidasPorCaminos(Chess, r.eventos);
         memoriaLeida = { dir: t.dir, partidas };
         if (t.juego) t.juego.memoriaVeces = 2;   // ya se miró: si no sirve, el panel ofrece seguir desde la posición
         const puesta = !!(t.juego && (t.juego.partida.trabadaDesde() !== null || (t.juego.partida.desde() && !t.juego.partida.jugadas().length)) && ponerDeMemoria(t, partidas));
@@ -2397,10 +2397,32 @@
             const ini = x.jugadas.slice(0, 6).map((s, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + espanol(s)).join(" ");
             li.textContent = x.jugadas.length + " jugada" + (x.jugadas.length === 1 ? "" : "s") + (x.resultado !== "*" ? ", " + x.resultado : "") + ": " + ini + (x.jugadas.length > 6 ? " …" : "") +
                 (x.rehechas ? " (" + x.rehechas + " rehecha" + (x.rehechas === 1 ? "" : "s") + ": el tablero no las vio" + (x.dudoso ? "; el orden puede no ser ese, revísalo con la planilla" : "") + ")" : "");
+            if (t.juego && t.juego.tnr && t.juego.ronda && !t.juego.partida.aMano() && x.jugadas.join(" ") !== t.juego.partida.jugadas().join(" ")) {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "ml-2 underline font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+                b.textContent = "Usar en esta mesa";
+                b.addEventListener("click", () => usarDeMemoria(t, x, b));
+                li.append(b);
+            }
             lista.append(li);
         }
         $("directo-memoria-bajar").hidden = !partidas.length;
         API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): se leyó su memoria, con " + partidas.length + " partida" + (partidas.length === 1 ? "" : "s") + ".");
+    }
+    async function usarDeMemoria(t, x, boton) {
+        const j = t.juego, antes = j.partida.jugadas(), base = j.partida.desde();
+        const ok = await Avisos.confirmar("La partida de " + dondeEsta(t) + ", ronda " + j.ronda + ", pasa a tener estas " + x.jugadas.length + " jugadas" + (antes.length ? " en vez de las " + antes.length + " que tiene" : "") + ". El resultado no cambia." +
+            (base && antes.length > 1 ? " En Lichess, borra antes esa partida de la ronda: empezaba desde otra posición." : ""), { titulo: "¿Usar la partida de la memoria?", aceptar: "Usar esta partida" });
+        if (!ok || t.juego !== j || !j.partida.ponerDeMemoria(x, true)) return;
+        if (j.comentarios) j.comentarios = null;
+        API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): se puso la partida de su memoria, con " + x.jugadas.length + " jugadas." + (antes.length ? " Las que tenía: " + antes.map(espanol).join(" ") + "." : ""));
+        boton.remove();
+        $("directo-memoria-msg").textContent = "Listo: la partida ya tiene esas " + x.jugadas.length + " jugadas.";
+        anotarJuego(t);
+        pintarFila(t);
+        pintarAlertas();
+        empujar();
     }
     function bajarMemoria() {
         if (!memoriaLeida || !memoriaLeida.partidas.length || !API()) return;
