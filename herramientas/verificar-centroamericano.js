@@ -291,6 +291,14 @@ ok("la página carga el cliente de Supabase antes que su código en vivo", html.
       `const { leerRondas } = await import(${JSON.stringify(require("url").pathToFileURL(tmp).href)}); process.stdout.write(JSON.stringify(leerRondas(process.argv[1]).map((x) => x.ronda + ":" + x.mesas.length)));`, html], { encoding: "utf8" });
     fs.rmSync(tmp, { force: true });
     ok("leerRondas trae solo las rondas con partidas de verdad, en orden", r2.status === 0 && r2.stdout === JSON.stringify(["1:2"]), r2.stderr || r2.stdout);
+    // La columna del Elo se titula «FIDE» en el Metropolitano 2026: todos salían «sin Elo». Un ID FIDE no es un Elo.
+    fs.copyFileSync(path.join(RAIZ, "supabase/functions/_compartido/chess-results-tablas.ts"), tmp);
+    const clasif = '<h2>Clasificación después de la ronda 1</h2><table class="CRs1"><tr class="CRg1b">' + ["Rk.", "No.Ini.", "", "", "Nombre", "FED", "FIDE", "Pts."].map((x) => "<th>" + x + "</th>").join("") + "</tr>"
+      + [["1", "4", "", "FM", "Uno, Ana", "CRC", "2078", "1"], ["2", "9", "", "", "Dos, Beto", "CRC", "6501435", "0"]].map((f) => '<tr class="CRg1">' + f.map((x) => "<td>" + x + "</td>").join("") + "</tr>").join("") + "</table>";
+    const r3 = require("child_process").spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e",
+      `const { leerClasificacion } = await import(${JSON.stringify(require("url").pathToFileURL(tmp).href)}); process.stdout.write(JSON.stringify(leerClasificacion(process.argv[1]).jugadores.map((x) => [x.no, x.elo])));`, clasif], { encoding: "utf8" });
+    fs.rmSync(tmp, { force: true });
+    ok("la clasificación lee el Elo de la columna «FIDE», y no toma un ID FIDE por Elo", r3.status === 0 && r3.stdout === "[[4,2078],[9,0]]", r3.stderr || r3.stdout);
     ok("sala-jugadores ya no tiene su propia copia de los lectores", !/^function tablaCRs1|^export function leerRonda\(/m.test(fs.readFileSync(path.join(RAIZ, "supabase/functions/sala-jugadores/index.ts"), "utf8")));
   }
   const fn = fs.readFileSync(path.join(RAIZ, "supabase/functions/sala-jugadores/index.ts"), "utf8");

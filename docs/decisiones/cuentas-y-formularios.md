@@ -4572,6 +4572,23 @@ nombre de la persona, y lo que cambia lo lee la página al abrirse.
   Los torneos se guardan con el nombre en el aparato y se olvidan si se
   escribe otro nombre. Un QR impreso antes, sin `&t=`, sigue sirviendo con
   el aviso general; el lector de la acreditación lee el nombre hasta el `&`.
+- **Los enlaces hay que ponerlos** (26/12/2026): el primer día la ventanita
+  decía «salen en cuanto el árbitro publique la ronda 1» con la ronda ya
+  jugada, porque «Pareo para DGT» crea sus propias salas y la sala
+  `metropolitano-2026` seguía sin ningún enlace de chess-results. Se le
+  agregaron los cuatro («Metropolitano A», «B», «U14» y «Blitz»).
+- **El tablero electrónico y las rondas anteriores** (pedido del dueño,
+  26/12/2026): la tarjeta dice si la mesa tiene tablero electrónico, con el
+  enlace a SU partida. Lo sabe por la transmisión de Lichess (la sala se
+  reconoce por el número de chess-results de su pizarra), si la partida **trae
+  jugadas o reloj**: estar en la lista no basta, porque ese día Lichess tenía
+  las 84 partidas del B y solo hasta la mesa 24 había tableros; las demás
+  llevan solo el resultado. Por eso aparece con la primera jugada, no antes.
+  Si Lichess no contesta, no se dice nada. Las rondas anteriores salen del cuadro cruzado (`r` de
+  cada jugador, `leerCasilla()`).
+- **La columna del Elo se llama «FIDE» en este torneo**: el lector buscaba
+  «Elo» y todos los rivales salían «sin Elo». `leerClasificacion()` la acepta
+  si no hay otra, y solo con números de menos de 4000 (nunca un ID FIDE).
 - **Llegar por el QR no deja una entrada en el historial**: el nombre se
   quita de la dirección (`#mi-ronda`) y cerrar la ventanita no saca a nadie
   de la página. El nombre se recuerda en el aparato, solo como comodidad.

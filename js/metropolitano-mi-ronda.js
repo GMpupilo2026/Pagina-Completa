@@ -16,6 +16,12 @@
  * Mientras la ventanita está abierta se vuelve a leer cada minuto. El nombre
  * buscado se recuerda en este aparato (solo una comodidad: sin él, se escribe).
  *
+ * La tarjeta dice también cómo le fue en las rondas anteriores (del cuadro
+ * cruzado, «r» de cada jugador) y si su mesa tiene tablero electrónico: lo
+ * tiene si su partida trae jugadas o reloj en la transmisión de Lichess (ahí
+ * están TODAS las mesas; las que no tienen tablero llevan solo el resultado).
+ * Si Lichess no contesta, no se dice nada.
+ *
  * Ver «Mi ronda y mi mesa: el QR del gafete» en docs/decisiones/cuentas-y-formularios.md.
  */
 window.MetroMiRonda = (function () {
@@ -36,7 +42,9 @@ window.MetroMiRonda = (function () {
       sinTorneosTuyo: "Tus emparejamientos salen aquí en cuanto el árbitro publique la ronda 1.", cuando: (n, f, h) => conPunto("El " + n + " empieza el " + f + " a las " + h),
       error: "No se pudo leer chess-results ahora mismo. Intenta de nuevo en un rato.", noEsta: (n) => "No encontramos a «" + n + "» en los torneos del Metropolitano. Revisa que esté como en chess-results: Apellidos, Nombre.",
       varios: "Hay más de un nombre parecido. ¿Cuál eres?", sinPareo: "Todavía no sale el pareo de la ronda 1.", ronda: (r) => "Ronda " + r, mesa: (m) => "Mesa " + m,
-      blancas: "Juegas con blancas", negras: "Juegas con negras", bye: "Esta ronda tienes bye (descansas).", rival: "Rival", resultado: "Resultado", puesto: (p, pts) => "Vas en el puesto " + p + " con " + pts + " puntos.",
+      blancas: "Juegas con blancas", negras: "Juegas con negras", bye: "Esta ronda tienes bye (descansas).", rival: "Rival", resultado: "Resultado", puesto: (p, pts) => "Vas en el puesto " + p + " con " + pts + (pts === "1" ? " punto." : " puntos."),
+      dgt: "Esta mesa tiene tablero electrónico: la partida se transmite en vivo.", dgtVer: "Ver la partida en vivo →", dgtTitulo: "Partida en vivo", antes: "Rondas anteriores",
+      conB: "con blancas", conN: "con negras", contra: "contra", gano: "ganó", tablas: "tablas", perdio: "perdió", sinJugar: "sin jugarse", libre: "bye", noJugo: "no jugó", punto: (n) => n + (n === "0" ? " puntos" : " punto"),
       hora: (f, h) => conPunto("Empieza el " + f + " a las " + h), actualizado: (h) => conPunto("Actualizado a las " + h) + " Se vuelve a leer cada minuto.", viejo: "chess-results no contesta: esto es lo último que se leyó.",
       verTodo: "Ver la ronda completa en chess-results →", sinElo: "sin Elo",
       pqTitulo: "Parqueo", pqSi: "✓ SÍ TIENE PARQUEO", pqPlaca: (p) => "Placa " + p, pqPlacas: (a, b) => "Placas " + a + " o " + b, pqUno: "Un solo espacio: entra un vehículo a la vez.",
@@ -55,7 +63,9 @@ window.MetroMiRonda = (function () {
       sinTorneosTuyo: "Your pairings appear here as soon as the arbiter publishes round 1.", cuando: (n, f, h) => "The " + n + " starts on " + f + " at " + h + ".",
       error: "chess-results could not be read right now. Try again in a while.", noEsta: (n) => "We did not find “" + n + "” in the Metropolitano tournaments. Check it is written as in chess-results: Surname, Name.",
       varios: "There is more than one similar name. Which one are you?", sinPareo: "The pairings of round 1 are not out yet.", ronda: (r) => "Round " + r, mesa: (m) => "Board " + m,
-      blancas: "You play White", negras: "You play Black", bye: "You have a bye this round (you rest).", rival: "Opponent", resultado: "Result", puesto: (p, pts) => "You are in place " + p + " with " + pts + " points.",
+      blancas: "You play White", negras: "You play Black", bye: "You have a bye this round (you rest).", rival: "Opponent", resultado: "Result", puesto: (p, pts) => "You are in place " + p + " with " + pts + (pts === "1" ? " point." : " points."),
+      dgt: "This board is electronic: the game is broadcast live.", dgtVer: "Watch the game live →", dgtTitulo: "Live game", antes: "Previous rounds",
+      conB: "with White", conN: "with Black", contra: "against", gano: "won", tablas: "draw", perdio: "lost", sinJugar: "not played", libre: "bye", noJugo: "did not play", punto: (n) => n + (n === "0" ? " points" : " point"),
       hora: (f, h) => "Starts on " + f + " at " + h + ".", actualizado: (h) => "Updated at " + h + ". It is read again every minute.", viejo: "chess-results is not answering: this is the last thing that was read.",
       verTodo: "See the whole round on chess-results →", sinElo: "unrated",
       pqTitulo: "Parking", pqSi: "✓ PARKING: YES", pqPlaca: (p) => "Plate " + p, pqPlacas: (a, b) => "Plates " + a + " or " + b, pqUno: "One space only: one vehicle at a time.",
@@ -74,7 +84,9 @@ window.MetroMiRonda = (function () {
       sinTorneosTuyo: "Votre appariement apparaît ici dès que l’arbitre publie la ronde 1.", cuando: (n, f, h) => "Le " + n + " commence le " + f + " à " + h + ".",
       error: "Impossible de lire chess-results pour le moment. Réessayez dans un moment.", noEsta: (n) => "Nous n’avons pas trouvé « " + n + " » dans les tournois du Metropolitano. Vérifiez qu’il est écrit comme sur chess-results : Nom, Prénom.",
       varios: "Il y a plusieurs noms semblables. Lequel êtes-vous ?", sinPareo: "L’appariement de la ronde 1 n’est pas encore publié.", ronda: (r) => "Ronde " + r, mesa: (m) => "Table " + m,
-      blancas: "Vous jouez les Blancs", negras: "Vous jouez les Noirs", bye: "Vous êtes exempt cette ronde (bye).", rival: "Adversaire", resultado: "Résultat", puesto: (p, pts) => "Vous êtes à la place " + p + " avec " + pts + " points.",
+      blancas: "Vous jouez les Blancs", negras: "Vous jouez les Noirs", bye: "Vous êtes exempt cette ronde (bye).", rival: "Adversaire", resultado: "Résultat", puesto: (p, pts) => "Vous êtes à la place " + p + " avec " + pts + (pts === "1" ? " point." : " points."),
+      dgt: "Cette table a un échiquier électronique : la partie est retransmise en direct.", dgtVer: "Voir la partie en direct →", dgtTitulo: "Partie en direct", antes: "Rondes précédentes",
+      conB: "avec les Blancs", conN: "avec les Noirs", contra: "contre", gano: "victoire", tablas: "nulle", perdio: "défaite", sinJugar: "non jouée", libre: "exempt", noJugo: "n’a pas joué", punto: (n) => n + " point",
       hora: (f, h) => "Commence le " + f + " à " + h + ".", actualizado: (h) => "Mis à jour à " + h + ". Relu chaque minute.", viejo: "chess-results ne répond pas : voici la dernière lecture.",
       verTodo: "Voir toute la ronde sur chess-results →", sinElo: "sans Elo",
       pqTitulo: "Parking", pqSi: "✓ PARKING : OUI", pqPlaca: (p) => "Plaque " + p, pqPlacas: (a, b) => "Plaques " + a + " ou " + b, pqUno: "Une seule place : un véhicule à la fois.",
@@ -151,6 +163,87 @@ window.MetroMiRonda = (function () {
       else if (!elegido && parecido(buscado, j.nombre)) parecidos.push({ torneo: tor, jugador: j });
     }
     return exactos.length ? exactos : parecidos;
+  }
+
+  /* ---------- las rondas anteriores ---------- */
+  // Lo que chess-results pone en el cuadro cruzado: «23w1» (con el 23, blancas,
+  // ganó), «9b½», «12w+» (sin jugarse), «-1» (bye de un punto), «-0» (no jugó).
+  function leerCasilla(s) {
+    const v = String(s || "").replace(/\s+/g, "");
+    let m = /^(\d+)([wb])([10½+-])$/i.exec(v);
+    if (m) return { no: Number(m[1]), blancas: m[2].toLowerCase() === "w", puntos: m[3] === "+" ? "1" : m[3] === "-" ? "0" : m[3], sinJugar: /[+-]/.test(m[3]) };
+    m = /^-([10½+-])$/.exec(v);
+    return m ? { no: 0, puntos: m[1] === "+" ? "1" : m[1] === "-" ? "0" : m[1] } : null;
+  }
+  function anteriores(tor, j, hasta) {
+    const T = t();
+    const filas = (Array.isArray(j.r) ? j.r : []).slice(0, Math.max(0, hasta - 1)).map((s, i) => {
+      const x = leerCasilla(s);
+      if (!x) return null;
+      if (!x.no) return T.ronda(i + 1) + ": " + (x.puntos === "0" ? T.noJugo : T.libre + " (" + T.punto(x.puntos) + ")");
+      const rival = tor.jugadores.find((y) => y.no === x.no);
+      const que = x.puntos === "1" ? T.gano : x.puntos === "½" ? T.tablas : T.perdio;
+      return T.ronda(i + 1) + ": " + que + " (" + x.puntos + ") " + (x.blancas ? T.conB : T.conN)
+        + (rival ? " " + T.contra + " " + [rival.titulo, rival.nombre].filter(Boolean).join(" ") + (rival.elo ? " (" + rival.elo + ")" : "") : "")
+        + (x.sinJugar ? ", " + T.sinJugar : "");
+    }).filter(Boolean);
+    if (!filas.length) return null;
+    const c = el("div", "text-sm space-y-1"); c.dataset.anteriores = "";
+    const ul = el("ul", "space-y-1");
+    filas.forEach((f) => ul.append(el("li", "", f)));
+    c.append(el("p", "font-semibold", T.antes), ul);
+    return c;
+  }
+
+  /* ---------- el tablero electrónico (la transmisión de Lichess) ---------- */
+  // Por torneo y ronda, lo último que se leyó: { leido, ronda, partidas }. La
+  // tarjeta se pinta con eso y se completa sola cuando llega lo nuevo.
+  const transmitidas = {};
+  let salasLeidas = null;
+  function salasDeLichess() {
+    if (!salasLeidas) salasLeidas = window.SalasTorneo.listar().catch(() => { salasLeidas = null; return []; });
+    return salasLeidas;
+  }
+  // La sala que creó «Pareo para DGT» para ese torneo: la que lo lleva en su pizarra.
+  async function leerTransmision(tnr, ronda) {
+    const L = window.LichessTransmision;
+    if (!L || !window.SalasTorneo || !/^\d+$/.test(String(tnr))) return null;
+    const suya = new RegExp("/tnr" + tnr + "\\.aspx", "i");
+    const sala = (await salasDeLichess() || []).find((s) => s.tipo === "lichess" && s.lichess_id && s.visible !== false
+      && (Array.isArray(s.pizarras) ? s.pizarras : []).some((p) => suya.test(String((p && p.url) || ""))));
+    if (!sala) { salasLeidas = null; return null; }   // puede crearse después: la próxima vuelta la vuelve a buscar
+    const r = (await L.rondas(sala.lichess_id)).rondas.find((x) => x.numero === ronda);
+    return r ? { ronda: r, partidas: await L.partidas(r.id) } : null;
+  }
+  function partidaDe(tnr, ronda, nombre2) {
+    const x = transmitidas[tnr + "|" + ronda];
+    if (!x || !x.partidas) return null;
+    // Sin una jugada ni el reloj es una mesa sin tablero (o que no ha empezado).
+    const p = x.partidas.find((g) => (g.ultima || g.blancas.reloj != null || g.negras.reloj != null) && [g.blancas, g.negras].some((q) => clave(q.nombre) === clave(nombre2) || parecido(q.nombre, nombre2) || parecido(nombre2, q.nombre)));
+    if (!p || !/^[A-Za-z0-9]{8}$/.test(p.id || "")) return null;
+    const base = /^https:\/\/lichess\.org\/broadcast\//.test(x.ronda.url) ? x.ronda.url.replace(/\/$/, "") : "https://lichess.org/broadcast/-/-/" + x.ronda.id;
+    return base + "/" + p.id;
+  }
+  function pintarTablero(caja, tor, ronda, nombre2) {
+    const url = partidaDe(tor.tnr, ronda, nombre2);
+    if (!url || caja.childElementCount) return;
+    const T = t();
+    caja.append(el("p", "font-semibold", "📡 " + T.dgt));
+    const a = el("a", "metro-boton inline-block mt-1", T.dgtVer); a.href = url; a.dataset.visor = T.dgtTitulo;
+    caja.append(a);
+  }
+  function buscarTablero(caja, tor, ronda, nombre2) {
+    pintarTablero(caja, tor, ronda, nombre2);
+    // Ya se sabe que se transmite: no hace falta preguntarle otra vez a Lichess.
+    if (caja.childElementCount) return;
+    const k = tor.tnr + "|" + ronda;
+    const x = transmitidas[k] || (transmitidas[k] = { leido: 0, pedido: null });
+    if (Date.now() - x.leido > REFRESCO_MS - 5000) {
+      x.leido = Date.now();
+      x.pedido = leerTransmision(tor.tnr, ronda).then((d) => { if (d) Object.assign(x, d); }).catch(() => { /* sin Lichess, la tarjeta queda como estaba */ });
+    }
+    // Si la tarjeta se volvió a pintar con el pedido en camino, le llega a la nueva.
+    x.pedido.then(() => pintarTablero(caja, tor, ronda, nombre2));
   }
 
   /* ---------- la ventanita ---------- */
@@ -327,11 +420,16 @@ window.MetroMiRonda = (function () {
       c.append(grande, el("p", "font-semibold", (blancas ? "♔ " : "♚ ") + (blancas ? T.blancas : T.negras)));
       c.append(el("p", "", T.rival + ": " + [rival.titulo, rival.nombre].filter(Boolean).join(" ") + " (" + (rj && rj.elo ? rj.elo : T.sinElo) + ")"));
       if (m.resultado && !/^\s*-\s*$/.test(m.resultado)) c.append(el("p", "", T.resultado + ": " + m.resultado));
+      const dgt = el("div"); dgt.dataset.tableroElectronico = "";
+      c.append(dgt);
+      buscarTablero(dgt, tor, p.ronda, j.nombre);
       const clave2 = torneoDe(tor.texto);
       const r = clave2 && R() ? R().rondas(clave2)[p.ronda - 1] : null;
       if (r) c.append(el("p", "text-sm", T.hora(fechaLarga(r.inicio), horaCorta(r.inicio))));
     }
     if (j.puesto && j.puntos != null && j.puntos !== "") c.append(el("p", "text-sm", T.puesto(j.puesto, j.puntos)));
+    const previas = p && p.ronda ? anteriores(tor, j, p.ronda) : null;
+    if (previas) c.append(previas);
     if (tor.url) {
       const a = el("a", "text-sm underline font-semibold", T.verTodo);
       a.href = String(tor.url).replace(/&art=1\b/, "&art=2"); a.dataset.visor = tor.texto || T.titulo;
@@ -440,7 +538,7 @@ window.MetroMiRonda = (function () {
   }
 
   recordar();
-  return { pintar, deDireccion, abrir, clave, parecido, torneoDe, buscarEn };
+  return { pintar, deDireccion, abrir, clave, parecido, torneoDe, buscarEn, leerCasilla };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
