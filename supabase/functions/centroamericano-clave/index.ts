@@ -35,6 +35,7 @@
 //   "resumen" {}           -> { ok, torneos, errores[] }   lee de chess-results la ronda abierta de cada torneo con
 //                             enlaces activos y pone al día el avance de cada árbitro (centroamericano_progreso)
 //   "drive_estado" {}      -> { ok, conectado, pendientes, ultima_copia }   sin devolver nunca la dirección ni el secreto
+//   "drive_version" {}     -> { ok, contesta, por_evento }   ¿el Apps Script instalado ya separa las carpetas por evento?
 //   "drive_conectar" { url, secreto } -> { ok, carpeta }   prueba el Apps Script antes de guardarlo en la bóveda
 //   "drive_reintentar" {}  -> { ok, enviadas, fallaron, quedan }   manda al Drive las planillas que no llegaron
 //
@@ -200,6 +201,13 @@ async function accionesGenerales(accion: string, cuerpo: Record<string, unknown>
     return json({ ok: true, conectado, pendientes: count ?? 0, ultima_copia: c?.creada ?? null });
   }
 
+  // El código del Apps Script se pega a mano: uno viejo mete todos los eventos en «Centroamericano 2026» sin dar error.
+  if (accion === "drive_version") {
+    if (!conectado) return json({ error: "El Drive todavía no está conectado." }, 409);
+    const r = await llamarPuente(puente!.url!, puente!.secreto!, { accion: "probar" }, 30000);
+    return json({ ok: true, contesta: r.ok === true, por_evento: r.por_evento === true });
+  }
+
   if (accion === "drive_conectar") {
     const url = String(cuerpo.url ?? "").trim();
     const secreto = String(cuerpo.secreto ?? "").trim();
@@ -218,7 +226,7 @@ async function accionesGenerales(accion: string, cuerpo: Record<string, unknown>
     for (const f of lista ?? []) {
       const { data: blob } = await servicio.storage.from(BUCKET).download(f.ruta);
       if (!blob) { fallaron++; continue; }
-      const { data: t } = await servicio.from("centroamericano_torneos").select("nombre").eq("tnr", f.tnr).maybeSingle();
+      const { data: t } = await servicio.from("centroamericano_torneos").select("nombre, evento").eq("tnr", f.tnr).maybeSingle();
       // Desde el 1 de noviembre la foto es una por mesa con las dos planillas (ruta «…-planillas.jpg», lado «blancas»);
       // las fotos viejas por lado se siguen mandando como eran.
       // La hoja 2 y la 3 de una partida larga (lado «hoja2» y «hoja3», ruta «…-planillas-2.jpg») van igual, con su número.
@@ -226,7 +234,7 @@ async function accionesGenerales(accion: string, cuerpo: Record<string, unknown>
       const hoja = f.lado === "hoja2" ? 2 : f.lado === "hoja3" ? 3 : 1;
       const blancas = f.lado === "negras" ? f.rival : f.jugador, negras = f.lado === "negras" ? f.jugador : f.rival;
       const r = await llamarPuente(puente!.url!, puente!.secreto!, {
-        accion: "planilla", torneo: t?.nombre ?? f.tnr, ronda: f.ronda, mesa: f.mesa, lado: ambas ? "ambas" : f.lado, hoja, blancas, negras, jugador: f.jugador, imagen: aBase64(new Uint8Array(await blob.arrayBuffer())),
+        accion: "planilla", evento: t?.evento ?? "", torneo: t?.nombre ?? f.tnr, ronda: f.ronda, mesa: f.mesa, lado: ambas ? "ambas" : f.lado, hoja, blancas, negras, jugador: f.jugador, imagen: aBase64(new Uint8Array(await blob.arrayBuffer())),
       });
       await servicio.from("centroamericano_planillas").update(r.ok ? { drive_ok: true, drive_en: new Date().toISOString(), drive_error: "" } : { drive_error: String(r.error ?? "").slice(0, 300) }).eq("id", f.id);
       if (r.ok) enviadas++; else fallaron++;

@@ -872,7 +872,7 @@ Deno.serve(async (req) => {
       const puente = (Array.isArray(dr) ? dr[0] : dr) as { url: string; secreto: string } | null;
       if (puente?.url && puente?.secreto) {
         const r = await llamarPuente(puente.url, puente.secreto, {
-          accion: "planilla", torneo: torneoInfo?.nombre ?? p.torneo, ronda, mesa, lado: "ambas", hoja, blancas: m.blancas, negras: m.negras, jugador, imagen: aBase64(bytes),
+          accion: "planilla", evento: torneoInfo?.evento ?? "", torneo: torneoInfo?.nombre ?? p.torneo, ronda, mesa, lado: "ambas", hoja, blancas: m.blancas, negras: m.negras, jugador, imagen: aBase64(bytes),
         });
         drive = r.ok ? "enviada" : "pendiente";
         await servicio.from("centroamericano_planillas").update(r.ok ? { drive_ok: true, drive_en: new Date().toISOString(), drive_error: "" } : { drive_error: String(r.error ?? "").slice(0, 300) }).eq("id", fila.id);

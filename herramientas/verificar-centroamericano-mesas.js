@@ -239,6 +239,19 @@ igual("la base admite «hoja2» y «hoja3» sin cambiar la clave única (la func
   }
   igual("el Drive: Planillas Centroamericano / Centroamericano 2026 / <torneo y categoría> / Ronda N / foto; los torneos de ensayo van en «Ensayo (pruebas)»; la misma mesa no queda dos veces",
     d1.lineas(), ["Planillas Centroamericano / Centroamericano 2026 / Sub-18 Femenino / Ronda 1 / Mesa 03 - Ana vs Beto - Planillas (las dos).jpg", "Planillas Centroamericano / Ensayo (pruebas) / PRUEBA grupo A / Ronda 2 / Mesa 07 - Ana vs Beto - Planillas (las dos).jpg"]);
+  {
+    // Cada evento en su carpeta: el mismo torneo, ronda y mesa en dos eventos no se pisan, y «reorganizar» no toca la de otro evento.
+    const d4 = fabricar();
+    const de = (evento) => Object.assign(foto("Sub-14", 1, 3), { evento });
+    ["Centroamericano 2026", "Metropolitano 2026", "Metropolitano 2026"].forEach((e) => d4.ctx.guardarPlanilla(de(e)));
+    d4.ctx.guardarPlanilla(Object.assign(foto("PRUEBA grupo A", 1, 3), { evento: "Metropolitano 2026" }));
+    const F = " / Ronda 1 / Mesa 03 - Ana vs Beto - Planillas (las dos).jpg";
+    const esperado = ["Centroamericano 2026 / Sub-14", "Ensayo (pruebas) / PRUEBA grupo A", "Metropolitano 2026 / Sub-14"].map((x) => "Planillas Centroamericano / " + x + F);
+    igual("cada evento tiene su propia carpeta en el Drive, y la misma mesa de otro evento no va a la papelera", d4.lineas(), esperado);
+    d4.ctx.reorganizar();
+    igual("«reorganizar» deja la carpeta de otro evento donde está", d4.lineas(), esperado);
+    igual("las dos funciones le mandan al Drive el evento del torneo", [/evento: torneoInfo\?\.evento \?\? ""/.test(cuerpoDe("planilla")), /select\("nombre, evento"\)[\s\S]*evento: t\?\.evento \?\? ""/.test(clave)], [true, true]);
+  }
   // `reorganizar`: lo que ya estaba con el orden de antes entra en su lugar, sin perder ninguna foto y juntando lo repetido.
   const d2 = fabricar();
   const base = d2.raiz.createFolder("Planillas Centroamericano");

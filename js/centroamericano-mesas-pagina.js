@@ -1604,6 +1604,19 @@
         }
         pintarEstadoRespaldo();
         pintarEstadoGeneral();
+        if (drive && drive.conectado) revisarVersionDrive();
+    }
+
+    // ¿El código pegado en el Drive ya separa por evento? Uno viejo guarda todo en «Centroamericano 2026» sin dar error.
+    // Una vez por visita (hay que preguntarle al Drive, que tarda), y otra al volver a conectar.
+    let versionDrive = null;
+    async function revisarVersionDrive() {
+        if (versionDrive) return;
+        versionDrive = "revisando";
+        try {
+            const d = await invocar({ action: "drive_version" });
+            $("drive-version").hidden = !(d.contesta && !d.por_evento);
+        } catch (e) { versionDrive = null; }
     }
 
     async function conectarDrive() {
@@ -1617,6 +1630,7 @@
             $("drive-url").value = "";
             t.textContent = "✓ Conectado. Carpeta: «" + d.carpeta + "».";
             t.className = "cam-guardado text-sm mt-2";
+            versionDrive = null;
             await cargarDrive();
         } catch (e) {
             t.textContent = "✗ " + e.message;

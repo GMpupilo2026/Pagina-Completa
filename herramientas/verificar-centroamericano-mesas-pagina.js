@@ -2319,6 +2319,13 @@ const CONTRASTE = `(sel) => {
     await q.click("#drive-conectar");
     await q.waitForSelector("#drive-conectar-estado.cam-guardado");
     igual("conectado: dice la carpeta, vacía las casillas y ya no guarda el secreto en el navegador", [await q.textContent("#drive-conectar-estado"), await q.inputValue("#drive-secreto"), await q.evaluate(() => JSON.stringify(localStorage).includes("BUENOBUENO"))], ["✓ Conectado. Carpeta: «Planillas Centroamericano».", "", false]);
+    igual("con el código del Drive al día no sale ningún aviso", await q.isVisible("#drive-version"), false);
+    await q.evaluate(() => { window.__driveViejo = true; });
+    await q.fill("#drive-url", "https://script.google.com/macros/s/" + "A".repeat(30) + "/exec");
+    await q.fill("#drive-secreto", "BUENOBUENOBUENOBUENOBUENOBUENOBUENO");
+    await q.click("#drive-conectar");
+    await q.waitForSelector("#drive-version", { state: "visible" });
+    igual("con el código viejo en el Drive avisa que todo cae en «Centroamericano 2026» y enlaza el nuevo", [(await q.textContent("#drive-version")).includes("Centroamericano 2026"), await q.getAttribute("#drive-version a", "href")], [true, "documentos/centroamericano/puente-drive.gs"]);
     await q.click("#drive-reintentar");
     await q.waitForFunction(() => document.querySelectorAll('#planillas tr[data-drive="si"]').length === 2);
     igual("«Mandar al Drive las que faltan» las manda y la tabla lo muestra", await q.$$eval("#planillas tr.cam-pl-fila", (l) => l.map((tr) => tr.children[6].textContent)), ["✓ En el Drive", "✓ En el Drive"]);

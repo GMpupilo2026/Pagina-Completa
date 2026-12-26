@@ -200,6 +200,7 @@ function dobleOrganizacion(licencia) {
       if (f === "centroamericano-fair-play" && b.action === "planilla_guardar") return Promise.resolve({ data: { ok: true, jugadas: b.jugadas.length, dudosas: b.dudosas.length }, error: null });
       if (b.action === "resumen") { { const pa = PROGRESO.find((x) => x.asignacion_id === "asig-ana" && x.ronda === 3); pa.con_resultado = 9; pa.pendientes = [10, 11, 12, 13, 14, 15]; } return Promise.resolve({ data: { ok: true, torneos: 1, errores: [] }, error: null }); }
       if (b.action === "drive_estado") return Promise.resolve({ data: { ok: true, conectado: window.__driveOk, pendientes: PLANILLAS.filter((x) => !x.drive_ok).length, ultima_copia: window.__driveOk ? hace(300) : null }, error: null });
+      if (b.action === "drive_version") return Promise.resolve({ data: { ok: true, contesta: true, por_evento: !window.__driveViejo }, error: null });
       if (b.action === "drive_conectar") {
         if (b.secreto === "MALOMALOMALOMALOMALOMALOMALOMALOMALO") return Promise.resolve(err(400, "No se pudo conectar: secreto. No se guardó nada."));
         window.__driveOk = true; return Promise.resolve({ data: { ok: true, carpeta: "Planillas Centroamericano" }, error: null }); }

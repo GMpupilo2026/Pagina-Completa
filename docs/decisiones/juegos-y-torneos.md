@@ -11564,6 +11564,13 @@ resultado).
   una vez, se pega su dirección y su secreto en «Planillas y Drive» y se prueban antes de
   guardarse (la dirección y el secreto van a la bóveda, `centroamericano_drive_*`, solo
   `service_role`). Sin eso las fotos se guardan igual.
+- **Cada evento, en su carpeta del Drive** (26/12/2026, por el Metropolitano): `Planillas Centroamericano /
+  <evento> / <torneo> / Ronda N`. El evento es `centroamericano_torneos.evento` y lo mandan las dos Edge Functions;
+  antes el script ponía todo en «Centroamericano 2026» (ahí quedaron las planillas de la eliminatoria JDN de Pérez
+  Zeledón) y, con dos torneos del mismo nombre, la foto de una mesa mandaba a la papelera la del otro evento. La
+  conexión sigue siendo una sola. El código del Apps Script se pega a mano, y uno viejo ignora el evento **sin dar
+  error**: por eso `probar` devuelve `por_evento` y «Planillas y Drive» avisa si falta (`drive_version`).
+  `reorganizar` mueve solo carpetas de torneo (las que tienen «Ronda N» adentro), nunca la de otro evento.
 - **Respaldo constante** (`centroamericano_copias`, anillos con ranuras que se sobrescriben: no hay
   nada que borrar). Cada 5 minutos **si algo cambió** (36 ranuras: las últimas 3 horas), cada
   hora (72: tres días), a pedido (20), y cada 10 minutos al Drive si está conectado (`pg_net` al

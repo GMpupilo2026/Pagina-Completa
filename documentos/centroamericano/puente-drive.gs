@@ -1,5 +1,5 @@
 /**
- * El puente entre la Mesa del árbitro del Centroamericano 2026 y el Drive.
+ * El puente entre la Mesa del árbitro (Centroamericano, Metropolitano y los demás eventos) y el Drive.
  *
  * Es un Apps Script que corre COMO LA DUEÑA DEL DRIVE (los archivos son suyos y gastan su
  * espacio; no hay cuentas de servicio ni llaves de Google Cloud en el sitio). Lo llaman solo
@@ -12,9 +12,11 @@
  *
  *   Planillas Centroamericano / Centroamericano 2026 / <torneo y categoría> / Ronda <n> /
  *       Mesa 07 - <blancas> vs <negras> - Planillas (las dos).jpg
+ *   Planillas Centroamericano / Metropolitano 2026 / <torneo> / Ronda <n> / …   (cada evento, en su propia carpeta)
  *   Planillas Centroamericano / Ensayo (pruebas) / PRUEBA grupo A / Ronda <n> / …   (los torneos de ensayo, aparte)
  *   Planillas Centroamericano / _Copias de seguridad / copia-AAAA-MM-DD-HHMM.json
  *
+ * La carpeta del evento lleva el nombre que el evento tiene en la Mesa del árbitro, y se crea sola con la primera foto.
  * «<torneo y categoría>» es el nombre del torneo de chess-results: «Sub-18 Femenino», «Sub-8 Absoluto»…
  *
  * Si se vuelve a subir la foto de la misma mesa, la anterior va a la papelera: nunca
@@ -93,9 +95,17 @@ function subcarpeta(madre, nombre) {
 // Los torneos de ensayo (PRUEBA grupo A y B) van en su propia carpeta, para no mezclarse con las planillas de verdad.
 function esEnsayo(nombre) { return /^prueba\b/i.test(String(nombre || "").trim()); }
 
-// La carpeta del evento (o la de ensayos) dentro de «Planillas Centroamericano».
-function carpetaEvento(torneo) {
-  return subcarpeta(carpetaRaiz(), esEnsayo(torneo) ? NOMBRE_ENSAYO : NOMBRE_EVENTO);
+// La carpeta del evento (o la de ensayos) dentro de «Planillas Centroamericano». Cada evento tiene la suya: antes todos
+// caían en «Centroamericano 2026» y dos torneos con el mismo nombre compartían carpeta. Sin evento, la de siempre.
+function carpetaEvento(torneo, evento) {
+  return subcarpeta(carpetaRaiz(), esEnsayo(torneo) ? NOMBRE_ENSAYO : (limpio(evento, 80) || NOMBRE_EVENTO));
+}
+
+// ¿Es la carpeta de un torneo (adentro tiene «Ronda 1», «Ronda 2»…) y no la de un evento (adentro tiene torneos)?
+function esCarpetaDeTorneo(c) {
+  var hijas = c.getFolders();
+  while (hijas.hasNext()) if (/^ronda \d+$/.test(clave(hijas.next().getName()))) return true;
+  return false;
 }
 
 // «Planillas Centroamericano» en «Mi unidad»: si ya existe se usa, si no se crea.
@@ -113,7 +123,7 @@ function guardarPlanilla(d) {
   if (d.lado !== "ambas" && d.lado !== "blancas" && d.lado !== "negras") throw new Error("lado no válido");
   var bytes = Utilities.base64Decode(String(d.imagen || ""));
   if (bytes.length < 2000 || bytes.length > 8 * 1024 * 1024) throw new Error("imagen no válida");
-  var torneo = subcarpeta(carpetaEvento(d.torneo), limpio(d.torneo || "Sin torneo", 60));
+  var torneo = subcarpeta(carpetaEvento(d.torneo, d.evento), limpio(d.torneo || "Sin torneo", 60));
   var rondaCarpeta = subcarpeta(torneo, "Ronda " + ronda);
   var ambas = d.lado === "ambas";
   // La partida larga sigue en otra planilla: la hoja 2 y la 3 van APARTE, con su número en el nombre
@@ -162,6 +172,7 @@ function reorganizar() {
   while (hijas.hasNext()) {
     var h = hijas.next(), n = h.getName();
     if (n.charAt(0) === "_" || clave(n) === clave(NOMBRE_EVENTO) || clave(n) === clave(NOMBRE_ENSAYO)) continue;
+    if (!esCarpetaDeTorneo(h)) continue;   // la carpeta de otro evento (Metropolitano 2026…) se queda donde está
     mover.push(h);
   }
   mover.forEach(function (h) {
@@ -184,7 +195,7 @@ function doPost(e) {
   try {
     var d = JSON.parse(e.postData.contents);
     if (!mismoSecreto(d.secreto, PropertiesService.getScriptProperties().getProperty("SECRETO"))) return responder({ ok: false, error: "secreto" });
-    if (d.accion === "probar") return responder({ ok: true, carpeta: carpetaRaiz().getName() });
+    if (d.accion === "probar") return responder({ ok: true, carpeta: carpetaRaiz().getName(), por_evento: true });
     if (d.accion === "planilla") return responder(guardarPlanilla(d));
     if (d.accion === "copia") return responder(guardarCopia(d));
     return responder({ ok: false, error: "acción desconocida" });
