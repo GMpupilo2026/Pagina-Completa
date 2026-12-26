@@ -23136,6 +23136,28 @@ la computadora apagada o sin mesa asignada. Las reglas:
 - El PGN («Bajar el PGN») lleva `[Event "Memoria del tablero N"]`, los
   jugadores en `?` y el `%clk` de lo que quedó al apretar.
 
+**Las primeras jugadas que se perdieron (26/12/2026, ronda 1 del
+Metropolitano).** La página estuvo sin leer con las partidas andando y
+varias mesas quedaron en «Lista para empezar», con el reloj corriendo: les
+faltaban más jugadas de las que `rehacer` busca (6). Ahora, a los 12 s sin
+coincidir (`PAREO_DGT_RECUPERAR_MS`) y **solo con el reloj corriendo**:
+
+- `deLaMemoria` pide 0x86 (hasta dos veces por partida: tarda unos 9 s) y
+  `ponerDeMemoria` pone la partida entera si trae más jugadas y termina en lo
+  que el tablero tiene encima, o a una o dos jugadas.
+- Si no está y la partida no tiene ninguna jugada, `seguirDesdeAqui`: sigue
+  desde la posición, con `SetUp` y `FEN` en el PGN. La base va siempre con las
+  blancas por jugar, porque todo cuenta de a pares desde las blancas; si les
+  tocaba a las negras, esa jugada pasa a la base. Con jugadas ya subidas no se
+  hace: Lichess solo cambia la posición inicial de una partida con una jugada
+  o menos (`updateInitialPosition` en RelaySync.scala). Esa se completa a mano.
+- «Leer la memoria del tablero» también la pone, si la partida está trabada.
+- Falta: la pantalla del encargado (`centroamericano-transmision.js`) dibuja
+  desde la posición inicial y no conoce `partida.desde`.
+
+Ese día un tablero de verdad (el 6661) contestó 0x86 con su partida. Lo que
+sigue es lo que se sabía antes:
+
 **Está probado solo con el tablero virtual**: el formato de 0x86 sale de
 `dgtbrd.h`, pero no se sabe si un tablero de verdad escribe la posición
 entera después de encender ni cuánto guarda antes de dar la vuelta. Antes de

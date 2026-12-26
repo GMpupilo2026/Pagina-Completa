@@ -210,6 +210,52 @@ async function pruebaPartidas() {
   cierto("el PGN lleva el reloj de cada jugada como lo lee Lichess: { [%clk 0:04:57] }", /^1\. \S+ \{ \[%clk 0:0\d:\d\d\] \} \S+ \{ \[%clk 0:0\d:\d\d\] \}/.test(txt), txt.slice(0, 80));
 }
 
+// La partida que perdió sus primeras jugadas (26/12/2026, ronda 1 del
+// Metropolitano): sigue desde lo que el tablero tiene encima, o entera si la
+// memoria del tablero la tiene.
+function pruebaSeguirDesde() {
+  console.log("\n=== Seguir una partida que perdió las primeras jugadas ===");
+  const cas = (fen, giro) => { const o = []; for (const ch of fen.split(" ")[0]) { if (ch === "/") continue; if (/\d/.test(ch)) for (let i = 0; i < +ch; i++) o.push(0); else o.push(".PRNBKQprnbkq".indexOf(ch)); } return giro ? o.reverse() : o; };
+  const INI = new Chess().fen();
+  const apertura = "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4".split(" ");
+  for (const giro of [false, true]) {
+    const como = giro ? " (las blancas del otro lado)" : "";
+    const nueva = (n) => { const ch = new Chess(), p = L.crearPartida(Chess); p.tablero(cas(INI, giro)); apertura.slice(0, n).forEach((m) => ch.move(m)); p.tablero(cas(ch.fen(), giro)); return { ch, p }; };
+    const mover = (x, m) => { x.ch.move(m); x.p.tablero(cas(x.ch.fen(), giro)); };
+    const a = nueva(12);
+    igual("con doce jugadas perdidas no reconoce ninguna" + como, [a.p.jugadas(), a.p.trabadaDesde() !== null], [[], true]);
+    igual("sigue desde ahí, sin nada que no coincida" + como, [a.p.seguirDesdeAqui(), a.p.diferencias(), a.p.trabadaDesde()], [true, [], null]);
+    ["O-O", "Nf6", "e5"].forEach((m) => mover(a, m));
+    igual("les tocaba a las blancas: se anotan las tres, con el enroque" + como, [a.p.jugadas(), a.p.fen().split(" ")[0]], [["O-O", "Nf6", "e5"], a.ch.fen().split(" ")[0]]);
+    const b = nueva(11);
+    b.p.seguirDesdeAqui();
+    mover(b, "exd4");
+    igual("les tocaba a las negras: su jugada pasa a la posición inicial" + como, [b.p.jugadas(), b.p.desde().split(" ")[0]], [[], b.ch.fen().split(" ")[0]]);
+    ["O-O", "Nf6"].forEach((m) => mover(b, m));
+    igual("y desde ahí empiezan las blancas" + como, b.p.jugadas(), ["O-O", "Nf6"]);
+    // Se guarda y sigue al recargar la página.
+    const c = L.crearPartida(Chess, { guardada: JSON.parse(JSON.stringify(b.p.guardar())) });
+    igual("al recargar sigue igual" + como, [c.jugadas(), c.fen(), c.desde()], [b.p.jugadas(), b.p.fen(), b.p.desde()]);
+  }
+  const r = L.crearPartida(Chess), rch = new Chess();
+  r.tablero(cas(INI)); apertura.forEach((m) => rch.move(m)); r.tablero(cas(rch.fen())); r.seguirDesdeAqui(); r.tablero(cas(INI));
+  igual("si se vuelven a armar las piezas sin haber jugado, empieza desde el principio", [r.desde(), r.fen()], [null, INI]);
+  const q = L.crearPartida(Chess); q.tablero(cas(INI)); q.tablero(cas("rnbq1bnr/8/8/8/8/8/8/RNBQKBNR"));
+  igual("sin un rey de cada color no se sigue", [q.seguirDesdeAqui(), q.fen()], [false, INI]);
+  const u = L.crearPartida(Chess), uch = new Chess(); u.tablero(cas(INI)); ["e4", "e5"].forEach((m) => { uch.move(m); u.tablero(cas(uch.fen())); });
+  apertura.slice(2).forEach((m) => uch.move(m)); u.tablero(cas(uch.fen()));
+  igual("con jugadas ya anotadas no se cambia la posición inicial", [u.seguirDesdeAqui(), u.jugadas()], [false, ["e4", "e5"]]);
+  igual("una partida de la memoria que no termina en lo que hay encima no entra", [u.ponerDeMemoria({ jugadas: ["d4", "d5", "c4", "e6"], tiempos: [] }), u.jugadas()], [false, ["e4", "e5"]]);
+  igual("la que sí, entra entera", [u.ponerDeMemoria({ jugadas: apertura, tiempos: apertura.map((_, i) => 100 - i), blancasA: "derecha" }), u.jugadas(), u.diferencias(), u.tiempos()[11], u.blancasA()], [true, apertura, [], 89, "derecha"]);
+  const v = L.crearPartida(Chess); v.tablero(cas(INI)); v.tablero(cas(uch.fen()));
+  igual("si mientras se leía la memoria jugaron dos más, entra igual y con esas dos", [v.ponerDeMemoria({ jugadas: apertura.slice(0, 10), tiempos: [] }), v.jugadas()], [true, apertura]);
+  uch.move("O-O"); u.tablero(cas(uch.fen()));
+  igual("y sigue con la próxima jugada", u.jugadas().slice(-1), ["O-O"]);
+  const P = require("../js/pareo/dgt.js"), jug = (no) => ({ no, nombre: "J" + no });
+  const pgn = P.pgn({ torneo: "T", ronda: 1, mesas: [{ mesa: 1, blancas: jug(1), negras: jug(2) }, { mesa: 2, blancas: jug(3), negras: jug(4) }] }, { jugadas: { 1: { texto: "*", resultado: "*", desde: "8/8/8/8/8/8/8/K1k5 w - - 0 1" }, 2: { texto: "1. e4 *", resultado: "*" } } });
+  igual("en el PGN va con su posición (SetUp y FEN), y la otra mesa sin ella", [(pgn.match(/\[SetUp "1"\]\n\[FEN "8\/8\/8\/8\/8\/8\/8\/K1k5 w - - 0 1"\]/g) || []).length, (pgn.match(/\[FEN /g) || []).length], [1, 1]);
+}
+
 // Bajar las partidas que quedaron en la memoria de un tablero (0x86), sin
 // haber armado ningún torneo.
 async function pruebaMemoria() {
@@ -1219,6 +1265,56 @@ async function pruebaSala(browser) {
   cierto("«Bajar el PGN» baja todas, cada una con su encabezado, y con el reloj que quedó al apretar",
     /^memoria-tablero-10003-\d{4}-\d\d-\d\d\.pgn$/.test(mem.suggestedFilename()) && (pgnMem.match(/\[Event "Memoria del tablero 10003"\]/g) || []).length === enMemoria.length &&
       /\n1\. d3 \{ \[%clk 0:04:58\] \} a6 \{ \[%clk 0:04:58\] \} 2\. Kd2 [^\n]* 4\. Ke4 \{ \[%clk 0:04:52\] \} Nc6 5\. c3 Nf6\+ \*$/.test(pgnMem.trim()), mem.suggestedFilename() + " " + JSON.stringify(pgnMem.slice(-200)));
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
+// La página abierta otra vez con las partidas andando y las primeras jugadas
+// perdidas (26/12/2026): una sale entera de la memoria del tablero; la otra,
+// que no la tiene, sigue desde la posición y así llega a Lichess.
+async function pruebaRecuperar(browser) {
+  console.log("\n=== pareo-dgt.html: las primeras jugadas se perdieron ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  const errores = [], subidas = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+  await p.route("https://lichess.org/**", (r) => {
+    if (/[/]api[/]account$/.test(r.request().url())) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "oscar", username: "Oscar" }) });
+    if (/[/]push$/.test(r.request().url())) subidas.push(r.request().postData());
+    return r.fulfill({ contentType: "application/json", body: "{}" });
+  });
+  await p.addInitScript(() => {
+    window.PAREO_DGT_REHACER_MS = 500; window.PAREO_DGT_RECUPERAR_MS = 1500;
+    const g = (mesa) => ({ jugadas: [], tiempos: [], horas: [], resultado: "*", rotado: false, blancasA: null, mesa });
+    localStorage.setItem("pareo-dgt-directo", JSON.stringify({
+      asignadas: { 10001: { tnr: "111", mesa: 1 }, 10002: { tnr: "111", mesa: 2 }, 10003: { tnr: "222", mesa: 1 } },
+      juegos: { "111|1": { 10001: g(1), 10002: g(2) }, "222|1": { 10003: g(1) } } }));
+    localStorage.setItem("prueba-fens", JSON.stringify(["r1bqk1nr/pppp1ppp/2n5/b7/2BpP3/2P2N2/P4PPP/RNBQK2R w KQkq - 0 7"]));
+  });
+  await p.addInitScript(preparar);
+  await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+  await p.waitForFunction(() => /Conectado a Lichess/.test(document.getElementById("lichess-estado").textContent));
+  await p.evaluate(() => {
+    __tabs[0].reloj.turno = "izquierda"; __tabs[0].reloj.corriendo = true;
+    ["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "b4", "Bxb4", "c3", "Ba5"].forEach((m) => __jugar(1, m, 2));
+  });
+  await p.click("#btn-directo-puerto");
+  const celda = (n, re) => p.waitForFunction(([n, re]) => { const f = [...document.querySelectorAll("#directo-tableros tr")].find((x) => x.querySelector("th").textContent.includes(n)); return f && new RegExp(re).test(f.textContent); }, [n, re], { timeout: 40000 }).then(() => true, () => false);
+  cierto("la que está en la memoria del tablero entra entera", await celda("10002", "10 · 5… Aa5"), await p.textContent("#directo-tableros"));
+  cierto("la que no, sigue desde la posición", await celda("10001", "Sigue desde la posición de ahora"), await p.textContent("#directo-tableros"));
+  cierto("la que no empezó (sin reloj corriendo) queda como estaba", await celda("10003", "Lista para empezar"), "");
+  const conPosicion = () => subidas.some((x) => /\[FEN "[^"]+"\]\n\n[*]/.test(x));
+  for (let i = 0; i < 100 && !conPosicion(); i++) await p.waitForTimeout(200);
+  cierto("y va a Lichess con su posición antes de la próxima jugada (después ya no la cambia)", conPosicion(), subidas[subidas.length - 1]);
+  await p.evaluate(() => { __jugar(0, "O-O", 2); __jugar(1, "d4", 2); });
+  cierto("y las dos siguen con la próxima jugada", await celda("10001", "1 · 1[.] O-O") && await celda("10002", "11 · 6[.] d4"), await p.textContent("#directo-tableros"));
+  for (let i = 0; i < 100 && !subidas.some((x) => /O-O/.test(x) && /d4/.test(x)); i++) await p.waitForTimeout(200);
+  const ult = subidas[subidas.length - 1] || "";
+  cierto("a Lichess van las dos: una con su posición y la otra con todas sus jugadas",
+    /\[SetUp "1"\]\n\[FEN "r1bqk1nr[/][^"]+ w KQkq - 0 1"\]\n\n1[.] O-O/.test(ult) && /\n\n1[.] e4 .*5[.] c3 .*Ba5 .*6[.] d4/.test(ult), ult);
   cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
   await ctx.close();
 }
@@ -3179,6 +3275,7 @@ async function pruebaLecturaAlAbrir(browser) {
   await pruebaCadena();
   await pruebaPartidas();
   await pruebaMemoria();
+  pruebaSeguirDesde();
   pruebaTablas();
   pruebaArmado();
   pruebaEntradaYLlamar();
@@ -3192,7 +3289,7 @@ async function pruebaLecturaAlAbrir(browser) {
   try {
     // --solo=pruebaSeis corre solo esa (para ir más rápido al arreglar una).
     const solo = (process.argv.find((x) => x.startsWith("--solo=")) || "").slice(7);
-    for (const prueba of [pruebaPagina, pruebaLecturaAlAbrir, pruebaControl, pruebaSala, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador, pruebaDiez, pruebaFamilias, pruebaOnce, pruebaDoce, pruebaTrece]) {
+    for (const prueba of [pruebaPagina, pruebaLecturaAlAbrir, pruebaControl, pruebaSala, pruebaRecuperar, pruebaListoYCorte, pruebaCambioYRed, pruebaEnsayoYSala, pruebaReloj, pruebaSeis, pruebaSiete, pruebaOcho, pruebaNube, pruebaNueve, pruebaSimulador, pruebaDiez, pruebaFamilias, pruebaOnce, pruebaDoce, pruebaTrece]) {
       if (!solo || prueba.name === solo) await prueba(browser);
     }
   } finally {

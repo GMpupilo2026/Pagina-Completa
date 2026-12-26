@@ -357,6 +357,7 @@
     // transmitir el reloj desde que lo ponen a correr). Es provisional: si
     // tocaron el reloj antes de empezar, la primera jugada lo corrige.
     let blancasAntes = null;
+    let desde = null;               // el FEN desde el que se sigue, si faltan las jugadas del comienzo (ver seguirDesdeAqui)
     const relojes = [];             // segundos que le quedaban a quien hizo cada jugada
     const sans = [];                // las jugadas en SAN: chess.history() las vuelve a armar todas cada vez (caro)
     // De cada jugada: a qué hora se anotó (la línea de tiempo para un reclamo)
@@ -420,6 +421,81 @@
       return null;
     }
 
+    // ---- Seguir desde la posición de ahora: a la partida le faltan jugadas
+    // del comienzo que nadie leyó (un corte con las partidas andando). La base
+    // va SIEMPRE con las blancas por jugar: todo lo demás (los relojes, el
+    // número de la jugada, la sala) cuenta de a pares desde las blancas. Si en
+    // realidad les tocaba a las negras, su primera jugada no se anota: la base
+    // pasa a ser la posición de después (jugaronLasNegras).
+    function ponerBase(piezas, resto) {
+      const en = (sq, l) => expandir(piezas)[idx(sq)] === l;
+      const enroques = (en("e1", "K") ? (en("h1", "R") ? "K" : "") + (en("a1", "R") ? "Q" : "") : "") +
+        (en("e8", "k") ? (en("h8", "r") ? "k" : "") + (en("a8", "r") ? "q" : "") : "");
+      const fen = piezas + (resto || " w " + (enroques || "-") + " - 0 1");
+      if (!chess.load(fen)) return false;
+      desde = fen;
+      return true;
+    }
+    function jugaronLasNegras(objetivo) {
+      const base = desde;
+      chess.load(base.replace(" w ", " b "));
+      const m = buscar(objetivo);
+      if (!m) { chess.load(base); return null; }
+      chess.move(m[0]);
+      const f = chess.fen().split(" ");
+      ponerBase(f[0], " w " + f[2] + " " + f[3] + " 0 1");
+      blancasAntes = null;                 // el reloj que corría era el de las negras
+      p.cambios += 1;
+      return m.slice(1);
+    }
+    // Solo sin jugadas: Lichess no cambia la posición inicial de una partida
+    // que ya tiene más de una. Devuelve si se pudo (un rey de cada color y
+    // ningún peón en la primera ni en la última fila).
+    p.seguirDesdeAqui = function () {
+      if (rotado === null || sans.length || resultado !== "*" || cerrada || aMano) return false;
+      const piezas = colocacion(fisico()), filas = piezas.split("/");
+      if (piezas === INICIAL || (piezas.match(/K/g) || []).length !== 1 || (piezas.match(/k/g) || []).length !== 1 || /p/i.test(filas[0] + filas[7])) return false;
+      const antes = chess.fen();
+      if (!ponerBase(piezas)) { chess.load(antes); return false; }
+      blancasA = null; blancasAntes = null; trabadaDesde = null;
+      p.cambios += 1;
+      return true;
+    };
+    p.desde = () => desde;
+    // La partida entera, como quedó en la memoria del tablero (una de
+    // partidasDeMemoria). Entra solo si trae más jugadas que la de ahora y
+    // termina en lo que el tablero tiene encima, o a una o dos jugadas (leer la
+    // memoria tarda, y mientras tanto siguen jugando), o a una pieza en la mano.
+    p.ponerDeMemoria = function (x) {
+      if (!x || desde && sans.length || resultado !== "*" || cerrada || aMano || x.jugadas.length <= sans.length) return false;
+      const ch = new Chess();
+      for (const san of x.jugadas) if (!ch.move(san)) return false;
+      const final = expandir(piezasDe(ch.fen()));
+      const lejos = (cs) => expandir(colocacion(cs)).filter((l, i) => l !== final[i]).length;
+      const giro = lejos(girar(casillas)) < lejos(casillas);
+      if (lejos(giro ? girar(casillas) : casillas) > 10) return false;
+      const prueba = crearPartida(Chess, { guardada: { jugadas: x.jugadas, rotado: giro } });
+      prueba.tablero(casillas);
+      if (prueba.jugadas().length < x.jugadas.length || prueba.diferencias().length > 2) return false;
+      const viejas = horas.slice(), iguales = sans.findIndex((san, i) => san !== x.jugadas[i]);
+      const k = iguales < 0 ? sans.length : iguales;
+      chess.reset(); desde = null; rotado = giro;
+      sans.length = 0; relojes.length = 0; horas.length = 0; origenes.length = 0;
+      x.jugadas.forEach((san, i) => {
+        sans.push(chess.move(san).san);
+        relojes.push(x.tiempos && x.tiempos[i] != null ? x.tiempos[i] : null);
+        horas.push(i < k ? viejas[i] : ahoraMs());
+        origenes.push(x.rehechas ? "r" : "t");
+      });
+      if (x.blancasA) blancasA = x.blancasA;
+      trabadaDesde = null;
+      ponerResultado();
+      p.cambios += 1;
+      p.revisar();
+      anotarTrabada();
+      return true;
+    };
+
     // Una jugada más (o varias), con su hora y de dónde salió.
     function anotar(movs, origen) {
       const nuevas = movs.map((m) => chess.move(m).san);
@@ -441,7 +517,12 @@
       }
       const ahora = colocacion(fisico());
       if (ahora === piezasDe(chess.fen())) return { nuevas: [], atras: 0 };
-      const encontradas = buscar(ahora);
+      // Seguía desde una posición a medias y las piezas se volvieron a armar
+      // sin ninguna jugada: es la partida de verdad, desde el principio.
+      if (desde && !sans.length && ahora === INICIAL) { chess.reset(); desde = null; blancasA = null; blancasAntes = null; p.cambios += 1; return { nuevas: [], atras: 0 }; }
+      let encontradas = buscar(ahora);
+      if (!encontradas && desde && !sans.length) encontradas = jugaronLasNegras(ahora);
+      if (encontradas && !encontradas.length) return { nuevas: [], atras: 0 };
       if (encontradas) {
         const nuevas = anotar(encontradas);
         ponerResultado();
@@ -666,7 +747,7 @@
     // distintos llegan a lo mismo (Cf3 y Cc3 cambiados) se dice: el orden
     // puede no ser el real. Lo llama la página cuando la partida lleva un rato
     // sin coincidir, no a cada lectura.
-    p.rehacer = function (max) {
+    p.rehacer = function (max, topePasos) {
       if (resultado !== "*" || cerrada || aMano || rotado === null) return null;
       const objetivo = colocacion(fisico());
       if (objetivo === piezasDe(chess.fen())) return null;
@@ -681,7 +762,7 @@
       // `escalas`: cuántas jugadas pueden caer en una casilla que al final
       // queda como estaba (una pieza que juega dos veces: Dh5 y después Dxf7).
       function dfs(resta, escalas) {
-        if (sols.length > 1 || pasos > 200000) return;
+        if (sols.length > 1 || pasos > (topePasos || 200000)) return;
         const ahora = expandir(piezasDe(chess.fen())), meta = expandir(objetivo);
         const dif = [];
         for (let i = 0; i < 64; i++) if (ahora[i] !== meta[i]) dif.push(i);
@@ -749,10 +830,11 @@
     // Lo que se guarda para no perder la partida si se recarga la página
     // (y se le vuelve a pasar a crearPartida en opciones.guardada).
     p.guardar = () => Object.assign({ jugadas: sans.slice(), tiempos: relojes.slice(), resultado, rotado, blancasA, horas: horas.slice() },
-      origenes.some((x) => x !== "t") ? { origenes: origenes.slice() } : {}, cerrada ? { cerrada: true } : {}, aMano ? { aMano: true } : {});
+      desde ? { desde } : {}, origenes.some((x) => x !== "t") ? { origenes: origenes.slice() } : {}, cerrada ? { cerrada: true } : {}, aMano ? { aMano: true } : {});
 
     if (o.guardada) {
       const g = o.guardada;
+      if (g.desde && chess.load(g.desde)) desde = g.desde;
       for (const san of g.jugadas || []) {
         const mv = chess.move(san);
         if (!mv) break;
@@ -787,7 +869,10 @@
   // posición inicial (la marca 0x6f / 0x7a, o las piezas armadas de nuevo);
   // al encender o con la marca de comienzo, el tablero se vuelve a contar
   // desde vacío (lo que sigue es lo que tiene encima).
-  function partidasDeMemoria(Chess, eventos) {
+  //   opc.pasos: cuánto buscar en cada «rehacer»; opc.ms: el tiempo total (al
+  //   recuperar sola a media ronda, la página no se puede quedar pegada).
+  function partidasDeMemoria(Chess, eventos, opc) {
+    const q = opc || {}, hasta = q.ms ? Date.now() + q.ms : Infinity;
     const tab = new Array(64).fill(0);
     const salida = [];
     let p = crearPartida(Chess), rehechas = 0, dudoso = false;
@@ -795,12 +880,12 @@
     // rehacen al apoyar una pieza, si lo que no coincide es poco.
     const rehacer = () => {
       const d = p.trabadaDesde() !== null && p.diferencias();
-      const r = d && d.length && d.length <= 12 ? p.rehacer(6) : null;
+      const r = d && d.length && d.length <= 12 && Date.now() < hasta ? p.rehacer(6, q.pasos) : null;
       if (r) { rehechas += r.jugadas.length; dudoso = dudoso || r.dudoso; }
     };
     const cerrar = () => {
       rehacer();
-      if (p.jugadas().length) salida.push({ jugadas: p.jugadas(), tiempos: p.tiempos(), resultado: p.resultado(), rehechas, dudoso });
+      if (p.jugadas().length) salida.push({ jugadas: p.jugadas(), tiempos: p.tiempos(), resultado: p.resultado(), rehechas, dudoso, blancasA: p.blancasA() });
       p = crearPartida(Chess); rehechas = 0; dudoso = false;
     };
     // Las piezas armadas para empezar, de cualquiera de los dos lados.
@@ -858,8 +943,8 @@
   //   { repeticion: { veces, plies: [0 = la inicial, i = después de la jugada i] } | null,
   //     cincuenta: { medias, desde: la jugada (ply) de la última captura o peón } | null,
   //     automatica: «quintuple» | «setenta-y-cinco» | null }   (9.6: son tablas sin reclamar)
-  function reglasDeTablas(Chess, jugadas) {
-    const ch = new Chess();
+  function reglasDeTablas(Chess, jugadas, desde) {
+    const ch = desde ? new Chess(desde) : new Chess();
     const clave = () => {
       const f = ch.fen().split(" ");
       const alPaso = f[3] !== "-" && ch.moves({ verbose: true }).some((m) => m.flags.indexOf("e") >= 0);
