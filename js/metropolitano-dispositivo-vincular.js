@@ -14,6 +14,9 @@
  * abrirla, el celular vuelve aquí y de aquí a su página. Ya vinculado, esta
  * página ofrece instalarla, el paso antes de fijarla.
  *
+ * Con el QR de una PERSONA (un usuario del portón) no hay nada que instalar ni
+ * fijar aquí: se le saluda por su nombre y sigue derecho a su página.
+ *
  * Ver «Los celulares de la organización» en docs/decisiones/cuentas-y-formularios.md.
  */
 window.MetroVincular = (function () {
@@ -57,6 +60,16 @@ window.MetroVincular = (function () {
 
   function listo(e, recien) {
     const nombre = D.NOMBRES[e.funcion] || e.funcion;
+    if (e.usuario) {
+      $("listo-titulo").textContent = (recien ? "✓ Entraste: " : "") + e.nombre;
+      $("listo-texto").textContent = e.activo ? "Te llevamos a " + nombre.toLowerCase() + "." : "La organización tiene apagado tu usuario: por ahora no puedes leer ni anotar nada.";
+      $("ir").href = D.PAGINAS[e.funcion];
+      $("ir").textContent = "Ir a " + nombre.toLowerCase();
+      $("instalar").classList.add("hidden");
+      mostrar("listo");
+      if (e.activo) setTimeout(() => location.replace(D.PAGINAS[e.funcion]), recien ? 1500 : 300);
+      return;
+    }
     $("listo-titulo").textContent = (recien ? "✓ Vinculado: " : "") + "Celular " + String(e.numero).padStart(2, "0") + " · " + nombre;
     $("listo-texto").textContent = e.activo
       ? "Este celular solo puede usar " + nombre.toLowerCase() + "." + (comoApp() ? " Te llevamos ahí." : "")

@@ -10,7 +10,9 @@
  * soy_admin().
  *
  * También crea los USUARIOS del portón: una persona que entra desde su propio
- * celular con usuario y contraseña (la misma tabla, con «usuario»).
+ * celular con usuario y contraseña (la misma tabla, con «usuario») o, sin
+ * escribir nada, con el mismo código QR de 15 minutos: sale al crearlo y en
+ * «Entrar con QR» de su tarjeta.
  *
  * La tarjeta de cada celular dice, con palabras, si está en línea, si está
  * abierto como app (la que se fija con Android, el paso que impide salir a
@@ -89,7 +91,8 @@
     else if (!x.ultimo_uso) out.push(linea("Vinculado el " + window.HoraCR.fechaHora(x.vinculado_en) + ", pero todavía no se ha visto en línea.", "text-brand-600 dark:text-brand-300"));
     else out.push(linea((enLinea ? "🟢 En línea (se vio " : "⚪ Sin conexión (se vio por última vez ") + hace(x.ultimo_uso) + ").", enLinea ? "font-semibold text-green-800 dark:text-green-300" : "text-brand-600 dark:text-brand-300"));
     const a = x.aparato || null;
-    if (a && x.vinculado_en) {
+    // De una persona no se pide que lo fije: es su propio celular.
+    if (a && x.vinculado_en && !x.usuario) {
       // Abierta en el navegador, se puede salir a otra página por la barra: hay que instalarla y fijarla.
       if (a.app === false) out.push(linea("⚠ Abierto en el navegador, no como app: instálalo y fíjalo (los pasos están al final).", "font-semibold text-red-800 dark:text-red-300"));
       else if (a.app === true) {
@@ -137,11 +140,12 @@
 
     const acciones = document.createElement("div");
     acciones.className = "flex flex-wrap gap-2 pt-1";
+    if (x.usuario) acciones.append(boton("Entrar con QR", "bg-brand-800 hover:bg-brand-700 text-white", () => vincular(x), "Mostrar el código QR para que entre " + titulo(x)));
     acciones.append(
-      x.usuario ? boton("Contraseña nueva", "bg-brand-800 hover:bg-brand-700 text-white", async () => {
+      x.usuario ? boton("Contraseña nueva", null, async () => {
         if (!(await window.Avisos.confirmar("La contraseña de ahora deja de servir y, si " + x.nombre + " tiene el portón abierto, se le cierra.", { titulo: "¿Darle una contraseña nueva?", aceptar: "Dar una contraseña nueva" }))) return;
         const r = await funcion({ accion: "clave", id: x.id });
-        mostrarClave(x.nombre, r);
+        await mostrarClave(x, r);
         await cargar();
       }, "Dar una contraseña nueva a " + titulo(x))
       : boton(x.vinculado_en ? "Vincular otro aparato" : "Vincular", "bg-brand-800 hover:bg-brand-700 text-white", () => vincular(x), (x.vinculado_en ? "Vincular otro aparato en lugar de " : "Vincular ") + titulo(x)),
@@ -158,12 +162,14 @@
         await cargar();
       }, "Cambiar el nombre de " + titulo(x)));
     if (x.vinculado_en) {
-      acciones.append(boton("Desvincular", null, async () => {
-        if (!(await window.Avisos.confirmar("Al desvincular " + titulo(x) + ", el aparato que lo tiene abierto queda afuera en el acto. Para volver a usarlo hay que vincularlo otra vez.", { aceptar: "Desvincular", peligro: true }))) return;
+      acciones.append(boton(x.usuario ? "Cerrar su sesión" : "Desvincular", null, async () => {
+        if (!(await window.Avisos.confirmar(x.usuario
+          ? "El celular donde " + x.nombre + " tiene abierto el portón queda afuera en el acto. Para volver, entra con su usuario y contraseña o con otro código QR."
+          : "Al desvincular " + titulo(x) + ", el aparato que lo tiene abierto queda afuera en el acto. Para volver a usarlo hay que vincularlo otra vez.", { aceptar: x.usuario ? "Cerrar su sesión" : "Desvincular", peligro: true }))) return;
         await rpc("metropolitano_dispositivo_desvincular", { p_id: x.id });
-        $("estado").textContent = titulo(x) + " quedó desvinculado.";
+        $("estado").textContent = x.usuario ? "La sesión de " + x.nombre + " se cerró." : titulo(x) + " quedó desvinculado.";
         await cargar();
-      }, "Desvincular " + titulo(x)));
+      }, (x.usuario ? "Cerrar la sesión de " : "Desvincular ") + titulo(x)));
     }
     acciones.append(boton("Borrar", "border border-red-700 text-red-800 dark:text-red-300 dark:border-red-400", async () => {
       if (!(await window.Avisos.confirmar("Se borra " + titulo(x) + " y su cuenta. Lo que anotó se queda, pero ya no dirá quién lo anotó. Si solo quieres que no se use, mejor apágalo.", { aceptar: x.usuario ? "Borrar el usuario" : "Borrar el celular", peligro: true }))) return;
@@ -187,27 +193,35 @@
   }
 
   /* ---------- vincular: el QR que dura 15 minutos ---------- */
-  async function vincular(x) {
+  // Pide un código nuevo (el anterior deja de servir), lo dibuja en «caja» y
+  // cuenta en «cuenta» lo que le queda. Devuelve el enlace que lleva dentro.
+  async function dibujarCodigo(x, caja, cuenta, alVencer) {
+    clearInterval(relojQr);
+    caja.textContent = "";
     const r = await rpc("metropolitano_dispositivo_codigo", { p_id: x.id });
     const enlace = location.origin + "/metropolitano-dispositivo.html#v=" + r.codigo;
-    $("qr-titulo").textContent = "Vincular " + titulo(x);
-    const caja = $("qr-imagen");
-    caja.textContent = "";
-    const svg = window.QrSvg && window.QrSvg.dibujar(enlace, "Código para vincular " + titulo(x));
+    const svg = window.QrSvg && window.QrSvg.dibujar(enlace, (x.usuario ? "Código para que entre " : "Código para vincular ") + titulo(x));
     if (svg) caja.append(svg);
+    const vence = new Date(r.vence).getTime();
+    const contar = () => {
+      const s = Math.round((vence - Date.now()) / 1000);
+      if (s <= 0) { cuenta.textContent = alVencer; caja.textContent = ""; clearInterval(relojQr); return; }
+      cuenta.textContent = "Vence en " + Math.floor(s / 60) + ":" + dos(s % 60) + ". Sirve una sola vez.";
+    };
+    contar();
+    relojQr = setInterval(contar, 1000);
+    return enlace;
+  }
+
+  async function vincular(x) {
+    const enlace = await dibujarCodigo(x, $("qr-imagen"), $("qr-vence"), "El código venció: cierra y toca «" + (x.usuario ? "Entrar con QR" : "Vincular") + "» otra vez.");
+    $("qr-titulo").textContent = (x.usuario ? "Entrar como " : "Vincular ") + titulo(x);
+    $("qr-ayuda-celular").classList.toggle("hidden", !!x.usuario);
+    $("qr-ayuda-persona").classList.toggle("hidden", !x.usuario);
     $("qr-copiar").onclick = async () => {
       try { await navigator.clipboard.writeText(enlace); window.Avisos.avisar("Enlace copiado. Dura lo mismo que el código.", { tipo: "ok" }); }
       catch (e) { window.Avisos.avisar("No se pudo copiar el enlace.", { tipo: "error" }); }
     };
-    const vence = new Date(r.vence).getTime();
-    const contar = () => {
-      const s = Math.round((vence - Date.now()) / 1000);
-      if (s <= 0) { $("qr-vence").textContent = "El código venció: cierra y toca «Vincular» otra vez."; caja.textContent = ""; clearInterval(relojQr); return; }
-      $("qr-vence").textContent = "Vence en " + Math.floor(s / 60) + ":" + dos(s % 60) + ". Sirve una sola vez.";
-    };
-    clearInterval(relojQr);
-    contar();
-    relojQr = setInterval(contar, 1000);
     $("qr-dialogo").showModal();
     $("qr-cerrar").focus();
   }
@@ -234,7 +248,9 @@
 
   /* ---------- una persona, con usuario y contraseña ---------- */
   // La contraseña llega una sola vez: se muestra ya escrita para mandarla.
-  function mostrarClave(nombre, r) {
+  // Con el QR al lado: si la persona está ahí, lo escanea y no escribe nada.
+  async function mostrarClave(x, r) {
+    const nombre = x.nombre;
     const texto = "Hola, " + nombre + ". Este es tu usuario para el portón del parqueo del Metropolitano 2026:\n\n"
       + "1. En tu celular, abre " + location.origin + "/metropolitano-porton.html\n"
       + "2. Usuario: " + r.usuario + "\n    Contraseña: " + r.clave + "\n"
@@ -244,13 +260,17 @@
     $("clave-whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(texto);
     $("clave-dialogo").showModal();
     $("clave-copiar").focus();
+    // Sin el código, la contraseña igual se ve: no se vuelve a mostrar.
+    try { await dibujarCodigo(x, $("clave-qr"), $("clave-vence"), "El código venció: en su tarjeta, toca «Entrar con QR» para otro."); }
+    catch (e) { $("clave-vence").textContent = "No salió el código QR: en su tarjeta, toca «Entrar con QR»."; }
+    if (!$("clave-dialogo").open) { clearInterval(relojQr); $("clave-qr").textContent = ""; }
   }
   $("clave-copiar").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("clave-texto").value); $("clave-copiar").textContent = "✓ Copiado"; }
     catch (e) { $("clave-texto").focus(); $("clave-texto").select(); }
   });
   $("clave-cerrar").addEventListener("click", () => $("clave-dialogo").close());
-  $("clave-dialogo").addEventListener("close", () => { $("clave-texto").value = ""; $("clave-whatsapp").removeAttribute("href"); $("clave-copiar").textContent = "Copiar"; });
+  $("clave-dialogo").addEventListener("close", () => { clearInterval(relojQr); $("clave-qr").textContent = ""; $("clave-vence").textContent = ""; $("clave-texto").value = ""; $("clave-whatsapp").removeAttribute("href"); $("clave-copiar").textContent = "Copiar"; });
   $("agregar-persona").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const nombre = $("persona").value.trim().replace(/\s+/g, " ");
@@ -262,7 +282,7 @@
       if (!r || !r.clave) throw new Error("El usuario se creó sin contraseña: tócale «Contraseña nueva».");
       $("persona").value = "";
       $("estado").textContent = "Listo: el usuario de " + nombre + " es " + r.usuario + ".";
-      mostrarClave(nombre, r);
+      await mostrarClave(r.fila, r);
       await cargar();
     } catch (e) { window.Avisos.avisar(e.message || "No se pudo crear el usuario.", { tipo: "error" }); await cargar(); }
     $("persona-boton").disabled = false;

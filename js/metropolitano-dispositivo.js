@@ -20,7 +20,7 @@
  * con la app fijada («Fijar apps», con PIN para soltarla). Ver los pasos en
  * metropolitano-dispositivos.html.
  * Una cuenta con «usuario» es la de una persona (el portón, desde su propio
- * celular): igual, pero dice su nombre y vuelve a entrar con su contraseña.
+ * celular): igual, pero dice su nombre y vuelve a entrar con su contraseña o con otro código QR.
  * Le cuenta a la base cómo está el aparato (si está abierto como app, si la
  * pantalla se queda encendida, la batería), para que administración lo vea.
  *
@@ -152,7 +152,7 @@ window.MetroDispositivo = (function () {
     const p = document.createElement("p");
     p.textContent = e.sesion
       ? "La organización lo apagó: por ahora no puede leer ni anotar nada. Cuando lo encienda, vuelve solo."
-      : e.usuario ? "La organización cerró esta sesión o te dio una contraseña nueva. Vuelve a entrar con tu usuario."
+      : e.usuario ? "La organización cerró esta sesión o te dio una contraseña nueva. Vuelve a entrar con tu usuario, o pide otro código QR."
       : "La organización lo desvinculó o vinculó otro aparato en su lugar. Para volver a usarlo, pide un código nuevo y vincúlalo otra vez.";
     caja.append(h, p);
     if (!e.sesion) {

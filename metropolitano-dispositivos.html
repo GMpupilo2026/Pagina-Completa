@@ -49,7 +49,7 @@
 
             <section id="usuarios" aria-labelledby="persona-titulo" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4">
                 <h2 id="persona-titulo" class="font-serif text-xl font-bold mb-1">Crear un usuario del portón</h2>
-                <p class="text-sm mb-3">Para una persona que cuida el portón desde <strong>su propio celular</strong>. Entra con un usuario y una contraseña, y solo puede usar el portón del parqueo.</p>
+                <p class="text-sm mb-3">Para una persona que cuida el portón desde <strong>su propio celular</strong>. Entra <strong>escaneando un código QR</strong> o con su usuario y contraseña, y solo puede usar el portón del parqueo.</p>
                 <form id="agregar-persona" class="flex flex-wrap gap-3 items-end" novalidate>
                     <div class="flex-1 min-w-[14rem]"><label for="persona" class="block text-sm font-semibold mb-1">Nombre y apellido</label><input id="persona" type="text" maxlength="60" autocomplete="off" placeholder="Carlos Mora" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
                     <button type="submit" id="persona-boton" class="bg-green-700 hover:bg-green-800 text-white font-bold px-4 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Crear usuario</button>
@@ -77,8 +77,11 @@
     <dialog id="clave-dialogo" aria-labelledby="clave-titulo" class="rounded-2xl p-0 w-[min(28rem,calc(100vw-2rem))] bg-white text-brand-800 dark:bg-brand-900 dark:text-brand-100 backdrop:bg-black/60">
         <div class="p-5 space-y-3">
             <h2 id="clave-titulo" class="font-serif text-xl font-bold"></h2>
-            <p class="text-sm">Mándale esto a la persona. <strong>La contraseña no se vuelve a mostrar</strong>: si se pierde, dale una nueva.</p>
-            <textarea id="clave-texto" readonly rows="8" aria-label="Lo que se le manda a la persona" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></textarea>
+            <p class="text-sm"><strong>Si está contigo</strong>, que apunte la <strong>cámara</strong> de su celular a este código: entra al portón sin escribir nada.</p>
+            <div id="clave-qr" class="mx-auto w-48 h-48 bg-white"></div>
+            <p id="clave-vence" class="text-sm font-semibold text-center"></p>
+            <p class="text-sm"><strong>Si no está</strong>, mándale esto. En iPhone también le hace falta: la app instalada pide el usuario y la contraseña la primera vez. <strong>La contraseña no se vuelve a mostrar</strong>: si se pierde, dale una nueva.</p>
+            <textarea id="clave-texto" readonly rows="6" aria-label="Lo que se le manda a la persona" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></textarea>
             <div class="flex flex-wrap gap-2">
                 <button type="button" id="clave-copiar" class="bg-green-700 hover:bg-green-800 text-white font-bold px-4 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Copiar</button>
                 <a id="clave-whatsapp" target="_blank" rel="noopener" class="metro-boton">Mandar por WhatsApp</a>
@@ -90,7 +93,8 @@
     <dialog id="qr-dialogo" aria-labelledby="qr-titulo" class="rounded-2xl p-0 w-[min(28rem,calc(100vw-2rem))] bg-white text-brand-800 dark:bg-brand-900 dark:text-brand-100 backdrop:bg-black/60">
         <div class="p-5 space-y-3 text-center">
             <h2 id="qr-titulo" class="font-serif text-xl font-bold"></h2>
-            <p class="text-sm">En el celular, apunta la <strong>cámara</strong> a este código (o, en «Celular Metropolitano», toca <strong>«Escanear el código»</strong>).</p>
+            <p id="qr-ayuda-celular" class="text-sm">En el celular, apunta la <strong>cámara</strong> a este código (o, en «Celular Metropolitano», toca <strong>«Escanear el código»</strong>).</p>
+            <p id="qr-ayuda-persona" class="hidden text-sm">Que la persona apunte la <strong>cámara</strong> de su celular a este código: entra al portón sin escribir nada. Si lo tenía abierto en otro celular, allí se cierra.</p>
             <div id="qr-imagen" class="mx-auto w-64 h-64 bg-white"></div>
             <p id="qr-vence" class="text-sm font-semibold" aria-live="polite"></p>
             <div class="flex flex-wrap justify-center gap-2">

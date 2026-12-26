@@ -158,19 +158,33 @@ const json = (r, body, status) => r.fulfill({ status: status || 200, contentType
     igual("«Crear usuario» pide una cuenta del portón con usuario", pedidos.funcion[1], { accion: "crear", nombre: "Carlos Mora", funcion: "porton", con_usuario: true });
     const msj = await a.inputValue("#clave-texto");
     cierto("el mensaje para mandarle trae la dirección, el usuario y la contraseña", /metropolitano-porton\.html/.test(msj) && /Usuario: carlos\.mora/.test(msj) && /Contraseña: torre-alfil-0001/.test(msj), msj);
+    await a.locator("#clave-qr svg[role=img]").waitFor({ timeout: 5000 }).catch(() => {});
+    cierto("y al lado, el código QR para que entre sin escribir nada, con su cuenta atrás", (await a.locator("#clave-qr svg[role=img]").count()) === 1 && /Vence en 1[45]:\d\d\. Sirve una sola vez\./.test(await a.textContent("#clave-vence")), await a.textContent("#clave-vence"));
+    igual("ese código es el de su usuario", pedidos.codigo[pedidos.codigo.length - 1], { p_id: "c10" });
     if (process.env.CAPTURAS) await a.screenshot({ path: process.env.CAPTURAS + "/usuario.png" });
     await a.click("#clave-cerrar");
     // El navegador avisa «close» un instante DESPUÉS de cerrar: se espera a que la página lo atienda.
     await a.waitForFunction(() => document.getElementById("clave-texto").value === "", null, { timeout: 5000 }).catch(() => {});
     igual("al cerrar, la contraseña no queda en la página", await a.inputValue("#clave-texto"), "");
+    igual("ni el código QR", await a.locator("#clave-qr svg").count(), 0);
     const tu = a.locator('[data-celular="10"]');
     await tu.waitFor();
-    cierto("su tarjeta dice su usuario, sin código QR ni otras tareas", /Usuario: carlos\.mora/.test(await tu.textContent()) && (await tu.locator("select").count()) === 0 && (await tu.locator("button:has-text('Vincular')").count()) === 0, await tu.textContent());
+    cierto("su tarjeta dice su usuario, sin vincular ni otras tareas", /Usuario: carlos\.mora/.test(await tu.textContent()) && (await tu.locator("select").count()) === 0 && (await tu.locator("button:has-text('Vincular')").count()) === 0, await tu.textContent());
     if (process.env.CAPTURAS) await a.screenshot({ path: process.env.CAPTURAS + "/usuarios.png", fullPage: true });
+    await tu.locator("button:has-text('Entrar con QR')").click();
+    await a.locator("#qr-dialogo[open]").waitFor({ timeout: 5000 });
+    cierto("«Entrar con QR» da otro código, con lo que tiene que hacer la persona", (await a.locator("#qr-imagen svg[role=img]").count()) === 1 && /Entrar como Carlos Mora/.test(await a.textContent("#qr-titulo")) && await a.locator("#qr-ayuda-persona").evaluate((e) => e.checkVisibility()) && !(await a.locator("#qr-ayuda-celular").evaluate((e) => e.checkVisibility())));
+    igual("y lo pide para esa persona", pedidos.codigo[pedidos.codigo.length - 1], { p_id: "c10" });
+    if (process.env.CAPTURAS) await a.screenshot({ path: process.env.CAPTURAS + "/usuario-qr.png" });
+    await a.click("#qr-cerrar");
+    // Sin código (la base no contestó), la contraseña igual se tiene que ver.
+    await a.route("**/rest/v1/rpc/metropolitano_dispositivo_codigo", (r) => json(r, { ok: false, error: "No se pudo." }));
     await tu.locator("button:has-text('Contraseña nueva')").click();
     await a.click("dialog[open] button:has-text('Dar una contraseña nueva')");
     await a.locator("#clave-dialogo[open]").waitFor({ timeout: 5000 });
     cierto("la contraseña nueva también se muestra una vez", /dama-reloj-0002/.test(await a.inputValue("#clave-texto")));
+    await a.waitForFunction(() => document.getElementById("clave-vence").textContent !== "", null, { timeout: 5000 }).catch(() => {});
+    cierto("si el código QR no sale, lo dice y la contraseña sigue ahí", /No salió el código QR/.test(await a.textContent("#clave-vence")) && /dama-reloj-0002/.test(await a.inputValue("#clave-texto")));
     igual("sin errores en administración", aErr, []);
     await a.close();
 
@@ -266,6 +280,28 @@ const json = (r, body, status) => r.fulfill({ status: status || 200, contentType
     cierto("el enlace a su tarea queda a mano", (await v.getAttribute("#ir", "href")) === "metropolitano-guarda.html");
     igual("sin errores al vincular", vErr, []);
     await v.close();
+
+    // El QR de una persona: su nombre y derecho al portón, sin pedirle instalar «Celular Metropolitano».
+    const q = await ctx.newPage();
+    let dentro = false;
+    await q.route("**/rest/v1/**", (r) => json(r, []));
+    await q.route("**/rest/v1/rpc/metropolitano_dispositivo_yo", (r) => json(r, dentro ? { numero: 10, nombre: "Carlos Mora", usuario: "carlos.mora", funcion: "porton", activo: true, sesion: true } : null));
+    await q.route("**/auth/v1/logout**", (r) => r.fulfill({ status: 204, body: "" }));
+    await q.route("**/auth/v1/verify**", (r) => {
+      dentro = true;
+      return json(r, { access_token: "x.eyJzdWIiOiJwMTAifQ.y", refresh_token: "r2", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: "p10", aud: "authenticated", email: "carlos.mora@alumno.ajedrez-integral.com" } });
+    });
+    await q.route("**/functions/v1/metropolitano-dispositivos", (r) => json(r, { ok: true, token_hash: "th-2", numero: 10, funcion: "porton" }));
+    await q.route("**/metropolitano-porton.html", (r) => r.fulfill({ contentType: "text/html", body: "<!DOCTYPE html><title>porton</title><p>el portón</p>" }));
+    await q.goto(BASE + "/metropolitano-dispositivo.html#v=" + "c".repeat(64));
+    const pregunta = q.locator("dialog[open] button:has-text('Vincular como celular')");
+    await pregunta.or(q.locator("#listo:not(.hidden)")).first().waitFor({ timeout: 10000 });
+    if (await pregunta.count()) await pregunta.click();
+    await q.locator("#listo").waitFor({ state: "visible", timeout: 10000 });
+    cierto("con el QR de una persona, la saluda por su nombre y no le pide instalar ni fijar", /Entraste: Carlos Mora/.test(await q.textContent("#listo-titulo")) && !(await q.locator("#instalar").evaluate((e) => e.checkVisibility())), await q.textContent("#listo-titulo"));
+    await q.waitForURL(/metropolitano-porton\.html$/, { timeout: 5000 }).catch(() => {});
+    cierto("y sigue derecho al portón", /metropolitano-porton\.html$/.test(q.url()), q.url());
+    await q.close();
 
     // Ya abierta como app, lleva derecho a su tarea.
     const w = await ctx.newPage();

@@ -5548,6 +5548,29 @@ Verificadores: `verificar-metropolitano-porton.js` (la pantalla en 740×320 y
 844×390), `verificar-metropolitano-parqueo.js` (por cobrar) y
 `verificar-metropolitano-dispositivos.js` (los usuarios).
 
+#### El portón: entrar con un código QR
+
+Pedido del dueño (26/12/2026), desde «Más» del portón: «crear usuario con QR
+para esto». Los usuarios del portón entraban solo con usuario y contraseña.
+
+- **Es el mismo código de los celulares**: 15 minutos, una sola vez, y en la
+  base solo su sha256. `metropolitano_dispositivo_codigo` y el canje nunca
+  miraron si la cuenta tiene `usuario`, así que no hubo migración ni cambio en
+  la Edge Function. No es un QR fijo para imprimir: quien le tomara una foto
+  entraría como esa persona.
+- **Sale solo al crear el usuario**, en el mismo cuadro de la contraseña, y
+  después con «Entrar con QR» en su tarjeta. Si el código no sale, la
+  contraseña se muestra igual: es lo que no se puede volver a ver.
+- **La contraseña sigue haciendo falta** para quien no está al lado y en el
+  iPhone, donde la app instalada no comparte la sesión con Safari.
+- **Entrar con otro QR cierra la sesión del celular anterior** (lo hace el
+  canje): un usuario, un celular. El cuadro lo dice.
+- `metropolitano-dispositivo.html` saluda a la persona por su nombre y la lleva
+  al portón, sin los pasos de instalar «Celular Metropolitano» y fijarlo, que
+  son de los celulares de la organización.
+
+Verificador: `verificar-metropolitano-dispositivos.js`.
+
 #### El portón, sin internet
 
 Pedido del dueño (24/12/2026): «en el dispositivo de las personas encargadas
