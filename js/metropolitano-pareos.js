@@ -114,6 +114,52 @@
     let n = 0;
     filas.forEach((f) => { f.hidden = q ? !f.dataset.nombres.includes(q) : !!f.dataset.ronda && Number(f.dataset.ronda) !== ver.r; if (!f.hidden) n++; });
     $("mp-buscar-estado").textContent = q && filas.length ? (n ? (n === 1 ? "1 resultado" : n + " resultados") : "Nadie con ese nombre aquí.") : "";
+    ajustar();
+  }
+
+  /* En pantalla completa, el pareo entero cabe sin bajar: se prueba con 1 a 5
+     columnas y se queda la que deja la letra más grande, midiendo la página de
+     verdad (que no haya que bajar y que ningún nombre se corte). Si así la letra
+     queda muy chica, se quita el renglón de la federación y el Elo: lo que se
+     busca en la pared es el nombre. Si ni así cabe (un celular acostado), queda
+     la lista de siempre, que se baja. */
+  const LETRA_MAX = 34, LETRA_MIN = 9, LETRA_COMODA = 15;
+  function ajustar() {
+    const lista = $("mp-panel").querySelector(".mp-mesas");
+    if (!lista) return;
+    const raiz = document.documentElement;
+    const soltar = () => { delete lista.dataset.cabe; delete lista.dataset.sinDatos; lista.removeAttribute("style"); };
+    soltar();
+    const n = [...lista.children].filter((f) => !f.hidden).length;
+    if (!n || !raiz.classList.contains("mp-completa") || !window.matchMedia("(min-width: 768px)").matches) return;
+    lista.dataset.cabe = "";
+    const nombres = [...lista.querySelectorAll(".mp-nombre")];
+    const poner = (columnas, letra) => {
+      lista.style.setProperty("--mp-filas", Math.ceil(n / columnas));
+      lista.style.fontSize = letra + "px";
+    };
+    const cabe = (columnas, letra) => {
+      poner(columnas, letra);
+      return raiz.scrollHeight <= raiz.clientHeight && nombres.every((x) => x.scrollWidth <= x.clientWidth);
+    };
+    const mejor = () => {
+      let m = { letra: 0, columnas: 1 };
+      for (let c = 1; c <= Math.min(5, n); c++) {
+        // Solo interesa si mejora lo que ya hay; de ahí para arriba, por mitades.
+        let bien = Math.max(LETRA_MIN, m.letra + 0.5), mal = LETRA_MAX + 0.5;
+        if (bien > LETRA_MAX || !cabe(c, bien)) continue;
+        while (mal - bien > 0.5) { const x = (bien + mal) / 2; if (cabe(c, x)) bien = x; else mal = x; }
+        m = { letra: bien, columnas: c };
+      }
+      return m;
+    };
+    let m = mejor();
+    if (m.letra < LETRA_COMODA) {
+      lista.dataset.sinDatos = "";
+      const sin = mejor();
+      if (sin.letra > m.letra) m = sin; else delete lista.dataset.sinDatos;
+    }
+    if (m.letra) poner(m.columnas, m.letra); else soltar();
   }
 
   function pintarPareos(t, hoja) {
@@ -278,6 +324,9 @@
 
   leerRuta();
   M.botonCompleta($("mp-pantalla"));
+  document.addEventListener("mp-completa", ajustar);
+  window.addEventListener("resize", ajustar);
+  if (document.fonts) document.fonts.ready.then(ajustar);
   $("mp-buscar").addEventListener("input", (e) => { busqueda = e.target.value; filtrar(); });
   window.addEventListener("hashchange", () => { leerRuta(); pintar(); abrirDeLaRuta(); });
   actualizar();

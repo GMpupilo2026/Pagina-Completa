@@ -84,6 +84,7 @@ window.MetroPareos = (function () {
   function ponerCompleta(si) {
     raiz.classList.toggle("mp-completa", si);
     botones.forEach((b) => { if (b.isConnected) b.textContent = si ? "Salir de pantalla completa" : "Pantalla completa"; else botones.delete(b); });
+    document.dispatchEvent(new Event("mp-completa"));   // la lista de mesas se vuelve a medir
   }
   async function completa(si) {
     ponerCompleta(si);

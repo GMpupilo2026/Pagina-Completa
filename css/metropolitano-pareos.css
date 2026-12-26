@@ -107,6 +107,19 @@
   .mp-completa .mp-mesa:has(.mp-ver) > .mp-res { grid-row: 1; line-height: 1.1; }
   .mp-completa .mp-mesa > .mp-ver { grid-column: 3; grid-row: 2; justify-self: center; min-height: 1.5rem; padding: .05rem .5rem; font-size: .8rem; white-space: nowrap; }
   .mp-completa .mp-mesa[hidden] { display: none; }
+  /* El pareo entero en la pantalla: la letra y las filas las pone ajustar()
+     (js/metropolitano-pareos.js), y todo lo demás va en em para achicarse con ella. */
+  .mp-mesas[data-cabe] { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: repeat(var(--mp-filas), auto); }
+  .mp-mesas[data-cabe] > .mp-mesa { grid-template-columns: 2.1em minmax(0, 1fr) 4.8em minmax(0, 1fr); gap: 0 .4em; padding: .15em .5em; min-height: 0; border-left: 1px solid var(--mp-linea); }
+  .mp-mesas[data-cabe] > .mp-mesa[hidden] { display: none; }
+  .mp-mesas[data-cabe] .mp-num { width: 2em; height: 1.5em; font-size: 1em; border-radius: .3em; }
+  .mp-mesas[data-cabe] .mp-nombre { line-height: 1.15; overflow-wrap: normal; }
+  .mp-mesas[data-cabe] .mp-dato { font-size: .72em; line-height: 1.2; }
+  .mp-mesas[data-cabe] .mp-color { width: .7em; height: .7em; margin-right: .3em; }
+  .mp-mesas[data-cabe] .mp-res { font-size: 1em; }
+  .mp-mesas[data-cabe] .mp-res[data-falta] { font-size: .75em; }
+  .mp-mesas[data-cabe] > .mp-mesa > .mp-ver { min-height: 0; padding: .05em .4em; font-size: .65em; }
+  .mp-mesas[data-sin-datos] .mp-lado > .mp-dato { display: none; }
 }
 .mp-completa #mp-ventana { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; }
 .mp-completa #mp-ventana .visor-marco { container-type: inline-size; max-width: max(17rem, min(100%, calc(100vh - 21rem))); }
