@@ -2499,17 +2499,24 @@ const FILAS_FIDE = [
     const pr = await ctx.newPage();
     const errsR = []; pr.on("pageerror", (e) => errsR.push(e.message));
     await pr.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "null" }));
-    const torneoA = { tnr: "1", texto: "Torneo A", modalidad: "clasico", url: "https://s1.chess-results.com/tnr1.aspx?lan=2&art=1", jugadores: [
-      { puesto: 4, no: 7, titulo: "WCM", nombre: "Mora Solis, Ana", fed: "CRC", elo: 1950, grupo: "", puntos: "2" },
+    const torneoA = { tnr: "1559854", texto: "Torneo A", modalidad: "clasico", url: "https://s1.chess-results.com/tnr1.aspx?lan=2&art=1", jugadores: [
+      { puesto: 4, no: 7, titulo: "WCM", nombre: "Mora Solis, Ana", fed: "CRC", elo: 1950, grupo: "", puntos: "2", r: ["15w1", "-1", "1b"] },
       { puesto: 1, no: 1, titulo: "GM", nombre: "Gonzalez Perez, Mario", fed: "GUA", elo: 2510, grupo: "", puntos: "2" },
-      { puesto: 9, no: 15, titulo: "", nombre: "Mora Solis, Andrea", fed: "CRC", elo: 0, grupo: "", puntos: "1" }],
+      { puesto: 9, no: 15, titulo: "", nombre: "Mora Solis, Andrea", fed: "CRC", elo: 0, grupo: "", puntos: "1" },
+      { puesto: 12, no: 20, titulo: "", nombre: "Rojas Vega, Luz", fed: "CRC", elo: 0, grupo: "", puntos: "1" }],
       pareo: { ronda: 3, mesas: [{ mesa: 1, blancas: { no: 1, titulo: "GM", nombre: "Gonzalez Perez, Mario" }, negras: { no: 7, titulo: "WCM", nombre: "Mora Solis, Ana" }, resultado: "" },
-        { mesa: 9, blancas: { no: 15, titulo: "", nombre: "Mora Solis, Andrea" }, negras: null, resultado: "bye" }] } };
+        { mesa: 9, blancas: { no: 15, titulo: "", nombre: "Mora Solis, Andrea" }, negras: null, resultado: "bye" },
+        { mesa: 2, blancas: { no: 20, titulo: "", nombre: "Rojas Vega, Luz" }, negras: { no: 21, titulo: "", nombre: "Nadie, Eva" }, resultado: "1 - 0" }] } };
     const blitz = { tnr: "2", texto: "Blitz", modalidad: "blitz", url: "https://s1.chess-results.com/tnr2.aspx?lan=2&art=1", jugadores: [torneoA.jugadores[0]], pareo: null };
     const pedidosSala = [];
     await pr.route("**/functions/v1/sala-jugadores", (r) => { const b = JSON.parse(r.request().postData()); pedidosSala.push(b);
       r.fulfill({ contentType: "application/json", body: JSON.stringify(b.modalidad === "blitz" ? { torneos: [blitz], modalidad: "blitz", modalidades: ["clasico", "blitz"] }
         : { torneos: [torneoA], modalidad: "clasico", modalidades: ["clasico", "blitz"] }) }); });
+    // La sala de «Pareo para DGT» del A y su ronda 3 en Lichess, con las dos mesas: solo la 1 trae jugadas, la otra no tiene tablero electrónico.
+    await pr.route("**/rest/v1/salas_torneo**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify([deDgt("a", "AAAAaaaa", 1559854)]) }));
+    await pr.route("https://lichess.org/**", (r) => { const u = new URL(r.request().url()).pathname;
+      r.fulfill(u === "/api/broadcast/AAAAaaaa" ? { json: { tour: { id: "AAAAaaaa" }, rounds: [2, 3].map((n) => ({ id: "RRRRrrr" + n, name: "Round " + n, url: "https://lichess.org/broadcast/metro-a/round-" + n + "/RRRRrrr" + n })) } }
+        : u === "/api/broadcast/-/-/RRRRrrr3" ? { json: { games: [{ id: "HHHHhhhh", status: "1-0", players: [{ name: "Rojas Vega, Luz" }, { name: "Nadie, Eva" }] }, { id: "GGGGgggg", lastMove: "e2e4", players: [{ name: "González Pérez, Mario" }, { name: "Mora Solís, Ana" }] }] } } : { contentType: "text/html", body: "<p>Lichess</p>" }); });
     await pr.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Mora Solis, Ana"));
     await pr.waitForFunction(() => { const d = document.getElementById("mi-ronda"); return d && d.open && /Mesa 1/.test(d.textContent); }, null, { timeout: 15000 });
     const vista = await pr.textContent("#mi-ronda-resultado");
@@ -2517,6 +2524,13 @@ const FILAS_FIDE = [
       /Ronda 3 · Mesa 1/.test(vista) && /Juegas con negras/.test(vista) && /Rival: GM Gonzalez Perez, Mario \(2510\)/.test(vista) && /27 de diciembre a las 9:00/.test(vista)
       && /puesto 4 con 2 puntos/.test(vista), vista);
     cierto("y en el blitz, que todavía no está emparejado, lo dice", /Blitz[\s\S]*Todavía no sale el pareo/.test(vista), vista);
+    cierto("dice cómo le fue en las rondas anteriores (la de ahora no), con el color y el rival",
+      /Rondas anterioresRonda 1: ganó \(1\) con blancas contra Mora Solis, AndreaRonda 2: bye \(1 punto\)/.test(vista) && !/Ronda 3: /.test(vista), vista);
+    await pr.waitForSelector("#mi-ronda-resultado [data-tablero-electronico] a", { timeout: 8000 }).catch(() => {});
+    igual("si su mesa está en la transmisión, dice que tiene tablero electrónico y lleva a SU partida",
+      await pr.$$eval("#mi-ronda-resultado [data-tablero-electronico]", (l) => l.map((x) => [/tablero electrónico/.test(x.textContent), (x.querySelector("a") || {}).href])),
+      [[true, "https://lichess.org/broadcast/metro-a/round-3/RRRRrrr3/GGGGgggg"]]);
+    await pr.screenshot({ path: (process.env.CAPTURAS || require("os").tmpdir()) + "/metro-mi-ronda.png" });
     cierto("la función solo recibe la sala del Metropolitano", pedidosSala.length >= 2 && pedidosSala.every((b) => b.clave === "metropolitano-2026" && Object.keys(b).sort().join() === "clave,modalidad"), pedidosSala);
     cierto("y el nombre sale de la dirección", /#mi-ronda$/.test(pr.url()), pr.url());
     await pr.click("#mi-ronda-cerrar");
@@ -2529,6 +2543,10 @@ const FILAS_FIDE = [
     await pr.locator("#mi-ronda-resultado button", { hasText: "Andrea" }).first().click();
     await pr.waitForFunction(() => /bye/.test(document.getElementById("mi-ronda-resultado").textContent));
     cierto("con dos nombres parecidos se elige y sale el suyo (aquí, con bye)", /Mora Solis, Andrea/.test(await pr.inputValue("#mi-ronda-nombre")));
+    await pr.fill("#mi-ronda-nombre", "Rojas Vega, Luz");
+    await pr.click("#mi-ronda-buscar");
+    await pr.waitForFunction(() => /Mesa 2/.test(document.getElementById("mi-ronda-resultado").textContent));
+    igual("y a quien está en la transmisión sin jugadas (su mesa no tiene tablero) no se le dice que lo tiene", await pr.locator("#mi-ronda-resultado a[data-visor='Partida en vivo']").count(), 0);
     await pr.fill("#mi-ronda-nombre", "Pérez Nadie, Juan");
     await pr.click("#mi-ronda-buscar");
     await pr.waitForFunction(() => /No encontramos/.test(document.getElementById("mi-ronda-resultado").textContent));

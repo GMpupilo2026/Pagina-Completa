@@ -72,6 +72,8 @@ export function rondaDelTitulo(antes: string, etiqueta: string): number {
   return Number((m || [])[1] || 0);
 }
 
+const eloDe = (s: string) => { const n = Number(s) || 0; return n > 0 && n < 4000 ? n : 0; };
+
 export function leerClasificacion(html: string) {
   const t = tablaCRs1(html);
   const ronda = rondaDelTitulo(t ? t.antes : "", "h2");
@@ -83,7 +85,10 @@ export function leerClasificacion(html: string) {
   const iNo = col(/^No\.?\s*Ini\.?$/i, /^SNo\.?$/i, /^No\.?$/i);
   const iNombre = col(/^Nombre$/i, /^Name$/i);
   const iFed = col(/^FED$/i);
-  const iElo = col(/^Elo[NI]?$/i, /^Rtg$/i);
+  // El Metropolitano 2026 titula «FIDE» la columna del Elo internacional. Va de
+  // último, y solo vale un número que pueda ser un Elo (no un ID FIDE).
+  let iElo = col(/^Elo[NI]?$/i, /^Rtg$/i);
+  if (iElo < 0) iElo = col(/^FIDE$/i);
   const iGrupo = col(/^Gr\.?$/i, /^Grupo$/i, /^Group$/i);
   let iPuntos = col(/^Pts\.?$/i, /^Ptos\.?$/i, /^Puntos$/i);
   if (iPuntos < 0) iPuntos = col(/^(?:Des|TB)\s*1$/i);
@@ -95,7 +100,7 @@ export function leerClasificacion(html: string) {
       titulo: iNombre > 0 && !cab[iNombre - 1] ? v[iNombre - 1] || "" : "",
       nombre: iNombre >= 0 ? v[iNombre] || "" : "",
       fed: iFed >= 0 ? v[iFed] || bandera(c[iFed] || "") : "",
-      elo: Number(iElo >= 0 ? v[iElo] : 0) || 0,
+      elo: eloDe(iElo >= 0 ? v[iElo] : ""),
       grupo: iGrupo >= 0 ? v[iGrupo] || "" : "",
       puntos: iPuntos >= 0 ? puntos(v[iPuntos] || "") : "",
     };
