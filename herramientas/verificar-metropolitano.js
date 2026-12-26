@@ -2215,10 +2215,12 @@ const FILAS_FIDE = [
 
     // La página de información del torneo (metropolitano-2026.html).
     console.log("   La página de información");
-    async function info(sala) {
-      const pg = await ctx.newPage();
+    async function info(sala, cuando) {
+      // El reloj de Playwright es de todo el contexto: con una hora puesta, uno aparte.
+      const pg = await (cuando ? await nav.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block" }) : ctx).newPage();
+      if (cuando) await pg.clock.setFixedTime(new Date(cuando));
       const errs = []; pg.on("pageerror", (e) => errs.push(e.message));
-      await pg.route("**/rest/v1/salas_torneo**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(sala) }));
+      await pg.route("**/rest/v1/salas_torneo**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify([].concat(sala || [])) }));
       // Sin ejercicios todavía: los publicados durante el torneo no cambian esta prueba (los mira verificar-metropolitano-ejercicios.js).
       await pg.route("**/data/metropolitano-ejercicios.json", (r) => r.fulfill({ contentType: "application/json", body: '{"rondas":{}}' }));
       await pg.goto(BASE + "/metropolitano-2026.html#premios");
@@ -2442,6 +2444,33 @@ const FILAS_FIDE = [
     await i2.pg.waitForFunction(() => !document.querySelector("dialog.visor-doc").open && document.getElementById("resultados").open);
     cierto("«Cerrar» vuelve a la lista de categorías", true);
     cierto("las partidas de Lichess también se abren encima", await i2.pg.getAttribute("#ficha-partidas a", "data-visor") === "Partidas en vivo");
+    // Las salas que crea «Pareo para DGT» (una por categoría): encienden la
+    // ficha solas, desde la ronda 1 de cada una y no antes (se crean para ensayar).
+    const deDgt = (cat, id, tnr) => ({ clave: "international-tournament-" + cat, nombre: "XLVII Metropolitano International Tournament " + cat, tipo: "lichess", lichess_id: id, visible: true,
+      enlaces: [{ url: "https://lichess.org/broadcast/metropolitano-" + cat + "/" + id, texto: "Verlo directo en Lichess" }],
+      pizarras: [{ url: "https://chess-results.com/tnr" + tnr + ".aspx?lan=2", titulo: "Clasificación" }] });
+    const salasDgt = [{ clave: "metropolitano-2026", tipo: "enlaces", enlaces: [], pizarras: [] }, deDgt("a", "AAAAaaaa", 1559854), deDgt("b", "BBBBbbbb", 1559860), deDgt("u14", "CCCCcccc", 1559863), deDgt("otro", "DDDDdddd", 1503400)];
+    const fichaPartidas = (pg) => pg.evaluate(() => { const f = document.querySelector("#ficha-partidas .metro-ficha"); return [f.getAttribute("href"), f.getAttribute("aria-disabled")]; });
+    const i3 = await info(salasDgt, "2026-12-26T08:59:00-06:00");
+    await i3.pg.waitForTimeout(400);
+    igual("antes de la ronda 1, las salas de Pareo para DGT no encienden «Partidas en vivo»", await fichaPartidas(i3.pg), [null, "true"]);
+    await i3.pg.clock.setFixedTime(new Date("2026-12-26T09:00:00-06:00"));
+    await i3.pg.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await i3.pg.waitForFunction(() => document.querySelector("#ficha-partidas a"), null, { timeout: 5000 }).catch(() => {});
+    igual("al empezar la del A se enciende sin recargar, y lleva a su transmisión", await fichaPartidas(i3.pg), ["https://lichess.org/broadcast/metropolitano-a/AAAAaaaa", null]);
+    await i3.pg.context().close();
+    const i4 = await info(salasDgt, "2026-12-27T10:30:00-06:00");
+    await i4.pg.waitForFunction(() => document.querySelector("#ficha-partidas a"), null, { timeout: 5000 }).catch(() => {});
+    await i4.pg.keyboard.press("Escape");
+    await i4.pg.click("#ficha-partidas a");
+    igual("con las tres categorías se elige en una ventana, sin el torneo ajeno", await i4.pg.evaluate(() => [document.getElementById("partidas").open, [...document.querySelectorAll("#partidas-lista a")].map((a) => a.textContent)]),
+      [true, ["Metropolitano A", "Metropolitano B", "Metropolitano U14"]]);
+    await i4.pg.screenshot({ path: (process.env.CAPTURAS || require("os").tmpdir()) + "/metro-partidas.png" });
+    await i4.pg.route("https://lichess.org/**", (r) => r.fulfill({ contentType: "text/html", body: "<p>Lichess</p>" }));
+    await i4.pg.click("#partidas-lista a >> nth=1");
+    await i4.pg.waitForFunction(() => { const f = document.querySelector("dialog.visor-doc[open] iframe"); return f && /embed\/broadcast\/metropolitano-b\/BBBBbbbb/.test(f.src); });
+    igual("y la elegida se abre encima, sin errores", i4.errs, []);
+    await i4.pg.context().close();
     // La tarjeta de «Torneos», con el diseño de las bases, y lo que abre.
     const tv = await ctx.newPage();
     const salaMetro = { clave: "metropolitano-2026", nombre: "XLVII Torneo Internacional Metropolitano 2026", tipo: "enlaces", visible: true, orden: 1, descripcion: "Del 26 al 30 de diciembre.",
@@ -2584,6 +2613,13 @@ const FILAS_FIDE = [
     await conA.close();
     // La inscripción: la privacidad y las bases encima, sin perder lo escrito.
     const ins = await ctx.newPage();
+    // El 25/12, con el blitz abierto: desde el 27 el formulario está cerrado y no se vería.
+    await ins.addInitScript(() => {
+      const Real = Date, corrimiento = new Real("2026-12-25T10:00:00-06:00").getTime() - Real.now();
+      class Fija extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + corrimiento); } }
+      Fija.now = () => Real.now() + corrimiento;
+      window.Date = Fija;
+    });
     await ins.goto(BASE + "/inscripcion-metropolitano.html?todo=1");
     await ins.click("#acepta-datos-texto a[data-visor]");
     await ins.waitForFunction(() => { const f = document.querySelector("dialog.visor-doc[open] iframe"); return f && /privacidad\.html$/.test(f.src); });

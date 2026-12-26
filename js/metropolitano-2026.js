@@ -17,7 +17,9 @@
  * ficha del torneo en «Torneos» (tabla salas_torneo, clave
  * «metropolitano-2026», que edita quien administra en admin.html#torneos):
  * mientras no tenga esos enlaces, resultados dice «Pronto» y partidas queda en
- * «¡Se viene lo mejor!», con su candado, como «Muy pronto».
+ * «¡Se viene lo mejor!», con su candado, como «Muy pronto». Las partidas se
+ * encienden también con las salas que «Pareo para DGT» crea solas (una por
+ * categoría), desde que empieza la ronda 1 de cada una.
  *
  * Ver «La página del Metropolitano 2026» en docs/decisiones/cuentas-y-formularios.md.
  */
@@ -311,34 +313,68 @@
     a.append(e, el("span", "metro-ficha-titulo", titulo), el("span", "metro-ficha-texto", texto), el("span", "metro-ficha-accion", accion));
     caja.append(a);
   }
-  let enlaces = [];
+  let enlaces = [], salas = [];
+  /* Las transmisiones de Lichess: los enlaces de la sala del Metropolitano y las
+     salas que «Pareo para DGT» crea al transmitir, que se reconocen por el
+     número de chess-results de su pizarra (igual que en
+     herramientas/metropolitano-ejercicios.js). Estas se crean antes del torneo,
+     para ensayar: no se muestran hasta la hora de la ronda 1 de su categoría. */
+  function transmisiones() {
+    const out = [], ids = new Set();
+    const poner = (url, texto) => {
+      const l = window.SalasTorneo.idDeLichess(url), id = l ? l.id : url;
+      if (!ids.has(id)) { ids.add(id); out.push({ url, texto }); }
+    };
+    enlaces.filter((e) => /lichess\.org\/broadcast/i.test(e.url)).forEach((e) => poner(e.url, e.texto));
+    Object.keys(R.TORNEOS).forEach((c) => {
+      const primera = R.rondas(c)[0];
+      if (!primera || Date.now() < Date.parse(primera.inicio)) return;
+      const suya = new RegExp("tnr" + R.TORNEOS[c].chessResults + "\\b");
+      salas.filter((s) => s.tipo === "lichess" && s.lichess_id && s.visible !== false
+        && (Array.isArray(s.pizarras) ? s.pizarras : []).some((p) => suya.test(String((p && p.url) || ""))))
+        .forEach((s) => {
+          const directo = (Array.isArray(s.enlaces) ? s.enlaces : []).find((e) => e && /lichess\.org\/broadcast/i.test(e.url));
+          poner(directo ? directo.url : "https://lichess.org/broadcast/-/" + s.lichess_id, R.TORNEOS[c].nombre);
+        });
+    });
+    return out;
+  }
+  // Varias categorías: una ventana para elegir (#resultados, #partidas).
+  function ventanaElegir(id, titulo, lista, visor) {
+    let d = $(id);
+    if (!d) {
+      d = el("dialog", "metro-ventana"); d.id = id; d.setAttribute("aria-labelledby", id + "-titulo"); d.setAttribute("data-no-traducir", "");
+      const cab = el("div", "metro-ventana-cabeza"); const h2 = el("h2"); h2.id = id + "-titulo";
+      const b = el("button", "metro-boton"); b.type = "button"; b.dataset.cerrar = ""; b.id = id + "-cerrar";
+      cab.append(h2, b);
+      const cu = el("div", "metro-ventana-cuerpo"); const ul = el("ul", "grid sm:grid-cols-2 gap-2"); ul.id = id + "-lista"; cu.append(ul);
+      d.append(cab, cu); document.querySelector("main").append(d);
+    }
+    $(id + "-titulo").textContent = titulo;
+    $(id + "-cerrar").textContent = t().vivo.cerrar;
+    const ul = $(id + "-lista"); ul.textContent = "";
+    lista.forEach((e) => { const li = el("li"); const a = el("a", "metro-boton block", e.texto || e.url); a.href = e.url; a.dataset.visor = e.texto || visor; li.append(a); ul.append(li); });
+  }
+  let pintado = "";
   function pintarEnVivo() {
     const V = t().vivo;
     const res = enlaces.filter((e) => /chess-results\.com/i.test(e.url));
-    const vivo = enlaces.find((e) => /lichess\.org\/broadcast/i.test(e.url));
+    const vivo = transmisiones();
+    // Se vuelve a leer cada pocos minutos: si no cambió nada, no se toca (quien
+    // tenía el foco ahí no lo pierde).
+    const clave = JSON.stringify([idioma, res, vivo]);
+    if (clave === pintado) return;
+    pintado = clave;
     ficha($("ficha-resultados"), res.length
       ? { href: res.length === 1 ? res[0].url : "#resultados", visor: res.length === 1 ? (res[0].texto || V.resultados) : "", titulo: V.resultados, emoji: "📊", tono: 3,
         texto: V.textoRes, accion: res.length === 1 ? V.abrirRes : V.elegir }
       : { titulo: V.resultados, emoji: "📊", tono: 3, texto: V.textoResPronto, accion: V.pronto });
-    ficha($("ficha-partidas"), vivo
-      ? { href: vivo.url, visor: V.partidas, titulo: V.partidas, emoji: "📺", tono: 5, texto: V.textoPartidas, accion: V.verPartidas }
+    ficha($("ficha-partidas"), vivo.length
+      ? { href: vivo.length === 1 ? vivo[0].url : "#partidas", visor: vivo.length === 1 ? V.partidas : "", titulo: V.partidas, emoji: "📺", tono: 5,
+        texto: V.textoPartidas, accion: vivo.length === 1 ? V.verPartidas : V.elegir }
       : { titulo: V.partidas, emoji: "📺", tono: 5, texto: V.textoPartidasPendiente, accion: V.todavia, pendiente: true });
-    if (res.length > 1) {
-      // Varias categorías en chess-results: una ventana para elegir.
-      let d = $("resultados");
-      if (!d) {
-        d = el("dialog", "metro-ventana"); d.id = "resultados"; d.setAttribute("aria-labelledby", "resultados-titulo"); d.setAttribute("data-no-traducir", "");
-        const cab = el("div", "metro-ventana-cabeza"); const h2 = el("h2"); h2.id = "resultados-titulo";
-        const b = el("button", "metro-boton"); b.type = "button"; b.dataset.cerrar = ""; b.id = "resultados-cerrar";
-        cab.append(h2, b);
-        const cu = el("div", "metro-ventana-cuerpo"); const ul = el("ul", "grid sm:grid-cols-2 gap-2"); ul.id = "resultados-lista"; cu.append(ul);
-        d.append(cab, cu); document.querySelector("main").append(d);
-      }
-      $("resultados-titulo").textContent = "📊 " + V.resultados;
-      $("resultados-cerrar").textContent = V.cerrar;
-      const ul = $("resultados-lista"); ul.textContent = "";
-      res.forEach((e) => { const li = el("li"); const a = el("a", "metro-boton block", e.texto || e.url); a.href = e.url; a.dataset.visor = e.texto || V.resultados; li.append(a); ul.append(li); });
-    }
+    if (res.length > 1) ventanaElegir("resultados", "📊 " + V.resultados, res, V.resultados);
+    if (vivo.length > 1) ventanaElegir("partidas", "📺 " + V.partidas, vivo, V.partidas);
   }
 
   /* ===================== Todo, en el idioma de la página ===================== */
@@ -373,11 +409,20 @@
   pintarTodo();
   setInterval(pintarHoy, 1000);
 
-  (async () => {
+  async function leerSalas() {
     try {
-      const sala = await window.SalasTorneo.porClave(CLAVE_SALA);
-      if (sala && Array.isArray(sala.enlaces)) { enlaces = sala.enlaces.filter((e) => e && typeof e.url === "string"); pintarEnVivo(); }
-    } catch (e) { /* sin la base, quedan en «Pronto» */ }
+      salas = await window.SalasTorneo.listar();
+      const sala = salas.find((s) => s.clave === CLAVE_SALA);
+      enlaces = ((sala && Array.isArray(sala.enlaces)) ? sala.enlaces : []).filter((e) => e && typeof e.url === "string");
+    } catch (e) { /* sin la base, queda lo que había (o «Pronto») */ }
+    pintarEnVivo();
+  }
+  // Quien dejó la página abierta ve encenderse las partidas sin recargar.
+  setInterval(() => { if (!document.hidden) leerSalas(); }, 5 * 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) leerSalas(); });
+
+  (async () => {
+    await leerSalas();
     if (location.hash) abrirPorDireccion(location.hash.slice(1));
   })();
 

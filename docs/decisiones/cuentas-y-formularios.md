@@ -4174,6 +4174,14 @@ Centroamericano, y lo que todavía no existe a la vista pero bloqueado.
   enciende sola cuando administración agrega la transmisión de Lichess en
   «Torneos», y los ejercicios, con los primeros que se publiquen (ver «Los del
   Metropolitano 2026» en `juegos-y-torneos.md`).
+- **También se enciende con las salas que crea «Pareo para DGT»** (26/12/2026):
+  una por categoría, reconocidas por el número de chess-results de su pizarra,
+  como hace el buscador de ejercicios. Antes solo miraba los enlaces de la sala
+  `metropolitano-2026`: la noche antes de la ronda 1 las transmisiones del A y
+  del B ya existían y la ficha seguía con su candado. Como esas salas se crean
+  antes, para ensayar, cada una sale **desde la hora de su ronda 1**. Con más de
+  una se elige la categoría en una ventana (`#partidas`), y la página vuelve a
+  leer las salas cada cinco minutos.
 - `herramientas/verificar-metropolitano.js` cambia la página a inglés y a
   francés y falla si queda un solo texto en español fuera de lo que se pinta
   con datos (se rompió a propósito quitando una traducción: salta).
