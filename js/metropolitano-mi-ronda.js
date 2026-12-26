@@ -86,7 +86,7 @@ window.MetroMiRonda = (function () {
       varios: "Il y a plusieurs noms semblables. Lequel êtes-vous ?", sinPareo: "L’appariement de la ronde 1 n’est pas encore publié.", ronda: (r) => "Ronde " + r, mesa: (m) => "Table " + m,
       blancas: "Vous jouez les Blancs", negras: "Vous jouez les Noirs", bye: "Vous êtes exempt cette ronde (bye).", rival: "Adversaire", resultado: "Résultat", puesto: (p, pts) => "Vous êtes à la place " + p + " avec " + pts + (pts === "1" ? " point." : " points."),
       dgt: "Cette table a un échiquier électronique : la partie est retransmise en direct.", dgtVer: "Voir la partie en direct →", dgtTitulo: "Partie en direct", antes: "Rondes précédentes",
-      conB: "avec les Blancs", conN: "avec les Noirs", contra: "contre", gano: "victoire", tablas: "nulle", perdio: "défaite", sinJugar: "non jouée", libre: "exempt", noJugo: "n’a pas joué", punto: (n) => n + " point",
+      conB: "avec les Blancs", conN: "avec les Noirs", contra: "contre", gano: "victoire", tablas: "nulle", perdio: "défaite", sinJugar: "non jouée", libre: "exempt", noJugo: "pas de partie", punto: (n) => n + " point",
       hora: (f, h) => "Commence le " + f + " à " + h + ".", actualizado: (h) => "Mis à jour à " + h + ". Relu chaque minute.", viejo: "chess-results ne répond pas : voici la dernière lecture.",
       verTodo: "Voir toute la ronde sur chess-results →", sinElo: "sans Elo",
       pqTitulo: "Parking", pqSi: "✓ PARKING : OUI", pqPlaca: (p) => "Plaque " + p, pqPlacas: (a, b) => "Plaques " + a + " ou " + b, pqUno: "Une seule place : un véhicule à la fois.",
