@@ -102,6 +102,44 @@ function pruebaPiezas() {
     [{ tipo: "marca", marca: "encendido" }, { tipo: "pieza", casilla: 52, pieza: 1 }, { tipo: "reloj", lado: "izquierda", segundos: 298 }, { tipo: "reloj", lado: "derecha", segundos: 123 }, { tipo: "marca", marca: "inicio" }]);
 }
 
+// La memoria con lo que hacen las personas: roces, una pieza que pasa por otras
+// casillas, una lectura equivocada. Con partidasDeMemoria, una sola jugada falsa
+// dejaba trabado el resto (26/12/2026: cinco mesas del Metropolitano).
+function pruebaCaminos() {
+  console.log("\n=== La memoria leída por caminos ===");
+  let sd = 7;
+  const r = () => (sd = (sd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, ri = (n) => Math.floor(r() * n);
+  const num = (f) => { const o = []; for (const c of f.split(" ")[0]) { if (c === "/") continue; if (/\d/.test(c)) for (let i = 0; i < +c; i++) o.push(0); else o.push(".PRNBKQprnbkq".indexOf(c)); } return o; };
+  const libres = (b) => b.map((p, i) => (p ? -1 : i)).filter((i) => i >= 0);
+  const eventosDe = (js, nivel, conReloj, giro) => {
+    const ch = new Chess(), b = num(ch.fen()), ev = [{ tipo: "marca", marca: giro ? "inicio-rotado" : "inicio" }];
+    const poner = (c, p) => { if (b[c] !== p) { b[c] = p; ev.push({ tipo: "pieza", casilla: giro ? 63 - c : c, pieza: p }); } };
+    js.forEach((san, k) => {
+      ch.move(san);
+      const y = num(ch.fen()), dif = b.map((p, i) => (p !== y[i] ? i : -1)).filter((i) => i >= 0), pone = dif.filter((i) => y[i]);
+      if (r() < nivel) { const oc = b.map((p, i) => (p ? i : -1)).filter((i) => i >= 0), c = oc[ri(oc.length)], p = b[c]; poner(c, 0); const w = libres(b)[ri(20)]; poner(w, p); poner(w, 0); poner(c, p); }
+      for (const i of dif) if (!y[i]) poner(i, 0);
+      if (r() < nivel) { const w = libres(b).filter((i) => !y[i]); for (let q = 0; q < 2; q++) { const c = w[ri(w.length)]; poner(c, y[pone[0]]); poner(c, 0); } }
+      if (r() < nivel / 2) poner(pone[0], 1 + ri(12));
+      for (const i of pone) { if (b[i] !== y[i]) poner(i, 0); poner(i, y[i]); }
+      if (conReloj) ev.push({ tipo: "reloj", lado: k % 2 ? "derecha" : "izquierda", segundos: 5400 - k });
+    });
+    return ev;
+  };
+  const limpia = (js) => js.join(" ").replace(/[+#]/g, "");
+  const ids = Object.keys(MODELOS).filter((id) => (MODELOS[id].jugadas || []).length >= 20).slice(0, 12);
+  for (const conReloj of [true, false]) {
+    const mal = ids.filter((id, i) => { const x = L.partidasPorCaminos(Chess, eventosDe(MODELOS[id].jugadas, 0.4, conReloj, i % 2 === 1)).pop(); return !x || limpia(x.jugadas) !== limpia(MODELOS[id].jugadas) || !x.llega; });
+    igual("con roces y lecturas equivocadas salen las doce partidas enteras" + (conReloj ? "" : ", también sin reloj"), mal, []);
+  }
+  const una = L.partidasPorCaminos(Chess, eventosDe(MODELOS[ids[0]].jugadas, 0.4, true, false))[0];
+  igual("con el reloj de cada jugada, y de qué lado juegan las blancas", [una.blancasA, una.tiempos.slice(0, 4)], ["izquierda", [5400, 5399, 5398, 5397]]);
+  const dos = L.partidasPorCaminos(Chess, eventosDe(["e4", "e5", "Nf3"], 0, true, false).concat(eventosDe(["d4", "d5"], 0, true, false)));
+  igual("dos partidas seguidas salen por separado", dos.map((x) => x.jugadas.join(" ")), ["e4 e5 Nf3", "d4 d5"]);
+  const p = L.crearPartida(Chess, { guardada: { jugadas: ["e4", "c5"], tiempos: [], resultado: "1-0", rotado: false } });
+  igual("elegida por una persona, entra en una partida terminada sin tocar el resultado", [p.ponerDeMemoria(dos[0]), p.ponerDeMemoria(dos[0], true), p.jugadas(), p.resultado()], [false, true, ["e4", "e5", "Nf3"], "1-0"]);
+}
+
 async function pruebaCadena() {
   console.log("\n=== Una cadena de 40 tableros: encontrarlos todos ===");
   const tabs = Array.from({ length: 40 }, (_, i) => T.crear({ serie: String(10001 + i) }));
@@ -1319,12 +1357,22 @@ async function pruebaRecuperar(browser) {
   const ult = subidas[subidas.length - 1] || "";
   cierto("a Lichess van las dos: una con su posición y la otra con todas sus jugadas",
     /\[SetUp "1"\]\n\[FEN "r1bqk1nr[/][^"]+ w KQkq - 0 1"\]\n\n1[.] O-O/.test(ult) && /\n\n1[.] e4 .*5[.] c3 .*Ba5 .*6[.] d4/.test(ult), ult);
+  // Lo que hay en la memoria se puede elegir aunque la partida ya tenga resultado.
+  await p.click("#directo-tableros tr:has(th:has-text('10002')) th button");
+  await p.selectOption("#directo-tableros tr:has(th:has-text('10002')) select:last-of-type >> nth=-1", "1-0");
+  await p.evaluate(() => { __jugar(1, "exd4", 2); __jugar(1, "O-O", 2); });
+  await p.evaluate(() => { document.getElementById("directo-memoria").open = true; });
+  await p.click("#directo-memoria-leer");
+  await p.click("#directo-memoria-lista li:last-child button", { timeout: 20000 }).catch(() => {});
+  await p.click("dialog[open] button:has-text('Usar esta partida')", { timeout: 5000 }).catch(() => {});
+  cierto("«Usar en esta mesa» pone la partida entera en una que ya tenía resultado", await celda("10002", "13 · 7[.] O-O"), await p.textContent("#directo-memoria-lista") + await p.textContent("#directo-tableros"));
+  await p.selectOption("#directo-tableros tr:has(th:has-text('10002')) select:last-of-type >> nth=-1", "*");
   // Una con jugadas que se traba y no está en la memoria: el botón la sigue desde ahí, y las jugadas quedan en la bitácora.
   await p.click("#directo-tableros tr:has(th:has-text('10002')) th button");
   await p.evaluate(() => { __tabs[1].ponerFen("r3k2r/ppp2ppp/8/3q4/3P4/8/PP3PPP/R2QK2R w KQkq - 0 15"); });
   const boton = p.locator("#directo-detalle-acciones button:has-text('Seguir desde la posición de ahora')");
   const salio = await boton.waitFor({ timeout: 30000 }).then(() => true, () => false);
-  cierto("con jugadas no cambia sola: ofrece «Seguir desde la posición de ahora»", salio && await celda("10002", "11 · 6[.] d4"), await p.textContent("#directo-tableros"));
+  cierto("con jugadas no cambia sola: ofrece «Seguir desde la posición de ahora»", salio && await celda("10002", "13 · 7[.] O-O"), await p.textContent("#directo-tableros"));
   if (salio) {
     await boton.click();
     await p.click("dialog[open] button:has-text('Seguir desde aquí')");
@@ -3296,6 +3344,7 @@ async function pruebaLecturaAlAbrir(browser) {
   await pruebaPartidas();
   await pruebaMemoria();
   pruebaSeguirDesde();
+  pruebaCaminos();
   pruebaTablas();
   pruebaArmado();
   pruebaEntradaYLlamar();
