@@ -3066,11 +3066,37 @@ async function pruebaControl(browser) {
   igual("al empezar, las filas van por número de tablero", await filasOrden(), ["10001", "10002", "10003"]);
   await p.click("#directo-tableros button[data-foco='bajar-10001']");
   await p.waitForFunction(() => document.querySelector("#directo-tableros tr:nth-child(2) th").textContent === "10001", null, { timeout: 10000 });
-  igual("«Bajar» mueve la fila y el orden se guarda", [await filasOrden(), await p.evaluate(() => JSON.parse(localStorage.getItem("pareo-dgt-directo")).orden)], [["10002", "10001", "10003"], [10002, 10001, 10003]]);
+  igual("«Bajar» mueve la fila y el orden se guarda", [await filasOrden(), await p.evaluate(() => JSON.parse(localStorage.getItem("pareo-dgt-directo")).ordenMano)], [["10002", "10001", "10003"], [10002, 10001, 10003]]);
   igual("el botón «Subir» de la primera fila queda apagado", await p.isDisabled("#directo-tableros tr:nth-child(1) button[data-foco='subir-10002']"), true);
   await p.click("#directo-tableros button[data-foco='subir-10001']");
   await p.waitForFunction(() => document.querySelector("#directo-tableros tr:nth-child(1) th").textContent === "10001", null, { timeout: 10000 });
   igual("«Subir» la regresa", await filasOrden(), ["10001", "10002", "10003"]);
+  // La lista se acomoda sola por categoría y mesa, y los que no tienen mesa van al final.
+  const campo = (d, c) => "#directo-tableros tr:has(th:has-text('" + d + "')) " + c;
+  const guardadas = () => p.evaluate(() => JSON.parse(localStorage.getItem("pareo-dgt-directo")).asignadas);
+  const original = await guardadas();
+  for (const d of [10001, 10002, 10003]) await p.selectOption(campo(d, "select[aria-label^='Categoría']"), "");
+  const cat = original["10001"].tnr;
+  await p.selectOption(campo(10003, "select[aria-label^='Categoría']"), cat);
+  igual("el tablero con mesa sube y los que no tienen van al final", await filasOrden(), ["10003", "10001", "10002"]);
+  await p.selectOption(campo(10002, "select[aria-label^='Categoría']"), cat);
+  igual("al elegir la categoría toma la siguiente mesa libre, sin quitarle la 1 a otro", await guardadas(), { 10002: { tnr: cat, mesa: 2 }, 10003: { tnr: cat, mesa: 1 } });
+  igual("y la lista queda en orden de mesa", await filasOrden(), ["10003", "10002", "10001"]);
+  await p.click("#directo-tableros button[data-foco='bajar-10003']");
+  igual("con ↓ se puede acomodar a mano", await filasOrden(), ["10002", "10003", "10001"]);
+  await p.fill(campo(10003, "input[aria-label^='Mesa']"), "9");
+  await p.dispatchEvent(campo(10003, "input[aria-label^='Mesa']"), "change");
+  await p.fill(campo(10002, "input[aria-label^='Mesa']"), "10");
+  await p.dispatchEvent(campo(10002, "input[aria-label^='Mesa']"), "change");
+  igual("al cambiar una mesa se vuelve a ordenar, y la 9 va antes que la 10", await filasOrden(), ["10003", "10002", "10001"]);
+  // Como estaba, para lo que sigue: primero se sueltan todas.
+  for (const d of [10001, 10002, 10003]) await p.selectOption(campo(d, "select[aria-label^='Categoría']"), "");
+  for (const d of [10001, 10002, 10003]) if (original[d]) {
+    await p.selectOption(campo(d, "select[aria-label^='Categoría']"), original[d].tnr);
+    await p.fill(campo(d, "input[aria-label^='Mesa']"), String(original[d].mesa));
+    await p.dispatchEvent(campo(d, "input[aria-label^='Mesa']"), "change");
+  }
+  igual("y todo queda como estaba", [await guardadas(), await filasOrden()], [original, ["10001", "10002", "10003"]]);
   // «¿Está todo listo?» con un tablero sin categoría ni mesa: aparece, no se cuenta como listo.
   await p.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("pareo-dgt-directo"));

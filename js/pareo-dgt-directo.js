@@ -69,10 +69,10 @@
                 notas: e.notas && typeof e.notas === "object" ? e.notas : {},
                 // Control de tiempo por categoría: { tnr: { min, inc } }, p. ej. 15+5.
                 controles: e.controles && typeof e.controles === "object" ? e.controles : {},
-                orden: Array.isArray(e.orden) ? e.orden.map(Number).filter(Boolean) : [],
+                ordenMano: Array.isArray(e.ordenMano) ? e.ordenMano.map(Number).filter(Boolean) : [],
                 // La partida de cada tablero mientras no se sabe la ronda: dir → { tnr, mesa, …partida }.
                 sinRonda: e.sinRonda && typeof e.sinRonda === "object" ? e.sinRonda : {} };
-        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {}, incidentes: [], controles: {}, orden: [], sinRonda: {} }; }
+        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {}, terminadas: {}, incidentes: [], controles: {}, ordenMano: [], sinRonda: {} }; }
     }
     const estado = leer();
     function guardar() {
@@ -2955,6 +2955,9 @@
 
     // Una mesa de una categoría, un tablero: si la tenía otro, la suelta.
     function asignar(dir, tnr, mesa) {
+        const antes = asignacion(dir);
+        // Cambió una mesa: la lista vuelve a su orden (ver ordenDe).
+        if (tnr && mesa ? !antes || antes.tnr !== tnr || antes.mesa !== mesa : antes) estado.ordenMano = [];
         if (tnr && mesa) {
             for (const [d, a] of Object.entries(estado.asignadas)) if (Number(d) !== dir && a.tnr === tnr && a.mesa === mesa) delete estado.asignadas[d];
             estado.asignadas[dir] = { tnr, mesa };
@@ -2969,10 +2972,12 @@
         empujar();
     }
 
-    // El orden de las filas: el que dejó el árbitro con ↑ y ↓; los tableros
-    // nuevos, al final y por número.
+    // El orden de las filas: por categoría y mesa, y los que no tienen mesa al
+    // final. Con ↑ y ↓ se acomoda a mano, hasta que cambie la mesa de alguno
+    // (los tableros nuevos, entonces, al final y por número).
     function ordenDe(ts) {
-        const pos = new Map(estado.orden.map((d, i) => [d, i]));
+        if (!estado.ordenMano.length) return ts.slice().sort(porMesa);
+        const pos = new Map(estado.ordenMano.map((d, i) => [d, i]));
         const clave = (t) => (pos.has(t.dir) ? pos.get(t.dir) : 1e9 + t.dir);
         return ts.slice().sort((a, b) => clave(a) - clave(b));
     }
@@ -2981,7 +2986,7 @@
         const i = dirs.indexOf(t.dir), j = i + delta;
         if (i < 0 || j < 0 || j >= dirs.length) return;
         [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
-        estado.orden = dirs;
+        estado.ordenMano = dirs;
         guardar();
         pintarTableros();
     }
@@ -3062,7 +3067,7 @@
                 asignar(t.dir, cat.value, cat.value && n >= 1 ? n : 0);
                 despuesDeAsignar();
             };
-            cat.addEventListener("change", () => { if (cat.value && !mesa.value) mesa.value = "1"; cambiar(); });
+            cat.addEventListener("change", () => { if (cat.value && !mesa.value) mesa.value = String(mesaLibre(cat.value, t.dir)); cambiar(); });
             mesa.addEventListener("change", cambiar);
 
             t.celdas = { partida: td(), jugadas: td() };
