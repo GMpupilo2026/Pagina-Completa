@@ -179,6 +179,33 @@ const DOBLE = `window.SUPABASE_URL="https://doble.invalid";window.SUPABASE_ANON_
         altos: new Set(m.map((x) => Math.round(x.getBoundingClientRect().height / 2))).size, partidos: [...document.querySelectorAll(".mp-nombre")].filter((x) => x.getBoundingClientRect().height > parseFloat(getComputedStyle(x).fontSize) * 1.9).length, cortados: [...document.querySelectorAll(".mp-nombre")].filter((x) => x.scrollWidth > x.clientWidth).length, letra: parseFloat(getComputedStyle(document.querySelector(".mp-nombre")).fontSize) }; });
     const e55 = await entero(s);
     cierto("las 55 mesas caben enteras en la pantalla, con letra legible", e55.mesas === 55 && !e55.baja && !e55.fuera && !e55.cortados && !e55.partidos && e55.letra >= 14, e55);
+    // El reloj gigante, con la computadora atrasada dos horas: manda la hora del servidor.
+    const cr = await nav.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: "block", timezoneId: "Europe/Madrid" });
+    await cr.addInitScript(() => { const real = Date.now.bind(Date); Date.now = () => real() - 7200000; });
+    await cr.route("**/robots.txt?hora=*", (r) => r.fulfill({ status: 200, headers: { date: new Date().toUTCString() }, body: "" }));
+    const k = await publica(cr, { pareos: { A: TODO }, partidas: [] }, { A: { rondas: [mesasDe(23)], clasificacion: CLAS } });
+    await k.locator(".mp-mesa").first().waitFor();
+    await k.click("#mp-ver-reloj");
+    await k.waitForFunction(() => document.fullscreenElement);
+    await k.waitForTimeout(600);
+    const lee = async () => { const t = await k.textContent("#mp-reloj-hora"); const m = t.match(/^(\d+):(\d\d):(\d\d) (a|p)/); return m ? ((m[1] % 12) + (m[4] === "p" ? 12 : 0)) * 3600 + m[2] * 60 + +m[3] : -1; };
+    const h1 = await lee(), deberia = Math.floor((Date.now() / 1000 - 21600) % 86400);
+    cierto("el reloj da la hora de Costa Rica aunque la computadora esté mal puesta", h1 >= 0 && [0, 1, 2, 86399, 86398].includes((h1 - deberia + 86400) % 86400), [h1, deberia]);
+    const grande = await k.evaluate(() => { const c = document.querySelector(".mp-reloj-cifras").getBoundingClientRect(); return { ancho: c.width / innerWidth, dentro: c.left >= 0 && c.right <= innerWidth, baja: document.documentElement.scrollHeight > innerHeight, pareo: document.querySelector(".mp-mesa").checkVisibility(), ronda: document.getElementById("mp-reloj-ronda").textContent }; });
+    cierto("gigante, sin bajar, sin el pareo detrás y con la hora de la ronda", grande.ancho > 0.6 && grande.dentro && !grande.baja && !grande.pareo && /Metropolitano A · Ronda 1: sábado/.test(grande.ronda), grande);
+    if (FOTOS) await k.screenshot({ path: path.join(FOTOS, "reloj.png") });
+    await k.waitForTimeout(1500);
+    cierto("y avanza", (await lee()) !== h1);
+    await k.click("#mp-reloj-volver");
+    const vuelto = await entero(k);
+    cierto("al volver, el pareo sigue entero a pantalla completa", vuelto.mesas === 23 && !vuelto.baja && !vuelto.fuera && await k.evaluate(() => !!document.fullscreenElement && document.activeElement.id === "mp-ver-reloj"), vuelto);
+    if (FOTOS) await k.screenshot({ path: path.join(FOTOS, "con-boton.png") });
+    await k.click("#mp-ver-reloj");
+    await k.click("#mp-reloj-salir");
+    await k.waitForFunction(() => !document.fullscreenElement);
+    cierto("salir de la pantalla completa quita también el reloj", !(await ve(k, "#mp-reloj")) && await ve(k, ".mp-mesa"));
+    igual("el reloj, sin errores de JavaScript", k.errores, []);
+    await cr.close();
     await Promise.all([[1366, 768, 55, 10], [1280, 720, 55, 9], [3840, 2160, 55, 24], [1920, 1080, 80, 11], [1366, 768, 23, 16], [1366, 768, 12, 18]].map(async ([ancho, alto, n, minimo]) => {
       const cx = await nav.newContext({ viewport: { width: ancho, height: alto }, serviceWorkers: "block" });
       const q = await publica(cx, { pareos: { A: TODO }, partidas: [] }, { A: { rondas: [mesasDe(n)], clasificacion: CLAS } });

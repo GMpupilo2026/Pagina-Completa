@@ -7505,6 +7505,11 @@ clasificación y las partidas, con las hojas y los colores de las bases.
   el Elo en su columna: con los nombres partidos en tres renglones se veía
   desordenado (foto del dueño, 26/12/2026, 23 mesas en una portátil). En una
   pantalla donde ni a 9 px cabe (un celular), queda la lista que se baja.
+- **Reloj gigante** (pedido del 26/12/2026): un botón que llena la pantalla con
+  la hora de Costa Rica, la fecha y cuándo empieza la ronda que se estaba viendo.
+  La hora se compara con la del servidor (cabecera `Date`) y se corrige si la de
+  la computadora se aparta más de un segundo. «Volver a los pareos» sigue en
+  pantalla completa; Escape sale de las dos cosas.
 - La tabla de partidas no la lee el público: `metropolitano_pareos_publico()`
   devuelve solo las visibles.
 - El tablero es `js/visor-linea.js` y lo que dibujan las dos páginas está en

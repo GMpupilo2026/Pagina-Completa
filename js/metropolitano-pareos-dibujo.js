@@ -161,7 +161,7 @@ window.MetroPareos = (function () {
     cerrar.focus();
   }
 
-  return { ORDEN, el, pintarTorneo, resultado, lado, donde, pgn, abrirPartida, botonCompleta };
+  return { ORDEN, el, pintarTorneo, resultado, lado, donde, pgn, abrirPartida, botonCompleta, completa };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

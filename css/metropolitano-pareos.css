@@ -104,7 +104,7 @@
 .mp-completa #mp-buscar { width: 10rem; padding: .25rem .6rem; font-size: .85rem; }
 .mp-completa #mp-mandos > [hidden] { display: none; }
 .mp-completa #mp-mandos label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.mp-completa #mp-pantalla { margin-left: auto; }
+.mp-completa #mp-ver-reloj { margin-left: auto; }
 .mp-completa .mp-cabeza { padding: .5rem 1.25rem; }
 @media (min-width: 768px) {
   .mp-completa .mp-mesas { column-width: 36rem; column-gap: 0; }
@@ -138,6 +138,15 @@
   .mp-mesas[data-cabe] > .mp-mesa > .mp-ver { grid-column: 5; grid-row: 1; min-height: 0; padding: .1em .5em; font-size: .7em; }
   .mp-mesas[data-sin-datos] .mp-lado > .mp-dato { display: none; }
 }
+/* El reloj gigante: solo la hora, tan grande como deje la pantalla. */
+#mp-reloj[hidden] { display: none; }
+.mp-con-reloj main > *:not(#mp-reloj) { display: none; }
+#mp-reloj { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; padding: 2vh 2vw; text-align: center; background: #1d134d; color: #fff; }
+#mp-reloj-hora { font-weight: 800; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: min(20vw, 52vh); }
+.mp-reloj-am { display: block; font-size: .28em; margin-top: .15em; }
+#mp-reloj-fecha { font-weight: 700; font-size: min(4vw, 6vh); }
+#mp-reloj-ronda { font-weight: 600; font-size: min(2.6vw, 4vh); }
+#mp-reloj .mp-boton { background: transparent; color: #fff; border-color: #fff; }
 .mp-completa #mp-ventana { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; }
 .mp-completa #mp-ventana .visor-marco { container-type: inline-size; max-width: max(17rem, min(100%, calc(100vh - 21rem))); }
 .mp-completa #mp-ventana .visor-sq { font-size: 8.5cqi; }

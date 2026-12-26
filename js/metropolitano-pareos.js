@@ -125,6 +125,7 @@
      la lista de siempre, que se baja. */
   const LETRA_MAX = 34, LETRA_MIN = 9, LETRA_COMODA = 15;
   function ajustar() {
+    if (relojPuesto()) return;   // la lista está escondida: no hay nada que medir
     const lista = $("mp-panel").querySelector(".mp-mesas");
     if (!lista) return;
     const raiz = document.documentElement;
@@ -202,6 +203,65 @@
       lista.append(li);
     });
     hoja.append(lista);
+  }
+
+  /* El reloj gigante: la hora de Costa Rica llenando la pantalla, para la sala.
+     La hora no se le cree a la computadora, que puede estar mal puesta: se
+     compara con la del servidor (la cabecera Date, que viene en segundos
+     enteros) y se corrige si se aparta más de un segundo. Sin conexión, queda
+     la última corrección. */
+  const CR = "America/Costa_Rica";
+  let corrige = 0, latido = null, sincro = null, despierta = null;
+  const relojPuesto = () => !$("mp-reloj").hidden;
+  async function ponerEnHora() {
+    try {
+      const antes = Date.now();
+      const r = await fetch("robots.txt?hora=" + antes, { method: "HEAD", cache: "no-store" });
+      const despues = Date.now(), servidor = Date.parse(r.headers.get("date") || "");
+      if (!servidor || despues - antes > 3000) return;
+      const aparta = servidor + 500 - (antes + despues) / 2;
+      corrige = Math.abs(aparta) > 1000 ? aparta : 0;
+      if (relojPuesto()) tic();
+    } catch (e) { /* sin conexión */ }
+  }
+  function tic() {
+    clearTimeout(latido);
+    const ahora = new Date(Date.now() + corrige);
+    const [hora, ...resto] = ahora.toLocaleTimeString("es-CR", { timeZone: CR, hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true }).split(/\s+/);
+    $("mp-reloj-hora").replaceChildren(el("span", "mp-reloj-cifras", hora), " ", el("span", "mp-reloj-am", resto.join(" ")));
+    const f = ahora.toLocaleDateString("es-CR", { timeZone: CR, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    $("mp-reloj-fecha").textContent = f.charAt(0).toUpperCase() + f.slice(1);
+    const c = ver.r && ver.v === "pareos" ? cuando(ver.t, ver.r) : "";
+    $("mp-reloj-ronda").textContent = c ? R.TORNEOS[ver.t].nombre + " · Ronda " + ver.r + ": " + c.charAt(0).toLowerCase() + c.slice(1) : "";
+    latido = setTimeout(tic, 1000 - (ahora.getTime() % 1000) + 5);
+  }
+  // Que la pantalla no se apague sola mientras se muestra la hora, donde el navegador deja.
+  async function mantenerDespierta() {
+    try {
+      const w = await navigator.wakeLock.request("screen");
+      if (relojPuesto()) despierta = w; else w.release();
+    } catch (e) { /* no la da */ }
+  }
+  function ponerReloj() {
+    $("mp-reloj").hidden = false;
+    document.documentElement.classList.add("mp-con-reloj");
+    M.pintarTorneo($("mp-reloj"), ver.t);
+    tic();
+    ponerEnHora();
+    sincro = setInterval(ponerEnHora, 600000);
+    mantenerDespierta();
+    M.completa(true);
+    $("mp-reloj-volver").focus();
+  }
+  function quitarReloj() {
+    if (!relojPuesto()) return;
+    clearTimeout(latido);
+    clearInterval(sincro);
+    if (despierta) { despierta.release(); despierta = null; }
+    $("mp-reloj").hidden = true;
+    document.documentElement.classList.remove("mp-con-reloj");
+    ajustar();
+    $("mp-ver-reloj").focus({ preventScroll: true });
   }
 
   function pintarClasificacion(t, hoja) {
@@ -329,7 +389,12 @@
 
   leerRuta();
   M.botonCompleta($("mp-pantalla"));
-  document.addEventListener("mp-completa", ajustar);
+  // Salir de la pantalla completa (con el botón o con Escape) quita también el reloj.
+  document.addEventListener("mp-completa", () => { if (document.documentElement.classList.contains("mp-completa")) ajustar(); else { quitarReloj(); ajustar(); } });
+  $("mp-ver-reloj").addEventListener("click", ponerReloj);
+  $("mp-reloj-volver").addEventListener("click", quitarReloj);
+  M.botonCompleta($("mp-reloj-salir"));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && relojPuesto()) { tic(); ponerEnHora(); mantenerDespierta(); } });
   window.addEventListener("resize", ajustar);
   if (document.fonts) document.fonts.ready.then(ajustar);
   $("mp-buscar").addEventListener("input", (e) => { busqueda = e.target.value; filtrar(); });
