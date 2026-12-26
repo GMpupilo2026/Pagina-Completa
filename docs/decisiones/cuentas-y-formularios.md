@@ -7500,7 +7500,10 @@ clasificación y las partidas, con las hojas y los colores de las bases.
   26/12/2026). `ajustar()` prueba de 1 a 5 columnas y deja la letra más grande
   con la que todo entra, midiendo la página de verdad; se repite al cambiar de
   ronda, al buscar, al llegar datos nuevos y al cambiar el tamaño. Si la letra
-  baja de 15 px, quita la federación y el Elo para que el nombre se lea. En una
+  baja de 15 px, quita la federación y el Elo para que el nombre se lea. Cada
+  mesa va en un solo renglón, todas del mismo alto, con el título, el nombre y
+  el Elo en su columna: con los nombres partidos en tres renglones se veía
+  desordenado (foto del dueño, 26/12/2026, 23 mesas en una portátil). En una
   pantalla donde ni a 9 px cabe (un celular), queda la lista que se baja.
 - La tabla de partidas no la lee el público: `metropolitano_pareos_publico()`
   devuelve solo las visibles.

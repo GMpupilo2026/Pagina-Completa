@@ -119,7 +119,7 @@
 
   /* En pantalla completa, el pareo entero cabe sin bajar: se prueba con 1 a 5
      columnas y se queda la que deja la letra más grande, midiendo la página de
-     verdad (que no haya que bajar y que ningún nombre se corte). Si así la letra
+     verdad (que no haya que bajar y que cada nombre quepa en un renglón). Si así la letra
      queda muy chica, se quita el renglón de la federación y el Elo: lo que se
      busca en la pared es el nombre. Si ni así cabe (un celular acostado), queda
      la lista de siempre, que se baja. */
@@ -159,7 +159,12 @@
       const sin = mejor();
       if (sin.letra > m.letra) m = sin; else delete lista.dataset.sinDatos;
     }
-    if (m.letra) poner(m.columnas, m.letra); else soltar();
+    if (!m.letra) { soltar(); return; }
+    poner(m.columnas, m.letra);
+    // Lo que sobra abajo se reparte entre las filas, sin separarlas de más.
+    const sobra = raiz.clientHeight - document.getElementById("main-content").getBoundingClientRect().bottom - window.scrollY - 1;
+    if (sobra > 0) lista.style.height = Math.min(lista.offsetHeight + sobra, Math.ceil(n / m.columnas) * m.letra * 2.4) + "px";
+    if (raiz.scrollHeight > raiz.clientHeight) lista.style.height = "";
   }
 
   function pintarPareos(t, hoja) {
@@ -173,7 +178,7 @@
     }
     elegirRonda(rondas.map((x) => x.ronda));
     const r = rondas.find((x) => x.ronda === ver.r);
-    hoja.append(cabeza("Ronda " + r.ronda, cuando(t, r.ronda)));
+    hoja.append(cabeza(R.TORNEOS[t].nombre + " · Ronda " + r.ronda, cuando(t, r.ronda)));
     const lista = el("ul", "mp-mesas");
     r.mesas.forEach((m) => {
       const li = el("li", "mp-mesa");
